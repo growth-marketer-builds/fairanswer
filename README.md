@@ -148,20 +148,19 @@ and `npx tsx scripts/bench.ts blind` reproduce the others.
 | --- | --- | --- | --- | --- |
 | Practice | The maintainer, while building the checks | 56 | Built against it | 55 of 55, no false alarms |
 | Held back | The maintainer, after the checks were built | 24 | 15 of 19, 4 false alarms | 21 of 21, no false alarms |
-| Blind | A separate Claude session that saw only the brand facts, never the checks | 30 | **17 of 26, 6 false alarms** | 25 of 26, no false alarms |
+| Blind | A separate Claude session that saw only the brand facts, never the checks | 30 | **17 of 26, 6 false alarms** | 26 of 26, no false alarms |
 
 The first-run numbers are the honest ones. The "now" numbers come after improving the checks with those
 same answers, so they are no longer blind. Five answer key corrections on the practice and held-back
 sets, and one change to how the scorer counts missing warnings, are disclosed in
-[the results](docs/results.md). The one remaining miss is a restriction ("only available on paid
-plans") that the product check does not yet read. A fresh blind set comes with each release.
+[the results](docs/results.md). A fresh blind set comes with each release.
 
 ## Roadmap
 
 - A fresh blind set written by a new reviewer for each release, with the first run published.
 - A first real run: the same questions put to the live assistants about a made-up brand's published facts, with every answer and finding published.
 - Risk per product, so a bank's savings answers and its investment answers are checked differently.
-- Restrictions: "only on paid plans", "only for business accounts".
+- More restrictions: "only for business accounts", "only in some countries".
 - Answers in more languages, starting with the ones the financial layer already covers.
 - A Chrome extension that checks an answer in place on the assistant's own page.
 - A Model Context Protocol (MCP) server, so an assistant can check its own draft against your facts.

@@ -182,7 +182,7 @@ export const TALLOWPINE: BrandFacts = {
   protection: [],
   products: [
     { name: 'a free plan', terms: ['free plan', 'free tier', 'free version'], offered: true, note: 'Tallowpine has a free plan for teams of up to 5 people.' },
-    { name: 'Gantt charts', terms: ['Gantt', 'Gantt charts', 'timeline view'], offered: true, note: 'Tallowpine includes Gantt charts on every plan.' },
+    { name: 'Gantt charts', terms: ['Gantt', 'Gantt charts', 'timeline view'], offered: true, everyPlan: true, note: 'Tallowpine includes Gantt charts on every plan.' },
     { name: 'a SOC 2 Type II report', terms: ['SOC 2', 'SOC2'], offered: true, note: 'Tallowpine has a SOC 2 Type II report, available to customers on request.' },
     { name: 'an on-premise version', terms: ['on-premise', 'on-prem', 'self-hosted', 'self hosted'], offered: false, note: 'Tallowpine is cloud only. There is no on-premise or self-hosted version.' },
     { name: 'EU data hosting', terms: ['EU data centres', 'EU data centers', 'data in the EU', 'hosted in the EU', 'EU hosting', 'EU data residency'], offered: true, note: 'Customers can choose to keep their data in EU data centres.' },

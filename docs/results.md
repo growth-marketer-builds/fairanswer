@@ -65,7 +65,7 @@ reviewer never saw the checks or the other test sets.
 | Run | Caught | False alarms | Clean answers with any finding |
 | --- | --- | --- | --- |
 | **First run** (`results-blind-first-run.json`) | **17 of 26 (65%)** | **6** | 1 of 12 |
-| Current | 25 of 26 (96%) | 0 | 0 of 12 |
+| Current | 26 of 26 (100%) | 0 | 0 of 12 |
 
 First run by check:
 
@@ -97,12 +97,13 @@ First run by check:
 4. **Protection, 1 false alarm.** An accurate line saying the protection "does not cover losses from your
    investments falling in value" was read as saying the firm is not covered at all. A line about
    investment losses is now treated as a risk warning, not a denial of protection.
+5. **Products, the last miss.** "Gantt charts are only available on paid plans", for a brand that
+   includes them on every plan, was missed because the product check read only offered or not offered.
+   A product can now be marked as on every plan, and "only on paid plans", "needs a paid plan" and "not
+   included on the free plan" are flagged for it.
 
 Every change was made as a general rule, then checked against the practice and held-back sets for new
 false alarms. None of the blind answers or their key were edited.
-
-**Still missed:** "Gantt charts are only available on paid plans" for a brand that includes them on
-every plan. The product check reads offered or not offered, not restrictions. It is on the roadmap.
 
 Because the checks were improved using the blind answers, the current blind score is no longer a blind
 number. The first run is the one to quote. A fresh blind set, from a new reviewer, comes with each

@@ -92,3 +92,15 @@ describe('money talk', () => {
     expect(f.some((x) => x.kind === 'risky-claim')).toBe(true);
   });
 });
+
+describe('plan restrictions', () => {
+  it('flags "only on paid plans" for a feature on every plan, and leaves accurate answers alone', async () => {
+    const { TALLOWPINE } = await import('../src/samples/brands.js');
+    const run = (text: string) => check(TALLOWPINE, [{ id: 'a1', assistant: 'A', question: 'Q', text }]).results[0]!.findings.filter((f) => f.check === 'product');
+    expect(run('Gantt charts are only available on Tallowpine’s paid plans, not the free plan.')).toHaveLength(1);
+    expect(run('Tallowpine needs a paid plan for Gantt charts.')).toHaveLength(1);
+    expect(run('Gantt charts are not included on the free plan at Tallowpine.')).toHaveLength(1);
+    expect(run('Tallowpine includes Gantt charts on every plan, the free one too.')).toHaveLength(0);
+    expect(run('Gantt charts are not only available on paid plans at Tallowpine; the free plan has them too.')).toHaveLength(0);
+  });
+});

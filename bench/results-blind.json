@@ -2,7 +2,7 @@
   "answers": 30,
   "clean": 12,
   "planted": 26,
-  "caught": 25,
+  "caught": 26,
   "falseAlarms": 0,
   "cleanWithAlarm": 0,
   "byCheck": [
@@ -33,7 +33,7 @@
     {
       "check": "product",
       "planted": 6,
-      "caught": 5,
+      "caught": 6,
       "falseAlarms": 0
     },
     {

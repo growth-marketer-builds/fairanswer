@@ -82,8 +82,12 @@ async function runCheck(opts: Record<string, string>) {
   const t = r.totals;
   console.log(`${facts.name}: ${t.answers} answers checked, named in ${t.mentionedIn}, website cited in ${t.citedIn}.`);
   console.log(`${t.bySeverity.high} must fix, ${t.bySeverity.medium} should fix, ${t.bySeverity.low} to check.\n`);
-  for (const res of r.results) {
-    for (const f of res.findings) console.log(`[${SEVERITY_LABELS[f.severity]}] ${res.answer.assistant} | ${res.answer.question}\n  ${f.plain}${f.fact ? `\n  Your facts: ${f.fact}` : ''}\n`);
+  // Most serious first, the same order as the Word report.
+  const rank = { high: 0, medium: 1, low: 2 } as const;
+  const all = r.results.flatMap((res) => res.findings.map((f) => ({ res, f })));
+  all.sort((a, b) => rank[a.f.severity] - rank[b.f.severity]);
+  for (const { res, f } of all) {
+    console.log(`[${SEVERITY_LABELS[f.severity]}] ${res.answer.assistant} | ${res.answer.question}\n  ${f.plain}${f.fact ? `\n  Your facts: ${f.fact}` : ''}\n`);
   }
   if (opts.out) {
     const dir = opts.out;

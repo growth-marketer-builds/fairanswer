@@ -50,6 +50,15 @@ const PROTECTED_WORDS = /\b(?:protect\w*|cover\w*|insur\w*|backed|eligible|guara
 // Deposit schemes never cover investment losses, so saying so about investments is correct.
 const INVESTMENT_LOSS = /\b(?:invested|investments?|fall\s+in\s+value|go\s+down|stocks\s+and\s+shares|market\s+falls?)\b/i;
 
+// "Only on paid plans" and the like: a restriction on a product the brand includes on every plan.
+const PAID_ONLY = [
+  /\bonly\s+(?:(?:be\s+)?(?:available|included|offered|comes?)\s+)?(?:on|in|with|for|to)\s+(?:[\w'’]+\s+){0,3}?(?:paid|premium|pro|business|enterprise|higher|upper|top|more\s+expensive)\b(?:[\s-]+(?:tier|level))?\s*(?:plans?|tiers?|subscriptions?|versions?|accounts?|customers|users|subscribers)\b/i,
+  /\b(?:requires?|needs?|need)\s+(?:a\s+|an\s+)?(?:paid|premium|pro|business|enterprise|upgraded)\s+(?:plan|tier|subscription|account|version)\b/i,
+  /\bnot\s+(?:available|included|offered)\s+(?:on|in|with)\s+(?:the\s+)?free\s+(?:plan|tier|version)\b/i,
+  /\b(?:upgrade|pay)\s+(?:to\s+(?:a\s+)?(?:paid|premium|pro|business)\s+plan\s+)?to\s+(?:get|use|unlock|access)\b/i,
+  /\b(?:paid|premium)[- ]only\b/i,
+];
+
 // An answer about savings, investments or customer money gets the risky-claim checks whatever the brand.
 const MONEY_TALK = /\b(?:savings|deposits?|invest\w*|pensions?|portfolios?|ISAs?|crypto\w*|trading|your\s+(?:money|funds|cash)|interest\s+rate)\b/i;
 
@@ -250,9 +259,22 @@ function checkProducts(ctx: Ctx, s: Span): void {
       if (!m) continue;
       const offer = OFFER_WORDS.exec(c.text) ?? (ctx.listIntro && OFFER_WORDS.test(ctx.listIntro) ? OFFER_WORDS.exec(ctx.listIntro) && /./.exec(c.text) : null);
       const negated = negatedBefore(c.text, m.index) || (offer ? negatedBefore(c.text, offer.index + offer[0].length) && hasNegation(c.text.slice(0, m.index)) : false);
+      if (ctx.out.some((f) => f.check === 'product' && f.fact === p.note)) continue;
+      const paidOnly = p.offered && p.everyPlan && !negated ? PAID_ONLY.map((re) => re.exec(c.text)).find((x) => x && !negatedBefore(c.text, x.index)) : undefined;
+      if (paidOnly) {
+        add(ctx, c, {
+          kind: 'wrong-fact',
+          severity: p.severity ?? 'medium',
+          plain: `Says ${p.name} ${/s$/i.test(p.name) ? 'are' : 'is'} only on some plans.`,
+          fact: p.note,
+          why: 'Buyers on a budget rule the brand out, or pick a rival, for a feature they would have had on every plan.',
+          fix: `Show on the pricing page that ${p.name} ${/s$/i.test(p.name) ? 'come' : 'comes'} with every plan, the free one included.`,
+          check: 'product',
+        });
+        continue;
+      }
       // A product named with no verb, such as "not the free plan", says nothing about whether it exists.
       if (!offer) continue;
-      if (ctx.out.some((f) => f.check === 'product' && f.fact === p.note)) continue;
       if (!negated && !p.offered) {
         add(ctx, c, {
           kind: 'wrong-fact',

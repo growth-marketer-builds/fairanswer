@@ -432,6 +432,7 @@ const ROWS: RowSet[] = [
       { key: 'name', label: 'Product or feature', kind: 'text', placeholder: 'Such as: a free plan' },
       { key: 'yes', label: 'Do you offer it?', kind: 'yesno', yes: 'Yes, we offer it', no: 'No, we do not' },
       { key: 'words', label: 'Other words people use', kind: 'text', hint: 'Separate them with commas.', more: true },
+      { key: 'every', label: 'Is it on every plan, the free one too?', kind: 'yesno', yes: 'Yes', no: 'No', more: true },
       { key: 'risky', label: 'Can customers lose money with it?', kind: 'yesno', yes: 'Yes', no: 'No', more: true },
       { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and AnswerProof writes a plain sentence.', more: true },
     ],
