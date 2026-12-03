@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AnswerProof: see what AI assistants tell your customers about you</title>
+    <meta
+      name="description"
+      content="Enter your brand's facts once. AnswerProof checks what AI assistants say about you, marks wrong facts, risky claims and old figures, shows who they recommend instead, and writes the FAQ that fixes it. Runs in your browser."
+    />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://growth-marketer-builds.github.io/answerproof/" />
+    <meta property="og:title" content="AnswerProof: see what AI assistants tell your customers about you" />
+    <meta property="og:description" content="Marks wrong facts, risky claims and old figures in AI answers about your brand, shows who they recommend instead, and writes the FAQ that fixes it. Free, and runs in your browser." />
+    <meta property="og:image" content="https://growth-marketer-builds.github.io/answerproof/social-preview.png" />
+    <meta property="og:image:alt" content="AnswerProof marks a wrong fee and a risky claim in an AI answer about a sample crypto exchange." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="logo.svg" type="image/svg+xml" />
+    <link rel="preload" href="fonts/newsreader-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/lexend-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the checker</a>
+
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <a class="brand" href="./" aria-label="AnswerProof home">
+          <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true">
+            <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.5" fill="var(--logo-tile)" stroke="var(--logo-edge)" stroke-width="1.5" />
+            <path d="M15 17.5a4.5 4.5 0 0 1 4.5-4.5h25a4.5 4.5 0 0 1 4.5 4.5v18a4.5 4.5 0 0 1-4.5 4.5H28l-9.5 9v-9h1a4.5 4.5 0 0 1-4.5-4.5z" fill="var(--logo-mark)" />
+            <path d="M24.5 26.5l5 5 10-10" fill="none" stroke="var(--logo-tile)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span class="wordmark">Answer<b>Proof</b></span>
+        </a>
+        <p class="private">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+          <span class="private-long">Private. Runs in your browser.</span><span class="private-short" aria-hidden="true">Private</span>
+        </p>
+        <div class="top-actions">
+          <button id="comfort" class="comfort" type="button" aria-pressed="false" title="Make the text bigger and easier to read">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 18 9 5l5 13M6 13h6M15 18l3-8 3 8M16 16h4" /></svg>
+            <span>Larger text</span>
+          </button>
+          <button id="theme" class="comfort theme" type="button" aria-pressed="false" title="Switch to a dark background">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" /></svg>
+            <span>Dark mode</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="steps" aria-label="Steps" hidden>
+      <ol class="wrap" id="stepper"></ol>
+    </nav>
+
+    <main id="main" class="wrap">
+      <!-- Step 1 -->
+      <section class="step" data-step="1" aria-labelledby="s1-h">
+        <div class="hero">
+          <h1 id="s1-h" tabindex="-1">See what AI assistants tell your customers about you.</h1>
+          <p class="lede">Enter your brand's facts once. AnswerProof checks what ChatGPT, Gemini, Claude, Perplexity and others say about you, marks every wrong fact, risky claim and old figure, shows who they recommend instead, and writes the FAQ that fixes it.</p>
+          <div class="hero-actions">
+            <button type="button" class="button primary" id="start-own">Check your brand</button>
+          </div>
+          <section class="showcase" aria-labelledby="show-h">
+            <h2 id="show-h" class="visually-hidden">Examples of AI answers AnswerProof has checked</h2>
+            <div class="show-bar">
+              <div class="show-tabs" role="tablist" aria-label="Kind of company" id="show-tabs"></div>
+              <button type="button" class="show-pause" id="show-pause" aria-pressed="false">
+                <svg class="icon pause-i" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" /></svg>
+                <svg class="icon play-i" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z" /></svg>
+                <span class="visually-hidden">Pause the examples</span>
+              </button>
+            </div>
+            <div class="sheet show-sheet" role="tabpanel" id="show-panel" tabindex="-1">
+              <div class="chat">
+                <p class="ask"><span class="who">Customer asks</span><span id="show-q"></span></p>
+                <div class="reply">
+                  <p class="who" id="show-who"></p>
+                  <ol class="preview-doc answer-doc" id="show-doc"></ol>
+                </div>
+              </div>
+              <div class="review">
+                <p class="review-sum" id="show-sum"></p>
+                <ol class="review-notes" id="show-notes"></ol>
+              </div>
+            </div>
+            <div class="show-foot">
+              <p class="show-rules" id="show-rules"></p>
+              <button type="button" class="button link" id="show-open"></button>
+            </div>
+          </section>
+          <ul class="proof">
+            <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z" /><path d="M14 4v5h5M8.5 13.5l2 2 4-4.5" /></svg><span><b>Five kinds of problem</b>: wrong facts, risky claims, no risk warning, old figures and your brand left out</span></li>
+            <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19h16M7 16V9M12 16V5M17 16v-4" /></svg><span><b>Who gets recommended</b>: where you rank, which rivals are named, and whether your site is cited</span></li>
+            <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z" /><path d="M14 7l3 3" /></svg><span><b>FAQ fix kit</b>: answers in your words, ready to publish with FAQ markup</span></li>
+            <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4" /><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /></svg><span><b>Tested blind</b>: <span id="blind-score">17 of 26</span> planted problems caught on answers it had never seen</span></li>
+            <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg><span><b>Private and free</b>: your facts and answers stay in your browser</span></li>
+          </ul>
+          <p class="made-for"><b>Made for</b> marketing, growth, brand and communications teams at software companies, banks, fintechs, payments apps, crypto exchanges and wealth managers, and the agencies who work with them.</p>
+        </div>
+
+        <section class="examples-block" aria-labelledby="ex-h">
+          <h2 id="ex-h">Or try a sample brand</h2>
+          <p class="hint">Made-up companies with sample answers. Each one opens on its results.</p>
+          <ul id="examples" class="examples"></ul>
+        </section>
+      </section>
+
+      <!-- Step 2 -->
+      <section class="step" data-step="2" aria-labelledby="s2-h" hidden>
+        <h1 id="s2-h" tabindex="-1">Your facts</h1>
+        <p class="lede">AnswerProof compares every answer with these facts, so they need to be right. Start from a sample if it helps, then change anything.</p>
+        <div class="starter">
+          <label for="starter">Start from</label>
+          <select id="starter"></select>
+          <p id="starter-status" class="status" role="status" aria-live="polite"></p>
+        </div>
+        <form id="facts" class="questions" novalidate>
+          <fieldset class="question">
+            <legend><span class="q-num" aria-hidden="true">1</span>Your brand</legend>
+            <div class="grid-2">
+              <div class="field"><label for="f-name">Brand name</label><input id="f-name" required autocomplete="organization" /><p class="error" id="f-name-error" role="alert"></p></div>
+              <div class="field"><label for="f-aliases">Other names people use <span class="optional-tag">optional</span></label><input id="f-aliases" aria-describedby="f-aliases-hint" /><p class="hint" id="f-aliases-hint">Separate them with commas.</p></div>
+              <div class="field"><label for="f-domain">Your website</label><input id="f-domain" inputmode="url" aria-describedby="f-domain-hint" /><p class="hint" id="f-domain-hint">Such as example.com, so AnswerProof can see when answers cite you.</p></div>
+              <div class="field"><label for="f-rivals">Rivals <span class="optional-tag">optional</span></label><input id="f-rivals" aria-describedby="f-rivals-hint" /><p class="hint" id="f-rivals-hint">Separate them with commas. Used to show who gets recommended instead of you.</p></div>
+            </div>
+          </fieldset>
+          <fieldset class="question">
+            <legend><span class="q-num" aria-hidden="true">2</span>What kind of company is it?</legend>
+            <div id="f-category" class="type-cards"></div>
+            <div class="risk-box">
+              <label class="check-row"><input type="checkbox" id="f-risky" /> <span>Customers can lose money with what we sell</span></label>
+              <div class="field" id="f-risk-field"><label for="f-risk">The risk, in your words</label><textarea id="f-risk" rows="2"></textarea></div>
+            </div>
+          </fieldset>
+          <fieldset class="question">
+            <legend><span class="q-num" aria-hidden="true">3</span>What you offer, and what you do not</legend>
+            <p class="hint">Include things people often think you offer but you do not. Those are the mistakes assistants make most.</p>
+            <div id="rows-products" class="rows"></div>
+          </fieldset>
+          <fieldset class="question">
+            <legend><span class="q-num" aria-hidden="true">4</span>Your numbers</legend>
+            <p class="hint">Prices, fees, rates and limits. Add old values too, so an answer quoting one is marked as out of date.</p>
+            <div id="rows-figures" class="rows"></div>
+          </fieldset>
+          <fieldset class="question">
+            <legend><span class="q-num" aria-hidden="true">5</span>Where you are available <span class="optional-tag">optional</span></legend>
+            <div id="rows-markets" class="rows"></div>
+          </fieldset>
+          <fieldset class="question" id="money-q">
+            <legend><span class="q-num" aria-hidden="true">6</span>Regulators and protection</legend>
+            <p class="hint">For financial companies. Leave empty if it does not apply.</p>
+            <div id="rows-regulation" class="rows"></div>
+            <div id="rows-protection" class="rows"></div>
+          </fieldset>
+        </form>
+        <div class="next-row">
+          <button type="button" class="button ghost" data-go="1">Back</button>
+          <button id="to-3" type="button" class="button primary">Next: the answers</button>
+        </div>
+      </section>
+
+      <!-- Step 3 -->
+      <section class="step" data-step="3" aria-labelledby="s3-h" hidden>
+        <h1 id="s3-h" tabindex="-1">The answers to check</h1>
+        <p class="lede">Ask an assistant each question, then paste its answer under it. Or let AnswerProof ask for you with your own key.</p>
+        <div class="answer-tools">
+          <button id="copy-questions" type="button" class="button secondary small">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 9h10v11H9z" /><path d="M5 15V4h10" /></svg>
+            Copy all questions
+          </button>
+          <p id="copy-status" class="status" role="status" aria-live="polite"></p>
+        </div>
+        <ol id="answers" class="answer-cards"></ol>
+        <div class="own-row">
+          <button id="add-answer" type="button" class="button ghost">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+            Add a question
+          </button>
+        </div>
+
+        <details class="panel byok" id="byok">
+          <summary><span class="byok-title">Ask for me, with my own key</span><span class="hint">Optional. OpenAI, Anthropic or Google keys work.</span></summary>
+          <p class="hint">Your key goes straight from your browser to that company and is never stored or sent anywhere else. AnswerProof has no server. Answers from these services can differ from the chat apps, which may search the web.</p>
+          <div id="providers" class="providers"></div>
+          <div class="own-row">
+            <button id="ask" type="button" class="button secondary">Ask every question</button>
+          </div>
+          <p id="ask-status" class="status" role="status" aria-live="polite"></p>
+        </details>
+
+        <div class="next-row">
+          <button type="button" class="button ghost" data-go="2">Back</button>
+          <button id="to-4" type="button" class="button primary">Check the answers</button>
+        </div>
+        <p id="answers-error" class="error" role="alert"></p>
+      </section>
+
+      <!-- Step 4 -->
+      <section class="step" data-step="4" aria-labelledby="s4-h" hidden>
+        <div class="result-head">
+          <h1 id="s4-h" tabindex="-1"></h1>
+          <p id="result-sub" class="settings-summary"></p>
+        </div>
+        <section class="score" aria-labelledby="score-h">
+          <h2 id="score-h" class="visually-hidden">Scorecard</h2>
+          <ul id="tiles" class="tiles"></ul>
+        </section>
+        <div class="results-grid">
+          <section class="panel" aria-labelledby="ans-h">
+            <h2 id="ans-h">Fix these, most serious first</h2>
+            <ol id="result-answers" class="result-answers"></ol>
+          </section>
+          <aside class="side">
+            <section class="panel" aria-labelledby="vis-h">
+              <h2 id="vis-h">Who gets recommended</h2>
+              <div id="visibility"></div>
+            </section>
+            <section class="panel" aria-labelledby="faq-h">
+              <h2 id="faq-h">FAQ fix kit</h2>
+              <p class="hint">Publish these on your site in your own words. Assistants learn from pages like this, so wrong answers get fewer over time.</p>
+              <ol id="faq" class="faq"></ol>
+              <div class="actions-row">
+                <button id="copy-faq" type="button" class="button secondary small">Copy FAQ markup</button>
+                <button id="download-faq" type="button" class="button ghost small">Download FAQ page</button>
+              </div>
+              <p id="faq-status" class="status" role="status" aria-live="polite"></p>
+            </section>
+          </aside>
+        </div>
+        <div class="next-row">
+          <button type="button" class="button ghost" data-go="3">Back</button>
+          <button id="export-docx" type="button" class="button secondary">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14" /></svg>
+            Download report for Word
+          </button>
+          <button id="export-csv" type="button" class="button ghost">Download as a spreadsheet</button>
+        </div>
+        <p class="hint track-note">To track answers every week, the <a href="https://github.com/growth-marketer-builds/answerproof#track-answers-every-week">command line tool and GitHub Action</a> run the same checks on a schedule.</p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap">
+        <div class="foot-grid">
+          <div class="foot-about">
+            <p class="foot-brand">
+              <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true">
+                <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.5" fill="var(--logo-tile)" stroke="var(--logo-edge)" stroke-width="1.5" />
+                <path d="M15 17.5a4.5 4.5 0 0 1 4.5-4.5h25a4.5 4.5 0 0 1 4.5 4.5v18a4.5 4.5 0 0 1-4.5 4.5H28l-9.5 9v-9h1a4.5 4.5 0 0 1-4.5-4.5z" fill="var(--logo-mark)" />
+                <path d="M24.5 26.5l5 5 10-10" fill="none" stroke="var(--logo-tile)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span class="wordmark">Answer<b>Proof</b></span>
+            </p>
+            <p class="foot-credit">Designed, written and built with Claude Code by a marketing, growth and go-to-market leader, to show how brands can see and fix what AI tells their customers.</p>
+            <a class="button secondary foot-link" href="https://github.com/growth-marketer-builds/answerproof">How it's built and tested</a>
+          </div>
+          <div class="foot-legal">
+            <h2 class="foot-h">Before you rely on it</h2>
+            <p id="disclaimer" class="disclaimer"></p>
+          </div>
+        </div>
+      </div>
+    </footer>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

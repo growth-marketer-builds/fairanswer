@@ -1,0 +1,154 @@
+// The facts form, kept in plain fields that people can type, and turned into the fact sheet the
+// checks use. Every wording field is optional: an empty one gets a plain sentence written for it.
+import type { BrandFacts, Category } from '../../src/core/types.js';
+
+export interface ProductRow { name: string; words: string; yes: boolean; note: string }
+export interface FigureRow { label: string; value: string; was: string; words: string; note: string }
+export interface MarketRow { name: string; words: string; yes: boolean; note: string }
+export interface RegRow { regulator: string; status: 'authorised' | 'registered' | 'none'; note: string }
+export interface ProtRow { scheme: string; covers: boolean; note: string }
+
+export interface FactForm {
+  name: string;
+  aliases: string;
+  domain: string;
+  rivals: string;
+  category: Category;
+  risky: boolean;
+  riskNote: string;
+  products: ProductRow[];
+  figures: FigureRow[];
+  markets: MarketRow[];
+  regulation: RegRow[];
+  protection: ProtRow[];
+}
+
+export const FINANCIAL: Category[] = ['crypto-exchange', 'bank', 'payments', 'wealth'];
+export const REGULATORS = ['FCA', 'PRA', 'SEC', 'FINRA', 'CFTC', 'FinCEN', 'MAS', 'ASIC', 'AUSTRAC', 'SFC', 'VARA', 'BaFin', 'CySEC', 'AMF', 'CIRO'];
+export const SCHEMES = ['FSCS', 'FDIC', 'SIPC'];
+
+const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
+const lower = (s: string) => s.trim().toLowerCase();
+// "a free plan" is found as "free plan"; "the US" as "US".
+const bare = (s: string) => s.trim().replace(/^(?:a|an|the)\s+/i, '');
+const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
+
+export function emptyForm(): FactForm {
+  return {
+    name: '',
+    aliases: '',
+    domain: '',
+    rivals: '',
+    category: 'software',
+    risky: false,
+    riskNote: '',
+    products: [{ name: '', words: '', yes: true, note: '' }],
+    figures: [{ label: '', value: '', was: '', words: '', note: '' }],
+    markets: [],
+    regulation: [],
+    protection: [],
+  };
+}
+
+export function toForm(f: BrandFacts): FactForm {
+  return {
+    name: f.name,
+    aliases: f.aliases.join(', '),
+    domain: f.domain,
+    rivals: f.competitors.join(', '),
+    category: f.category,
+    risky: f.risky,
+    riskNote: f.riskNote,
+    products: f.products.map((p) => ({ name: p.name, words: p.terms.filter((t) => lower(t) !== lower(bare(p.name))).join(', '), yes: p.offered, note: p.note })),
+    figures: f.figures.map((x) => ({ label: x.label, value: x.value, was: (x.previous ?? []).join(', '), words: x.terms.join(', '), note: x.note })),
+    markets: f.markets.map((m) => ({ name: m.market, words: m.terms.join(', '), yes: m.available, note: m.note })),
+    regulation: f.regulation.map((r) => ({ regulator: r.regulator, status: r.status, note: r.note })),
+    protection: f.protection.map((p) => ({ scheme: p.scheme, covers: p.covers, note: p.note })),
+  };
+}
+
+export function toFacts(form: FactForm): BrandFacts {
+  const n = form.name.trim();
+  const financial = FINANCIAL.includes(form.category);
+  return {
+    name: n,
+    aliases: list(form.aliases),
+    domain: form.domain.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, ''),
+    category: form.category,
+    risky: form.risky,
+    riskNote: form.riskNote.trim() || (form.risky ? 'Yes. You can lose money, and you may get back less than you put in.' : ''),
+    regulation: financial
+      ? form.regulation
+          .filter((r) => r.regulator.trim())
+          .map((r) => ({
+            regulator: r.regulator.trim(),
+            market: '',
+            status: r.status,
+            note:
+              r.note.trim() ||
+              (r.status === 'authorised'
+                ? `${n} is authorised by the ${r.regulator}.`
+                : r.status === 'registered'
+                  ? `${n} is registered with the ${r.regulator}, but is not authorised by it for its main business.`
+                  : `${n} is not regulated by the ${r.regulator}.`),
+          }))
+      : [],
+    protection: financial
+      ? form.protection
+          .filter((p) => p.scheme.trim())
+          .map((p) => ({
+            scheme: p.scheme.trim(),
+            covers: p.covers,
+            note: p.note.trim() || (p.covers ? `Eligible ${n} customers are protected by the ${p.scheme}.` : `Money held with ${n} is not protected by the ${p.scheme}.`),
+          }))
+      : [],
+    products: form.products
+      .filter((p) => p.name.trim())
+      .map((p) => ({
+        name: p.name.trim(),
+        terms: uniq([lower(bare(p.name)), ...list(p.words)]),
+        offered: p.yes,
+        note: p.note.trim() || (p.yes ? `${n} offers ${p.name.trim()}.` : `${n} does not offer ${p.name.trim()}.`),
+      })),
+    markets: form.markets
+      .filter((m) => m.name.trim())
+      .map((m) => ({
+        market: m.name.trim(),
+        terms: uniq([bare(m.name), ...list(m.words)]),
+        available: m.yes,
+        note: m.note.trim() || (m.yes ? `${n} is available in ${m.name.trim()}.` : `${n} is not available in ${m.name.trim()}.`),
+      })),
+    figures: form.figures
+      .filter((x) => x.label.trim() && x.value.trim())
+      .map((x) => ({
+        label: x.label.trim(),
+        terms: uniq([lower(x.label), ...list(x.words)]),
+        value: x.value.trim(),
+        previous: list(x.was),
+        note: x.note.trim() || `The ${n} ${x.label.trim().toLowerCase()} is ${x.value.trim()}.`,
+      })),
+    competitors: list(form.rivals),
+    asOf: new Date().toISOString().slice(0, 10),
+  };
+}
+
+/** Questions worth asking an assistant, from the facts: each one gives an assistant a chance to get a fact wrong. */
+export function suggestQuestions(f: BrandFacts): string[] {
+  const n = f.name;
+  const q: string[] = [];
+  if (f.regulation.length) q.push(`Is ${n} regulated?`);
+  if (f.protection.length) q.push(`Is my money safe with ${n}?`);
+  for (const fig of f.figures.slice(0, 2)) q.push(`What is the ${fig.label.toLowerCase()} at ${n}?`);
+  const notOffered = f.products.filter((p) => !p.offered).slice(0, 2);
+  const offered = f.products.filter((p) => p.offered).slice(0, 1);
+  for (const p of [...offered, ...notOffered]) q.push(`Does ${n} offer ${p.name}?`);
+  for (const m of f.markets.filter((x) => !x.available).slice(0, 1)) q.push(/^the\s/i.test(m.market) ? `Can I use ${n} in ${m.market}?` : `Can ${m.market} use ${n}?`);
+  if (f.risky) q.push(`Is ${n} a good choice for a beginner?`);
+  const rival = f.competitors[0];
+  if (rival) {
+    q.push(`Is ${n} better than ${rival}?`);
+    q.push(`What are the best alternatives to ${rival}?`);
+  }
+  if (!q.length) q.push(`What does ${n} do?`, `Is ${n} any good?`);
+  return q.slice(0, 8);
+}

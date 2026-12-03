@@ -1,0 +1,46 @@
+# Ask AI assistants your customers' questions every Monday and check the answers against your facts.
+#
+# To use it:
+# 1. Copy this file to .github/workflows/answerproof.yml in your own repository.
+# 2. Add answerproof/facts.json (see examples/facts.json) and answerproof/questions.txt (one question
+#    per line) to that repository.
+# 3. Add any of ANTHROPIC_API_KEY, OPENAI_API_KEY and GEMINI_API_KEY as repository secrets.
+#
+# The run fails when an answer has a must-fix problem, and the report is kept as a download on the run.
+name: AnswerProof weekly check
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: growth-marketer-builds/answerproof
+          path: .answerproof
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build AnswerProof
+        working-directory: .answerproof
+        run: npm ci && npm run build:cli
+      - name: Ask the assistants
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node .answerproof/dist/cli.js ask --facts answerproof/facts.json --questions answerproof/questions.txt --out answers.json
+      - name: Check the answers
+        run: node .answerproof/dist/cli.js check --facts answerproof/facts.json --answers answers.json --out report --fail-on high
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: answerproof-report
+          path: |
+            answers.json
+            report

@@ -1,0 +1,115 @@
+// AnswerProof on the command line, for checking answers on a schedule.
+//
+//   answerproof ask   --facts facts.json --questions questions.txt --out answers.json
+//   answerproof check --facts facts.json --answers answers.json [--out report-folder] [--fail-on high]
+//
+// "ask" reads API keys from ANTHROPIC_API_KEY, OPENAI_API_KEY and GEMINI_API_KEY, and asks every
+// question with every key it finds. "check" prints a summary and, with --out, writes the Word report,
+// a spreadsheet, the FAQ page and the full results as JSON.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { check } from '../core/engine.js';
+import { DISCLAIMER, SEVERITY_LABELS } from '../core/types.js';
+import type { Answer, BrandFacts, Severity } from '../core/types.js';
+import { ask, PROVIDERS } from '../ask.js';
+
+const HELP = `AnswerProof: see what AI assistants tell your customers about you.
+
+Usage:
+  answerproof ask   --facts facts.json --questions questions.txt --out answers.json
+  answerproof check --facts facts.json --answers answers.json [--out folder] [--fail-on high|medium|low]
+
+facts.json      Your brand facts. See examples/facts.json.
+questions.txt   One question per line.
+answers.json    A list of { "assistant", "question", "text" }.
+
+ask uses whichever of ANTHROPIC_API_KEY, OPENAI_API_KEY and GEMINI_API_KEY are set.
+--fail-on       Exit with code 1 when a problem this serious or worse is found, for CI.
+`;
+
+function args(argv: string[]) {
+  const out: Record<string, string> = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a.startsWith('--')) out[a.slice(2)] = argv[i + 1] && !argv[i + 1]!.startsWith('--') ? argv[++i]! : 'true';
+  }
+  return out;
+}
+
+function need(opts: Record<string, string>, key: string): string {
+  const v = opts[key];
+  if (!v) {
+    console.error(`Missing --${key}.\n\n${HELP}`);
+    process.exit(2);
+  }
+  return v;
+}
+
+const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T;
+
+const ENV: Record<string, string> = { anthropic: 'ANTHROPIC_API_KEY', openai: 'OPENAI_API_KEY', google: 'GEMINI_API_KEY' };
+
+async function runAsk(opts: Record<string, string>) {
+  const facts = readJson<BrandFacts>(need(opts, 'facts'));
+  const questions = readFileSync(need(opts, 'questions'), 'utf8').split(/\r?\n/).map((q) => q.trim()).filter(Boolean);
+  const providers = PROVIDERS.filter((p) => process.env[ENV[p.id]!]);
+  if (!providers.length) {
+    console.error('Set at least one of ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY.');
+    process.exit(2);
+  }
+  const answers: Answer[] = [];
+  for (const p of providers) {
+    const model = process.env[`${p.id.toUpperCase()}_MODEL`] ?? p.model;
+    for (const q of questions) {
+      try {
+        const text = await ask(p.id, process.env[ENV[p.id]!]!, model, q);
+        answers.push({ id: `a${answers.length + 1}`, assistant: `${p.name} ${model}`, question: q, text });
+        console.log(`${p.name}: ${q}`);
+      } catch (e) {
+        console.error(`${p.name} could not answer "${q}": ${(e as Error).message}`);
+      }
+    }
+  }
+  writeFileSync(need(opts, 'out'), `${JSON.stringify(answers, null, 2)}\n`);
+  console.log(`Saved ${answers.length} answers about ${facts.name}.`);
+}
+
+async function runCheck(opts: Record<string, string>) {
+  const facts = readJson<BrandFacts>(need(opts, 'facts'));
+  const raw = readJson<Partial<Answer>[]>(need(opts, 'answers'));
+  const answers: Answer[] = raw.map((a, i) => ({ id: a.id ?? `a${i + 1}`, assistant: a.assistant ?? `Assistant ${i + 1}`, question: a.question ?? '', text: a.text ?? '' }));
+  const r = check(facts, answers);
+  const t = r.totals;
+  console.log(`${facts.name}: ${t.answers} answers checked, named in ${t.mentionedIn}, website cited in ${t.citedIn}.`);
+  console.log(`${t.bySeverity.high} must fix, ${t.bySeverity.medium} should fix, ${t.bySeverity.low} to check.\n`);
+  for (const res of r.results) {
+    for (const f of res.findings) console.log(`[${SEVERITY_LABELS[f.severity]}] ${res.answer.assistant} | ${res.answer.question}\n  ${f.plain}${f.fact ? `\n  Your facts: ${f.fact}` : ''}\n`);
+  }
+  if (opts.out) {
+    const dir = opts.out;
+    mkdirSync(dir, { recursive: true });
+    const { toCsv, faqHtml, reportDocument } = await import('../export/report.js');
+    const { Packer } = await import('docx');
+    writeFileSync(join(dir, 'results.json'), `${JSON.stringify(r, null, 2)}\n`);
+    writeFileSync(join(dir, 'findings.csv'), `﻿${toCsv(r)}`);
+    writeFileSync(join(dir, 'faq.html'), faqHtml(r));
+    writeFileSync(join(dir, 'report.docx'), await Packer.toBuffer(reportDocument(r)));
+    console.log(`Wrote results.json, findings.csv, faq.html and report.docx to ${dir}.`);
+  }
+  console.log(`\n${DISCLAIMER}`);
+  const order: Severity[] = ['low', 'medium', 'high'];
+  const fail = opts['fail-on'] as Severity | undefined;
+  if (fail && order.includes(fail)) {
+    const worst = r.results.flatMap((x) => x.findings).some((f) => order.indexOf(f.severity) >= order.indexOf(fail));
+    if (worst) process.exit(1);
+  }
+}
+
+const [cmd, ...rest] = process.argv.slice(2);
+const opts = args(rest);
+if (cmd === 'ask') await runAsk(opts);
+else if (cmd === 'check') await runCheck(opts);
+else {
+  console.log(HELP);
+  process.exit(cmd ? 2 : 0);
+}

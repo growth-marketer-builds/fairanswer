@@ -84,10 +84,19 @@ export function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** A whole-word, case-insensitive match for any of the words. */
+// Short capitalised words such as US, ISA or FCA match only in capitals, so "tell us" is not the US.
+const ACRONYM = /^[A-Z][A-Z0-9]{1,4}$/;
+
+/** A whole-word match for any of the words: any case, except short capitalised words. */
 export function anyWord(words: string[]): RegExp {
-  const parts = words.filter(Boolean).map((w) => escapeRe(w).replace(/\\ /g, '\\s+').replace(/ /g, '\\s+'));
-  return new RegExp(`(?<![A-Za-z0-9])(?:${parts.join('|')})(?![A-Za-z0-9])`, 'i');
+  const parts = words.filter(Boolean).map((w) => {
+    if (ACRONYM.test(w)) return escapeRe(w);
+    return [...w]
+      .map((ch) => (/\s/.test(ch) ? '\\s+' : ch.toLowerCase() !== ch.toUpperCase() ? `[${ch.toLowerCase()}${ch.toUpperCase()}]` : escapeRe(ch)))
+      .join('')
+      .replace(/(?:\\s\+)+/g, '\\s+');
+  });
+  return new RegExp(`(?<![A-Za-z0-9])(?:${parts.join('|')})(?![A-Za-z0-9])`);
 }
 
 export interface Amount {

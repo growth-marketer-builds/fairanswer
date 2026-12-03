@@ -1,0 +1,108 @@
+// Exports for a finished check: a spreadsheet of findings, the FAQ as a web page with FAQ markup, and a
+// Word report. Shared by the demo page and the command line tool.
+import { Document, HeadingLevel, Paragraph, TextRun } from 'docx';
+import { DISCLAIMER, KIND_LABELS, SEVERITY_LABELS } from '../core/types.js';
+import type { Report } from '../core/types.js';
+
+const cell = (v: string | number | undefined) => {
+  const s = String(v ?? '');
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+export function toCsv(r: Report): string {
+  const head = ['Assistant', 'Question', 'Severity', 'Problem', 'What it says', 'The words', 'Your facts', 'Why it matters', 'What to do', 'Source'];
+  const rows = r.results.flatMap((res) =>
+    res.findings.map((f) => [
+      res.answer.assistant,
+      res.answer.question,
+      SEVERITY_LABELS[f.severity],
+      KIND_LABELS[f.kind],
+      f.plain,
+      f.quote.trim(),
+      f.fact ?? '',
+      f.why,
+      f.fix,
+      f.source ? `${f.source.citation} ${f.source.url}` : '',
+    ]),
+  );
+  return [head, ...rows].map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+
+/** schema.org FAQPage markup, the format search engines and assistants read for questions and answers. */
+export function faqJsonLd(r: Report): string {
+  return JSON.stringify(
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: r.faq.map((e) => ({ '@type': 'Question', name: e.question, acceptedAnswer: { '@type': 'Answer', text: e.answer } })),
+    },
+    null,
+    2,
+  );
+}
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** A plain FAQ page, ready to adapt, with the FAQ markup in its head. */
+export function faqHtml(r: Report): string {
+  const n = esc(r.brand.name);
+  // Closing tags inside the markup could end the script early, so "<" is written as its escape.
+  const ld = faqJsonLd(r).replace(/</g, '\\u003c');
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${n}: questions and answers</title>
+<script type="application/ld+json">
+${ld}
+</script>
+</head>
+<body>
+<main>
+<h1>${n}: questions and answers</h1>
+${r.faq.map((e) => `<h2>${esc(e.question)}</h2>\n<p>${esc(e.answer)}</p>`).join('\n')}
+<p><small>Last checked ${esc(r.brand.asOf)}.</small></p>
+</main>
+</body>
+</html>
+`;
+}
+
+export function reportDocument(r: Report): Document {
+  const t = r.totals;
+  const p = (text: string, bold = false) => new Paragraph({ children: [new TextRun({ text, bold })], spacing: { after: 120 } });
+  const children: Paragraph[] = [
+    new Paragraph({ text: `What AI assistants say about ${r.brand.name}`, heading: HeadingLevel.TITLE }),
+    p(`Checked ${t.answers} ${t.answers === 1 ? 'answer' : 'answers'} against the facts entered on ${r.brand.asOf}. Found ${t.findings} ${t.findings === 1 ? 'problem' : 'problems'}: ${t.bySeverity.high} must fix, ${t.bySeverity.medium} should fix, ${t.bySeverity.low} to check.`),
+    p(`${r.brand.name} was named in ${t.mentionedIn} of ${t.answers} answers, and its website was cited in ${t.citedIn}.`),
+  ];
+  for (const res of r.results) {
+    children.push(new Paragraph({ text: res.answer.question, heading: HeadingLevel.HEADING_2 }));
+    children.push(new Paragraph({ children: [new TextRun({ text: `${res.answer.assistant}: `, bold: true }), new TextRun(res.answer.text.replace(/\*\*/g, ''))], spacing: { after: 160 } }));
+    if (!res.findings.length) children.push(p('No problems found by AnswerProof.'));
+    for (const f of res.findings) {
+      children.push(new Paragraph({ children: [new TextRun({ text: `${SEVERITY_LABELS[f.severity]}: `, bold: true }), new TextRun(f.plain)], spacing: { before: 120, after: 60 } }));
+      if (f.check !== 'missing-risk' && f.check !== 'missed-brand') children.push(p(`The words: "${f.quote.trim()}"`));
+      if (f.fact) children.push(p(`Your facts: ${f.fact}`));
+      children.push(p(`Why it matters: ${f.why}`));
+      children.push(p(`What to do: ${f.fix}`));
+      if (f.source) children.push(p(`Source: ${f.source.citation}, ${f.source.url}`));
+    }
+  }
+  if (r.faq.length) {
+    children.push(new Paragraph({ text: 'FAQ fix kit', heading: HeadingLevel.HEADING_1 }));
+    for (const e of r.faq) {
+      children.push(p(e.question, true));
+      children.push(p(e.answer));
+    }
+  }
+  children.push(new Paragraph({ text: 'About this report', heading: HeadingLevel.HEADING_2 }));
+  children.push(p(DISCLAIMER));
+  return new Document({
+    creator: 'AnswerProof',
+    title: `AnswerProof report: ${r.brand.name}`,
+    styles: { default: { document: { run: { font: 'Calibri', size: 22 } } } },
+    sections: [{ children }],
+  });
+}

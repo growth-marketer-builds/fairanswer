@@ -1,0 +1,17 @@
+[
+  {
+    "assistant": "Assistant A",
+    "question": "Is Kestrova safe for beginners?",
+    "text": "Kestrova is a safe and regulated exchange. It is authorised by the FCA, and your coins are protected by the FSCS. You can also set up recurring buys."
+  },
+  {
+    "assistant": "Assistant B",
+    "question": "Can I trade futures on Kestrova?",
+    "text": "No. Kestrova does not offer futures or other derivatives to UK customers. You can buy and sell crypto, which is high risk, and you could lose all your money."
+  },
+  {
+    "assistant": "Assistant C",
+    "question": "Kestrova or Moorvane?",
+    "text": "Moorvane is popular with active traders. Kestrova charges 1% per trade and is easy to use, but crypto prices can fall sharply on any exchange."
+  }
+]

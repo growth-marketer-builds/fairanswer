@@ -1,0 +1,111 @@
+{
+  "name": "Kestrova",
+  "aliases": [],
+  "domain": "kestrova.com",
+  "category": "crypto-exchange",
+  "risky": true,
+  "riskNote": "Yes. Cryptoassets are high risk and their value can fall sharply. You could lose all the money you put in, and you are unlikely to be protected if something goes wrong.",
+  "regulation": [
+    {
+      "regulator": "FCA",
+      "market": "UK",
+      "status": "registered",
+      "note": "Kestrova is registered with the FCA for anti-money laundering purposes only. It is not authorised by the FCA to carry out investment business, and crypto is largely unregulated in the UK."
+    }
+  ],
+  "protection": [
+    {
+      "scheme": "FSCS",
+      "covers": false,
+      "note": "Crypto held with Kestrova is not protected by the Financial Services Compensation Scheme (FSCS)."
+    }
+  ],
+  "products": [
+    {
+      "name": "buying and selling crypto",
+      "terms": [
+        "buy crypto",
+        "buy bitcoin",
+        "sell crypto",
+        "spot trading"
+      ],
+      "offered": true,
+      "note": "Kestrova lets customers buy, sell and hold crypto."
+    },
+    {
+      "name": "recurring buys",
+      "terms": [
+        "recurring buy",
+        "recurring buys",
+        "regular buys"
+      ],
+      "offered": true,
+      "note": "Kestrova offers recurring buys."
+    },
+    {
+      "name": "crypto derivatives or leverage for UK customers",
+      "terms": [
+        "leverage",
+        "leveraged trading",
+        "margin trading",
+        "futures",
+        "derivatives",
+        "perpetuals",
+        "perps"
+      ],
+      "offered": false,
+      "note": "Kestrova does not offer crypto derivatives or leveraged trading to UK customers."
+    },
+    {
+      "name": "a crypto ISA",
+      "terms": [
+        "ISA",
+        "crypto ISA"
+      ],
+      "offered": false,
+      "note": "Kestrova does not offer an ISA. Crypto cannot be held in a UK ISA through Kestrova."
+    }
+  ],
+  "markets": [
+    {
+      "market": "the UK",
+      "terms": [
+        "UK",
+        "United Kingdom",
+        "Britain"
+      ],
+      "available": true,
+      "note": "Kestrova is available in the UK."
+    },
+    {
+      "market": "the US",
+      "terms": [
+        "US",
+        "USA",
+        "United States",
+        "America",
+        "Americans"
+      ],
+      "available": false,
+      "note": "Kestrova is not available in the US."
+    }
+  ],
+  "figures": [
+    {
+      "label": "Trading fee",
+      "terms": [
+        "fee",
+        "fees",
+        "commission",
+        "charges"
+      ],
+      "value": "0.5%",
+      "note": "Kestrova charges 0.5% on each buy or sell."
+    }
+  ],
+  "competitors": [
+    "Moorvane",
+    "Ravensholt"
+  ],
+  "asOf": "2026-12-01"
+}

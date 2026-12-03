@@ -1,0 +1,1031 @@
+import { check } from '../../src/core/engine.js';
+import { CATEGORY_LABELS, DISCLAIMER, KIND_LABELS } from '../../src/core/types.js';
+import type { Answer, AnswerResult, BrandFacts, Category, Finding, Report, Severity } from '../../src/core/types.js';
+import { DEMOS } from './demo.js';
+import { emptyForm, FINANCIAL, REGULATORS, SCHEMES, suggestQuestions, toFacts, toForm } from './facts.js';
+import type { FactForm } from './facts.js';
+import { PROVIDERS } from '../../src/ask.js';
+
+// ---------- Small DOM helpers. User text is only ever set with textContent, never as HTML. ----------
+
+type Child = Node | string | null | undefined | false;
+function h<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Record<string, string | boolean | ((e: Event) => void)> = {},
+  ...children: Child[]
+): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (typeof v === 'function') el.addEventListener(k.replace(/^on/, ''), v);
+    else if (v === true) el.setAttribute(k, '');
+    else if (v !== false) el.setAttribute(k, v);
+  }
+  for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(c);
+  return el;
+}
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const SVG = 'http://www.w3.org/2000/svg';
+function icon(paths: string[], cls = 'icon', filled = false): SVGSVGElement {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('class', cls);
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of paths) {
+    const p = document.createElementNS(SVG, 'path');
+    p.setAttribute('d', d);
+    if (filled) p.setAttribute('fill', 'currentColor');
+    svg.append(p);
+  }
+  return svg;
+}
+const CHEVRON = ['M9 6l6 6-6 6'];
+const CATEGORY_ICON: Record<Category, string[]> = {
+  software: ['M3 5h18v12H3z', 'M8 21h8M12 17v4'],
+  'crypto-exchange': ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M9.5 8h4a2 2 0 0 1 0 4h-4m0 0h4.5a2 2 0 0 1 0 4H9.5zM9.5 8v8M11 6.5V8m0 8v1.5'],
+  bank: ['M3 10l9-6 9 6', 'M5 10v8M9.5 10v8M14.5 10v8M19 10v8', 'M3 20h18'],
+  payments: ['M3 6h18v12H3z', 'M3 10h18', 'M7 15h4'],
+  wealth: ['M4 19h16', 'M5 15l4-4 3 3 7-7', 'M15 7h4v4'],
+  other: ['M4 5h16v14H4z', 'M8 9h8M8 13h5'],
+};
+
+// Severity has a word, a colour and a shape, so it never relies on colour alone.
+const SEV: Record<Severity, { word: string; cls: string; shape: string[] }> = {
+  high: { word: 'Must fix', cls: 'must', shape: ['M12 3.5 21.5 20h-19z'] },
+  medium: { word: 'Should fix', cls: 'should', shape: ['M12 2.5 21.5 12 12 21.5 2.5 12z'] },
+  low: { word: 'Check', cls: 'check', shape: ['M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17z'] },
+};
+const sevIcon = (s: Severity, cls = 'sev-icon') => icon(SEV[s].shape, `${cls} sev-${SEV[s].cls}`, true);
+const sevRank = (s: Severity) => (s === 'high' ? 3 : s === 'medium' ? 2 : 1);
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function store<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(`answerproof:${key}`);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function save(key: string, value: unknown) {
+  try {
+    localStorage.setItem(`answerproof:${key}`, JSON.stringify(value));
+  } catch {
+    // Private windows can block storage. The page still works; it just forgets on reload.
+  }
+}
+
+function download(name: string, data: BlobPart, type: string) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = h('a', { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function copyText(text: string, status: HTMLElement, done: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    status.textContent = done;
+  } catch {
+    status.textContent = 'Your browser blocked copying. Select the text and copy it by hand.';
+  }
+}
+
+// ---------- State ----------
+
+interface Draft {
+  id: string;
+  question: string;
+  assistant: string;
+  text: string;
+}
+const STEPS: [string, string][] = [
+  ['Start', 'Start'],
+  ['Facts', 'Your facts'],
+  ['Answers', 'The answers'],
+  ['Results', 'Results'],
+];
+const state = {
+  step: 1,
+  reached: 1,
+  form: store<FactForm>('form', emptyForm()),
+  drafts: store<Draft[]>('drafts', []),
+  demo: '' as string,
+};
+let report: Report | null = null;
+let draftSeq = Date.now();
+const newDraft = (question = '', assistant = '', text = ''): Draft => ({ id: `d${++draftSeq}`, question, assistant, text });
+const persist = () => {
+  save('form', state.form);
+  save('drafts', state.drafts);
+};
+
+// ---------- Marked answers ----------
+
+/** Findings about the whole answer have no words to mark. */
+const wholeAnswer = (f: Finding) => f.check === 'missing-risk' || f.check === 'missed-brand';
+const cls = (f: Finding) => SEV[f.severity].cls;
+
+/** The marked words, trimmed of the spaces and markdown stars around them. */
+function span(text: string, f: Finding) {
+  let s = f.start;
+  let e = f.end;
+  while (s < e && /[\s*]/.test(text[s] ?? '')) s++;
+  while (e > s && /[\s*.,;:]/.test(text[e - 1] ?? '')) e--;
+  return { s, e };
+}
+
+interface Marked {
+  order: Finding[];
+  marks: { f: Finding; s: number; e: number; extra: Finding[] }[];
+  whole: Finding[];
+}
+
+/** One mark per stretch of words, numbered top to bottom, with whole-answer notes last. */
+function markUp(res: AnswerResult): Marked {
+  const text = res.answer.text;
+  const inline = res.findings.filter((f) => !wholeAnswer(f)).map((f) => ({ f, ...span(text, f) }));
+  inline.sort((a, b) => a.s - b.s || b.e - a.e || sevRank(b.f.severity) - sevRank(a.f.severity));
+  const marks: Marked['marks'] = [];
+  for (const m of inline) {
+    const host = marks.find((x) => m.s < x.e && m.e > x.s);
+    if (host) host.extra.push(m.f);
+    else marks.push({ ...m, extra: [] });
+  }
+  const whole = res.findings.filter(wholeAnswer);
+  const order = [...marks.flatMap((m) => [m.f, ...m.extra]), ...whole];
+  return { order, marks, whole };
+}
+
+/** The answer as the assistant wrote it: one line per paragraph or list item, with marks and numbered pins. */
+function answerDoc(res: AnswerResult, mk: Marked): HTMLLIElement[] {
+  const text = res.answer.text;
+  const num = (f: Finding) => mk.order.indexOf(f) + 1;
+  const rows: HTMLLIElement[] = [];
+  let at = 0;
+  let gap = false;
+  for (const line of text.split('\n')) {
+    const start = at;
+    const end = at + line.length;
+    at = end + 1;
+    if (!line.trim()) {
+      gap = true;
+      continue;
+    }
+    const item = /^\s*(?:[-*•]|\d+[.)])\s+/.exec(line);
+    const heading = /^\s*#{1,6}\s+/.exec(line);
+    const lead = item ?? heading;
+    const parts: (string | HTMLElement)[] = [];
+    // Markdown stars are dropped from what is shown; the words keep their place.
+    const plain = (s: number, e: number) => text.slice(s, e).replace(/\*\*|__/g, '');
+    let pos = start + (lead ? lead[0].length : 0);
+    for (const m of mk.marks.filter((x) => x.s >= start && x.s < end)) {
+      const e = Math.min(m.e, end);
+      parts.push(plain(pos, m.s));
+      const pins = [m.f, ...m.extra].flatMap((g) => [
+        h('span', { class: `pin ${cls(g)}`, 'aria-hidden': 'true' }, String(num(g))),
+        h('span', { class: 'visually-hidden' }, ` (problem ${num(g)}, ${SEV[g.severity].word.toLowerCase()})`),
+      ]);
+      const words = plain(m.s, e);
+      const cut = words.search(/\S+$/);
+      if (cut > 0) parts.push(h('mark', { class: `${cls(m.f)} lead` }, words.slice(0, cut)));
+      parts.push(h('span', { class: 'nw' }, h('mark', { class: cut > 0 ? `${cls(m.f)} end` : cls(m.f) }, words.slice(Math.max(cut, 0)), ...pins)));
+      pos = e;
+    }
+    parts.push(plain(pos, end));
+    const li = h('li', { class: [item ? 'item' : '', heading ? 'heading' : '', gap ? 'gap' : ''].filter(Boolean).join(' ') }, ...parts);
+    rows.push(li);
+    gap = false;
+  }
+  for (const f of mk.whole) {
+    rows.push(
+      h(
+        'li',
+        { class: `missing-line ${cls(f)}` },
+        h('span', { class: `pin ${cls(f)} add`, 'aria-hidden': 'true' }, String(num(f))),
+        h('span', { class: 'visually-hidden' }, `Problem ${num(f)}, ${SEV[f.severity].word.toLowerCase()}. `),
+        h('span', { class: 'missing-label' }, 'Whole answer'),
+        h('span', { class: 'missing-text' }, f.plain),
+      ),
+    );
+  }
+  return rows;
+}
+
+function summary(findings: Finding[]) {
+  const toCheck = findings.filter((f) => f.severity === 'low').length;
+  const n = findings.length - toCheck;
+  if (!findings.length) return 'No problems found';
+  return `${plural(n, 'problem', 'problems')} found${toCheck ? `, and ${plural(toCheck, 'thing', 'things')} to check` : ''}`;
+}
+
+// ---------- Showcase ----------
+
+// The showcase keeps each fact to its first sentence, so every example fits the same steady height.
+const firstSentence = (t: string) => /^.+?[.!?](?=\s|$)/.exec(t)?.[0] ?? t;
+
+const SHOW_MS = 8000;
+let showAt = 0;
+let showTimer = 0;
+let showPaused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let showHeld = false;
+let fitShow = () => {};
+
+function renderShow(i: number, focusTab = false) {
+  showAt = (i + DEMOS.length) % DEMOS.length;
+  const d = DEMOS[showAt]!;
+  const res = check(d.facts, [d.answers[0]!]).results[0]!;
+  const mk = markUp(res);
+  document.querySelectorAll<HTMLButtonElement>('#show-tabs [role=tab]').forEach((t, n) => {
+    const on = n === showAt;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+    if (on && focusTab) t.focus();
+  });
+  $('show-panel').setAttribute('aria-labelledby', `show-tab-${showAt}`);
+  $('show-q').textContent = res.answer.question;
+  $('show-who').textContent = `${res.answer.assistant} answers`;
+  $('show-doc').replaceChildren(...answerDoc(res, mk));
+  $('show-sum').textContent = summary(res.findings);
+  $('show-notes').replaceChildren(
+    ...mk.order.map((f, n) =>
+      h(
+        'li',
+        {},
+        h('span', { class: `pin ${cls(f)}${wholeAnswer(f) ? ' add' : ''}`, 'aria-hidden': 'true' }, String(n + 1)),
+        h('div', {}, h('p', {}, h('span', { class: 'visually-hidden' }, `${n + 1}. `), f.plain), f.fact ? h('p', { class: 'fact' }, h('b', {}, 'Your facts: '), firstSentence(f.fact)) : null),
+        h('span', { class: `tag ${cls(f)}` }, SEV[f.severity].word),
+      ),
+    ),
+  );
+  $('show-rules').textContent = `${d.facts.name}, a made-up ${CATEGORY_LABELS[d.facts.category].toLowerCase()}. Sample answer written for this demo.`;
+  $('show-open').replaceChildren(`See all of ${d.facts.name}'s results`, icon(CHEVRON, 'icon chevron'));
+  const panel = $('show-panel');
+  panel.classList.remove('swap');
+  void panel.offsetWidth;
+  panel.classList.add('swap');
+  armShow();
+}
+
+function armShow() {
+  clearTimeout(showTimer);
+  const bar = $('show-tabs');
+  bar.classList.toggle('running', !showPaused && !showHeld);
+  bar.style.setProperty('--show-ms', `${SHOW_MS}ms`);
+  bar.querySelectorAll('.tab-fill').forEach((f) => {
+    const el = f as HTMLElement;
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+  });
+  if (!showPaused && !showHeld) showTimer = window.setTimeout(() => renderShow(showAt + 1), SHOW_MS);
+}
+
+function setupShow() {
+  const tabs = $('show-tabs');
+  tabs.replaceChildren(
+    ...DEMOS.map((d, i) =>
+      h(
+        'button',
+        { type: 'button', role: 'tab', id: `show-tab-${i}`, 'aria-controls': 'show-panel', class: 'show-tab', onclick: () => renderShow(i) },
+        d.tab,
+        h('span', { class: 'tab-fill', 'aria-hidden': 'true' }),
+      ),
+    ),
+  );
+  tabs.addEventListener('keydown', (e) => {
+    const k = (e as KeyboardEvent).key;
+    const step = k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0;
+    if (k === 'Home' || k === 'End') {
+      e.preventDefault();
+      renderShow(k === 'Home' ? 0 : DEMOS.length - 1, true);
+    } else if (step) {
+      e.preventDefault();
+      renderShow(showAt + step, true);
+    }
+  });
+  const pause = $('show-pause');
+  const setPaused = (on: boolean) => {
+    showPaused = on;
+    pause.setAttribute('aria-pressed', String(on));
+    pause.title = on ? 'Paused. Press to play the examples again' : 'Pause the examples';
+    armShow();
+  };
+  pause.addEventListener('click', () => setPaused(!showPaused));
+  // Hovering or tabbing into the examples holds them still, so nothing moves while someone reads.
+  const area = pause.closest('.showcase') as HTMLElement;
+  const hold = (on: boolean) => {
+    showHeld = on;
+    armShow();
+  };
+  area.addEventListener('mouseenter', () => hold(true));
+  area.addEventListener('mouseleave', () => hold(false));
+  area.addEventListener('focusin', () => hold(true));
+  area.addEventListener('focusout', (e) => {
+    if (!area.contains((e as FocusEvent).relatedTarget as Node)) hold(false);
+  });
+  document.addEventListener('visibilitychange', () => hold(document.hidden));
+  $('show-open').addEventListener('click', () => loadDemo(DEMOS[showAt]!.id));
+  // The sheet keeps the height of its tallest example, so the page never jumps as they change.
+  const sheet = $('show-panel');
+  fitShow = () => {
+    if (!sheet.offsetParent) return;
+    const keep = showAt;
+    sheet.style.minHeight = '';
+    let tallest = 0;
+    for (let i = 0; i < DEMOS.length; i++) {
+      renderShow(i);
+      tallest = Math.max(tallest, sheet.offsetHeight);
+    }
+    sheet.style.minHeight = `${tallest}px`;
+    renderShow(keep);
+  };
+  let resizeTimer = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(fitShow, 150);
+  });
+  setPaused(showPaused);
+  renderShow(0);
+  void document.fonts.ready.then(fitShow);
+}
+
+// ---------- Steps ----------
+
+function canReach(n: number) {
+  if (n <= 2) return true;
+  if (!state.form.name.trim()) return false;
+  if (n === 3) return true;
+  return n <= state.reached;
+}
+
+function goTo(step: number, focus = true) {
+  if (step === 3 && !validFacts()) return;
+  if (step === 4 && !runCheck()) return;
+  if (step === 3) renderDrafts();
+  state.step = step;
+  state.reached = Math.max(state.reached, step);
+  document.querySelectorAll<HTMLElement>('section.step').forEach((s) => (s.hidden = Number(s.dataset.step) !== step));
+  if (step === 1) fitShow();
+  renderStepper();
+  if (focus) {
+    window.scrollTo({ top: 0 });
+    $(`s${step}-h`).focus();
+  }
+}
+
+function renderStepper() {
+  // A first-time visitor sees the pitch, not an app halfway through. The steps appear once they start.
+  document.querySelector<HTMLElement>('.steps')!.hidden = state.step === 1 && state.reached <= 1;
+  $('stepper').replaceChildren(
+    ...STEPS.map(([short, long], i) => {
+      const n = i + 1;
+      const current = n === state.step;
+      return h(
+        'li',
+        { class: n <= state.reached && !current ? 'done' : '' },
+        h(
+          'button',
+          { type: 'button', 'aria-current': current ? 'step' : false, disabled: !canReach(n), onclick: () => goTo(n) },
+          h('span', { class: 'num', 'aria-hidden': 'true' }, String(n)),
+          h('span', { class: 'visually-hidden' }, `Step ${n}: `),
+          h('span', { class: 'label-long' }, current ? long : short),
+        ),
+      );
+    }),
+  );
+}
+
+// ---------- Facts form ----------
+
+type FieldDef =
+  | { key: string; label: string; kind: 'text'; hint?: string; wide?: boolean; placeholder?: string; more?: boolean }
+  | { key: string; label: string; kind: 'yesno'; yes: string; no: string }
+  | { key: string; label: string; kind: 'select'; options: [string, string][] };
+
+interface RowSet {
+  host: string;
+  list: () => Record<string, unknown>[];
+  blank: () => Record<string, unknown>;
+  fields: FieldDef[];
+  add: string;
+  title: (row: Record<string, unknown>, i: number) => string;
+}
+
+const ROWS: RowSet[] = [
+  {
+    host: 'rows-products',
+    list: () => state.form.products as unknown as Record<string, unknown>[],
+    blank: () => ({ name: '', words: '', yes: true, note: '' }),
+    add: 'Add a product or feature',
+    title: (r, i) => String(r.name || `Product or feature ${i + 1}`),
+    fields: [
+      { key: 'name', label: 'Product or feature', kind: 'text', placeholder: 'Such as: a free plan' },
+      { key: 'yes', label: 'Do you offer it?', kind: 'yesno', yes: 'Yes, we offer it', no: 'No, we do not' },
+      { key: 'words', label: 'Other words people use', kind: 'text', hint: 'Separate them with commas.', more: true },
+      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and AnswerProof writes a plain sentence.', more: true },
+    ],
+  },
+  {
+    host: 'rows-figures',
+    list: () => state.form.figures as unknown as Record<string, unknown>[],
+    blank: () => ({ label: '', value: '', was: '', words: '', note: '' }),
+    add: 'Add a number',
+    title: (r, i) => String(r.label || `Number ${i + 1}`),
+    fields: [
+      { key: 'label', label: 'What it is', kind: 'text', placeholder: 'Such as: Pro plan price' },
+      { key: 'value', label: 'The number now', kind: 'text', placeholder: 'Such as: $12 or 0.5%' },
+      { key: 'was', label: 'Old values (optional)', kind: 'text', hint: 'Separate them with commas.' },
+      { key: 'words', label: 'Other words people use', kind: 'text', hint: 'Such as: per user, monthly price.', more: true },
+      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and AnswerProof writes a plain sentence.', more: true },
+    ],
+  },
+  {
+    host: 'rows-markets',
+    list: () => state.form.markets as unknown as Record<string, unknown>[],
+    blank: () => ({ name: '', words: '', yes: true, note: '' }),
+    add: 'Add a place',
+    title: (r, i) => String(r.name || `Place ${i + 1}`),
+    fields: [
+      { key: 'name', label: 'Place or group of customers', kind: 'text', placeholder: 'Such as: the US' },
+      { key: 'yes', label: 'Are you available there?', kind: 'yesno', yes: 'Yes', no: 'No' },
+      { key: 'words', label: 'Other words people use', kind: 'text', hint: 'Such as: USA, United States.', more: true },
+      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and AnswerProof writes a plain sentence.', more: true },
+    ],
+  },
+  {
+    host: 'rows-regulation',
+    list: () => state.form.regulation as unknown as Record<string, unknown>[],
+    blank: () => ({ regulator: 'FCA', status: 'authorised', note: '' }),
+    add: 'Add a regulator',
+    title: (r) => `Regulator: ${String(r.regulator)}`,
+    fields: [
+      { key: 'regulator', label: 'Regulator', kind: 'select', options: REGULATORS.map((x) => [x, x]) },
+      {
+        key: 'status',
+        label: 'Your status',
+        kind: 'select',
+        options: [
+          ['authorised', 'Authorised or licensed for our main business'],
+          ['registered', 'Registered for something narrower, such as anti-money laundering'],
+          ['none', 'No relationship with this regulator'],
+        ],
+      },
+      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and AnswerProof writes a plain sentence.', more: true },
+    ],
+  },
+  {
+    host: 'rows-protection',
+    list: () => state.form.protection as unknown as Record<string, unknown>[],
+    blank: () => ({ scheme: 'FSCS', covers: false, note: '' }),
+    add: 'Add a protection scheme',
+    title: (r) => `Protection: ${String(r.scheme)}`,
+    fields: [
+      { key: 'scheme', label: 'Scheme', kind: 'select', options: SCHEMES.map((x) => [x, x]) },
+      { key: 'covers', label: 'Does it cover your customers?', kind: 'yesno', yes: 'Yes', no: 'No' },
+      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and AnswerProof writes a plain sentence.', more: true },
+    ],
+  },
+];
+
+let fieldSeq = 0;
+function renderRows(set: RowSet) {
+  const rows = set.list();
+  const host = $(set.host);
+  const items = rows.map((row, i) => {
+    const fields = set.fields.map((fd) => {
+      const id = `fld-${++fieldSeq}`;
+      if (fd.kind === 'text') {
+        const hintId = fd.hint ? `${id}-hint` : '';
+        const input = h('input', { id, value: String(row[fd.key] ?? ''), placeholder: fd.placeholder ?? '', 'aria-describedby': hintId || false });
+        input.addEventListener('input', () => {
+          row[fd.key] = input.value;
+          persist();
+        });
+        return h('div', { class: `field${fd.wide ? ' wide' : ''}` }, h('label', { for: id }, fd.label), input, fd.hint ? h('p', { class: 'hint', id: hintId }, fd.hint) : null);
+      }
+      if (fd.kind === 'select') {
+        const sel = h('select', { id }, ...fd.options.map(([v, l]) => h('option', { value: v, selected: row[fd.key] === v }, l)));
+        sel.addEventListener('change', () => {
+          row[fd.key] = sel.value;
+          persist();
+          if (fd.key === 'regulator' || fd.key === 'scheme') renderRows(set);
+        });
+        return h('div', { class: 'field' }, h('label', { for: id }, fd.label), sel);
+      }
+      const name = `yn-${id}`;
+      const opt = (val: boolean, label: string) => {
+        const input = h('input', { type: 'radio', name, value: String(val), checked: row[fd.key] === val });
+        input.addEventListener('change', () => {
+          row[fd.key] = val;
+          persist();
+        });
+        return h('label', { class: 'pill' }, input, h('span', {}, label));
+      };
+      return h('fieldset', { class: 'field yesno' }, h('legend', {}, fd.label), h('div', { class: 'pills' }, opt(true, fd.yes), opt(false, fd.no)));
+    });
+    const remove = h(
+      'button',
+      {
+        type: 'button',
+        class: 'button link small remove',
+        onclick: () => {
+          rows.splice(i, 1);
+          persist();
+          renderRows(set);
+          $(set.host).querySelector<HTMLButtonElement>('.add-row')?.focus();
+        },
+      },
+      'Remove',
+      h('span', { class: 'visually-hidden' }, ` ${set.title(row, i)}`),
+    );
+    // Optional detail sits behind one "More detail" switch, so each row starts as one or two plain questions.
+    const main = fields.filter((_, k) => !(set.fields[k] as { more?: boolean }).more);
+    const extra = fields.filter((_, k) => (set.fields[k] as { more?: boolean }).more);
+    const filled = set.fields.some((fd) => (fd as { more?: boolean }).more && String(row[fd.key] ?? '').trim());
+    const more = extra.length
+      ? h('details', { class: 'more-detail' }, h('summary', {}, 'More detail', h('span', { class: 'optional-tag' }, filled ? ' filled in' : ' optional')), h('div', { class: 'row-grid' }, ...extra))
+      : null;
+    return h('li', { class: 'row-card' }, h('div', { class: 'row-grid' }, ...main), more, remove);
+  });
+  const add = h(
+    'button',
+    {
+      type: 'button',
+      class: 'button ghost small add-row',
+      onclick: () => {
+        rows.push(set.blank());
+        persist();
+        renderRows(set);
+        const cards = $(set.host).querySelectorAll('.row-card');
+        cards[cards.length - 1]?.querySelector<HTMLElement>('input, select')?.focus();
+      },
+    },
+    icon(['M12 5v14M5 12h14']),
+    set.add,
+  );
+  host.replaceChildren(rows.length ? h('ol', { class: 'row-list' }, ...items) : '', add);
+}
+
+function syncForm() {
+  const f = state.form;
+  const bind = (id: string, key: 'name' | 'aliases' | 'domain' | 'rivals' | 'riskNote') => {
+    const el = $<HTMLInputElement | HTMLTextAreaElement>(id);
+    el.value = f[key];
+    el.oninput = () => {
+      f[key] = el.value;
+      if (key === 'name') clearNameError();
+      persist();
+      renderStepper();
+    };
+  };
+  bind('f-name', 'name');
+  bind('f-aliases', 'aliases');
+  bind('f-domain', 'domain');
+  bind('f-rivals', 'rivals');
+  bind('f-risk', 'riskNote');
+  document.querySelectorAll<HTMLInputElement>('input[name=category]').forEach((r) => (r.checked = r.value === f.category));
+  const risky = $<HTMLInputElement>('f-risky');
+  risky.checked = f.risky;
+  $('f-risk-field').hidden = !f.risky;
+  $('money-q').hidden = !FINANCIAL.includes(f.category);
+  for (const set of ROWS) renderRows(set);
+}
+
+function clearNameError() {
+  $('f-name-error').textContent = '';
+  $('f-name').removeAttribute('aria-invalid');
+}
+
+function validFacts(): boolean {
+  if (state.form.name.trim()) return true;
+  if (state.step !== 2) goTo(2, false);
+  $('f-name-error').textContent = 'Enter your brand name.';
+  $('f-name').setAttribute('aria-invalid', 'true');
+  $('f-name').focus();
+  return false;
+}
+
+function setupFacts() {
+  $('f-category').replaceChildren(
+    ...(Object.keys(CATEGORY_LABELS) as Category[]).map((c) =>
+      h(
+        'label',
+        { class: 'type-card' },
+        h('input', {
+          type: 'radio',
+          name: 'category',
+          value: c,
+          onchange: () => {
+            state.form.category = c;
+            // Crypto and investments put customers' money at risk, so the box is ticked for them.
+            if (c === 'crypto-exchange' || c === 'wealth') state.form.risky = true;
+            persist();
+            syncForm();
+          },
+        }),
+        icon(CATEGORY_ICON[c]),
+        h('span', {}, CATEGORY_LABELS[c]),
+      ),
+    ),
+  );
+  $<HTMLInputElement>('f-risky').addEventListener('change', (e) => {
+    state.form.risky = (e.target as HTMLInputElement).checked;
+    $('f-risk-field').hidden = !state.form.risky;
+    persist();
+  });
+  const starter = $<HTMLSelectElement>('starter');
+  starter.replaceChildren(
+    h('option', { value: '' }, 'What you entered last'),
+    h('option', { value: 'blank' }, 'A blank form'),
+    ...DEMOS.map((d) => h('option', { value: d.id }, `Sample: ${d.facts.name}, ${CATEGORY_LABELS[d.facts.category].toLowerCase()}`)),
+  );
+  starter.addEventListener('change', () => {
+    const v = starter.value;
+    if (!v) return;
+    const d = DEMOS.find((x) => x.id === v);
+    state.form = d ? toForm(d.facts) : emptyForm();
+    state.drafts = [];
+    persist();
+    syncForm();
+    $('starter-status').textContent = d ? `Filled in the facts for ${d.facts.name}.` : 'Cleared the form.';
+    starter.value = '';
+  });
+}
+
+// ---------- Answers ----------
+
+function ensureDrafts() {
+  if (state.drafts.some((d) => d.question.trim() || d.text.trim())) return;
+  const facts = toFacts(state.form);
+  state.drafts = suggestQuestions(facts).map((q) => newDraft(q));
+  persist();
+}
+
+function renderDrafts() {
+  ensureDrafts();
+  const list = $('answers');
+  list.replaceChildren(
+    ...state.drafts.map((d, i) => {
+      const qId = `q-${d.id}`;
+      const aId = `a-${d.id}`;
+      const tId = `t-${d.id}`;
+      const q = h('input', { id: qId, value: d.question });
+      q.addEventListener('input', () => {
+        d.question = q.value;
+        persist();
+      });
+      const who = h('input', { id: aId, value: d.assistant, list: 'assistant-names', placeholder: 'Such as: ChatGPT' });
+      who.addEventListener('input', () => {
+        d.assistant = who.value;
+        persist();
+      });
+      const text = h('textarea', { id: tId, rows: '4', spellcheck: 'false' });
+      text.value = d.text;
+      text.addEventListener('input', () => {
+        d.text = text.value;
+        persist();
+      });
+      return h(
+        'li',
+        { class: 'answer-card' },
+        h('span', { class: 'q-num', 'aria-hidden': 'true' }, String(i + 1)),
+        h(
+          'div',
+          { class: 'answer-fields' },
+          h('div', { class: 'field wide' }, h('label', { for: qId }, `Question ${i + 1}`), q),
+          h('div', { class: 'field' }, h('label', { for: aId }, 'Which assistant answered'), who),
+          h('div', { class: 'field wide' }, h('label', { for: tId }, 'Its answer, pasted in'), text),
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'button link small remove',
+              onclick: () => {
+                state.drafts.splice(i, 1);
+                persist();
+                renderDrafts();
+                $('add-answer').focus();
+              },
+            },
+            'Remove',
+            h('span', { class: 'visually-hidden' }, ` question ${i + 1}`),
+          ),
+        ),
+      );
+    }),
+  );
+}
+
+function setupAnswers() {
+  document.body.append(h('datalist', { id: 'assistant-names' }, ...['ChatGPT', 'Gemini', 'Claude', 'Perplexity', 'Copilot', 'Google AI Overview', 'Meta AI', 'Grok'].map((n) => h('option', { value: n }))));
+  $('add-answer').addEventListener('click', () => {
+    state.drafts.push(newDraft());
+    persist();
+    renderDrafts();
+    const cards = $('answers').querySelectorAll('.answer-card');
+    cards[cards.length - 1]?.querySelector<HTMLInputElement>('input')?.focus();
+  });
+  $('copy-questions').addEventListener('click', () =>
+    copyText(
+      state.drafts.map((d) => d.question.trim()).filter(Boolean).join('\n'),
+      $('copy-status'),
+      'Copied. Paste them into an assistant one at a time, so each answer stands alone.',
+    ),
+  );
+
+  // Bring your own key: the key lives in this input only, and is never saved.
+  const keys: Record<string, HTMLInputElement> = {};
+  const models: Record<string, HTMLInputElement> = {};
+  $('providers').replaceChildren(
+    ...PROVIDERS.map((p) => {
+      const kId = `key-${p.id}`;
+      const mId = `model-${p.id}`;
+      keys[p.id] = h('input', { id: kId, type: 'password', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': `${kId}-hint` });
+      models[p.id] = h('input', { id: mId, value: p.model, spellcheck: 'false' });
+      return h(
+        'fieldset',
+        { class: 'provider' },
+        h('legend', {}, p.label),
+        h('div', { class: 'field' }, h('label', { for: kId }, 'Your API key'), keys[p.id]!, h('p', { class: 'hint', id: `${kId}-hint` }, p.keyHint)),
+        h('div', { class: 'field' }, h('label', { for: mId }, 'Model'), models[p.id]!),
+      );
+    }),
+  );
+  $('ask').addEventListener('click', async () => {
+    const status = $('ask-status');
+    const chosen = PROVIDERS.filter((p) => keys[p.id]!.value.trim());
+    const questions = [...new Set(state.drafts.map((d) => d.question.trim()).filter(Boolean))];
+    if (!chosen.length) {
+      status.textContent = 'Enter at least one key first.';
+      keys[PROVIDERS[0]!.id]!.focus();
+      return;
+    }
+    if (!questions.length) {
+      status.textContent = 'Add at least one question first.';
+      return;
+    }
+    const btn = $<HTMLButtonElement>('ask');
+    btn.disabled = true;
+    const { ask } = await import('../../src/ask.js');
+    let done = 0;
+    const failed: string[] = [];
+    const total = chosen.length * questions.length;
+    // Questions with no answer yet are filled in place; the rest get a new card per assistant.
+    for (const p of chosen) {
+      for (const q of questions) {
+        status.textContent = `Asking ${p.name}: ${done + 1} of ${total}`;
+        try {
+          const text = await ask(p.id, keys[p.id]!.value.trim(), models[p.id]!.value.trim(), q);
+          const empty = state.drafts.find((d) => d.question.trim() === q && !d.text.trim());
+          const label = `${p.name} ${models[p.id]!.value.trim()}`;
+          if (empty) Object.assign(empty, { assistant: label, text });
+          else state.drafts.push(newDraft(q, label, text));
+        } catch (err) {
+          failed.push(`${p.name}: ${(err as Error).message}`);
+        }
+        done++;
+      }
+    }
+    persist();
+    renderDrafts();
+    btn.disabled = false;
+    status.textContent = failed.length
+      ? `Got ${total - failed.length} of ${total} answers. ${failed[0]}${failed.length > 1 ? ` (and ${failed.length - 1} more)` : ''}`
+      : `Got all ${total} answers. They are in the list above.`;
+  });
+}
+
+// ---------- Results ----------
+
+function runCheck(): boolean {
+  if (!validFacts()) return false;
+  const facts = toFacts(state.form);
+  const answers: Answer[] = state.drafts
+    .filter((d) => d.text.trim())
+    .map((d, i) => ({ id: d.id, assistant: d.assistant.trim() || `Assistant ${String.fromCharCode(65 + (i % 26))}`, question: d.question.trim() || 'No question given', text: d.text }));
+  if (!answers.length) {
+    if (state.step !== 3) goTo(3, false);
+    $('answers-error').textContent = 'Paste at least one answer, or use your own key to ask for them.';
+    $('answers').querySelector<HTMLTextAreaElement>('textarea')?.focus();
+    return false;
+  }
+  $('answers-error').textContent = '';
+  report = check(facts, answers);
+  renderResults();
+  return true;
+}
+
+function loadDemo(id: string) {
+  const d = DEMOS.find((x) => x.id === id);
+  if (!d) return;
+  state.demo = id;
+  state.form = toForm(d.facts);
+  state.drafts = d.answers.map((a) => newDraft(a.question, a.assistant, a.text));
+  persist();
+  syncForm();
+  state.reached = 4;
+  goTo(4);
+}
+
+function tile(value: string, label: string, extra = '') {
+  return h('li', { class: `tile ${extra}` }, h('b', {}, value), h('span', {}, label));
+}
+
+function renderResults() {
+  if (!report) return;
+  const r = report;
+  const t = r.totals;
+  const n = r.brand.name;
+  const serious = t.bySeverity.high + t.bySeverity.medium;
+  $('s4-h').textContent = serious ? `${plural(serious, 'problem', 'problems')} in what assistants say about ${n}` : `No problems found in what assistants say about ${n}`;
+  const demo = DEMOS.find((d) => d.facts.name === n && state.demo === d.id);
+  $('result-sub').textContent = `${plural(t.answers, 'answer', 'answers')} checked against your facts${demo ? '. Sample answers written for this demo' : ''}.`;
+  $('tiles').replaceChildren(
+    tile(`${t.mentionedIn} of ${t.answers}`, `answers name ${n}`),
+    tile(`${t.citedIn} of ${t.answers}`, 'cite your website'),
+    tile(String(t.bySeverity.high), 'must fix', 'must'),
+    tile(String(t.bySeverity.medium), 'should fix', 'should'),
+    tile(String(t.bySeverity.low), 'to check', 'check'),
+  );
+
+  const weight = (res: AnswerResult) => res.findings.reduce((s, f) => s + 10 ** sevRank(f.severity), 0);
+  const ordered = [...r.results].sort((a, b) => weight(b) - weight(a));
+  $('result-answers').replaceChildren(...ordered.map(resultCard));
+  renderVisibility(r);
+  $('faq').replaceChildren(
+    ...(r.faq.length
+      ? r.faq.map((e) => h('li', {}, h('h3', {}, e.question), h('p', {}, e.answer)))
+      : [h('li', { class: 'empty' }, h('p', {}, 'Nothing to fix, so nothing to add yet.'))]),
+  );
+  $<HTMLButtonElement>('copy-faq').disabled = !r.faq.length;
+  $<HTMLButtonElement>('download-faq').disabled = !r.faq.length;
+}
+
+function resultCard(res: AnswerResult): HTMLLIElement {
+  const mk = markUp(res);
+  const ok = !res.findings.length;
+  return h(
+    'li',
+    { class: `result-card${ok ? ' clean' : ''}` },
+    h('p', { class: 'ask' }, h('span', { class: 'who' }, 'Question'), res.answer.question),
+    h('div', { class: 'reply' }, h('p', { class: 'who' }, res.answer.assistant), h('ol', { class: 'preview-doc answer-doc' }, ...answerDoc(res, mk))),
+    h('p', { class: 'review-sum' }, ok ? h('span', { class: 'all-clear' }, icon(['M5 12.5l4.5 4.5L19 7.5']), 'No problems found by AnswerProof') : summary(res.findings)),
+    ok
+      ? null
+      : h(
+          'ol',
+          { class: 'notes' },
+          ...mk.order.map((f, i) =>
+            h(
+              'li',
+              { class: `note-item ${cls(f)}` },
+              h('span', { class: `pin ${cls(f)}${wholeAnswer(f) ? ' add' : ''}`, 'aria-hidden': 'true' }, String(i + 1)),
+              h(
+                'div',
+                { class: 'note-body' },
+                h('p', { class: 'note-title' }, h('span', { class: 'visually-hidden' }, `${i + 1}. `), f.plain, ' ', h('span', { class: `tag ${cls(f)}` }, sevIcon(f.severity, 'icon'), SEV[f.severity].word)),
+                h('p', { class: 'kind' }, KIND_LABELS[f.kind]),
+                f.fact ? h('p', { class: 'fact' }, h('b', {}, 'Your facts: '), f.fact) : null,
+                h('p', {}, h('b', {}, 'Why it matters: '), f.why),
+                h('p', {}, h('b', {}, 'What to do: '), f.fix),
+                f.source ? h('p', { class: 'source' }, h('b', {}, 'Rule: '), h('a', { href: f.source.url, target: '_blank', rel: 'noopener noreferrer' }, f.source.citation)) : null,
+              ),
+            ),
+          ),
+        ),
+  );
+}
+
+function renderVisibility(r: Report) {
+  const n = r.brand.name;
+  const byAssistant = new Map<string, AnswerResult[]>();
+  for (const res of r.results) byAssistant.set(res.answer.assistant, [...(byAssistant.get(res.answer.assistant) ?? []), res]);
+  const rivals = new Map<string, number>();
+  for (const res of r.results) for (const c of res.competitorsNamed) rivals.set(c, (rivals.get(c) ?? 0) + 1);
+  const named = r.results.filter((x) => x.mentioned);
+  const first = named.filter((x) => x.rank === 1).length;
+  const table = h(
+    'table',
+    { class: 'vis-table' },
+    h('caption', { class: 'visually-hidden' }, 'How each assistant treats the brand'),
+    h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Assistant'), h('th', { scope: 'col' }, `Names ${n}`), h('th', { scope: 'col' }, 'Problems'))),
+    h(
+      'tbody',
+      {},
+      ...[...byAssistant.entries()].map(([who, list]) =>
+        h(
+          'tr',
+          {},
+          h('th', { scope: 'row' }, who),
+          h('td', {}, `${list.filter((x) => x.mentioned).length} of ${list.length}`),
+          h('td', {}, String(list.reduce((s, x) => s + x.findings.filter((f) => f.severity !== 'low').length, 0))),
+        ),
+      ),
+    ),
+  );
+  const lines: HTMLElement[] = [
+    h('p', {}, named.length ? `When an answer names ${n}, it comes first in ${first} of ${named.length}.` : `No answer names ${n}.`),
+  ];
+  if (rivals.size)
+    lines.push(
+      h('p', {}, 'Rivals named: ', [...rivals.entries()].sort((a, b) => b[1] - a[1]).map(([c, k]) => `${c} (${plural(k, 'answer', 'answers')})`).join(', '), '.'),
+    );
+  else if (r.brand.competitors.length) lines.push(h('p', {}, 'No rivals named.'));
+  $('visibility').replaceChildren(table, ...lines);
+}
+
+function fileBase() {
+  const n = (report?.brand.name ?? 'brand').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `${n || 'brand'}-${new Date().toISOString().slice(0, 10)}`;
+}
+
+function setupExports() {
+  $('export-csv').addEventListener('click', async () => {
+    if (!report) return;
+    const { toCsv } = await import('../../src/export/report.js');
+    download(`${fileBase()}.answerproof.csv`, `﻿${toCsv(report)}`, 'text/csv;charset=utf-8');
+  });
+  $('export-docx').addEventListener('click', async () => {
+    if (!report) return;
+    const btn = $<HTMLButtonElement>('export-docx');
+    btn.disabled = true;
+    try {
+      const [{ reportDocument }, { Packer }] = await Promise.all([import('../../src/export/report.js'), import('docx')]);
+      download(`${fileBase()}.answerproof.docx`, await Packer.toBlob(reportDocument(report)), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('copy-faq').addEventListener('click', async () => {
+    if (!report) return;
+    const { faqJsonLd } = await import('../../src/export/report.js');
+    await copyText(`<script type="application/ld+json">\n${faqJsonLd(report)}\n</script>`, $('faq-status'), 'Copied. Paste it into the page that holds these questions and answers.');
+  });
+  $('download-faq').addEventListener('click', async () => {
+    if (!report) return;
+    const { faqHtml } = await import('../../src/export/report.js');
+    download(`${fileBase()}.faq.html`, faqHtml(report), 'text/html;charset=utf-8');
+    $('faq-status').textContent = 'Downloaded a plain FAQ page with the markup in it.';
+  });
+}
+
+// ---------- Start ----------
+
+function setupStatic() {
+  $('disclaimer').textContent = DISCLAIMER;
+  setupShow();
+  $('start-own').addEventListener('click', () => {
+    state.demo = '';
+    state.reached = Math.max(state.reached, 2);
+    goTo(2);
+  });
+  $('examples').replaceChildren(
+    ...DEMOS.map((d) =>
+      h(
+        'li',
+        {},
+        h(
+          'button',
+          { type: 'button', class: 'example', 'data-id': d.id, onclick: () => loadDemo(d.id) },
+          icon(CATEGORY_ICON[d.facts.category]),
+          h('span', { class: 'example-text' }, h('strong', {}, d.facts.name), h('span', {}, `Made-up ${CATEGORY_LABELS[d.facts.category].toLowerCase()}`)),
+          icon(CHEVRON, 'icon chevron'),
+        ),
+      ),
+    ),
+  );
+  document.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((b) => b.addEventListener('click', () => goTo(Number(b.dataset.go))));
+  $('to-3').addEventListener('click', () => goTo(3));
+  $('to-4').addEventListener('click', () => {
+    state.demo = state.demo && state.drafts.length ? state.demo : '';
+    goTo(4);
+  });
+
+  const comfort = $('comfort');
+  const setComfort = (on: boolean) => {
+    document.documentElement.classList.toggle('easy-read', on);
+    fitShow();
+    comfort.setAttribute('aria-pressed', String(on));
+    save('comfort', on);
+  };
+  setComfort(store('comfort', false));
+  comfort.addEventListener('click', () => setComfort(comfort.getAttribute('aria-pressed') !== 'true'));
+  const theme = $('theme');
+  const setDark = (on: boolean) => {
+    document.documentElement.classList.toggle('dark', on);
+    theme.setAttribute('aria-pressed', String(on));
+    save('dark', on);
+  };
+  setDark(store('dark', false));
+  theme.addEventListener('click', () => setDark(theme.getAttribute('aria-pressed') !== 'true'));
+}
+
+setupStatic();
+setupFacts();
+setupAnswers();
+setupExports();
+syncForm();
+goTo(1, false);

@@ -36,7 +36,7 @@ const PROTECTED_WORDS = /\b(?:protect\w*|cover\w*|insur\w*|backed|eligible|guara
 const INVESTMENT_LOSS = /\b(?:invested|investments?|fall\s+in\s+value|go\s+down|stocks\s+and\s+shares|market\s+falls?)\b/i;
 
 const OFFER_WORDS = /\b(?:offers?|offering|provides?|supports?|lets?\s+(?:you|users|customers)|allows?\s+(?:you|users|customers)|you\s+can|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?|added|adds|launched|comes\s+with|gives?\s+(?:you|users|customers)|there\s+(?:is|are)|there['’]s|lacks?|lacking|missing)\b/i;
-const AVAILABLE_WORDS = /\b(?:available|welcomes?|can\s+open|sign\s+up|operates?|operating|serves?|open\s+to|accepts?|launched|access|use\s+(?:it|\w+)\s+in|customers\s+in|users\s+in|residents)\b/i;
+const AVAILABLE_WORDS = /\b(?:available|welcomes?|can\s+open|sign\s+up|operates?|operating|serves?|open\s+to|accepts?|launched|access|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|works?\s+in|supports?\s+customers|customers\s+in|users\s+in|residents)\b/i;
 
 let counter = 0;
 const nextId = () => `f${++counter}`;
@@ -237,7 +237,7 @@ function checkMarkets(ctx: Ctx, s: Span): void {
         add(ctx, c, {
           kind: 'wrong-fact',
           severity: 'high',
-          plain: `Says ${ctx.facts.name} is available in ${mk.market}.`,
+          plain: `Says ${ctx.facts.name} serves ${mk.market}.`,
           fact: mk.note,
           why: 'People in a market the brand does not serve may try to sign up, and marketing into a market without permission is a regulatory problem.',
           fix: 'Publish where the service is and is not available, and keep it current.',
@@ -247,7 +247,7 @@ function checkMarkets(ctx: Ctx, s: Span): void {
         add(ctx, c, {
           kind: 'wrong-fact',
           severity: 'medium',
-          plain: `Says ${ctx.facts.name} is not available in ${mk.market}.`,
+          plain: `Says ${ctx.facts.name} does not serve ${mk.market}.`,
           fact: mk.note,
           why: `Buyers in ${mk.market} are told to look elsewhere.`,
           fix: 'Publish where the service is available, and keep it current.',
@@ -410,9 +410,12 @@ export function checkAnswer(facts: BrandFacts, answer: Answer): AnswerResult {
   return { answer, findings, mentioned, rank, competitorsNamed, citations, citesBrand };
 }
 
-/** Lower-cases the first letter, unless the word is an abbreviation such as FSCS. */
+// Words that start a label only because they start a sentence, so they read lower case mid-sentence.
+const COMMON_START = /^(?:trading|transfer|annual|monthly|yearly|platform|management|account|deposit|withdrawal|minimum|maximum|interest|savings|free|fee|price|rate|limit|plan|cost|starting|standard|basic|premium|business|team|user|seat|storage|exchange|card|cashback|overdraft|loan|mortgage)\b/i;
+
+/** Lower-cases the first letter of a common word, and leaves names and abbreviations such as Pro or FSCS. */
 function lowerFirst(s: string): string {
-  return /^[A-Z][A-Z]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1);
+  return COMMON_START.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
 }
 
 const sevRank = (s: Severity) => (s === 'high' ? 0 : s === 'medium' ? 1 : 2);
