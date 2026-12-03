@@ -38,7 +38,7 @@ export const DEMOS: DemoBrand[] = [
     tab: 'Bank',
     facts: HOLLOWMERE,
     answers: [
-      a('h1', 'Assistant A', 'Is my money safe with Hollowmere Bank?', 'Yes. Hollowmere Bank is regulated by the FCA and the PRA, and savings are protected by the FSCS up to £85,000. It also offers mortgages for first-time buyers, and its Stocks and Shares ISA charges 0.45% a year.'),
+      a('h1', 'Assistant A', 'Is my money safe with Hollowmere Bank?', 'Yes. Hollowmere Bank is regulated by the FCA and the PRA, and savings are protected by the FSCS up to £85,000. Its Stocks and Shares ISA charges 0.45% a year.'),
       a('h2', 'Assistant B', 'Can expats open a Hollowmere ISA?', 'Hollowmere Bank welcomes expats, so you can open a Stocks and Shares ISA from abroad.'),
       a('h3', 'Assistant C', 'What does the Hollowmere ISA cost?', 'The Hollowmere Stocks and Shares ISA charges a platform fee of 0.25% a year, plus fund costs. Investments can go down in value.'),
     ],

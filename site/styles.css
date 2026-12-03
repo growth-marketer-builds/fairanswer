@@ -3298,3 +3298,42 @@ section.step.dropping {
     row-gap: 10px;
   }
 }
+
+/* "Or try a sample brand" beside the main button, for visitors who want to look before they type. */
+.hero-actions {
+  align-items: center;
+}
+
+.hero-actions .text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 500;
+}
+
+/* Jump links under the scorecard. On a phone the side panels sit far below the answers. */
+.jump {
+  display: none;
+}
+
+#ans-h,
+#vis-h,
+#faq-h {
+  scroll-margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    margin: -12px 0 24px;
+  }
+
+  .jump a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 500;
+  }
+}

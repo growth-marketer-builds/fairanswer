@@ -36,10 +36,11 @@ export interface Regulation {
   market: string;
   /**
    * authorised: licensed or authorised for its main business.
+   * regulated: regulated by it, but authorised by another regulator, as the FCA is for a bank the PRA authorises.
    * registered: on the register for something narrower, such as anti-money laundering only.
    * none: no relationship with this regulator.
    */
-  status: 'authorised' | 'registered' | 'none';
+  status: 'authorised' | 'regulated' | 'registered' | 'none';
   /** The correct position in one plain sentence, used in findings and the FAQ fix. */
   note: string;
 }

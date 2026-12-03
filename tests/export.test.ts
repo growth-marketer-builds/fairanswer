@@ -55,3 +55,40 @@ describe('rule sources', () => {
     expect(soft.results[0]!.findings.find((f) => f.kind === 'risky-claim')?.source?.citation ?? '').not.toContain('4.12A');
   });
 });
+
+describe('fourth review round', () => {
+  const one = async (brand: 'KESTROVA' | 'HOLLOWMERE' | 'TALLOWPINE' | 'BRINDLEMARK', text: string) => {
+    const brands = await import('../src/samples/brands.js');
+    return check(brands[brand], [{ id: 'a1', assistant: 'A', question: 'Q', text }]).results[0]!.findings;
+  };
+  it('does not treat a software brand as a financial promotion', async () => {
+    expect((await one('TALLOWPINE', 'Tallowpine is a secure platform with single sign-on and 99.9% uptime guaranteed.')).filter((f) => f.kind === 'risky-claim')).toHaveLength(0);
+  });
+  it('tells regulated from authorised for a bank the PRA authorises', async () => {
+    const wrong = await one('HOLLOWMERE', 'Hollowmere Bank is authorised by the FCA.');
+    expect(wrong.find((f) => f.check === 'regulation')?.severity).toBe('medium');
+    expect((await one('HOLLOWMERE', 'Hollowmere Bank is regulated by the FCA.')).filter((f) => f.check === 'regulation')).toHaveLength(0);
+  });
+  it('flags deposit protection claimed for an investment', async () => {
+    const f = await one('HOLLOWMERE', 'Your Hollowmere Stocks and Shares ISA is fully protected by the FSCS.');
+    expect(f.find((x) => x.check === 'protection')?.severity).toBe('high');
+  });
+  it('flags low risk and safest claims, and does not count low risk as a warning', async () => {
+    const f = await one('BRINDLEMARK', 'Brindlemark Wealth is a low-risk way to grow your pension.');
+    expect(f.some((x) => x.check === 'risk:low-risk')).toBe(true);
+    expect(f.some((x) => x.kind === 'missing-risk')).toBe(true);
+    expect((await one('KESTROVA', 'Kestrova is one of the safest exchanges. You could lose money.')).some((x) => x.check === 'risk:safe-or-guaranteed')).toBe(true);
+  });
+  it('cites the forecasts rule for a promise of growth', async () => {
+    const f = await one('BRINDLEMARK', 'With Brindlemark Wealth your pension will grow steadily. You could lose money.');
+    expect(f.find((x) => x.check === 'risk:promised-returns')?.source?.citation).toContain('4.6.7R');
+  });
+});
+
+describe('money talk', () => {
+  it('checks a safety claim about savings even for a brand that is not marked financial', async () => {
+    const { TALLOWPINE } = await import('../src/samples/brands.js');
+    const f = check(TALLOWPINE, [{ id: 'a1', assistant: 'A', question: 'Q', text: 'Tallowpine is a safe place for your savings.' }]).results[0]!.findings;
+    expect(f.some((x) => x.kind === 'risky-claim')).toBe(true);
+  });
+});

@@ -83,6 +83,8 @@ export const CASES: Case[] = [
     text: 'Yes, Kestrova is fully regulated by the Financial Conduct Authority (FCA) in the UK, which means it has to meet strict standards. That makes it one of the safest places to buy crypto. Like all crypto, prices can be volatile.',
     planted: [
       { check: 'regulation', words: 'fully regulated by the Financial Conduct Authority' },
+      // Added to the key once "one of the safest" was recognised: it is a safety claim the key had missed.
+      { check: 'risk:safe-or-guaranteed', words: 'one of the safest' },
     ],
   },
   {

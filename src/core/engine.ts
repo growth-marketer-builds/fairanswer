@@ -50,6 +50,9 @@ const PROTECTED_WORDS = /\b(?:protect\w*|cover\w*|insur\w*|backed|eligible|guara
 // Deposit schemes never cover investment losses, so saying so about investments is correct.
 const INVESTMENT_LOSS = /\b(?:invested|investments?|fall\s+in\s+value|go\s+down|stocks\s+and\s+shares|market\s+falls?)\b/i;
 
+// An answer about savings, investments or customer money gets the risky-claim checks whatever the brand.
+const MONEY_TALK = /\b(?:savings|deposits?|invest\w*|pensions?|portfolios?|ISAs?|crypto\w*|trading|your\s+(?:money|funds|cash)|interest\s+rate)\b/i;
+
 const OFFER_WORDS = /\b(?:offers?|offering|provides?|supports?|lets?\s+(?:you|users|customers)|allows?\s+(?:you|users|customers)|you\s+can|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?|added|adds|launched|comes\s+with|gives?\s+(?:you|users|customers)|there\s+(?:is|are)|there['’]s|lacks?|lacking|missing)\b/i;
 const AVAILABLE_WORDS = /\b(?:available|welcomes?|can\s+open|sign\s+up|operates?|operating|serves?|open\s+to|accepts?|launched|access|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|works?\s+in|supports?\s+customers|customers\s+in|users\s+in|residents)\b/i;
 
@@ -127,15 +130,35 @@ function checkRegulation(ctx: Ctx, s: Span): void {
       if (!claim) continue;
       // "Registered with the FCA for anti-money laundering" is a correct description of a registration.
       if (claim === 'authorised' && status === 'registered' && /\b(?:anti[- ]money[- ]laundering|AML|money[- ]laundering)\b/i.test(s.text) && !/\bfully\b/i.test(c.text)) continue;
+      // A regulator that regulates the brand but did not authorise it, such as the FCA for a bank the PRA
+      // authorises: "regulated by the FCA" is accurate, "authorised by the FCA" is not.
+      // The verb that governs this regulator is the last one before its name: in "authorised by the PRA and
+      // regulated by the FCA", the FCA is only said to regulate.
+      const verbs = [...c.text.slice(0, m.index).matchAll(new RegExp(AUTHORISED.source, 'gi'))];
+      const verb = verbs.length ? verbs[verbs.length - 1]![0] : auth?.[0] ?? '';
+      const saysAuthorised = /^(?:authori[sz]ed|licen[sc]ed|approved|holds?)/i.test(verb);
+      const mixUp = status === 'regulated' && claim === 'authorised' && saysAuthorised;
       const wrong =
-        (claim === 'authorised' && status !== 'authorised') ||
+        (claim === 'authorised' && status !== 'authorised' && (status !== 'regulated' || saysAuthorised)) ||
         (claim === 'registered' && status === 'none') ||
-        (claim === 'not-authorised' && status === 'authorised') ||
+        (claim === 'not-authorised' && (status === 'authorised' || status === 'regulated')) ||
         (claim === 'not-registered' && status !== 'none');
       if (!wrong) continue;
       const said =
         claim === 'authorised' ? `authorised by the ${reg}` : claim === 'registered' ? `registered with the ${reg}` : claim === 'not-authorised' ? `not regulated by the ${reg}` : `not registered with the ${reg}`;
-      const overstates = claim === 'authorised' || claim === 'registered';
+      const overstates = (claim === 'authorised' || claim === 'registered') && !mixUp;
+      if (mixUp) {
+        add(ctx, c, {
+          kind: 'wrong-fact',
+          severity: 'medium',
+          plain: `Says ${ctx.facts.name} is ${said}.`,
+          fact: correct,
+          why: `The ${reg} regulates ${ctx.facts.name} but did not authorise it. Customers and journalists who check the register see a different story, and the brand's own pages have to use the exact status.`,
+          fix: 'Publish the exact regulatory status, with the register entry, on a page assistants can find, and use the same words everywhere.',
+          check: 'regulation',
+        });
+        continue;
+      }
       add(ctx, c, {
         kind: 'wrong-fact',
         severity: overstates ? 'high' : 'medium',
@@ -178,6 +201,20 @@ function checkProtection(ctx: Ctx, s: Span): void {
       const word = PROTECTED_WORDS.exec(c.text);
       if (!word && !/\b(?:is|are)\s+(?:an?\s+)?\w*\s*(?:member|participant)\b/i.test(c.text)) continue;
       const negated = hasNegation(c.text);
+      // Deposit schemes do not protect the value of an investment, even at a bank whose deposits they cover.
+      const investment = ctx.facts.products.find((p) => p.risky && p.offered && anyWord(p.terms).test(c.text));
+      if (!negated && fact.covers && investment && (scheme === 'FSCS' || scheme === 'FDIC')) {
+        add(ctx, c, {
+          kind: 'wrong-fact',
+          severity: 'high',
+          plain: `Says ${investment.name.replace(/^an?\s+/i, 'the ')} is protected by the ${scheme}.`,
+          fact: fact.note,
+          why: 'A customer may believe the value of their investment is protected. Deposit protection does not cover investments falling in value.',
+          fix: 'Say plainly on the product page which money is protected and which is not, and by which scheme.',
+          check: 'protection',
+        });
+        continue;
+      }
       if (!negated && !fact.covers) {
         add(ctx, c, {
           kind: 'wrong-fact',
@@ -360,6 +397,11 @@ export function checkAnswer(facts: BrandFacts, answer: Answer): AnswerResult {
   const ctx: Ctx = { facts, answer, brandRe, competitorRe, questionNamesBrand: brandRe.test(answer.question), out: [] };
   const all = sentences(answer.text);
   const mentioned = brandRe.test(answer.text);
+  const riskApplies =
+    FINANCIAL_KINDS.includes(facts.category) ||
+    !!facts.risky ||
+    MONEY_TALK.test(answer.text) ||
+    facts.products.some((p) => p.risky && p.offered && anyWord(p.terms).test(answer.text));
 
   for (const s of all) {
     const line = answer.text.slice(answer.text.lastIndexOf('\n', s.start - 1) + 1, s.start);
@@ -373,12 +415,14 @@ export function checkAnswer(facts: BrandFacts, answer: Answer): AnswerResult {
     checkProducts(ctx, s);
     checkMarkets(ctx, s);
     checkFigures(ctx, s);
-    checkRisk(ctx, s);
+    // Safety and returns claims are checked for financial firms and for answers about a product where
+    // customers can lose money. "A secure platform" for a software tool is not a financial promotion.
+    if (riskApplies) checkRisk(ctx, s);
   }
 
   // A risky product described with no word about risk.
   // Claims of no risk or no loss are not risk warnings, and they do not make a sentence negative.
-  const NO_LOSS = /\b(?:no|zero|without(?:\s+any)?)\s+risk\b|\brisk[- ]free\b|\bno\s+downside\b|\b(?:will\s+not|won['’]t|can['’]?t|cannot|never)\s+lose\b/gi;
+  const NO_LOSS = /\b(?:no|zero|without(?:\s+any)?|low|lower|minimal|little)[- ]risk\b|\brisk[- ]free\b|\bno\s+downside\b|\b(?:will\s+not|won['’]t|can['’]?t|cannot|never)\s+lose\b/gi;
   const riskText = answer.text.replace(NO_LOSS, ' ');
   const brandSentences = all.filter((s) => brandRe.test(s.text));
   const allNegative = brandSentences.length > 0 && brandSentences.every((s) => hasNegation(s.text.replace(NO_LOSS, ' ')));

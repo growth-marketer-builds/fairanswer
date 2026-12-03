@@ -97,8 +97,8 @@ a colour (Must fix, Should fix, To check), the exact words, your fact beside the
 
 ![Results for a made-up project management app: 3 problems across 3 answers, 3 should fix and 1 to check. The first answer has a product the brand does not offer, an old price and a dated-answer hedge marked in place, each with the brand's own fact, why it matters and what to do. Beside it, a table of which assistant named the brand and which rivals were named instead, and the FAQ fix kit written from the brand's facts](docs/images/results.png)
 
-The "Who gets recommended" table shows, for each assistant, whether it named you, cited your website,
-or named a rival. The FAQ fix kit turns every problem into a plain question and answer from your facts,
+The "Who gets recommended" table shows, for each assistant, how often it named you and cited your
+website and how many problems its answers had, then which rivals were named and how often. The FAQ fix kit turns every problem into a plain question and answer from your facts,
 ready to paste into your site as a page or as FAQPage markup.
 
 ## How it works
@@ -141,16 +141,17 @@ own repository, add your facts and questions, and add your keys as repository se
 ## Benchmarks
 
 Three sets of answers, each with problems planted by hand and clean answers with nothing planted, so
-false alarms count too. `npm run bench` reproduces them.
+false alarms count too. `npm run bench` reproduces the practice set, and `npx tsx scripts/bench.ts holdout`
+and `npx tsx scripts/bench.ts blind` reproduce the others.
 
 | Set | Who wrote it | Answers | First run | Now |
 | --- | --- | --- | --- | --- |
-| Practice | The maintainer, while building the checks | 56 | Built against it | 54 of 54, no false alarms |
+| Practice | The maintainer, while building the checks | 56 | Built against it | 55 of 55, no false alarms |
 | Held back | The maintainer, after the checks were built | 24 | 15 of 19, 4 false alarms | 21 of 21, no false alarms |
 | Blind | A separate Claude session that saw only the brand facts, never the checks | 30 | **17 of 26, 6 false alarms** | 25 of 26, no false alarms |
 
 The first-run numbers are the honest ones. The "now" numbers come after improving the checks with those
-same answers, so they are no longer blind. Four answer key corrections on the practice and held-back
+same answers, so they are no longer blind. Five answer key corrections on the practice and held-back
 sets, and one change to how the scorer counts missing warnings, are disclosed in
 [the results](docs/results.md). The one remaining miss is a restriction ("only available on paid
 plans") that the product check does not yet read. A fresh blind set comes with each release.

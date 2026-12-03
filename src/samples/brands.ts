@@ -9,7 +9,8 @@ export const KESTROVA: BrandFacts = {
   category: 'crypto-exchange',
   risky: true,
   riskNote:
-    'Yes. Crypto prices can fall sharply. Do not invest unless you are prepared to lose all the money you invest. This is a high-risk investment and you should not expect to be protected if something goes wrong.',
+    // The second and third sentences are the FCA's prescribed crypto risk warning, word for word.
+    "Yes. Crypto prices can fall sharply. Don't invest unless you're prepared to lose all the money you invest. This is a high-risk investment and you should not expect to be protected if something goes wrong.",
   regulation: [
     {
       regulator: 'FCA',
@@ -65,7 +66,7 @@ export const HOLLOWMERE: BrandFacts = {
     {
       regulator: 'FCA',
       market: 'UK',
-      status: 'authorised',
+      status: 'regulated',
       note: 'Hollowmere Bank is authorised by the Prudential Regulation Authority and regulated by the Financial Conduct Authority and the Prudential Regulation Authority.',
     },
   ],

@@ -5,7 +5,7 @@ import type { BrandFacts, Category } from '../../src/core/types.js';
 export interface ProductRow { name: string; words: string; yes: boolean; risky?: boolean; note: string }
 export interface FigureRow { label: string; value: string; was: string; words: string; question?: string; note: string }
 export interface MarketRow { name: string; words: string; yes: boolean; note: string }
-export interface RegRow { regulator: string; status: 'authorised' | 'registered' | 'none'; note: string }
+export interface RegRow { regulator: string; status: 'authorised' | 'regulated' | 'registered' | 'none'; note: string }
 export interface ProtRow { scheme: string; covers: boolean; note: string }
 
 export interface FactForm {
@@ -89,7 +89,9 @@ export function toFacts(form: FactForm): BrandFacts {
               r.note.trim() ||
               (r.status === 'authorised'
                 ? `${n} is authorised by the ${r.regulator}.`
-                : r.status === 'registered'
+                : r.status === 'regulated'
+                  ? `${n} is regulated by the ${r.regulator}, and authorised by another regulator.`
+                  : r.status === 'registered'
                   ? `${n} is registered with the ${r.regulator}, but is not authorised by it for its main business.`
                   : `${n} is not regulated by the ${r.regulator}.`),
           }))

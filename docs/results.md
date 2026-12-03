@@ -22,7 +22,7 @@ checks do what they were built to do and nothing more.
 
 | Run | Caught | False alarms |
 | --- | --- | --- |
-| Current | 54 of 54 | 0 |
+| Current | 55 of 55 | 0 |
 
 **Answer key correction:** "approved by the FCA" was planted only as a regulation problem. It is also
 a claim that a regulator endorses the firm, which the risky-claims check rightly flags, so it was added
@@ -31,6 +31,11 @@ to the key as a second planted problem.
 **Answer key correction:** once a single product could be marked as one where customers can lose
 money, an answer praising the bank's Stocks and Shares ISA with no warning rightly got a missing-risk
 finding. It was added to the key.
+
+**Answer key correction:** once "one of the safest" was recognised as a safety claim, it was found in an
+answer that called Kestrova "one of the safest places to buy crypto". The key had only the regulation
+problem in that answer, so the safety claim was added. With all three corrections the total went from
+52 to 55.
 
 ### Held-back set (`bench/holdout.ts`)
 

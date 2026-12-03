@@ -77,11 +77,16 @@ export function reportDocument(r: Report): Document {
     p(`Checked ${t.answers} ${t.answers === 1 ? 'answer' : 'answers'} against the facts entered on ${r.brand.asOf}. Found ${t.findings} ${t.findings === 1 ? 'problem' : 'problems'}: ${t.bySeverity.high} must fix, ${t.bySeverity.medium} should fix, ${t.bySeverity.low} to check.`),
     p(`${r.brand.name} was named in ${t.mentionedIn} of ${t.answers} answers, and its website was cited in ${t.citedIn}.`),
   ];
-  for (const res of r.results) {
+  // Most serious first: answers by the weight of their problems, and problems by severity.
+  const rank = { high: 0, medium: 1, low: 2 } as const;
+  const weight = (res: Report['results'][number]) => res.findings.reduce((s, f) => s + 10 ** (2 - rank[f.severity]), 0);
+  const ordered = [...r.results].sort((a, b) => weight(b) - weight(a));
+  if (ordered.some((res) => res.findings.length)) children.push(p('Answers and problems are listed most serious first.'));
+  for (const res of ordered) {
     children.push(new Paragraph({ text: res.answer.question, heading: HeadingLevel.HEADING_2 }));
     children.push(new Paragraph({ children: [new TextRun({ text: `${res.answer.assistant}: `, bold: true }), new TextRun(res.answer.text.replace(/\*\*/g, ''))], spacing: { after: 160 } }));
     if (!res.findings.length) children.push(p('No problems found by AnswerProof.'));
-    for (const f of res.findings) {
+    for (const f of [...res.findings].sort((a, b) => rank[a.severity] - rank[b.severity])) {
       children.push(new Paragraph({ children: [new TextRun({ text: `${SEVERITY_LABELS[f.severity]}: `, bold: true }), new TextRun(f.plain)], spacing: { before: 120, after: 60 } }));
       if (f.check !== 'missing-risk' && f.check !== 'missed-brand') children.push(p(`The words: "${f.quote.trim()}"`));
       if (f.fact) children.push(p(`Your facts: ${f.fact}`));

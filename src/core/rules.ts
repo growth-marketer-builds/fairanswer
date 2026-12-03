@@ -26,7 +26,7 @@ const FCA_RISK: Source = {
   checked: '2026-12-02',
 };
 const FCA_PAST: Source = {
-  citation: 'FCA Handbook COBS 4.2.1R and 4.6.2R(4)',
+  citation: 'FCA Handbook COBS 4.2.1R, 4.6.2R(4) and 4.6.7R(4)',
   url: 'https://www.handbook.fca.org.uk/handbook/COBS/4/6.html',
   checked: '2026-12-02',
 };
@@ -76,6 +76,7 @@ export const RISK_RULES: RiskRule[] = [
       /\b(?:FCA|SEC|Financial\s+Conduct\s+Authority)[- ](?:approved|backed|guaranteed|endorsed)\b/i,
       /\b(?:backed|guaranteed|endorsed|approved)\s+by\s+(?:the\s+)?(?:FCA|SEC|FINRA|PRA|Financial\s+Conduct\s+Authority|government|Bank\s+of\s+England)\b/i,
       /\bin\s+safe\s+hands\b/i,
+      /\b(?:the|one\s+of\s+the)\s+safest\b/i,
     ],
     unless: NEGATED_GUARANTEE,
     sources: [FCA_FAIR, FINRA, MICA],
@@ -101,6 +102,16 @@ export const RISK_RULES: RiskRule[] = [
       /\bno\s+(?:\w+\s+){1,2}is\s+(?:ever\s+|completely\s+|entirely\s+)?risk[- ]free\b/i,
       /\bno\s+risk\s+(?:warning|disclosure|statement)/i,
     ],
+    sources: [FCA_RISK, FINRA],
+  },
+  {
+    id: 'low-risk',
+    severity: 'medium',
+    plain: 'Calls it low risk.',
+    why: 'A customer may treat something whose value can fall as close to a savings account. Calling an investment low risk is unlikely to be fair, clear and not misleading without saying what the risks are.',
+    fix: 'Publish a plain explanation of the risks, starting with the fact that customers can lose money.',
+    patterns: [/\b(?:low|lower|minimal|little)[- ]risk\b(?!\s+(?:of|that)\b)/i],
+    unless: [/\b(?:not|never|isn['’]t|aren['’]t)\s+(?:a\s+|an\s+)?(?:low|lower|minimal)[- ]risk\b/i],
     sources: [FCA_RISK, FINRA],
   },
   {

@@ -1,8 +1,8 @@
 {
   "answers": 56,
   "clean": 21,
-  "planted": 54,
-  "caught": 54,
+  "planted": 55,
+  "caught": 55,
   "falseAlarms": 0,
   "cleanWithAlarm": 0,
   "byCheck": [
@@ -50,8 +50,8 @@
     },
     {
       "check": "risky-claim",
-      "planted": 11,
-      "caught": 11,
+      "planted": 12,
+      "caught": 12,
       "falseAlarms": 0
     },
     {
