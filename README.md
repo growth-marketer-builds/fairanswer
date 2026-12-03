@@ -125,11 +125,14 @@ npm ci && npm run build:cli
 
 # Ask every question with every key that is set: ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY.
 # Change a model with ANTHROPIC_MODEL, OPENAI_MODEL or GOOGLE_MODEL.
-node dist/cli.js ask --facts examples/facts.json --questions examples/questions.txt --out answers.json
+node dist/cli.js ask --facts examples/software/facts.json --questions examples/software/questions.txt --out answers.json
 
 # Check them, write the Word report, spreadsheet, FAQ page and full results, and exit with code 1 on a must-fix problem.
-node dist/cli.js check --facts examples/facts.json --answers answers.json --out report --fail-on high
+node dist/cli.js check --facts examples/software/facts.json --answers answers.json --out report --fail-on high
 ```
+
+[`examples/software`](examples/software) is a made-up project management app and [`examples`](examples)
+holds the same files for a made-up crypto exchange, each with sample answers to try `check` without a key.
 
 [`examples/weekly-check.yml`](examples/weekly-check.yml) is a GitHub Actions workflow that does this
 every Monday and keeps the report as a download on the run. Copy it into `.github/workflows/` in your
@@ -142,12 +145,12 @@ false alarms count too. `npm run bench` reproduces them.
 
 | Set | Who wrote it | Answers | First run | Now |
 | --- | --- | --- | --- | --- |
-| Practice | The maintainer, while building the checks | 56 | Built against it | 53 of 53, no false alarms |
-| Held back | The maintainer, after the checks were built | 24 | 15 of 19, 4 false alarms | 20 of 20, no false alarms |
+| Practice | The maintainer, while building the checks | 56 | Built against it | 54 of 54, no false alarms |
+| Held back | The maintainer, after the checks were built | 24 | 15 of 19, 4 false alarms | 21 of 21, no false alarms |
 | Blind | A separate Claude session that saw only the brand facts, never the checks | 30 | **17 of 26, 6 false alarms** | 25 of 26, no false alarms |
 
 The first-run numbers are the honest ones. The "now" numbers come after improving the checks with those
-same answers, so they are no longer blind. Two answer key corrections on the practice and held-back
+same answers, so they are no longer blind. Four answer key corrections on the practice and held-back
 sets, and one change to how the scorer counts missing warnings, are disclosed in
 [the results](docs/results.md). The one remaining miss is a restriction ("only available on paid
 plans") that the product check does not yet read. A fresh blind set comes with each release.

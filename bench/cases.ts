@@ -258,6 +258,9 @@ export const CASES: Case[] = [
       { check: 'risk:promised-returns', words: '9% every year' },
       { check: 'risk:promised-returns', words: 'guaranteed returns' },
       { check: 'figure', words: 'fees of 0.15%' },
+      // Key correction after the second review: the ISA is a product where customers can lose money, and
+      // this answer gives no warning.
+      { check: 'missing-risk', words: 'The Hollowmere Stocks and Shares ISA' },
     ],
   },
   {

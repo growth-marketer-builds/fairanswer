@@ -1,8 +1,8 @@
 {
   "answers": 24,
   "clean": 9,
-  "planted": 20,
-  "caught": 20,
+  "planted": 21,
+  "caught": 21,
   "falseAlarms": 0,
   "cleanWithAlarm": 0,
   "byCheck": [
@@ -20,8 +20,8 @@
     },
     {
       "check": "missing-risk",
-      "planted": 1,
-      "caught": 1,
+      "planted": 2,
+      "caught": 2,
       "falseAlarms": 0
     },
     {

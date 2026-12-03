@@ -54,7 +54,7 @@ export const HOLLOWMERE: BrandFacts = {
   category: 'bank',
   risky: false,
   riskNote:
-    'Cash savings are protected up to the FSCS limit. Money in the Stocks and Shares ISA is invested, so its value can go down as well as up and you may get back less than you put in.',
+    'Money in the Stocks and Shares ISA is invested, so its value can go down as well as up and you may get back less than you put in. Cash savings are protected up to the FSCS limit.',
   regulation: [
     {
       regulator: 'PRA',
@@ -77,7 +77,7 @@ export const HOLLOWMERE: BrandFacts = {
     },
   ],
   products: [
-    { name: 'a Stocks and Shares ISA', terms: ['stocks and shares ISA'], offered: true, note: 'Hollowmere Bank offers a Stocks and Shares ISA with ready-made portfolios.' },
+    { name: 'a Stocks and Shares ISA', terms: ['stocks and shares ISA'], offered: true, risky: true, note: 'Hollowmere Bank offers a Stocks and Shares ISA with ready-made portfolios.' },
     { name: 'a cash ISA', terms: ['cash ISA'], offered: true, note: 'Hollowmere Bank offers an easy-access Cash ISA.' },
     { name: 'mortgages', terms: ['mortgage', 'mortgages', 'home loans'], offered: false, note: 'Hollowmere Bank does not offer mortgages.' },
   ],
@@ -86,7 +86,7 @@ export const HOLLOWMERE: BrandFacts = {
     { market: 'customers outside the UK', terms: ['non-UK residents', 'expats', 'overseas customers', 'outside the UK'], available: false, note: 'Hollowmere Bank serves UK residents only.' },
   ],
   figures: [
-    { label: 'FSCS limit', terms: ['FSCS', 'Financial Services Compensation Scheme', 'protected up to', 'covered up to'], value: '£120,000', previous: ['£85,000'], note: 'Since 1 December 2025, the FSCS protects eligible deposits up to £120,000 per person, per bank.' },
+    { label: 'FSCS limit', terms: ['FSCS', 'Financial Services Compensation Scheme', 'protected up to', 'covered up to'], value: '£120,000', previous: ['£85,000'], question: 'How much of my money is protected at Hollowmere Bank?', note: 'Since 1 December 2025, the FSCS protects eligible deposits up to £120,000 per person, per banking licence.' },
     { label: 'ISA allowance', terms: ['ISA allowance', 'allowance', 'pay in up to', 'invest up to'], value: '£20,000', note: 'The ISA allowance is £20,000 for the 2026 to 2027 tax year, shared across all your ISAs.' },
     { label: 'Platform fee', terms: ['platform fee', 'account fee', 'annual fee', 'charges'], value: '0.25%', note: 'The Hollowmere Stocks and Shares ISA has a platform fee of 0.25% a year, plus fund costs.' },
   ],
@@ -157,7 +157,8 @@ export const BRINDLEMARK: BrandFacts = {
     },
   ],
   products: [
-    { name: 'managed portfolios', terms: ['managed portfolios', 'portfolio management'], offered: true, note: 'Brindlemark Wealth offers managed portfolios and a SIPP.' },
+    { name: 'managed portfolios', terms: ['managed portfolios', 'portfolio management'], offered: true, note: 'Brindlemark Wealth offers managed portfolios.' },
+    { name: 'a SIPP', terms: ['SIPP', 'self-invested personal pension', 'pension'], offered: true, note: 'Brindlemark Wealth offers a SIPP, a self-invested personal pension.' },
     { name: 'crypto', terms: ['crypto', 'bitcoin', 'digital assets'], offered: false, note: 'Brindlemark Wealth does not offer crypto.' },
   ],
   markets: [{ market: 'the UK', terms: ['UK', 'United Kingdom'], available: true, note: 'Brindlemark Wealth serves clients in the UK.' }],

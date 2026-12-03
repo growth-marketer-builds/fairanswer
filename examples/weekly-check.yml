@@ -2,7 +2,7 @@
 #
 # To use it:
 # 1. Copy this file to .github/workflows/answerproof.yml in your own repository.
-# 2. Add answerproof/facts.json (see examples/facts.json) and answerproof/questions.txt (one question
+# 2. Add answerproof/facts.json (see examples/software/facts.json) and answerproof/questions.txt (one question
 #    per line) to that repository.
 # 3. Add any of ANTHROPIC_API_KEY, OPENAI_API_KEY and GEMINI_API_KEY as repository secrets.
 #

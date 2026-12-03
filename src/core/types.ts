@@ -56,6 +56,8 @@ export interface Product {
   /** Words people use for it, lower case. */
   terms: string[];
   offered: boolean;
+  /** Customers can lose money with this product, even if the brand as a whole is not marked risky. */
+  risky?: boolean;
   note: string;
 }
 
@@ -74,6 +76,8 @@ export interface Figure {
   value: string;
   /** Earlier values, so an answer quoting one is marked as out of date rather than simply wrong. */
   previous?: string[];
+  /** How a customer would ask about it, for the FAQ. */
+  question?: string;
   note: string;
 }
 

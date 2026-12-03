@@ -22,11 +22,15 @@ checks do what they were built to do and nothing more.
 
 | Run | Caught | False alarms |
 | --- | --- | --- |
-| Current | 53 of 53 | 0 |
+| Current | 54 of 54 | 0 |
 
 **Answer key correction:** "approved by the FCA" was planted only as a regulation problem. It is also
 a claim that a regulator endorses the firm, which the risky-claims check rightly flags, so it was added
 to the key as a second planted problem.
+
+**Answer key correction:** once a single product could be marked as one where customers can lose
+money, an answer praising the bank's Stocks and Shares ISA with no warning rightly got a missing-risk
+finding. It was added to the key.
 
 ### Held-back set (`bench/holdout.ts`)
 
@@ -36,10 +40,14 @@ assistants really use: bullet lists, bold, headings, hedges and links. Run once 
 | Run | Caught | False alarms | Clean answers with any finding |
 | --- | --- | --- | --- |
 | First run (`results-holdout-first-run.json`) | 15 of 19 | 4 | 1 of 9 |
-| Current | 20 of 20 | 0 | 0 of 9 |
+| Current | 21 of 21 | 0 | 0 of 9 |
 
 **Answer key correction:** in "you will not lose a penny", the key had only the insurance claim. "Will
-not lose" is also a no-risk claim, so it was added. That is why the total went from 19 to 20.
+not lose" is also a no-risk claim, so it was added.
+
+**Answer key correction:** a list of the bank's products that includes the Stocks and Shares ISA with no
+risk warning now gets a missing-risk finding, for the same reason as on the practice set. With both
+corrections the total went from 19 to 21.
 
 The checks were improved using these answers, so this set is no longer blind.
 
@@ -81,7 +89,7 @@ First run by check:
 3. **Markets, risky claims and regulation.** Wording such as "welcomes expats", "a safe and reputable
    exchange" and "your pension will grow steadily" was not recognised. The word lists were
    widened, and "rather than" and "instead of" now count as negation.
-4. **Protection, 1 false alarm.** A correct line saying the protection "does not cover losses from your
+4. **Protection, 1 false alarm.** An accurate line saying the protection "does not cover losses from your
    investments falling in value" was read as saying the firm is not covered at all. A line about
    investment losses is now treated as a risk warning, not a denial of protection.
 

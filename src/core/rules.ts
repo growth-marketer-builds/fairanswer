@@ -36,6 +36,12 @@ const FCA_CRYPTO: Source = {
   checked: '2026-12-02',
   for: ['crypto-exchange'],
 };
+/** The FCA's prescribed risk warning for crypto promotions to retail customers. */
+export const CRYPTO_WARNING: Source = {
+  citation: 'FCA Handbook COBS 4.12A.10R and 4.12A.11R(1)(d)',
+  url: 'https://www.handbook.fca.org.uk/handbook/COBS/4/12A.html',
+  checked: '2026-12-02',
+};
 const FINRA: Source = {
   citation: 'FINRA Rule 2210(d)(1)(B)',
   url: 'https://www.finra.org/rules-guidance/rulebooks/finra-rules/2210',
@@ -64,7 +70,7 @@ export const RISK_RULES: RiskRule[] = [
     severity: 'high',
     plain: 'Calls it safe, secure or guaranteed.',
     why: 'A customer may believe their money cannot be lost. If the brand said this, regulators would likely object: a product should not be called guaranteed, protected or secure unless that is a fair description.',
-    fix: 'Publish a plain page on how customer money is held and what is and is not protected, so assistants have a correct source.',
+    fix: 'Publish a plain page on how customer money is held and what is and is not protected, so assistants have an accurate source.',
     patterns: [
       /\bguaranteed\b(?!\s+(?:to\s+(?:answer|reply|respond)|support|delivery|(?:[\w%.$£€-]+\s+){0,2}(?:returns?|profits?|income|gains?|yield|growth)))/i,
       /\b(?:safe|secure)\s+and\s+(?:safe|secure|trusted|trustworthy|reliable|reputable|legit(?:imate)?)\b/i,

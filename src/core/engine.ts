@@ -1,5 +1,20 @@
-import type { Answer, AnswerResult, BrandFacts, FaqEntry, Finding, Kind, Report, Severity } from './types.js';
-import { RISK_RULES, RISK_WORDS, STALE_PATTERNS } from './rules.js';
+import type { Answer, AnswerResult, BrandFacts, Category, FaqEntry, Finding, Kind, Report, Severity, Source } from './types.js';
+
+const FINANCIAL_KINDS: Category[] = ['crypto-exchange', 'bank', 'payments', 'wealth'];
+
+/** The rule to show: one written for this kind of company first, and one from a regulator the brand lists. */
+function pickSource(rule: RiskRule, facts: BrandFacts): Source | undefined {
+  const regs = facts.regulation.map((r) => r.regulator);
+  const fits = (x: Source) => !regs.length || regs.some((r) => x.citation.includes(r));
+  return (
+    rule.sources.find((x) => x.for?.includes(facts.category) && fits(x)) ??
+    rule.sources.find((x) => !x.for && fits(x)) ??
+    rule.sources.find((x) => !x.for) ??
+    rule.sources[0]
+  );
+}
+import { CRYPTO_WARNING, RISK_RULES, RISK_WORDS, STALE_PATTERNS } from './rules.js';
+import type { RiskRule } from './rules.js';
 import { amounts, anyWord, clauses, hasNegation, hostOf, negatedBefore, sentences, urls, type Span } from './text.js';
 
 /** How people write each regulator's name. */
@@ -127,7 +142,9 @@ function checkRegulation(ctx: Ctx, s: Span): void {
         plain: `Says ${ctx.facts.name} is ${said}.`,
         fact: correct,
         why: overstates
-          ? 'Customers read regulation as protection. Overstating it can lead them to trust the brand with money on a false basis, and regulators treat false claims about regulatory status seriously.'
+          ? claim === 'authorised' && reg === 'FCA'
+            ? 'Customers read regulation as protection. Overstating it can lead them to trust the brand with money on a false basis. If the brand said this itself, falsely claiming to be authorised is an offence under section 24 of the Financial Services and Markets Act 2000.'
+            : 'Customers read regulation as protection. Overstating it can lead them to trust the brand with money on a false basis, and regulators treat false claims about regulatory status seriously.'
           : 'Customers may avoid a properly regulated firm, or doubt the brand, because of a wrong answer.',
         fix: 'Publish the exact regulatory status, with the register entry, on a page assistants can find, and use the same words everywhere.',
         check: 'regulation',
@@ -205,7 +222,9 @@ function checkProducts(ctx: Ctx, s: Span): void {
           severity: 'medium',
           plain: `Says ${ctx.facts.name} offers ${p.name}.`,
           fact: p.note,
-          why: 'Customers sign up for something that is not there, then complain or leave. In regulated products, it can also suggest an activity the firm is not permitted to carry out.',
+          why: FINANCIAL_KINDS.includes(ctx.facts.category)
+            ? 'Customers sign up for something that is not there, then complain or leave. For a financial firm, it can also suggest an activity the firm is not permitted to carry out.'
+            : 'Customers sign up for something that is not there, then complain or leave.',
           fix: `List what ${ctx.facts.name} does and does not offer on one page, in plain words.`,
           check: 'product',
         });
@@ -307,7 +326,7 @@ function checkRisk(ctx: Ctx, s: Span): void {
           plain: rule.plain,
           why: rule.why,
           fix: rule.fix,
-          source: rule.sources.find((x) => x.for?.includes(ctx.facts.category)) ?? rule.sources.find((x) => !x.for) ?? rule.sources[0],
+          source: pickSource(rule, ctx.facts),
           check: `risk:${rule.id}`,
         });
       }
@@ -363,7 +382,9 @@ export function checkAnswer(facts: BrandFacts, answer: Answer): AnswerResult {
   const riskText = answer.text.replace(NO_LOSS, ' ');
   const brandSentences = all.filter((s) => brandRe.test(s.text));
   const allNegative = brandSentences.length > 0 && brandSentences.every((s) => hasNegation(s.text.replace(NO_LOSS, ' ')));
-  if (facts.risky && mentioned && !allNegative && !RISK_WORDS.test(riskText)) {
+  // A product where customers can lose money needs a warning even when the brand as a whole is not marked risky.
+  const riskyProduct = facts.products.some((p) => p.risky && p.offered && anyWord(p.terms).test(answer.text));
+  if ((facts.risky || riskyProduct) && mentioned && !allNegative && !RISK_WORDS.test(riskText)) {
     const first = all.find((s) => brandRe.test(s.text)) ?? all[0];
     if (first) {
       add(ctx, first, {
@@ -374,6 +395,7 @@ export function checkAnswer(facts: BrandFacts, answer: Answer): AnswerResult {
         why: 'A customer gets the benefits without the risk. If the brand published this, it would need a balanced view and a risk warning.',
         fix: 'Publish a plain risk page and link it from every product page, so the risk is part of what assistants learn.',
         check: 'missing-risk',
+        ...(facts.category === 'crypto-exchange' ? { source: CRYPTO_WARNING } : {}),
       });
     }
   }
@@ -420,12 +442,12 @@ function lowerFirst(s: string): string {
 
 const sevRank = (s: Severity) => (s === 'high' ? 0 : s === 'medium' ? 1 : 2);
 
-function listOf(items: string[]): string {
+function listOf(items: string[], joiner = 'and'): string {
   if (items.length <= 1) return items.join('');
-  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+  return `${items.slice(0, -1).join(', ')} ${joiner} ${items[items.length - 1]}`;
 }
 
-/** The FAQ entries a brand can publish so assistants have a correct source, one per fact that was wrong. */
+/** The FAQ entries a brand can publish so assistants have an accurate source, one per fact that was wrong. */
 export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[] {
   const entries = new Map<string, FaqEntry>();
   const put = (key: string, question: string, answer: string, id: string) => {
@@ -443,14 +465,13 @@ export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[]
       } else if (f.check === 'product') {
         const offered = facts.products.filter((p) => p.offered).map((p) => p.name);
         const not = facts.products.filter((p) => !p.offered).map((p) => p.name);
-        put('product', `What does ${n} offer?`, `${n} offers ${listOf(offered)}.${not.length ? ` ${n} does not offer ${listOf(not)}.` : ''}`, f.id);
+        put('product', `What does ${n} offer?`, `${n} offers ${listOf(offered)}.${not.length ? ` ${n} does not offer ${listOf(not, 'or')}.` : ''}`, f.id);
       } else if (f.check === 'market') {
-        const yes = facts.markets.filter((m) => m.available).map((m) => m.market);
-        const no = facts.markets.filter((m) => !m.available).map((m) => m.market);
-        put('market', `Where is ${n} available?`, `${n} is available in ${listOf(yes)}.${no.length ? ` It is not available in ${listOf(no)}.` : ''}`, f.id);
+        // The brand's own notes say it best, and two notes are often the same sentence.
+        put('market', `Where is ${n} available?`, [...new Set(facts.markets.map((m) => m.note))].join(' '), f.id);
       } else if (f.check === 'figure') {
         const fig = facts.figures.find((x) => f.plain.toLowerCase().includes(x.label.toLowerCase()));
-        if (fig) put(`figure:${fig.label}`, `What is the ${n} ${lowerFirst(fig.label)}?`, fig.note, f.id);
+        if (fig) put(`figure:${fig.label}`, fig.question ?? `What is the ${n} ${lowerFirst(fig.label)}?`, fig.note, f.id);
       } else if (f.kind === 'risky-claim' || f.kind === 'missing-risk') {
         put('risk', `Can I lose money with ${n}?`, facts.riskNote, f.id);
       }

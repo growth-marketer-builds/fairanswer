@@ -104,8 +104,8 @@ interface Draft {
 }
 const STEPS: [string, string][] = [
   ['Start', 'Start'],
-  ['Facts', 'Your facts'],
-  ['Answers', 'The answers'],
+  ['Facts', 'Facts'],
+  ['Answers', 'Answers'],
   ['Results', 'Results'],
 ];
 const state = {
@@ -407,7 +407,7 @@ function renderStepper() {
 
 type FieldDef =
   | { key: string; label: string; kind: 'text'; hint?: string; wide?: boolean; placeholder?: string; more?: boolean; optional?: boolean }
-  | { key: string; label: string; kind: 'yesno'; yes: string; no: string }
+  | { key: string; label: string; kind: 'yesno'; yes: string; no: string; more?: boolean }
   | { key: string; label: string; kind: 'select'; options: [string, string][]; hint?: string };
 
 interface RowSet {
@@ -430,6 +430,7 @@ const ROWS: RowSet[] = [
       { key: 'name', label: 'Product or feature', kind: 'text', placeholder: 'Such as: a free plan' },
       { key: 'yes', label: 'Do you offer it?', kind: 'yesno', yes: 'Yes, we offer it', no: 'No, we do not' },
       { key: 'words', label: 'Other words people use', kind: 'text', hint: 'Separate them with commas.', more: true },
+      { key: 'risky', label: 'Can customers lose money with it?', kind: 'yesno', yes: 'Yes', no: 'No', more: true },
       { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and AnswerProof writes a plain sentence.', more: true },
     ],
   },
@@ -526,6 +527,7 @@ function renderRows(set: RowSet) {
       const name = `yn-${id}`;
       const opt = (val: boolean, label: string) => {
         const input = h('input', { type: 'radio', name, value: String(val), checked: row[fd.key] === val });
+        input.checked = (row[fd.key] ?? false) === val;
         input.addEventListener('change', () => {
           row[fd.key] = val;
           persist();
@@ -552,7 +554,7 @@ function renderRows(set: RowSet) {
     // Optional detail sits behind one "More detail" switch, so each row starts as one or two plain questions.
     const main = fields.filter((_, k) => !(set.fields[k] as { more?: boolean }).more);
     const extra = fields.filter((_, k) => (set.fields[k] as { more?: boolean }).more);
-    const filled = set.fields.some((fd) => (fd as { more?: boolean }).more && String(row[fd.key] ?? '').trim());
+    const filled = set.fields.some((fd) => (fd as { more?: boolean }).more && (typeof row[fd.key] === 'boolean' ? row[fd.key] === true : String(row[fd.key] ?? '').trim()));
     const more = extra.length
       ? h('details', { class: 'more-detail' }, h('summary', {}, 'More detail', h('span', { class: 'optional-tag' }, filled ? ' filled in' : ' optional')), h('div', { class: 'row-grid' }, ...extra))
       : null;
@@ -848,7 +850,8 @@ function renderResults() {
   const t = r.totals;
   const n = r.brand.name;
   const serious = t.bySeverity.high + t.bySeverity.medium;
-  $('s4-h').textContent = serious ? `${plural(serious, 'problem', 'problems')} in what assistants say about ${n}` : `No problems found in what assistants say about ${n}`;
+  const toCheck = t.bySeverity.low ? `${serious ? ' and ' : ''}${plural(t.bySeverity.low, 'thing', 'things')} to check` : '';
+  $('s4-h').textContent = serious || toCheck ? `${serious ? plural(serious, 'problem', 'problems') : ''}${toCheck} in what assistants say about ${n}` : `No problems found in what assistants say about ${n}`;
   const demo = DEMOS.find((d) => d.facts.name === n && state.demo === d.id);
   $('result-sub').textContent = `${plural(t.answers, 'answer', 'answers')} checked against your facts${demo ? '. Sample answers written for this demo' : ''}.`;
   $('tiles').replaceChildren(
@@ -986,6 +989,13 @@ function setupStatic() {
   $('disclaimer').textContent = DISCLAIMER;
   setupShow();
   $('start-own').addEventListener('click', () => {
+    // After looking at a sample, starting your own brand begins with an empty form, not the sample's facts.
+    if (state.demo) {
+      state.form = emptyForm();
+      state.drafts = [];
+      syncForm();
+      persist();
+    }
     state.demo = '';
     state.reached = Math.max(state.reached, 2);
     goTo(2);

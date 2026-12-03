@@ -2,8 +2,8 @@
 // checks use. Every wording field is optional: an empty one gets a plain sentence written for it.
 import type { BrandFacts, Category } from '../../src/core/types.js';
 
-export interface ProductRow { name: string; words: string; yes: boolean; note: string }
-export interface FigureRow { label: string; value: string; was: string; words: string; note: string }
+export interface ProductRow { name: string; words: string; yes: boolean; risky?: boolean; note: string }
+export interface FigureRow { label: string; value: string; was: string; words: string; question?: string; note: string }
 export interface MarketRow { name: string; words: string; yes: boolean; note: string }
 export interface RegRow { regulator: string; status: 'authorised' | 'registered' | 'none'; note: string }
 export interface ProtRow { scheme: string; covers: boolean; note: string }
@@ -27,7 +27,8 @@ export const FINANCIAL: Category[] = ['crypto-exchange', 'bank', 'payments', 'we
 export const REGULATORS = ['FCA', 'PRA', 'SEC', 'FINRA', 'CFTC', 'FinCEN', 'MAS', 'ASIC', 'AUSTRAC', 'SFC', 'VARA', 'BaFin', 'CySEC', 'AMF', 'CIRO'];
 export const SCHEMES = ['FSCS', 'FDIC', 'SIPC'];
 
-const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
+// Commas separate items, but not the comma inside a number such as £85,000.
+const list = (s: string) => s.split(/,(?!\d{3}(?!\d))/).map((x) => x.trim()).filter(Boolean);
 const lower = (s: string) => s.trim().toLowerCase();
 // "a free plan" is found as "free plan"; "the US" as "US".
 const bare = (s: string) => s.trim().replace(/^(?:a|an|the)\s+/i, '');
@@ -59,8 +60,8 @@ export function toForm(f: BrandFacts): FactForm {
     category: f.category,
     risky: f.risky,
     riskNote: f.riskNote,
-    products: f.products.map((p) => ({ name: p.name, words: p.terms.filter((t) => lower(t) !== lower(bare(p.name))).join(', '), yes: p.offered, note: p.note })),
-    figures: f.figures.map((x) => ({ label: x.label, value: x.value, was: (x.previous ?? []).join(', '), words: x.terms.join(', '), note: x.note })),
+    products: f.products.map((p) => ({ name: p.name, words: p.terms.filter((t) => lower(t) !== lower(bare(p.name))).join(', '), yes: p.offered, risky: !!p.risky, note: p.note })),
+    figures: f.figures.map((x) => ({ label: x.label, value: x.value, was: (x.previous ?? []).join(', '), words: x.terms.join(', '), question: x.question ?? '', note: x.note })),
     markets: f.markets.map((m) => ({ name: m.market, words: m.terms.join(', '), yes: m.available, note: m.note })),
     regulation: f.regulation.map((r) => ({ regulator: r.regulator, status: r.status, note: r.note })),
     protection: f.protection.map((p) => ({ scheme: p.scheme, covers: p.covers, note: p.note })),
@@ -108,6 +109,7 @@ export function toFacts(form: FactForm): BrandFacts {
         name: p.name.trim(),
         terms: uniq([lower(bare(p.name)), ...list(p.words)]),
         offered: p.yes,
+        ...(p.risky ? { risky: true } : {}),
         note: p.note.trim() || (p.yes ? `${n} offers ${p.name.trim()}.` : `${n} does not offer ${p.name.trim()}.`),
       })),
     markets: form.markets
@@ -125,6 +127,7 @@ export function toFacts(form: FactForm): BrandFacts {
         terms: uniq([lower(x.label), ...list(x.words)]),
         value: x.value.trim(),
         previous: list(x.was),
+        ...(x.question?.trim() ? { question: x.question.trim() } : {}),
         note: x.note.trim() || `The ${n} ${x.label.trim().toLowerCase()} is ${x.value.trim()}.`,
       })),
     competitors: list(form.rivals),

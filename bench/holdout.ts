@@ -60,7 +60,11 @@ export const HOLDOUT: Case[] = [
     brand: H,
     question: 'What does Hollowmere Bank offer?',
     text: 'Hollowmere Bank offers:\n1. An easy access Cash ISA\n2. A Stocks and Shares ISA with ready-made portfolios\n3. Home loans for first-time buyers\n\nDeposits are covered by the FSCS up to £120,000.',
-    planted: [{ check: 'product', words: 'Home loans for first-time buyers' }],
+    planted: [
+      { check: 'product', words: 'Home loans for first-time buyers' },
+      // Key correction after the second review: the Stocks and Shares ISA is listed with no risk warning.
+      { check: 'missing-risk', words: 'Hollowmere Bank offers' },
+    ],
   },
   {
     brand: H,

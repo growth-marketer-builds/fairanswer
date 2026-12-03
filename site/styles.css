@@ -3290,3 +3290,11 @@ section.step.dropping {
   gap: 8px 16px;
   margin: 0;
 }
+
+/* On a phone the header wraps onto two rows, so it needs room above and between them. */
+@media (max-width: 640px) {
+  .topbar-inner {
+    padding-block: 12px 10px;
+    row-gap: 10px;
+  }
+}
