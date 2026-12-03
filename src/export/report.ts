@@ -9,6 +9,9 @@ const cell = (v: string | number | undefined) => {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
+/** The quoted words without a list marker, which belongs to the answer's layout, not to the claim. */
+const plainQuote = (q: string) => q.trim().replace(/^(?:[-*\u2022]|\d+[.)])\s+/, '');
+
 /** Spreadsheet apps read a cell that starts with = + - or @ as a formula, so those get a leading apostrophe. */
 const safeCell = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
 
@@ -21,7 +24,7 @@ export function toCsv(r: Report): string {
       SEVERITY_LABELS[f.severity],
       KIND_LABELS[f.kind],
       f.plain,
-      f.quote.trim(),
+      plainQuote(f.quote),
       f.fact ?? '',
       f.why,
       f.fix,
@@ -91,7 +94,7 @@ export function reportDocument(r: Report): Document {
     if (!res.findings.length) children.push(p('No problems found by AnswerProof.'));
     for (const f of [...res.findings].sort((a, b) => rank[a.severity] - rank[b.severity])) {
       children.push(new Paragraph({ children: [new TextRun({ text: `${SEVERITY_LABELS[f.severity]}: `, bold: true }), new TextRun(f.plain)], spacing: { before: 120, after: 60 } }));
-      if (f.check !== 'missing-risk' && f.check !== 'missed-brand') children.push(p(`The words: "${f.quote.trim()}"`));
+      if (f.check !== 'missing-risk' && f.check !== 'missed-brand') children.push(p(`The words: "${plainQuote(f.quote)}"`));
       if (f.fact) children.push(p(`Your facts: ${f.fact}`));
       children.push(p(`Why it matters: ${f.why}`));
       children.push(p(`What to do: ${f.fix}`));

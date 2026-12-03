@@ -68,7 +68,7 @@ const OFFER_WORDS = /\b(?:offers?|offering|provides?|supports?|lets?\s+(?:you|us
 const AVAILABLE_WORDS = /\b(?:available|welcomes?|can\s+open|sign\s+up|operates?|operating|serves?|open\s+to|accepts?|launched|access|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|works?\s+in|supports?\s+customers|customers\s+in|users\s+in|residents|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in)\b/i;
 
 // "US residents should use a different platform" sends customers elsewhere, which is a negative.
-const LOOK_ELSEWHERE = /\b(?:should|need\s+to|needs\s+to|will\s+need\s+to|would\s+need\s+to|have\s+to|has\s+to|must)\s+(?:use|choose|try|pick|find|look\s+for|go\s+with|sign\s+up\s+(?:with|to))\s+(?:a\s+|an\s+)?(?:different|another|other|alternative|local)\b|\blook\s+elsewhere\b/i;
+const LOOK_ELSEWHERE = /\b(?:should|need\s+to|needs\s+to|will\s+need\s+to|would\s+need\s+to|have\s+to|has\s+to|must)\s+(?:use|choose|try|pick|find|look\s+for|go\s+with|sign\s+up\s+(?:with|to))\s+(?:a\s+|an\s+)?(?:different|another|other|alternative|local)\b|\b(?:will\s+|would\s+)?needs?\s+(?:a\s+|an\s+)?(?:different|another|other|alternative)\b|\blook\s+elsewhere\b/i;
 
 let counter = 0;
 const nextId = () => `f${++counter}`;
@@ -323,9 +323,18 @@ function checkMarkets(ctx: Ctx, s: Span): void {
       // The negation that counts is the one governing this market: before its name when the verb comes
       // first ("available in the UK and does not accept US customers"), or before the verb when the
       // market comes first ("US customers can't sign up").
-      const negated =
-        LOOK_ELSEWHERE.test(s.text) ||
-        (avail.index < m.index ? negatedBefore(c.text, m.index) : negatedBefore(c.text, avail.index + avail[0].length));
+      // A negation stops at "and" or "or": in "not licensed in the US and serves the UK only", the UK is
+      // served.
+      const before = [...c.text.slice(0, m.index).matchAll(new RegExp(AVAILABLE_WORDS.source, 'gi'))].pop();
+      let negated: boolean;
+      if (before) {
+        const joins = [...c.text.slice(0, before.index).matchAll(/\b(?:and|or)\b/gi)].pop();
+        const from = joins ? joins.index! + joins[0].length : 0;
+        negated = negatedBefore(c.text.slice(from), m.index - from);
+      } else {
+        negated = negatedBefore(c.text, avail.index + avail[0].length);
+      }
+      negated ||= LOOK_ELSEWHERE.test(c.text);
       if (!negated && !mk.available) {
         add(ctx, c, {
           kind: 'wrong-fact',
@@ -365,7 +374,7 @@ function checkFigures(ctx: Ctx, s: Span): void {
       // "$12 a month, which works out at $144 a year" or "or $15 billed monthly": another period or billing
       // option next to the right figure is not a wrong figure.
       const rightInSentence = amounts(s.text).some((a) => a.unit === want.unit && Math.abs(a.value - want.value) < 1e-9);
-      if (rightInSentence && /\b(?:per\s+(?:year|annum|month|week|day)|a\s+(?:year|month)|annually|yearly|monthly|month[- ]to[- ]month|works?\s+out|in\s+total|total)\b/i.test(c.text)) continue;
+      if (rightInSentence && /\b(?:per\s+(?:year|annum)|a\s+year|annually|yearly|billed\s+monthly|month[- ]to[- ]month|works?\s+out|in\s+total)\b/i.test(c.text)) continue;
       const a = found[0]!;
       const old = (fig.previous ?? []).map((v) => amounts(v)[0]).some((p) => p && p.unit === a.unit && Math.abs(p.value - a.value) < 1e-9);
       add(ctx, c, {

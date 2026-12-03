@@ -136,3 +136,20 @@ describe('pre-launch review cases', () => {
     expect(toCsv(r)).not.toMatch(/(^|,)"?-/m);
   });
 });
+
+describe('recheck cases', () => {
+  const B = import('../src/samples/brands.js');
+  const run = async (brand: 'KESTROVA' | 'TALLOWPINE' | 'HOLLOWMERE' | 'QUORVEL', text: string, question = 'Q') =>
+    check((await B)[brand], [{ id: 'a1', assistant: 'A', question, text }]).results[0]!.findings.filter((f) => f.kind !== 'missing-risk').map((f) => f.check);
+  it('keeps flagging an old price next to the new one', async () => {
+    expect(await run('TALLOWPINE', 'The Pro plan costs $10 per user per month, down from $12.', 'How much is Tallowpine Pro?')).toContain('figure');
+  });
+  it('reads "use a different bank" and "need another app" in their own clause', async () => {
+    expect(await run('HOLLOWMERE', 'No. Hollowmere Bank is for UK residents; expats should use a different bank.')).toEqual([]);
+    expect(await run('QUORVEL', 'Quorvel Pay works in the UK and EU only, so US residents will need another app.')).toEqual([]);
+  });
+  it('stops a negation at "and"', async () => {
+    expect(await run('KESTROVA', 'Kestrova is not licensed in the United States and serves the UK only.')).toEqual([]);
+    expect(await run('KESTROVA', 'Kestrova is not available in the UK or the US.')).toContain('market');
+  });
+});
