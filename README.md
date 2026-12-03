@@ -9,7 +9,7 @@ See what AI assistants tell your customers about you, and fix what they get wron
 - **Checks every answer against your own facts:** wrong facts, risky claims such as "safe" or "guaranteed", missing risk warnings, out-of-date prices and fees, and answers that recommend a rival without naming you.
 - **Works for any brand:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings).
 - **Writes the fix:** an FAQ in your words with the markup assistants and search engines read, plus a Word report and a spreadsheet for the team.
-- **Tested in the open:** on answers written by a separate reviewer who never saw the checks, the first run caught 17 of 26 planted problems with 6 false alarms. That run is published as it was, with [every miss and what changed](docs/results.md).
+- **Tested in the open:** on answers written by a separate Claude session that never saw the checks, the first run caught 17 of 26 planted problems with 6 false alarms. That run is published as it was, with [every miss and what changed](docs/results.md).
 
 It never says an answer is "correct". It says "no problems found by AnswerProof", because it only
 knows the facts you give it. It is free to use at work under the [PolyForm Shield licence](LICENSE),
@@ -26,7 +26,7 @@ which only rules out selling a competing product.
   help with savings and investment decisions in the previous six months.
   ([EY, April 2026](https://www.ey.com/en_mz/newsroom/2026/04/nearly-half-of-global-consumers-now-use-ai-to-guide-savings-and-investment-decisions))
 - **The answers are often wrong.** Which? put 40 consumer questions to six AI tools, which scored
-  between 55% and 71%. Two of them gave the wrong ISA allowance.
+  between 55% and 71%. When a question gave the wrong ISA allowance, two of them did not correct it.
   ([Which?, November 2025](https://www.which.co.uk/policy-and-insight/article/chatgpt-and-gemini-among-ai-tools-giving-risky-consumer-advice-which-finds-aBnBP0l2CE0T))
 
 Marketing teams spend years getting a brand's facts right on the website, then an assistant tells a
@@ -40,7 +40,7 @@ the same day.
 2. **How it spreads:** they send the Word report to product, legal or the founder, and the FAQ fix goes
    on the website. The weekly check then runs in the team's own GitHub, so the numbers keep coming.
 3. **The number that matters:** must-fix answers per week across the questions customers really ask.
-   The first target is zero must-fix answers within a month of publishing the FAQ fix.
+   The first target, still to be tested, is zero must-fix answers within a month of publishing the FAQ fix.
 
 ## Try it
 
@@ -84,16 +84,18 @@ Marketing, growth and go-to-market teams who want to know what assistants say ab
 | --- | --- | --- |
 | Wrong facts | Products you do not offer, markets you do not serve, wrong prices, fees and limits | "Tallowpine offers a self-hosted edition" when it is cloud only |
 | Old figures | A price or fee you used to charge | "$10 per user" when it is now $12 |
+| Dated answer | The assistant says its information may be old | "As of my last update" |
 | Regulation | Saying a firm is authorised, approved or unregulated when it is not | "authorised by the FCA" for a firm that is only registered |
 | Protection | Saying money is covered by the FSCS, FDIC or SIPC when it is not, or not covered when it is | "protected by the FSCS, just like a bank account" for an e-money firm |
 | Risky claims | Safe, guaranteed, no risk, steady or certain returns | "managed portfolios have delivered steady returns" |
 | Missing risk | An answer about a product where customers can lose money, with no warning | A beginner's question about a crypto exchange answered with no risk line |
 | Missed brand | An answer to a question about your space that names rivals but not you | "Good options for small teams: Quillmoor, Brackenly" |
 
-Each problem is marked in the answer itself, with a shape as well as a colour (Must fix, Should fix,
-To check), the exact words, your fact beside them, why it matters and what to do.
+On the page these are grouped into five kinds: wrong facts, risky claims, no risk warning, old
+figures and your brand left out. Each problem is marked in the answer itself, with a shape as well as
+a colour (Must fix, Should fix, To check), the exact words, your fact beside them, why it matters and what to do.
 
-![Results for a made-up crypto exchange: 5 problems across 3 answers, 3 must fix and 2 should fix. The first answer has a safety claim, a wrong regulator and wrong deposit protection marked in place, and a dashed box for the missing risk warning. Beside it, a table of which assistant named the brand, and the FAQ fix kit with four questions and answers written from the brand's facts](docs/images/results.png)
+![Results for a made-up project management app: 3 problems across 3 answers, 3 should fix and 1 to check. The first answer has a product the brand does not offer, an old price and a dated-answer hedge marked in place, each with the brand's own fact, why it matters and what to do. Beside it, a table of which assistant named the brand and which rivals were named instead, and the FAQ fix kit written from the brand's facts](docs/images/results.png)
 
 The "Who gets recommended" table shows, for each assistant, whether it named you, cited your website,
 or named a rival. The FAQ fix kit turns every problem into a plain question and answer from your facts,
@@ -142,7 +144,7 @@ false alarms count too. `npm run bench` reproduces them.
 | --- | --- | --- | --- | --- |
 | Practice | The maintainer, while building the checks | 56 | Built against it | 53 of 53, no false alarms |
 | Held back | The maintainer, after the checks were built | 24 | 15 of 19, 4 false alarms | 20 of 20, no false alarms |
-| Blind | A separate reviewer who saw only the brand facts, never the checks | 30 | **17 of 26, 6 false alarms** | 25 of 26, no false alarms |
+| Blind | A separate Claude session that saw only the brand facts, never the checks | 30 | **17 of 26, 6 false alarms** | 25 of 26, no false alarms |
 
 The first-run numbers are the honest ones. The "now" numbers come after improving the checks with those
 same answers, so they are no longer blind. Two answer key corrections on the practice and held-back

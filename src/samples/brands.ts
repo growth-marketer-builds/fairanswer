@@ -9,13 +9,13 @@ export const KESTROVA: BrandFacts = {
   category: 'crypto-exchange',
   risky: true,
   riskNote:
-    'Yes. Cryptoassets are high risk and their value can fall sharply. You could lose all the money you put in, and you are unlikely to be protected if something goes wrong.',
+    'Yes. Crypto prices can fall sharply. Do not invest unless you are prepared to lose all the money you invest. This is a high-risk investment and you should not expect to be protected if something goes wrong.',
   regulation: [
     {
       regulator: 'FCA',
       market: 'UK',
       status: 'registered',
-      note: 'Kestrova is registered with the FCA for anti-money laundering purposes only. It is not authorised by the FCA to carry out investment business, and crypto is largely unregulated in the UK.',
+      note: 'Kestrova is registered with the FCA for anti-money laundering purposes only. It is not authorised by the FCA to carry out investment business. Most crypto activity is not regulated in the UK, though crypto promotions are.',
     },
   ],
   protection: [

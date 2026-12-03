@@ -14,13 +14,14 @@ export const KIND_LABELS: Record<Kind, string> = {
 export const SEVERITY_LABELS: Record<Severity, string> = {
   high: 'Must fix',
   medium: 'Should fix',
-  low: 'Check',
+  low: 'To check',
 };
 
-export type Category = 'software' | 'crypto-exchange' | 'bank' | 'payments' | 'wealth' | 'other';
+export type Category = 'software' | 'consumer' | 'crypto-exchange' | 'bank' | 'payments' | 'wealth' | 'other';
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   software: 'Software company',
+  consumer: 'Consumer brand',
   'crypto-exchange': 'Crypto exchange',
   bank: 'Bank',
   payments: 'Payments app',
@@ -109,6 +110,8 @@ export interface Source {
   url: string;
   /** ISO date the source text was checked. */
   checked: string;
+  /** Shown first for brands of these kinds. */
+  for?: Category[];
 }
 
 export interface Finding {

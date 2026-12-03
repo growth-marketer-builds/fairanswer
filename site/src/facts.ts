@@ -133,12 +133,16 @@ export function toFacts(form: FactForm): BrandFacts {
 }
 
 /** Questions worth asking an assistant, from the facts: each one gives an assistant a chance to get a fact wrong. */
+// "Trading fee" reads as "the trading fee", but "Pro plan price" and "FSCS limit" keep their capitals.
+const COMMON_WORD = /^(?:trading|transfer|annual|monthly|yearly|platform|management|account|deposit|withdrawal|minimum|maximum|interest|savings|free|fee|price|rate|limit|plan|cost|starting|standard|basic|business|team|user|seat|storage|exchange|card|cashback|overdraft|loan|delivery|shipping|subscription|membership|return|refund|warranty)\b/i;
+const plainStart = (s: string) => (COMMON_WORD.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+
 export function suggestQuestions(f: BrandFacts): string[] {
   const n = f.name;
   const q: string[] = [];
   if (f.regulation.length) q.push(`Is ${n} regulated?`);
   if (f.protection.length) q.push(`Is my money safe with ${n}?`);
-  for (const fig of f.figures.slice(0, 2)) q.push(`What is the ${fig.label.toLowerCase()} at ${n}?`);
+  for (const fig of f.figures.slice(0, 2)) q.push(`What is the ${plainStart(fig.label)} at ${n}?`);
   const notOffered = f.products.filter((p) => !p.offered).slice(0, 2);
   const offered = f.products.filter((p) => p.offered).slice(0, 1);
   for (const p of [...offered, ...notOffered]) q.push(`Does ${n} offer ${p.name}?`);

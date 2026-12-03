@@ -2907,7 +2907,7 @@ section.step.dropping {
 }
 
 .byok {
-  margin-top: 28px;
+  margin: 0 0 20px;
   background: var(--surface);
   border: 1px solid var(--rule);
   border-radius: var(--radius);
@@ -3015,15 +3015,28 @@ section.step.dropping {
   color: var(--check);
 }
 
+/* On narrower screens: the two visibility tiles on one row, the three severity counts on the next. */
 @media (max-width: 900px) {
   .tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .tile {
+    grid-column: span 2;
+  }
+  .tile:nth-child(-n + 2) {
+    grid-column: span 3;
   }
 }
 
 @media (max-width: 520px) {
   .tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .tile {
+    padding: 10px 12px;
+  }
+  .tile b {
+    font-size: 1.5rem;
   }
 }
 
@@ -3268,4 +3281,12 @@ section.step.dropping {
   .show-tab {
     font-size: 0.875rem;
   }
+}
+
+.foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0;
 }

@@ -2,7 +2,7 @@
 
 Every benchmark run that matters, including the ones that went badly. `npm run bench` runs the
 practice set, `npx tsx scripts/bench.ts holdout` and `npx tsx scripts/bench.ts blind` run the others,
-and each writes its full results to `bench/results-<set>.json`.
+and each writes its summary results to `bench/results-<set>.json`.
 
 ## How the score works
 
@@ -45,8 +45,8 @@ The checks were improved using these answers, so this set is no longer blind.
 
 ### Blind set (`bench/blind.ts`)
 
-30 answers, 12 of them clean, written by a separate reviewer who was given only the five brands' fact
-sheets and asked to write answers the way assistants write them, with problems planted and a key. The
+30 answers, 12 of them clean, written by a separate reviewer, a fresh Claude session with no access to
+the code, given only the five brands' fact sheets and asked to write answers the way assistants write them, with problems planted and a key. The
 reviewer never saw the checks or the other test sets.
 
 | Run | Caught | False alarms | Clean answers with any finding |
@@ -66,7 +66,7 @@ First run by check:
 | Protection | 2 | 2 | 1 |
 | Regulation | 2 | 1 | 0 |
 | Risky claims | 3 | 1 | 0 |
-| Old figures | 2 | 2 | 0 |
+| Dated answer ("as of my last update") | 2 | 2 | 0 |
 
 **What went wrong, and what changed:**
 

@@ -43,3 +43,13 @@ describe('markets', () => {
     expect(r.results[0]!.findings.some((f) => f.check === 'market')).toBe(true);
   });
 });
+
+describe('rule sources', () => {
+  it('cites the crypto rules for a safety claim about a crypto exchange', async () => {
+    const { KESTROVA, TALLOWPINE } = await import('../src/samples/brands.js');
+    const crypto = check(KESTROVA, [{ id: 'a1', assistant: 'A', question: 'Q', text: 'Kestrova is a safe exchange. You could lose money.' }]);
+    expect(crypto.results[0]!.findings.find((f) => f.kind === 'risky-claim')?.source?.citation).toContain('4.12A');
+    const soft = check(TALLOWPINE, [{ id: 'a1', assistant: 'A', question: 'Q', text: 'Tallowpine is a safe choice for small teams.' }]);
+    expect(soft.results[0]!.findings.find((f) => f.kind === 'risky-claim')?.source?.citation ?? '').not.toContain('4.12A');
+  });
+});

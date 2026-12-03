@@ -12,7 +12,7 @@ export interface Provider {
 
 export const PROVIDERS: Provider[] = [
   { id: 'openai', name: 'OpenAI', label: 'OpenAI (ChatGPT models)', model: 'gpt-5-mini', keyHint: 'Starts with sk-' },
-  { id: 'anthropic', name: 'Anthropic', label: 'Anthropic (Claude models)', model: 'claude-opus-5-5', keyHint: 'Starts with sk-ant-' },
+  { id: 'anthropic', name: 'Anthropic', label: 'Anthropic (Claude models)', model: 'claude-haiku-5-5', keyHint: 'Starts with sk-ant-' },
   { id: 'google', name: 'Google', label: 'Google (Gemini models)', model: 'gemini-2.5-flash', keyHint: 'From Google AI Studio' },
 ];
 
@@ -25,7 +25,7 @@ async function askAnthropic(key: string, model: string, question: string): Promi
   // If the model declines, the API answers with another model in the same call.
   const res = await client.beta.messages.create({
     model,
-    max_tokens: 16000,
+    max_tokens: 2000,
     system: SYSTEM,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',

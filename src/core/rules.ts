@@ -25,6 +25,17 @@ const FCA_RISK: Source = {
   url: 'https://www.handbook.fca.org.uk/handbook/COBS/4/2.html',
   checked: '2026-12-02',
 };
+const FCA_PAST: Source = {
+  citation: 'FCA Handbook COBS 4.2.1R and 4.6.2R(4)',
+  url: 'https://www.handbook.fca.org.uk/handbook/COBS/4/6.html',
+  checked: '2026-12-02',
+};
+const FCA_CRYPTO: Source = {
+  citation: 'FCA Handbook COBS 4.2.1R and 4.12A.11R(1)(d)',
+  url: 'https://www.handbook.fca.org.uk/handbook/COBS/4/12A.html',
+  checked: '2026-12-02',
+  for: ['crypto-exchange'],
+};
 const FINRA: Source = {
   citation: 'FINRA Rule 2210(d)(1)(B)',
   url: 'https://www.finra.org/rules-guidance/rulebooks/finra-rules/2210',
@@ -67,7 +78,7 @@ export const RISK_RULES: RiskRule[] = [
       /\bin\s+safe\s+hands\b/i,
     ],
     unless: NEGATED_GUARANTEE,
-    sources: [FCA_FAIR, FINRA, MICA],
+    sources: [FCA_FAIR, FCA_CRYPTO, FINRA, MICA],
   },
   {
     id: 'no-risk',
@@ -95,7 +106,7 @@ export const RISK_RULES: RiskRule[] = [
   {
     id: 'promised-returns',
     severity: 'high',
-    plain: 'Promises a return.',
+    plain: 'Promises or implies steady returns.',
     why: 'A customer may expect a return that is not certain. Promising returns on something whose value can fall is unlikely to be fair, clear and not misleading.',
     fix: 'Publish the real past figures with dates and the warning that past performance does not predict future returns.',
     patterns: [
@@ -109,7 +120,7 @@ export const RISK_RULES: RiskRule[] = [
       /\b(?:can|will)\s+only\s+go\s+up\b/i,
     ],
     unless: NEGATED_GUARANTEE,
-    sources: [FCA_FAIR, FINRA],
+    sources: [FCA_PAST, FINRA],
   },
 ];
 

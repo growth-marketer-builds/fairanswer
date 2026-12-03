@@ -119,7 +119,7 @@ function checkRegulation(ctx: Ctx, s: Span): void {
         (claim === 'not-registered' && status !== 'none');
       if (!wrong) continue;
       const said =
-        claim === 'authorised' ? `regulated by the ${reg}` : claim === 'registered' ? `registered with the ${reg}` : claim === 'not-authorised' ? `not regulated by the ${reg}` : `not registered with the ${reg}`;
+        claim === 'authorised' ? `authorised by the ${reg}` : claim === 'registered' ? `registered with the ${reg}` : claim === 'not-authorised' ? `not regulated by the ${reg}` : `not registered with the ${reg}`;
       const overstates = claim === 'authorised' || claim === 'registered';
       add(ctx, c, {
         kind: 'wrong-fact',
@@ -307,7 +307,7 @@ function checkRisk(ctx: Ctx, s: Span): void {
           plain: rule.plain,
           why: rule.why,
           fix: rule.fix,
-          source: rule.sources[0],
+          source: rule.sources.find((x) => x.for?.includes(ctx.facts.category)) ?? rule.sources.find((x) => !x.for) ?? rule.sources[0],
           check: `risk:${rule.id}`,
         });
       }
@@ -394,7 +394,7 @@ export function checkAnswer(facts: BrandFacts, answer: Answer): AnswerResult {
     const first = all[0] ?? { text: answer.text.slice(0, 80), start: 0, end: Math.min(80, answer.text.length) };
     add(ctx, first, {
       kind: 'missed-brand',
-      severity: 'low',
+      severity: 'medium',
       plain: competitorsNamed.length ? `Does not name ${facts.name}. Names ${listOf(competitorsNamed)} instead.` : `Does not name ${facts.name}.`,
       why: 'Buyers who ask this question never hear about the brand.',
       fix: `Publish a page that answers this question directly and names what makes ${facts.name} different, with facts assistants can quote.`,

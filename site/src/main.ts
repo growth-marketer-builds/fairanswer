@@ -42,6 +42,7 @@ function icon(paths: string[], cls = 'icon', filled = false): SVGSVGElement {
 const CHEVRON = ['M9 6l6 6-6 6'];
 const CATEGORY_ICON: Record<Category, string[]> = {
   software: ['M3 5h18v12H3z', 'M8 21h8M12 17v4'],
+  consumer: ['M5 8h14l-1 12H6z', 'M9 8V6a3 3 0 0 1 6 0v2'],
   'crypto-exchange': ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M9.5 8h4a2 2 0 0 1 0 4h-4m0 0h4.5a2 2 0 0 1 0 4H9.5zM9.5 8v8M11 6.5V8m0 8v1.5'],
   bank: ['M3 10l9-6 9 6', 'M5 10v8M9.5 10v8M14.5 10v8M19 10v8', 'M3 20h18'],
   payments: ['M3 6h18v12H3z', 'M3 10h18', 'M7 15h4'],
@@ -53,7 +54,7 @@ const CATEGORY_ICON: Record<Category, string[]> = {
 const SEV: Record<Severity, { word: string; cls: string; shape: string[] }> = {
   high: { word: 'Must fix', cls: 'must', shape: ['M12 3.5 21.5 20h-19z'] },
   medium: { word: 'Should fix', cls: 'should', shape: ['M12 2.5 21.5 12 12 21.5 2.5 12z'] },
-  low: { word: 'Check', cls: 'check', shape: ['M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17z'] },
+  low: { word: 'To check', cls: 'check', shape: ['M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17z'] },
 };
 const sevIcon = (s: Severity, cls = 'sev-icon') => icon(SEV[s].shape, `${cls} sev-${SEV[s].cls}`, true);
 const sevRank = (s: Severity) => (s === 'high' ? 3 : s === 'medium' ? 2 : 1);
@@ -645,7 +646,7 @@ function setupFacts() {
   });
   const starter = $<HTMLSelectElement>('starter');
   starter.replaceChildren(
-    h('option', { value: '' }, 'What you entered last'),
+    h('option', { value: '' }, 'Choose a starting point'),
     h('option', { value: 'blank' }, 'A blank form'),
     ...DEMOS.map((d) => h('option', { value: d.id }, `Sample: ${d.facts.name}, ${CATEGORY_LABELS[d.facts.category].toLowerCase()}`)),
   );
@@ -898,7 +899,7 @@ function resultCard(res: AnswerResult): HTMLLIElement {
                 f.fact ? h('p', { class: 'fact' }, h('b', {}, 'Your facts: '), f.fact) : null,
                 h('p', {}, h('b', {}, 'Why it matters: '), f.why),
                 h('p', {}, h('b', {}, 'What to do: '), f.fix),
-                f.source ? h('p', { class: 'source' }, h('b', {}, 'Rule: '), h('a', { href: f.source.url, target: '_blank', rel: 'noopener noreferrer' }, f.source.citation)) : null,
+                f.source ? h('p', { class: 'source' }, h('b', {}, 'Rule it would break if the brand said it: '), h('a', { href: f.source.url, target: '_blank', rel: 'noopener noreferrer' }, f.source.citation)) : null,
               ),
             ),
           ),
@@ -934,7 +935,7 @@ function renderVisibility(r: Report) {
     ),
   );
   const lines: HTMLElement[] = [
-    h('p', {}, named.length ? `When an answer names ${n}, it comes first in ${first} of ${named.length}.` : `No answer names ${n}.`),
+    h('p', {}, !named.length ? `No answer names ${n}.` : first === named.length ? `Named first in every answer that names ${n}.` : `Named first in ${first} of the ${named.length} answers that name ${n}.`),
   ];
   if (rivals.size)
     lines.push(

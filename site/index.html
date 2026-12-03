@@ -15,7 +15,7 @@
     <meta property="og:title" content="AnswerProof: see what AI assistants tell your customers about you" />
     <meta property="og:description" content="Marks wrong facts, risky claims and old figures in AI answers about your brand, shows who they recommend instead, and writes the FAQ that fixes it. Free, and runs in your browser." />
     <meta property="og:image" content="https://growth-marketer-builds.github.io/answerproof/social-preview.png" />
-    <meta property="og:image:alt" content="AnswerProof marks a safety claim, a wrong regulator, wrong deposit protection and a missing risk warning in an AI answer about a made-up crypto exchange." />
+    <meta property="og:image:alt" content="AnswerProof marks a product that does not exist, an old price and a dated-answer hedge in an AI answer about a made-up project management app." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="color-scheme" content="light" />
     <link rel="icon" href="logo.svg" type="image/svg+xml" />
@@ -62,7 +62,7 @@
       <section class="step" data-step="1" aria-labelledby="s1-h">
         <div class="hero">
           <h1 id="s1-h" tabindex="-1">See what AI assistants tell your customers about you.</h1>
-          <p class="lede">Enter your brand's facts once. AnswerProof checks what ChatGPT, Gemini, Claude, Perplexity and others say about you, marks every wrong fact, risky claim and old figure, shows who they recommend instead, and writes the FAQ that fixes it.</p>
+          <p class="lede">Enter your brand's facts once, then paste in what ChatGPT, Gemini, Claude, Perplexity or any assistant says about you. AnswerProof marks every wrong fact, risky claim and old figure, shows who they recommend instead, and writes the FAQ that fixes it.</p>
           <div class="hero-actions">
             <button type="button" class="button primary" id="start-own">Check your brand</button>
           </div>
@@ -98,10 +98,10 @@
             <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z" /><path d="M14 4v5h5M8.5 13.5l2 2 4-4.5" /></svg><span><b>Five kinds of problem</b>: wrong facts, risky claims, no risk warning, old figures and your brand left out</span></li>
             <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19h16M7 16V9M12 16V5M17 16v-4" /></svg><span><b>Who gets recommended</b>: where you rank, which rivals are named, and whether your site is cited</span></li>
             <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z" /><path d="M14 7l3 3" /></svg><span><b>FAQ fix kit</b>: answers in your words, ready to publish with FAQ markup</span></li>
-            <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4" /><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /></svg><span><b>Tested blind</b>: <span id="blind-score">17 of 26</span> planted problems caught on answers it had never seen</span></li>
+            <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4" /><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /></svg><span><b>Tested blind</b>: <span id="blind-score">17 of 26</span> planted problems caught, with 6 false alarms, on answers it had never seen</span></li>
             <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg><span><b>Private and free</b>: your facts and answers stay in your browser</span></li>
           </ul>
-          <p class="made-for"><b>Made for</b> marketing, growth, go-to-market and communications teams at software companies, banks, fintechs, payments apps, crypto exchanges and wealth managers, and the agencies who work with them.</p>
+          <p class="made-for"><b>Made for</b> marketing, growth, go-to-market and communications teams at software companies, consumer brands, banks, fintechs, payments apps, crypto exchanges and wealth managers, and the agencies who work with them.</p>
         </div>
 
         <section class="examples-block" aria-labelledby="ex-h">
@@ -176,14 +176,6 @@
           </button>
           <p id="copy-status" class="status" role="status" aria-live="polite"></p>
         </div>
-        <ol id="answers" class="answer-cards"></ol>
-        <div class="own-row">
-          <button id="add-answer" type="button" class="button ghost">
-            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
-            Add a question
-          </button>
-        </div>
-
         <details class="panel byok" id="byok">
           <summary><span class="byok-title">Ask for me, with my own key</span><span class="hint">Optional. OpenAI, Anthropic or Google keys work.</span></summary>
           <p class="hint">Your key goes straight from your browser to that company and is never stored or sent anywhere else. AnswerProof has no server. Answers from these services can differ from the chat apps, which may search the web.</p>
@@ -193,6 +185,13 @@
           </div>
           <p id="ask-status" class="status" role="status" aria-live="polite"></p>
         </details>
+        <ol id="answers" class="answer-cards"></ol>
+        <div class="own-row">
+          <button id="add-answer" type="button" class="button ghost">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+            Add a question
+          </button>
+        </div>
 
         <div class="next-row">
           <button type="button" class="button ghost" data-go="2">Back</button>
@@ -223,7 +222,7 @@
             </section>
             <section class="panel" aria-labelledby="faq-h">
               <h2 id="faq-h">FAQ fix kit</h2>
-              <p class="hint">Publish these on your site in your own words. Assistants learn from pages like this, so wrong answers get fewer over time.</p>
+              <p class="hint">Publish these on your site in your own words. A clear page of questions and answers can help assistants find the right facts.</p>
               <ol id="faq" class="faq"></ol>
               <div class="actions-row">
                 <button id="copy-faq" type="button" class="button secondary small">Copy FAQ markup</button>
@@ -258,7 +257,7 @@
               <span class="wordmark">Answer<b>Proof</b></span>
             </p>
             <p class="foot-credit">Designed, written and built with Claude Code by a marketing, growth and go-to-market leader, to show how brands can see and fix what AI tells their customers.</p>
-            <a class="button secondary foot-link" href="https://github.com/growth-marketer-builds/answerproof">How it's built and tested</a>
+            <p class="foot-links"><a class="button secondary foot-link" href="https://github.com/growth-marketer-builds/answerproof">How it's built and tested</a> <a class="button link foot-link" href="https://github.com/growth-marketer-builds">More builds</a></p>
           </div>
           <div class="foot-legal">
             <h2 class="foot-h">Before you rely on it</h2>
