@@ -155,6 +155,8 @@ plans") that the product check does not yet read. A fresh blind set comes with e
 ## Roadmap
 
 - A fresh blind set written by a new reviewer for each release, with the first run published.
+- A first real run: the same questions put to the live assistants about a made-up brand's published facts, with every answer and finding published.
+- Risk per product, so a bank's savings answers and its investment answers are checked differently.
 - Restrictions: "only on paid plans", "only for business accounts".
 - Answers in more languages, starting with the ones the financial layer already covers.
 - A Chrome extension that checks an answer in place on the assistant's own page.
