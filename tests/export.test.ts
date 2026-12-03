@@ -151,5 +151,6 @@ describe('recheck cases', () => {
   it('stops a negation at "and"', async () => {
     expect(await run('KESTROVA', 'Kestrova is not licensed in the United States and serves the UK only.')).toEqual([]);
     expect(await run('KESTROVA', 'Kestrova is not available in the UK or the US.')).toContain('market');
+    expect(await run('KESTROVA', 'Kestrova is not available in the UK and serves the US.')).toEqual(['market', 'market']);
   });
 });

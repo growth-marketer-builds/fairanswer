@@ -85,8 +85,8 @@ interface Ctx {
 }
 
 function add(ctx: Ctx, span: Span, f: Omit<Finding, 'id' | 'answerId' | 'quote' | 'start' | 'end'>): void {
-  // One finding per check per stretch of text.
-  if (ctx.out.some((o) => o.check === f.check && o.start < span.end && span.start < o.end)) return;
+  // One finding per check per stretch of text, except that one clause can get two markets wrong.
+  if (ctx.out.some((o) => o.check === f.check && o.start < span.end && span.start < o.end && (f.check !== 'market' || o.plain === f.plain))) return;
   ctx.out.push({ id: nextId(), answerId: ctx.answer.id, quote: span.text, start: span.start, end: span.end, ...f });
 }
 
