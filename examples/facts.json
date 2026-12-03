@@ -4,7 +4,7 @@
   "domain": "kestrova.com",
   "category": "crypto-exchange",
   "risky": true,
-  "riskNote": "Yes. Crypto prices can fall sharply. Do not invest unless you are prepared to lose all the money you invest. This is a high-risk investment and you should not expect to be protected if something goes wrong.",
+  "riskNote": "Yes. Crypto prices can fall sharply. Don't invest unless you're prepared to lose all the money you invest. This is a high-risk investment and you should not expect to be protected if something goes wrong.",
   "regulation": [
     {
       "regulator": "FCA",

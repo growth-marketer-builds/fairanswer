@@ -26,6 +26,7 @@
         "timeline view"
       ],
       "offered": true,
+      "everyPlan": true,
       "note": "Tallowpine includes Gantt charts on every plan."
     },
     {
@@ -69,7 +70,11 @@
       "terms": [
         "Pro plan",
         "Pro tier",
-        "per user"
+        "Pro",
+        "per user",
+        "user/month",
+        "per seat",
+        "a seat"
       ],
       "value": "$12",
       "previous": [
@@ -82,7 +87,9 @@
       "terms": [
         "free plan",
         "free tier",
-        "free version"
+        "free version",
+        "free for up to",
+        "free for teams of up to"
       ],
       "value": "5",
       "note": "The free plan is for teams of up to 5 people."

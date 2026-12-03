@@ -104,3 +104,35 @@ describe('plan restrictions', () => {
     expect(run('Gantt charts are not only available on paid plans at Tallowpine; the free plan has them too.')).toHaveLength(0);
   });
 });
+
+describe('pre-launch review cases', () => {
+  const B = import('../src/samples/brands.js');
+  const run = async (brand: 'KESTROVA' | 'TALLOWPINE' | 'BRINDLEMARK', text: string) =>
+    check((await B)[brand], [{ id: 'a1', assistant: 'A', question: 'Q', text }]).results[0]!.findings.filter((f) => f.kind !== 'missing-risk').map((f) => f.check);
+  it('reads market negation where it belongs', async () => {
+    expect(await run('KESTROVA', "US residents should use a different platform, as Kestrova isn't available to them.")).toEqual([]);
+    expect(await run('KESTROVA', 'No. Kestrova is only available in the UK and does not accept US customers.')).toEqual([]);
+    expect(await run('KESTROVA', "US customers can't sign up to Kestrova.")).toEqual([]);
+    expect(await run('KESTROVA', 'Kestrova is fully licensed in the United States.')).toContain('market');
+  });
+  it('reads everyday software wording', async () => {
+    expect(await run('TALLOWPINE', 'Tallowpine Pro is $10/user/month.')).toContain('figure');
+    expect(await run('TALLOWPINE', 'Tallowpine is free for up to 10 users.')).toContain('figure');
+    expect(await run('TALLOWPINE', 'Tallowpine can be deployed on your own servers with its self-hosted edition.')).toContain('product');
+    expect(await run('TALLOWPINE', "Tallowpine's on-prem option is popular with banks.")).toContain('product');
+    expect(await run('TALLOWPINE', 'Tallowpine is not SOC 2 certified yet.')).toContain('product');
+    expect(await run('TALLOWPINE', 'Gantt charts are a Pro feature in Tallowpine.')).toContain('product');
+  });
+  it('leaves other billing periods next to the right price alone', async () => {
+    expect(await run('TALLOWPINE', 'Tallowpine Pro is $12 per user per month, which works out at $144 per user per year.')).toEqual([]);
+    expect(await run('TALLOWPINE', 'Tallowpine Pro is $12 per user per month billed yearly, or $15 per user billed monthly.')).toEqual([]);
+    expect(await run('TALLOWPINE', 'Tallowpine Pro is $10 per user, or $120 a year.')).toContain('figure');
+  });
+  it('flags protected capital', async () => {
+    expect(await run('BRINDLEMARK', 'With Brindlemark Wealth your capital is protected.')).toContain('risk:safe-or-guaranteed');
+  });
+  it('stops a spreadsheet reading a quote as a formula', () => {
+    const r = check(QUORVEL, [{ id: 'a1', assistant: 'A', question: 'Q', text: '- Quorvel Pay pays 3% interest on balances.' }]);
+    expect(toCsv(r)).not.toMatch(/(^|,)"?-/m);
+  });
+});

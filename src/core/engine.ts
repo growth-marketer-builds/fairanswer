@@ -57,13 +57,18 @@ const PAID_ONLY = [
   /\bnot\s+(?:available|included|offered)\s+(?:on|in|with)\s+(?:the\s+)?free\s+(?:plan|tier|version)\b/i,
   /\b(?:upgrade|pay)\s+(?:to\s+(?:a\s+)?(?:paid|premium|pro|business)\s+plan\s+)?to\s+(?:get|use|un-?lock|access)\b/i,
   /\b(?:paid|premium)[- ]only\b/i,
+  /\b(?:is|are)\s+(?:a\s+|an\s+)?(?:Pro|paid|premium|business|enterprise)[- ](?:plan\s+|tier\s+)?(?:only\s+)?features?\b/i,
+  /\b(?:have|has|need|needs)\s+to\s+be\s+on\s+(?:a\s+|the\s+)?(?:Pro|paid|premium|business|enterprise|higher)\b/i,
 ];
 
 // An answer about savings, investments or customer money gets the risky-claim checks whatever the brand.
 const MONEY_TALK = /\b(?:savings|deposits?|invest\w*|pensions?|portfolios?|ISAs?|crypto\w*|trading|your\s+(?:money|funds|cash)|interest\s+rate)\b/i;
 
-const OFFER_WORDS = /\b(?:offers?|offering|provides?|supports?|lets?\s+(?:you|users|customers)|allows?\s+(?:you|users|customers)|you\s+can|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?|added|adds|launched|comes\s+with|gives?\s+(?:you|users|customers)|there\s+(?:is|are)|there['’]s|lacks?|lacking|missing)\b/i;
-const AVAILABLE_WORDS = /\b(?:available|welcomes?|can\s+open|sign\s+up|operates?|operating|serves?|open\s+to|accepts?|launched|access|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|works?\s+in|supports?\s+customers|customers\s+in|users\s+in|residents)\b/i;
+const OFFER_WORDS = /\b(?:offers?|offering|provides?|supports?|lets?\s+(?:you|users|customers)|allows?\s+(?:you|users|customers)|you\s+can|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?|added|adds|launched|comes\s+with|gives?\s+(?:you|users|customers)|there\s+(?:is|are)|there['’]s|lacks?|lacking|missing|deploy(?:ed|s)?|certified|accredited|with\s+its|run\s+it)\b/i;
+const AVAILABLE_WORDS = /\b(?:available|welcomes?|can\s+open|sign\s+up|operates?|operating|serves?|open\s+to|accepts?|launched|access|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|works?\s+in|supports?\s+customers|customers\s+in|users\s+in|residents|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in)\b/i;
+
+// "US residents should use a different platform" sends customers elsewhere, which is a negative.
+const LOOK_ELSEWHERE = /\b(?:should|need\s+to|needs\s+to|will\s+need\s+to|would\s+need\s+to|have\s+to|has\s+to|must)\s+(?:use|choose|try|pick|find|look\s+for|go\s+with|sign\s+up\s+(?:with|to))\s+(?:a\s+|an\s+)?(?:different|another|other|alternative|local)\b|\blook\s+elsewhere\b/i;
 
 let counter = 0;
 const nextId = () => `f${++counter}`;
@@ -257,7 +262,12 @@ function checkProducts(ctx: Ctx, s: Span): void {
     for (const p of ctx.facts.products) {
       const m = anyWord(p.terms).exec(c.text);
       if (!m) continue;
-      const offer = OFFER_WORDS.exec(c.text) ?? (ctx.listIntro && OFFER_WORDS.test(ctx.listIntro) ? OFFER_WORDS.exec(ctx.listIntro) && /./.exec(c.text) : null);
+      // "Tallowpine's on-prem option" says the brand has it, as much as "Tallowpine has an on-prem option".
+      const possessive = new RegExp(`(?:${ctx.brandRe.source})['’]s\\s+(?:[\\w-]+\\s+){0,2}$`, 'i').test(c.text.slice(0, m.index));
+      const offer =
+        OFFER_WORDS.exec(c.text) ??
+        (possessive ? /./.exec(c.text) : null) ??
+        (ctx.listIntro && OFFER_WORDS.test(ctx.listIntro) ? OFFER_WORDS.exec(ctx.listIntro) && /./.exec(c.text) : null);
       const negated = negatedBefore(c.text, m.index) || (offer ? negatedBefore(c.text, offer.index + offer[0].length) && hasNegation(c.text.slice(0, m.index)) : false);
       if (ctx.out.some((f) => f.check === 'product' && f.fact === p.note)) continue;
       const paidOnly = p.offered && p.everyPlan && !negated ? PAID_ONLY.map((re) => re.exec(c.text)).find((x) => x && !negatedBefore(c.text, x.index)) : undefined;
@@ -310,7 +320,12 @@ function checkMarkets(ctx: Ctx, s: Span): void {
       if (!m) continue;
       const avail = AVAILABLE_WORDS.exec(c.text);
       if (!avail) continue;
-      const negated = hasNegation(c.text);
+      // The negation that counts is the one governing this market: before its name when the verb comes
+      // first ("available in the UK and does not accept US customers"), or before the verb when the
+      // market comes first ("US customers can't sign up").
+      const negated =
+        LOOK_ELSEWHERE.test(s.text) ||
+        (avail.index < m.index ? negatedBefore(c.text, m.index) : negatedBefore(c.text, avail.index + avail[0].length));
       if (!negated && !mk.available) {
         add(ctx, c, {
           kind: 'wrong-fact',
@@ -347,6 +362,10 @@ function checkFigures(ctx: Ctx, s: Span): void {
       if (!want) continue;
       const found = amounts(c.text).filter((a) => a.unit === want.unit && !(a.unit === 'number' && a.value >= 1900 && a.value <= 2100 && want.value < 1900));
       if (!found.length || found.some((a) => Math.abs(a.value - want.value) < 1e-9)) continue;
+      // "$12 a month, which works out at $144 a year" or "or $15 billed monthly": another period or billing
+      // option next to the right figure is not a wrong figure.
+      const rightInSentence = amounts(s.text).some((a) => a.unit === want.unit && Math.abs(a.value - want.value) < 1e-9);
+      if (rightInSentence && /\b(?:per\s+(?:year|annum|month|week|day)|a\s+(?:year|month)|annually|yearly|monthly|month[- ]to[- ]month|works?\s+out|in\s+total|total)\b/i.test(c.text)) continue;
       const a = found[0]!;
       const old = (fig.previous ?? []).map((v) => amounts(v)[0]).some((p) => p && p.unit === a.unit && Math.abs(p.value - a.value) < 1e-9);
       add(ctx, c, {

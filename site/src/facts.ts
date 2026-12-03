@@ -1,8 +1,8 @@
 // The facts form, kept in plain fields that people can type, and turned into the fact sheet the
 // checks use. Every wording field is optional: an empty one gets a plain sentence written for it.
-import type { BrandFacts, Category } from '../../src/core/types.js';
+import type { BrandFacts, Category, Severity } from '../../src/core/types.js';
 
-export interface ProductRow { name: string; words: string; yes: boolean; risky?: boolean; every?: boolean; note: string }
+export interface ProductRow { name: string; words: string; yes: boolean; risky?: boolean; every?: boolean; severity?: Severity; note: string }
 export interface FigureRow { label: string; value: string; was: string; words: string; question?: string; note: string }
 export interface MarketRow { name: string; words: string; yes: boolean; note: string }
 export interface RegRow { regulator: string; status: 'authorised' | 'regulated' | 'registered' | 'none'; note: string }
@@ -60,7 +60,7 @@ export function toForm(f: BrandFacts): FactForm {
     category: f.category,
     risky: f.risky,
     riskNote: f.riskNote,
-    products: f.products.map((p) => ({ name: p.name, words: p.terms.filter((t) => lower(t) !== lower(bare(p.name))).join(', '), yes: p.offered, risky: !!p.risky, every: !!p.everyPlan, note: p.note })),
+    products: f.products.map((p) => ({ name: p.name, words: p.terms.filter((t) => lower(t) !== lower(bare(p.name))).join(', '), yes: p.offered, risky: !!p.risky, every: !!p.everyPlan, ...(p.severity ? { severity: p.severity } : {}), note: p.note })),
     figures: f.figures.map((x) => ({ label: x.label, value: x.value, was: (x.previous ?? []).join(', '), words: x.terms.join(', '), question: x.question ?? '', note: x.note })),
     markets: f.markets.map((m) => ({ name: m.market, words: m.terms.join(', '), yes: m.available, note: m.note })),
     regulation: f.regulation.map((r) => ({ regulator: r.regulator, status: r.status, note: r.note })),
@@ -113,6 +113,8 @@ export function toFacts(form: FactForm): BrandFacts {
         offered: p.yes,
         ...(p.risky ? { risky: true } : {}),
         ...(p.yes && p.every ? { everyPlan: true } : {}),
+        // Kept from a sample or saved sheet, such as an e-money firm saying it pays interest.
+        ...(p.severity ? { severity: p.severity } : {}),
         note: p.note.trim() || (p.yes ? `${n} offers ${p.name.trim()}.` : `${n} does not offer ${p.name.trim()}.`),
       })),
     markets: form.markets

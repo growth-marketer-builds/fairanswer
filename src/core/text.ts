@@ -29,7 +29,9 @@ export function sentences(text: string): Span[] {
       const next = text[i + 1];
       if (next !== undefined && !/\s/.test(next)) continue; // 0.5%, kestrova.com, e.g.x
       const before = text.slice(start, i + 1);
-      if (/\b(?:e\.g|i\.e|etc|vs|approx|inc|ltd|no|mr|ms|dr|st)\.$/i.test(before)) continue;
+      if (/\b(?:e\.g|i\.e|etc|vs|approx|inc|ltd|mr|ms|dr|st)\.$/i.test(before)) continue;
+      // "No. 5" is a number; "No. Kestrova is..." is an answer followed by a new sentence.
+      if (/\bno\.$/i.test(before) && /^\s*\d/.test(text.slice(i + 1))) continue;
       push(i + 1);
     }
   }

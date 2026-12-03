@@ -189,8 +189,8 @@ export const TALLOWPINE: BrandFacts = {
   ],
   markets: [],
   figures: [
-    { label: 'Pro plan price', terms: ['Pro plan', 'Pro tier', 'per user'], value: '$12', previous: ['$10'], note: 'The Tallowpine Pro plan costs $12 per user per month, billed yearly.' },
-    { label: 'Free plan limit', terms: ['free plan', 'free tier', 'free version'], value: '5', note: 'The free plan is for teams of up to 5 people.' },
+    { label: 'Pro plan price', terms: ['Pro plan', 'Pro tier', 'Pro', 'per user', 'user/month', 'per seat', 'a seat'], value: '$12', previous: ['$10'], note: 'The Tallowpine Pro plan costs $12 per user per month, billed yearly.' },
+    { label: 'Free plan limit', terms: ['free plan', 'free tier', 'free version', 'free for up to', 'free for teams of up to'], value: '5', note: 'The free plan is for teams of up to 5 people.' },
   ],
   competitors: ['Brackenly', 'Quillmoor'],
   asOf: '2026-12-01',

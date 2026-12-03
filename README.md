@@ -13,7 +13,7 @@ See what AI assistants tell your customers about you, and fix what they get wron
 
 It never says an answer is "correct". It says "no problems found by AnswerProof", because it only
 knows the facts you give it. It is free to use at work under the [PolyForm Shield licence](LICENSE),
-which only rules out selling a competing product.
+which only rules out offering a competing product.
 
 ## The problem
 
@@ -24,7 +24,7 @@ which only rules out selling a competing product.
   ([G2, April 2026](https://company.g2.com/news/g2-research-the-answer-economy))
 - **Customers ask them about money too.** EY found 49% of 18,152 people in 23 countries used AI to
   help with savings and investment decisions in the previous six months.
-  ([EY, April 2026](https://www.ey.com/en_mz/newsroom/2026/04/nearly-half-of-global-consumers-now-use-ai-to-guide-savings-and-investment-decisions))
+  ([EY, April 2026](https://www.ey.com/en_gl/newsroom/2026/04/nearly-half-of-global-consumers-now-use-ai-to-guide-savings-and-investment-decisions))
 - **The answers are often wrong.** Which? put 40 consumer questions to six AI tools, which scored
   between 55% and 71%. When a question gave the wrong ISA allowance, two of them did not correct it.
   ([Which?, November 2025](https://www.which.co.uk/policy-and-insight/article/chatgpt-and-gemini-among-ai-tools-giving-risky-consumer-advice-which-finds-aBnBP0l2CE0T))

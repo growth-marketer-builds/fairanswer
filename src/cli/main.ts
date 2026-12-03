@@ -45,13 +45,32 @@ function need(opts: Record<string, string>, key: string): string {
   return v;
 }
 
-const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T;
+/** Reads a file, or stops with a plain message instead of a stack trace. */
+function readText(path: string): string {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    console.error(code === 'ENOENT' ? `Cannot find ${path}.` : `Cannot read ${path}: ${(e as Error).message}`);
+    process.exit(2);
+  }
+}
+
+function readJson<T>(path: string): T {
+  const text = readText(path);
+  try {
+    return JSON.parse(text) as T;
+  } catch (e) {
+    console.error(`${path} is not valid JSON: ${(e as Error).message}`);
+    process.exit(2);
+  }
+}
 
 const ENV: Record<string, string> = { anthropic: 'ANTHROPIC_API_KEY', openai: 'OPENAI_API_KEY', google: 'GEMINI_API_KEY' };
 
 async function runAsk(opts: Record<string, string>) {
   const facts = readJson<BrandFacts>(need(opts, 'facts'));
-  const questions = readFileSync(need(opts, 'questions'), 'utf8').split(/\r?\n/).map((q) => q.trim()).filter(Boolean);
+  const questions = readText(need(opts, 'questions')).split(/\r?\n/).map((q) => q.trim()).filter(Boolean);
   const providers = PROVIDERS.filter((p) => process.env[ENV[p.id]!]);
   if (!providers.length) {
     console.error('Set at least one of ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY.');

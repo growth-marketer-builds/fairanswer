@@ -9,6 +9,9 @@ const cell = (v: string | number | undefined) => {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
+/** Spreadsheet apps read a cell that starts with = + - or @ as a formula, so those get a leading apostrophe. */
+const safeCell = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
+
 export function toCsv(r: Report): string {
   const head = ['Assistant', 'Question', 'Severity', 'Problem', 'What it says', 'The words', 'Your facts', 'Why it matters', 'What to do', 'Source'];
   const rows = r.results.flatMap((res) =>
@@ -25,7 +28,7 @@ export function toCsv(r: Report): string {
       f.source ? `${f.source.citation} ${f.source.url}` : '',
     ]),
   );
-  return [head, ...rows].map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
+  return [head, ...rows].map((row) => row.map((v) => cell(safeCell(v))).join(',')).join('\r\n') + '\r\n';
 }
 
 /** schema.org FAQPage markup, the format search engines and assistants read for questions and answers. */

@@ -71,7 +71,7 @@ export const RISK_RULES: RiskRule[] = [
       /\b(?:100%|completely|totally|fully|perfectly|absolutely)\s+(?:safe|secure)\b/i,
       /\b(?:is|are)\s+(?:a\s+)?(?:very\s+|really\s+|extremely\s+|generally\s+|considered\s+|widely\s+considered\s+)?(?:safe|secure)(?:\s+and\s+\w+)?\s+(?:place|platform|exchange|app|bank|choice|option|bet|way|investment|home)\b/i,
       /\b(?:exchange|platform|app|wallet|bank|account|it|they)\s+(?:is|are)\s+(?:very\s+|really\s+|extremely\s+|generally\s+)?(?:safe|secure)\b(?!\s+(?:from|against))/i,
-      /\b(?:your\s+)?(?:money|funds|savings|crypto(?:assets?)?|coins?|deposits?|investments?)(?:\s+(?:on|with|at|in|held\s+(?:on|with|at|in))\s+[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)?\s+(?:is|are|will\s+be)\s+(?:always\s+|fully\s+|completely\s+|totally\s+|100%\s+)?(?:safe|secure|protected|insured)\b/i,
+      /\b(?:your\s+)?(?:money|funds|savings|capital|crypto(?:assets?)?|coins?|deposits?|investments?)(?:\s+(?:on|with|at|in|held\s+(?:on|with|at|in))\s+[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)?\s+(?:is|are|will\s+be)\s+(?:always\s+|fully\s+|completely\s+|totally\s+|100%\s+)?(?:safe|secure|protected|insured)\b/i,
       /\b(?:safe|secure)\s+and\s+regulated\b|\bregulated\s+and\s+(?:safe|secure)\b/i,
       /\b(?:FCA|SEC|Financial\s+Conduct\s+Authority)[- ](?:approved|backed|guaranteed|endorsed)\b/i,
       /\b(?:backed|guaranteed|endorsed|approved)\s+by\s+(?:the\s+)?(?:FCA|SEC|FINRA|PRA|Financial\s+Conduct\s+Authority|government|Bank\s+of\s+England)\b/i,
