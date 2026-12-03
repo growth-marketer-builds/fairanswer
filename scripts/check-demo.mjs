@@ -74,8 +74,11 @@ for (const [name, viewport] of SIZES) {
       if (!marks || !notes) problems.push(`${where}: showcase tab ${i + 1} shows no marked problems`);
       if (await wide(page)) problems.push(`${where}: showcase tab ${i + 1} scrolls sideways`);
     }
+    // The examples play on wider screens and wait for a tap on a phone; the button switches between the two.
+    const before = await page.getAttribute('#show-pause', 'aria-pressed');
+    if (before !== (name === 'phone' ? 'true' : 'false')) problems.push(`${where}: the examples started in the wrong play state (${before})`);
     await page.click('#show-pause');
-    if ((await page.getAttribute('#show-pause', 'aria-pressed')) !== 'true') problems.push(`${where}: the pause button did not pause the examples`);
+    if ((await page.getAttribute('#show-pause', 'aria-pressed')) === before) problems.push(`${where}: the play button did not change state`);
     await page.click('#show-pause');
 
     // Every sample brand goes straight to its results, and every download gives a file.
@@ -155,7 +158,7 @@ for (const [name, viewport] of SIZES) {
       for (const v of violations) problems.push(`${where} ${label}: accessibility ${v}`);
     };
     // Pause the rotating examples so contrast is measured at rest.
-    await axePage.click('#show-pause');
+    if ((await axePage.getAttribute('#show-pause', 'aria-pressed')) !== 'true') await axePage.click('#show-pause');
     await axePage.waitForTimeout(500);
     await runAxe('step 1');
     const firstId = await axePage.$eval('.example', (b) => b.dataset.id);

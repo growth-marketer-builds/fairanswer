@@ -229,7 +229,9 @@ const firstSentence = (t: string) => /^.+?[.!?](?=\s|$)/.exec(t)?.[0] ?? t;
 const SHOW_MS = 8000;
 let showAt = 0;
 let showTimer = 0;
-let showPaused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// On a phone the examples sit above the fold and move nothing below them, so they wait for a tap.
+const narrow = matchMedia('(max-width: 640px)');
+let showPaused = matchMedia('(prefers-reduced-motion: reduce)').matches || narrow.matches;
 let showHeld = false;
 let fitShow = () => {};
 
@@ -328,12 +330,14 @@ function setupShow() {
   });
   document.addEventListener('visibilitychange', () => hold(document.hidden));
   $('show-open').addEventListener('click', () => loadDemo(DEMOS[showAt]!.id));
-  // The sheet keeps the height of its tallest example, so the page never jumps as they change.
+  // On wider screens the sheet keeps the height of its tallest example, so the page never jumps as they change.
   const sheet = $('show-panel');
   fitShow = () => {
     if (!sheet.offsetParent) return;
     const keep = showAt;
     sheet.style.minHeight = '';
+    // On a phone a fixed height leaves a large empty space under the shorter examples.
+    if (narrow.matches) return;
     let tallest = 0;
     for (let i = 0; i < DEMOS.length; i++) {
       renderShow(i);
@@ -401,9 +405,9 @@ function renderStepper() {
 // ---------- Facts form ----------
 
 type FieldDef =
-  | { key: string; label: string; kind: 'text'; hint?: string; wide?: boolean; placeholder?: string; more?: boolean }
+  | { key: string; label: string; kind: 'text'; hint?: string; wide?: boolean; placeholder?: string; more?: boolean; optional?: boolean }
   | { key: string; label: string; kind: 'yesno'; yes: string; no: string }
-  | { key: string; label: string; kind: 'select'; options: [string, string][] };
+  | { key: string; label: string; kind: 'select'; options: [string, string][]; hint?: string };
 
 interface RowSet {
   host: string;
@@ -437,7 +441,7 @@ const ROWS: RowSet[] = [
     fields: [
       { key: 'label', label: 'What it is', kind: 'text', placeholder: 'Such as: Pro plan price' },
       { key: 'value', label: 'The number now', kind: 'text', placeholder: 'Such as: $12 or 0.5%' },
-      { key: 'was', label: 'Old values (optional)', kind: 'text', hint: 'Separate them with commas.' },
+      { key: 'was', label: 'Old values', kind: 'text', optional: true, hint: 'Separate them with commas.' },
       { key: 'words', label: 'Other words people use', kind: 'text', hint: 'Such as: per user, monthly price.', more: true },
       { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and AnswerProof writes a plain sentence.', more: true },
     ],
@@ -468,10 +472,11 @@ const ROWS: RowSet[] = [
         label: 'Your status',
         kind: 'select',
         options: [
-          ['authorised', 'Authorised or licensed for our main business'],
-          ['registered', 'Registered for something narrower, such as anti-money laundering'],
-          ['none', 'No relationship with this regulator'],
+          ['authorised', 'Authorised or licensed'],
+          ['registered', 'Registered only'],
+          ['none', 'Not regulated by it'],
         ],
+        hint: 'Registered only means a narrow registration, such as for anti-money laundering, not for your main business.',
       },
       { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and AnswerProof writes a plain sentence.', more: true },
     ],
@@ -504,16 +509,18 @@ function renderRows(set: RowSet) {
           row[fd.key] = input.value;
           persist();
         });
-        return h('div', { class: `field${fd.wide ? ' wide' : ''}` }, h('label', { for: id }, fd.label), input, fd.hint ? h('p', { class: 'hint', id: hintId }, fd.hint) : null);
+        const label = h('label', { for: id }, fd.label, fd.optional ? h('span', { class: 'optional-tag' }, ' optional') : null);
+        return h('div', { class: `field${fd.wide ? ' wide' : ''}` }, label, input, fd.hint ? h('p', { class: 'hint', id: hintId }, fd.hint) : null);
       }
       if (fd.kind === 'select') {
-        const sel = h('select', { id }, ...fd.options.map(([v, l]) => h('option', { value: v, selected: row[fd.key] === v }, l)));
+        const selHint = fd.hint ? `${id}-hint` : '';
+        const sel = h('select', { id, 'aria-describedby': selHint || false }, ...fd.options.map(([v, l]) => h('option', { value: v, selected: row[fd.key] === v }, l)));
         sel.addEventListener('change', () => {
           row[fd.key] = sel.value;
           persist();
           if (fd.key === 'regulator' || fd.key === 'scheme') renderRows(set);
         });
-        return h('div', { class: 'field' }, h('label', { for: id }, fd.label), sel);
+        return h('div', { class: 'field' }, h('label', { for: id }, fd.label), sel, fd.hint ? h('p', { class: 'hint', id: selHint }, fd.hint) : null);
       }
       const name = `yn-${id}`;
       const opt = (val: boolean, label: string) => {

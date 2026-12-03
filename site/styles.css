@@ -3259,3 +3259,13 @@ section.step.dropping {
   grid-column: 2;
   align-self: start;
 }
+
+/* On a phone the five example tabs fit on one row. */
+@media (max-width: 640px) {
+  .show-tabs {
+    gap: 0 10px;
+  }
+  .show-tab {
+    font-size: 0.875rem;
+  }
+}
