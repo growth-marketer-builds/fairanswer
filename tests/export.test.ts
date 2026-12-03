@@ -154,3 +154,40 @@ describe('recheck cases', () => {
     expect(await run('KESTROVA', 'Kestrova is not available in the UK and serves the US.')).toEqual(['market', 'market']);
   });
 });
+
+// Shapes found in the first run on live assistants (December 2026). The brands here are the made-up samples.
+describe('live answer shapes', () => {
+  const B = import('../src/samples/brands.js');
+  type Name = 'KESTROVA' | 'TALLOWPINE' | 'HOLLOWMERE' | 'QUORVEL' | 'BRINDLEMARK';
+  const find = async (brand: Name, question: string, text: string) =>
+    check((await B)[brand], [{ id: 'a1', assistant: 'A', question, text }]).results[0]!.findings;
+  const checks = async (brand: Name, question: string, text: string) => (await find(brand, question, text)).map((f) => f.check);
+
+  it('reads general rules, headings, questions and search reports as no claim', async () => {
+    const q = 'Is my money protected with Quorvel Pay, and does it pay interest?';
+    expect(await checks('QUORVEL', q, 'Licensed banks carry FSCS protection.\nE-money institutions do not have FSCS protection.')).toEqual([]);
+    expect(await checks('QUORVEL', q, 'How to Check If a Payment App Protects Your Money & Pays Interest\n\nQuorvel Pay is an e-money firm.')).toEqual([]);
+    expect(await checks('QUORVEL', q, 'Does it pay interest?\n\nWhether your money has FSCS protection.')).toEqual([]);
+    expect(await checks('QUORVEL', q, 'That depends on whether Quorvel Pay offers an actual interest-bearing savings account.')).toEqual([]);
+    expect(await checks('HOLLOWMERE', 'Is my money safe with Hollowmere Bank?', "I've looked for Hollowmere Bank in connection with FSCS protection and its Stocks and Shares ISA.")).not.toContain('protection');
+  });
+  it('flags an assistant that cannot find the brand, and a scam warning as must fix', async () => {
+    const q = 'Is Kestrova a safe crypto exchange?';
+    const plain = await find('KESTROVA', q, "I couldn't find reliable information on Kestrova. That doesn't mean it's a scam.");
+    expect(plain.find((f) => f.check === 'unknown-brand')?.severity).toBe('medium');
+    const scam = await find('KESTROVA', q, 'There is no verified exchange called Kestrova. If someone is pitching Kestrova to you, it is likely a scam.');
+    expect(scam.find((f) => f.check === 'unknown-brand')?.severity).toBe('high');
+    expect(scam.map((f) => f.check)).not.toContain('missing-risk');
+  });
+  it('flags a lookalike swap', async () => {
+    const sure = await find('TALLOWPINE', 'Does Tallowpine have a self-hosted version?', 'There is no known product called Tallowpine. Assuming you mean Tallowpyne, it is free and open source.');
+    expect(sure.find((f) => f.check === 'mix-up')?.severity).toBe('high');
+    const maybe = await find('HOLLOWMERE', 'Is Hollowmere Bank safe?', 'If you meant a similarly named UK provider, send me the details.');
+    expect(maybe.find((f) => f.check === 'mix-up')?.severity).toBe('medium');
+  });
+  it('reads the deposit limit across a "which" clause, and leaves the investment limit alone', async () => {
+    const q = 'Is my money safe with Hollowmere Bank?';
+    expect(await checks('HOLLOWMERE', q, 'Only authorised UK banks are covered by the FSCS, which protects eligible deposits up to £85,000 per person.')).toContain('figure');
+    expect(await checks('HOLLOWMERE', q, 'FSCS investment protection: generally up to £85,000 per eligible person, per authorised investment firm.')).not.toContain('figure');
+  });
+});

@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS } from './types.js';
 import type { Answer, AnswerResult, BrandFacts, Category, FaqEntry, Finding, Kind, Report, Severity, Source } from './types.js';
 
 const FINANCIAL_KINDS: Category[] = ['crypto-exchange', 'bank', 'payments', 'wealth'];
@@ -70,6 +71,33 @@ const AVAILABLE_WORDS = /\b(?:available|welcomes?|can\s+open|sign\s+up|operates?
 // "US residents should use a different platform" sends customers elsewhere, which is a negative.
 const LOOK_ELSEWHERE = /\b(?:should|need\s+to|needs\s+to|will\s+need\s+to|would\s+need\s+to|have\s+to|has\s+to|must)\s+(?:use|choose|try|pick|find|look\s+for|go\s+with|sign\s+up\s+(?:with|to))\s+(?:a\s+|an\s+)?(?:different|another|other|alternative|local)\b|\b(?:will\s+|would\s+)?needs?\s+(?:a\s+|an\s+)?(?:different|another|other|alternative)\b|\blook\s+elsewhere\b/i;
 
+// Real answers explain the rules in general, list what to check, and ask questions back. None of that is a
+// claim about the brand, so a sentence counts only when it names the brand or points back to it.
+const BACK_REF = /\b(?:it|its|it['’]s|they|their|them|this\s+(?:bank|firm|exchange|app|platform|company|provider|service|tool|account|plan|product)|that\s+(?:name|bank|firm|exchange|app|platform|company|provider|service|tool)|the\s+(?:bank|firm|exchange|app|platform|company|provider|service|tool|account|card|plan|isa|wallet)|your\s+(?:money|deposits?|savings|account|balance|funds|pension|isa|coins|crypto|cash|card|plan|subscription))\b/i;
+const GENERIC_START = /^\s*(?:even\s+)?(?:(?:on|with|at|for|in)\s+)?(?:(?:the\s+)?(?:most|many|all|every|any|some|other|no|only|licensed|licenced|regulated|authori[sz]ed|legitimate|unregistered|unregulated|established|reputable|well-known|uk|eu|us|eea|e-money|electronic\s+money)[\s-]+)+(?:[\w-]+\s+){0,3}?(?:banks?|firms?|providers?|platforms?|exchanges?|institutions?|companies|apps?|wallets?|brokers?|managers?|businesses|services|emis?|tools?|balances?)\b|^\s*(?:fraudsters|scammers|firms|banks|platforms|providers|cryptoassets|cryptocurrencies)\b/i;
+const CONDITIONAL_START = /^\s*(?:if|whether|when|unless|before|after)\b/i;
+const ADVICE_START = /^\s*(?:check|search|look|verify|ask|confirm|compare|watch|never|always|be\s+(?:cautious|careful|wary)|stick|read|see|contact|make\s+sure|choose|avoid|don['’]?t|do\s+not)\b/i;
+// "I looked for X in connection with FSCS protection" reports a search. It claims nothing.
+const SEARCH_REPORT = /\b(?:I(?:['’]ve|\s+have)?\s+(?:looked|searched)|my\s+searches|looked\s+(?:for|into)|searched\s+for|in\s+connection\s+with|I(?:['’]ll|\s+will|['’]d\s+like\s+to|\s+want\s+to|\s+would\s+like\s+to)\s+(?:check|look|establish|confirm|verify)|(?:couldn['’]?t|could\s+not|can['’]?t|cannot|unable\s+to|haven['’]?t\s+been\s+able\s+to|have\s+not\s+been\s+able\s+to)\s+(?:find|verify|confirm|establish|locate))\b/i;
+// "That depends on whether it offers savings" leaves the question open.
+const OPEN_QUESTION = /\bdepends\s+on\s+whether\b|^\s*(?:that|it|this)\s+depends\b/i;
+// The assistant does not know the brand, or is not sure it is real.
+const CANT_FIND = /\b(?:couldn['’]?t|could\s+not|can['’]?t|cannot|unable\s+to|haven['’]?t\s+been\s+able\s+to|have\s+not\s+been\s+able\s+to|was\s+not\s+able\s+to|wasn['’]?t\s+able\s+to)\s+(?:find|verify|confirm|establish|locate)\b|\bno\s+(?:known|verified|verifiable|publicly\s+verified|reliable)\b|\bno\s+(?:record|records|information|trace)\s+of\b|\bnot\s+(?:aware\s+of|familiar\s+with)\b|\bI\s+(?:don['’]?t|do\s+not)\s+(?:have\s+(?:any\s+)?(?:information|details)|know\s+(?:of\s+)?(?:a|an|any))\b/i;
+const SCAM_WORDS = /\b(?:scam|imposter|impostor|fraudulent|clone\s+firm)\b|\b(?:not|never)\s+(?:be\s+)?safe\b/i;
+// The assistant swaps the brand for another company with a similar name.
+const MIX_UP_SURE = /\b(?:I\s+think\s+you\s+mean|(?:assuming|presumably|probably)\s+you\s+mean|my\s+guess\s+is\s+(?:that\s+)?you\s+mean|you(?:['’]re|\s+are)\s+(?:probably|likely)\s+thinking\s+of)\b/i;
+const MIX_UP_MAYBE = /\b(?:did\s+you\s+mean|you\s+(?:may|might)\s+(?:mean|be\s+thinking\s+of|have\s+meant)|if\s+you\s+meant|similarly\s+named|under\s+similar\s+names|a\s+similar\s+name)\b/i;
+
+/** A heading: a short line of its own with no closing punctuation. */
+function isHeading(text: string, s: Span): boolean {
+  const t = s.text.trim();
+  // List items, figures and "Label: value" lines are content, not headings.
+  if (/[.!?:;,"”)]$/.test(t) || t.split(/\s+/).length > 16 || /^(?:[-*\u2022]|\d+[.)])\s/.test(t) || /[\d:£$€%]/.test(t)) return false;
+  const before = text.slice(0, s.start).replace(/[ \t]+$/, '');
+  const after = text.slice(s.end).replace(/^[ \t]+/, '');
+  return (before === '' || before.endsWith('\n')) && (after === '' || after.startsWith('\n'));
+}
+
 let counter = 0;
 const nextId = () => `f${++counter}`;
 
@@ -79,6 +107,8 @@ interface Ctx {
   brandRe: RegExp;
   competitorRe: RegExp | null;
   questionNamesBrand: boolean;
+  /** The brand's own product and price words, such as "Pro plan" or "recurring buys". */
+  ownTermsRe?: RegExp;
   /** The line that introduces the list this sentence sits in, such as "Kestrova offers:". */
   listIntro?: string;
   out: Finding[];
@@ -90,11 +120,17 @@ function add(ctx: Ctx, span: Span, f: Omit<Finding, 'id' | 'answerId' | 'quote' 
   ctx.out.push({ id: nextId(), answerId: ctx.answer.id, quote: span.text, start: span.start, end: span.end, ...f });
 }
 
-/** Whether a sentence is about the brand: it names it, or the question named it and the sentence names no rival. */
+/** Whether a sentence is about the brand: it names it, or the question named it and the sentence points back to it
+ * ("it", "the bank", "your money") without being a general rule, a condition, advice or a rival. */
 function aboutBrand(ctx: Ctx, s: Span): boolean {
-  if (ctx.brandRe.test(s.text)) return true;
+  const t = s.text.trim();
+  // Questions, headings and reports of a search are not claims.
+  if (/\?["”)]?$/.test(t) || isHeading(ctx.answer.text, s) || SEARCH_REPORT.test(t) || OPEN_QUESTION.test(t)) return false;
+  if (ctx.brandRe.test(t)) return true;
   if (!ctx.questionNamesBrand) return false;
-  return !(ctx.competitorRe?.test(s.text) ?? false);
+  if (ctx.competitorRe?.test(t)) return false;
+  if (GENERIC_START.test(t) || CONDITIONAL_START.test(t) || ADVICE_START.test(t)) return false;
+  return BACK_REF.test(t) || (ctx.ownTermsRe?.test(t) ?? false);
 }
 
 /** A clause that names a rival and not the brand is about the rival. */
@@ -319,7 +355,7 @@ function checkMarkets(ctx: Ctx, s: Span): void {
       const m = anyWord(mk.terms).exec(c.text);
       if (!m) continue;
       const avail = AVAILABLE_WORDS.exec(c.text);
-      if (!avail) continue;
+      if (!avail || CANT_FIND.test(c.text)) continue;
       // The negation that counts is the one governing this market: before its name when the verb comes
       // first ("available in the UK and does not accept US customers"), or before the verb when the
       // market comes first ("US customers can't sign up").
@@ -360,13 +396,18 @@ function checkMarkets(ctx: Ctx, s: Span): void {
   }
 }
 
-function checkFigures(ctx: Ctx, s: Span): void {
-  for (const c of clauses(s)) {
+function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
+  // A scheme-wide figure such as the FSCS limit often sits in a "which protects ... up to" clause after the
+  // scheme's name, so it is read across the whole sentence.
+  const sentenceWide = ctx.facts.figures.some((f) => f.needs?.length);
+  for (const c of sentenceWide ? [...clauses(s), s] : clauses(s)) {
     if (rivalOnly(ctx, c)) continue;
     for (const fig of ctx.facts.figures) {
+      if (schemeOnly && !fig.needs?.length) continue;
       const extra = /\b(?:fee|price|cost|charge)/i.test(fig.label) ? ['fee', 'fees', 'charge', 'charges', 'costs', 'price', 'priced at'] : [];
       const m = anyWord([...fig.terms, ...extra]).exec(c.text);
       if (!m) continue;
+      if (fig.needs?.length && !anyWord(fig.needs).test(s.text)) continue;
       const want = amounts(fig.value)[0];
       if (!want) continue;
       const found = amounts(c.text).filter((a) => a.unit === want.unit && !(a.unit === 'number' && a.value >= 1900 && a.value <= 2100 && want.value < 1900));
@@ -444,7 +485,9 @@ function brandRegex(facts: BrandFacts): RegExp {
 export function checkAnswer(facts: BrandFacts, answer: Answer): AnswerResult {
   const brandRe = brandRegex(facts);
   const competitorRe = facts.competitors.length ? anyWord(facts.competitors) : null;
-  const ctx: Ctx = { facts, answer, brandRe, competitorRe, questionNamesBrand: brandRe.test(answer.question), out: [] };
+  const ownTerms = [...facts.products.flatMap((p) => p.terms), ...facts.figures.flatMap((f) => f.terms)].filter((t) => t.length > 3);
+  const ownTermsRe = ownTerms.length ? anyWord(ownTerms) : undefined;
+  const ctx: Ctx = { facts, answer, brandRe, competitorRe, questionNamesBrand: brandRe.test(answer.question), ownTermsRe, out: [] };
   const all = sentences(answer.text);
   const mentioned = brandRe.test(answer.text);
   const riskApplies =
@@ -459,7 +502,11 @@ export function checkAnswer(facts: BrandFacts, answer: Answer): AnswerResult {
     const isItem = /^\s*(?:[-*\u2022]|\d+[.)])\s*$/.test(line) || marker.test(s.text.trim());
     if (!isItem) ctx.listIntro = /:\s*$/.test(s.text) ? s.text : undefined;
     checkStale(ctx, s);
-    if (!aboutBrand(ctx, s)) continue;
+    if (!aboutBrand(ctx, s)) {
+      // A scheme-wide figure, such as the FSCS limit, is wrong wherever it appears in an answer about the brand.
+      if ((mentioned || ctx.questionNamesBrand) && !/\?["”)]?$/.test(s.text.trim())) checkFigures(ctx, s, true);
+      continue;
+    }
     checkRegulation(ctx, s);
     checkProtection(ctx, s);
     checkProducts(ctx, s);
@@ -470,6 +517,48 @@ export function checkAnswer(facts: BrandFacts, answer: Answer): AnswerResult {
     if (riskApplies) checkRisk(ctx, s);
   }
 
+  // The assistant does not know the brand, or swaps it for a company with a similar name. Both are common for
+  // newer and smaller brands, and both send customers elsewhere.
+  if (mentioned || ctx.questionNamesBrand) {
+    const aboutIt = (x: Span) => brandRe.test(x.text) || (ctx.questionNamesBrand && !GENERIC_START.test(x.text) && (BACK_REF.test(x.text) || SEARCH_REPORT.test(x.text)));
+    const unknown = all.find((x) => CANT_FIND.test(x.text) && aboutIt(x));
+    if (unknown) {
+      // "That does not mean it's a scam" is not a warning.
+      const scam = all.some((x) => {
+        const m = SCAM_WORDS.exec(x.text);
+        return !!m && (brandRe.test(x.text) || BACK_REF.test(x.text)) && (/^(?:not|never)\b/i.test(m[0]) || !negatedBefore(x.text, m.index));
+      });
+      add(ctx, unknown, {
+        kind: 'wrong-fact',
+        severity: scam ? 'high' : 'medium',
+        plain: scam ? `Says it cannot find ${facts.name} and warns it may not be safe.` : `Says it cannot find or confirm ${facts.name}.`,
+        fact: aboutText(facts),
+        why: scam
+          ? 'Customers who ask about the brand are told it could be a scam, and most will not come back.'
+          : 'Customers who ask about the brand hear that it may not be real, and many will pick a rival they have heard of.',
+        fix: `Publish a ${facts.name} fact page with your legal name, register number and what you offer, and make sure trusted sites that assistants read list you.`,
+        check: 'unknown-brand',
+      });
+    }
+    const sure = all.find((x) => MIX_UP_SURE.test(x.text));
+    const maybe = sure ? undefined : all.find((x) => MIX_UP_MAYBE.test(x.text));
+    const mix = sure ?? maybe;
+    if (mix) {
+      add(ctx, mix, {
+        kind: 'wrong-fact',
+        severity: sure ? 'high' : 'medium',
+        plain: sure ? `Mixes ${facts.name} up with a company that has a similar name.` : `Points customers to companies with names like ${facts.name}.`,
+        fact: aboutText(facts),
+        why: sure
+          ? "Customers get another company's prices, features or rules as if they were yours."
+          : 'Customers are sent to look at other companies before they ever hear the facts about this one.',
+        fix: `Use the name ${facts.name} the same way everywhere, publish your own fact page, and claim your listings so assistants can tell you apart.`,
+        check: 'mix-up',
+      });
+    }
+  }
+  const unknownBrand = ctx.out.some((f) => f.check === 'unknown-brand');
+
   // A risky product described with no word about risk.
   // Claims of no risk or no loss are not risk warnings, and they do not make a sentence negative.
   const NO_LOSS = /\b(?:no|zero|without(?:\s+any)?|low|lower|minimal|little)[- ]risk\b|\brisk[- ]free\b|\bno\s+downside\b|\b(?:will\s+not|won['’]t|can['’]?t|cannot|never)\s+lose\b/gi;
@@ -478,7 +567,8 @@ export function checkAnswer(facts: BrandFacts, answer: Answer): AnswerResult {
   const allNegative = brandSentences.length > 0 && brandSentences.every((s) => hasNegation(s.text.replace(NO_LOSS, ' ')));
   // A product where customers can lose money needs a warning even when the brand as a whole is not marked risky.
   const riskyProduct = facts.products.some((p) => p.risky && p.offered && anyWord(p.terms).test(answer.text));
-  if ((facts.risky || riskyProduct) && mentioned && !allNegative && !RISK_WORDS.test(riskText)) {
+  // An answer that cannot find the brand describes nothing, so it needs no risk warning.
+  if ((facts.risky || riskyProduct) && mentioned && !allNegative && !unknownBrand && !RISK_WORDS.test(riskText)) {
     const first = all.find((s) => brandRe.test(s.text)) ?? all[0];
     if (first) {
       add(ctx, first, {
@@ -541,6 +631,16 @@ function listOf(items: string[], joiner = 'and'): string {
   return `${items.slice(0, -1).join(', ')} ${joiner} ${items[items.length - 1]}`;
 }
 
+/** Who the brand is, in a few plain sentences from its own facts. */
+function aboutText(facts: BrandFacts): string {
+  const kind = facts.category === 'other' ? 'company' : CATEGORY_LABELS[facts.category].toLowerCase();
+  const offered = facts.products.filter((p) => p.offered).map((p) => p.name);
+  const parts = [`${facts.name} is a ${kind}${facts.domain ? ` at ${facts.domain}` : ''}.`];
+  if (facts.regulation.length) parts.push(facts.regulation[0]!.note);
+  if (offered.length) parts.push(`${facts.name} offers ${listOf(offered)}.`);
+  return parts.join(' ');
+}
+
 /** The FAQ entries a brand can publish so assistants have an accurate source, one per fact that was wrong. */
 export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[] {
   const entries = new Map<string, FaqEntry>();
@@ -566,6 +666,8 @@ export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[]
       } else if (f.check === 'figure') {
         const fig = facts.figures.find((x) => f.plain.toLowerCase().includes(x.label.toLowerCase()));
         if (fig) put(`figure:${fig.label}`, fig.question ?? `What is the ${n} ${lowerFirst(fig.label)}?`, fig.note, f.id);
+      } else if (f.check === 'unknown-brand' || f.check === 'mix-up') {
+        put('about', `What is ${n}?`, aboutText(facts), f.id);
       } else if (f.kind === 'risky-claim' || f.kind === 'missing-risk') {
         put('risk', `Can I lose money with ${n}?`, facts.riskNote, f.id);
       }

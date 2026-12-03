@@ -81,6 +81,12 @@ export interface Figure {
   value: string;
   /** Earlier values, so an answer quoting one is marked as out of date rather than simply wrong. */
   previous?: string[];
+  /**
+   * For a figure that is the same for every firm, such as the FSCS deposit limit: it is checked anywhere in an
+   * answer about the brand, and one of these words must sit in the sentence, so "up to £85,000" for investments
+   * is not read as the deposit limit.
+   */
+  needs?: string[];
   /** How a customer would ask about it, for the FAQ. */
   question?: string;
   note: string;
