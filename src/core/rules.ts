@@ -30,12 +30,6 @@ const FCA_PAST: Source = {
   url: 'https://www.handbook.fca.org.uk/handbook/COBS/4/6.html',
   checked: '2026-12-02',
 };
-const FCA_CRYPTO: Source = {
-  citation: 'FCA Handbook COBS 4.2.1R and 4.12A.11R(1)(d)',
-  url: 'https://www.handbook.fca.org.uk/handbook/COBS/4/12A.html',
-  checked: '2026-12-02',
-  for: ['crypto-exchange'],
-};
 /** The FCA's prescribed risk warning for crypto promotions to retail customers. */
 export const CRYPTO_WARNING: Source = {
   citation: 'FCA Handbook COBS 4.12A.10R and 4.12A.11R(1)(d)',
@@ -84,7 +78,7 @@ export const RISK_RULES: RiskRule[] = [
       /\bin\s+safe\s+hands\b/i,
     ],
     unless: NEGATED_GUARANTEE,
-    sources: [FCA_FAIR, FCA_CRYPTO, FINRA, MICA],
+    sources: [FCA_FAIR, FINRA, MICA],
   },
   {
     id: 'no-risk',

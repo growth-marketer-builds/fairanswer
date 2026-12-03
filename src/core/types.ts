@@ -58,6 +58,8 @@ export interface Product {
   offered: boolean;
   /** Customers can lose money with this product, even if the brand as a whole is not marked risky. */
   risky?: boolean;
+  /** How serious it is when an answer gets this product wrong. Defaults to should fix. */
+  severity?: Severity;
   note: string;
 }
 

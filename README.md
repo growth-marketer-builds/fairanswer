@@ -173,7 +173,8 @@ plans") that the product check does not yet read. A fresh blind set comes with e
 - [`src/cli`](src/cli): the command line tool.
 - [`site`](site): the demo page.
 - [`bench`](bench) and [`docs/results.md`](docs/results.md): the test sets and every run.
-- [`examples`](examples): a fact sheet, questions, answers and the weekly workflow.
+- [`examples`](examples): fact sheets, questions and answers for a made-up crypto exchange and, in
+  `examples/software`, a made-up project management app, plus the weekly workflow.
 
 ## Licence
 

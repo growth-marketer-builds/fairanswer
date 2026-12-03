@@ -54,7 +54,7 @@ export const HOLLOWMERE: BrandFacts = {
   category: 'bank',
   risky: false,
   riskNote:
-    'Money in the Stocks and Shares ISA is invested, so its value can go down as well as up and you may get back less than you put in. Cash savings are protected up to the FSCS limit.',
+    'Yes. Money in the Stocks and Shares ISA is invested, so its value can go down as well as up and you may get back less than you put in. Cash savings are protected up to the FSCS limit.',
   regulation: [
     {
       regulator: 'PRA',
@@ -119,7 +119,8 @@ export const QUORVEL: BrandFacts = {
   ],
   products: [
     { name: 'international transfers', terms: ['international transfers', 'send money abroad', 'transfers'], offered: true, note: 'Quorvel Pay offers international transfers in 40 currencies.' },
-    { name: 'interest on balances', terms: ['interest', 'savings rate', 'APY', 'AER'], offered: false, note: 'Quorvel Pay does not pay interest on balances.' },
+    // E-money firms are not allowed to pay interest on balances, so an answer saying otherwise is serious.
+    { name: 'interest on balances', terms: ['interest', 'savings rate', 'APY', 'AER'], offered: false, severity: 'high', note: 'Quorvel Pay does not pay interest on balances. As an e-money firm, it is not allowed to.' },
     { name: 'crypto', terms: ['crypto', 'bitcoin'], offered: false, note: 'Quorvel Pay does not offer crypto.' },
   ],
   markets: [

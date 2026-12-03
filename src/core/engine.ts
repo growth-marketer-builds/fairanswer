@@ -219,7 +219,7 @@ function checkProducts(ctx: Ctx, s: Span): void {
       if (!negated && !p.offered) {
         add(ctx, c, {
           kind: 'wrong-fact',
-          severity: 'medium',
+          severity: p.severity ?? 'medium',
           plain: `Says ${ctx.facts.name} offers ${p.name}.`,
           fact: p.note,
           why: FINANCIAL_KINDS.includes(ctx.facts.category)

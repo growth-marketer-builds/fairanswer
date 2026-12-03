@@ -113,7 +113,8 @@ const state = {
   reached: 1,
   form: store<FactForm>('form', emptyForm()),
   drafts: store<Draft[]>('drafts', []),
-  demo: '' as string,
+  // The sample brand on show, remembered so a reload still knows the facts are a sample's.
+  demo: store<string>('demo', ''),
 };
 let report: Report | null = null;
 let draftSeq = Date.now();
@@ -121,6 +122,7 @@ const newDraft = (question = '', assistant = '', text = ''): Draft => ({ id: `d$
 const persist = () => {
   save('form', state.form);
   save('drafts', state.drafts);
+  save('demo', state.demo);
 };
 
 // ---------- Marked answers ----------
@@ -997,6 +999,7 @@ function setupStatic() {
       persist();
     }
     state.demo = '';
+    persist();
     state.reached = Math.max(state.reached, 2);
     goTo(2);
   });
