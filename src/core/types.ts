@@ -1,0 +1,170 @@
+export type Severity = 'high' | 'medium' | 'low';
+
+/** What kind of problem an answer has. */
+export type Kind = 'wrong-fact' | 'risky-claim' | 'missing-risk' | 'out-of-date' | 'missed-brand';
+
+export const KIND_LABELS: Record<Kind, string> = {
+  'wrong-fact': 'Wrong fact',
+  'risky-claim': 'Risky claim',
+  'missing-risk': 'No risk mentioned',
+  'out-of-date': 'May be out of date',
+  'missed-brand': 'Brand not named',
+};
+
+export const SEVERITY_LABELS: Record<Severity, string> = {
+  high: 'Must fix',
+  medium: 'Should fix',
+  low: 'Check',
+};
+
+export type Category = 'software' | 'crypto-exchange' | 'bank' | 'payments' | 'wealth' | 'other';
+
+export const CATEGORY_LABELS: Record<Category, string> = {
+  software: 'Software company',
+  'crypto-exchange': 'Crypto exchange',
+  bank: 'Bank',
+  payments: 'Payments app',
+  wealth: 'Wealth or investment platform',
+  other: 'Other',
+};
+
+/** How a firm stands with one regulator. */
+export interface Regulation {
+  /** Short name as people write it, such as "FCA". */
+  regulator: string;
+  market: string;
+  /**
+   * authorised: licensed or authorised for its main business.
+   * registered: on the register for something narrower, such as anti-money laundering only.
+   * none: no relationship with this regulator.
+   */
+  status: 'authorised' | 'registered' | 'none';
+  /** The correct position in one plain sentence, used in findings and the FAQ fix. */
+  note: string;
+}
+
+/** A deposit or investor protection scheme and whether it covers this brand's customers. */
+export interface Protection {
+  scheme: string;
+  covers: boolean;
+  note: string;
+}
+
+export interface Product {
+  name: string;
+  /** Words people use for it, lower case. */
+  terms: string[];
+  offered: boolean;
+  note: string;
+}
+
+export interface MarketAvailability {
+  market: string;
+  terms: string[];
+  available: boolean;
+  note: string;
+}
+
+/** A number the brand publishes, such as a fee, a rate or an allowance. */
+export interface Figure {
+  label: string;
+  terms: string[];
+  /** As written, such as "0.5%" or "£20,000". */
+  value: string;
+  /** Earlier values, so an answer quoting one is marked as out of date rather than simply wrong. */
+  previous?: string[];
+  note: string;
+}
+
+export interface BrandFacts {
+  name: string;
+  aliases: string[];
+  /** The brand's own website, such as "kestrova.com", to see whether answers cite it. */
+  domain: string;
+  category: Category;
+  /** True when customers can lose money, such as crypto or investments. */
+  risky: boolean;
+  /** The risk in one plain sentence, used for the FAQ fix. */
+  riskNote: string;
+  regulation: Regulation[];
+  protection: Protection[];
+  products: Product[];
+  markets: MarketAvailability[];
+  figures: Figure[];
+  competitors: string[];
+  /** ISO date the facts were last checked. */
+  asOf: string;
+}
+
+export interface Answer {
+  id: string;
+  /** Which assistant gave it, such as "Assistant A" or "ChatGPT". */
+  assistant: string;
+  question: string;
+  text: string;
+}
+
+export interface Source {
+  citation: string;
+  url: string;
+  /** ISO date the source text was checked. */
+  checked: string;
+}
+
+export interface Finding {
+  id: string;
+  answerId: string;
+  kind: Kind;
+  severity: Severity;
+  /** What is wrong, in everyday words, in one short sentence. */
+  plain: string;
+  /** The exact words in the answer, and where they sit. */
+  quote: string;
+  start: number;
+  end: number;
+  /** The brand's correct position, when the problem is a wrong fact. */
+  fact?: string;
+  /** Why it matters to a customer or to the brand. */
+  why: string;
+  /** What to do about it. */
+  fix: string;
+  source?: Source;
+  /** Which check found it, for tests and the benchmark. */
+  check: string;
+}
+
+export interface AnswerResult {
+  answer: Answer;
+  findings: Finding[];
+  /** Whether the answer names the brand at all. */
+  mentioned: boolean;
+  /** Where the brand comes among the brands named, 1 for first, when it is named. */
+  rank?: number;
+  competitorsNamed: string[];
+  citations: string[];
+  citesBrand: boolean;
+}
+
+export interface FaqEntry {
+  question: string;
+  answer: string;
+  /** Which findings this entry answers. */
+  findings: string[];
+}
+
+export interface Report {
+  brand: BrandFacts;
+  results: AnswerResult[];
+  faq: FaqEntry[];
+  totals: {
+    answers: number;
+    findings: number;
+    bySeverity: Record<Severity, number>;
+    byKind: Record<Kind, number>;
+    mentionedIn: number;
+    citedIn: number;
+  };
+}
+
+export const DISCLAIMER =
+  'AnswerProof is a pre-check, not legal advice. It compares AI answers with the facts you entered and flags likely problems. It can miss things and can be wrong. "No issues found by AnswerProof" does not mean an answer is correct or that any content meets the rules.';

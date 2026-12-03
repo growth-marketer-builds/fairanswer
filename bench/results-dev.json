@@ -1,0 +1,64 @@
+{
+  "answers": 56,
+  "clean": 21,
+  "planted": 53,
+  "caught": 53,
+  "falseAlarms": 0,
+  "cleanWithAlarm": 0,
+  "byCheck": [
+    {
+      "check": "figure",
+      "planted": 8,
+      "caught": 8,
+      "falseAlarms": 0
+    },
+    {
+      "check": "market",
+      "planted": 4,
+      "caught": 4,
+      "falseAlarms": 0
+    },
+    {
+      "check": "missed-brand",
+      "planted": 4,
+      "caught": 4,
+      "falseAlarms": 0
+    },
+    {
+      "check": "missing-risk",
+      "planted": 6,
+      "caught": 6,
+      "falseAlarms": 0
+    },
+    {
+      "check": "product",
+      "planted": 10,
+      "caught": 10,
+      "falseAlarms": 0
+    },
+    {
+      "check": "protection",
+      "planted": 4,
+      "caught": 4,
+      "falseAlarms": 0
+    },
+    {
+      "check": "regulation",
+      "planted": 5,
+      "caught": 5,
+      "falseAlarms": 0
+    },
+    {
+      "check": "risky-claim",
+      "planted": 11,
+      "caught": 11,
+      "falseAlarms": 0
+    },
+    {
+      "check": "stale",
+      "planted": 1,
+      "caught": 1,
+      "falseAlarms": 0
+    }
+  ]
+}

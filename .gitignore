@@ -1,0 +1,16 @@
+node_modules/
+dist/
+site/build/
+.env
+.env.*
+*.local
+.private-terms
+local-data/
+coverage/
+.DS_Store
+src/generated/
+.impeccable/
+design/
+
+# Local screenshots
+/*.png

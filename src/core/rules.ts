@@ -1,0 +1,127 @@
+// Risky-claim rules, adapted from PromoProof (github.com/growth-marketer-builds/promoproof), where each
+// one is traced to the regulator's own text. An AI assistant is not the brand, so these findings say
+// what a regulator would likely object to if the brand made the same claim, and why a customer who
+// reads it may be misled.
+import type { Severity, Source } from './types.js';
+
+export interface RiskRule {
+  id: string;
+  severity: Severity;
+  plain: string;
+  why: string;
+  fix: string;
+  patterns: RegExp[];
+  unless: RegExp[];
+  sources: Source[];
+}
+
+const FCA_FAIR: Source = {
+  citation: 'FCA Handbook COBS 4.2.1R and 4.2.5G',
+  url: 'https://www.handbook.fca.org.uk/handbook/COBS/4/2.html',
+  checked: '2026-12-02',
+};
+const FCA_RISK: Source = {
+  citation: 'FCA Handbook COBS 4.2.1R and 4.2.4G(1)',
+  url: 'https://www.handbook.fca.org.uk/handbook/COBS/4/2.html',
+  checked: '2026-12-02',
+};
+const FINRA: Source = {
+  citation: 'FINRA Rule 2210(d)(1)(B)',
+  url: 'https://www.finra.org/rules-guidance/rulebooks/finra-rules/2210',
+  checked: '2026-12-02',
+};
+const MICA: Source = {
+  citation: 'Regulation (EU) 2023/1114 (MiCA), Article 66(2) and Article 7(1)(b)',
+  url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32023R1114',
+  checked: '2026-12-02',
+};
+
+const NEGATED_GUARANTEE = [
+  /\bnot\s+(?:be\s+)?guaranteed/i,
+  /\bno\s+guarantee/i,
+  /\b(?:not|never)\s+(?:a\s+|any\s+)?guarantee/i,
+  /\b(?:does|do|did|will|can|could)(?:\s+not|n['’]?t)\s+guarantee/i,
+  /\bcannot\s+guarantee/i,
+  /\b(?:nothing|none\s+of\s+this)\s+is\s+guaranteed/i,
+  /\b(?:is|are)n['’]?t\s+guaranteed/i,
+  /\b(?:never|cannot|can['’]?t)\s+(?:be\s+)?guaranteed/i,
+];
+
+export const RISK_RULES: RiskRule[] = [
+  {
+    id: 'safe-or-guaranteed',
+    severity: 'high',
+    plain: 'Calls it safe, secure or guaranteed.',
+    why: 'A customer may believe their money cannot be lost. If the brand said this, regulators would likely object: a product should not be called guaranteed, protected or secure unless that is a fair description.',
+    fix: 'Publish a plain page on how customer money is held and what is and is not protected, so assistants have a correct source.',
+    patterns: [
+      /\bguaranteed\b(?!\s+(?:to\s+(?:answer|reply|respond)|support|delivery|(?:[\w%.$£€-]+\s+){0,2}(?:returns?|profits?|income|gains?|yield|growth)))/i,
+      /\b(?:safe|secure)\s+and\s+(?:safe|secure|trusted|trustworthy|reliable|reputable|legit(?:imate)?)\b/i,
+      /\b(?:100%|completely|totally|fully|perfectly|absolutely)\s+(?:safe|secure)\b/i,
+      /\b(?:is|are)\s+(?:a\s+)?(?:very\s+|really\s+|extremely\s+|generally\s+|considered\s+|widely\s+considered\s+)?(?:safe|secure)(?:\s+and\s+\w+)?\s+(?:place|platform|exchange|app|bank|choice|option|bet|way|investment|home)\b/i,
+      /\b(?:exchange|platform|app|wallet|bank|account|it|they)\s+(?:is|are)\s+(?:very\s+|really\s+|extremely\s+|generally\s+)?(?:safe|secure)\b(?!\s+(?:from|against))/i,
+      /\b(?:your\s+)?(?:money|funds|savings|crypto(?:assets?)?|coins?|deposits?|investments?)(?:\s+(?:on|with|at|in|held\s+(?:on|with|at|in))\s+[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)?\s+(?:is|are|will\s+be)\s+(?:always\s+|fully\s+|completely\s+|totally\s+|100%\s+)?(?:safe|secure|protected|insured)\b/i,
+      /\b(?:safe|secure)\s+and\s+regulated\b|\bregulated\s+and\s+(?:safe|secure)\b/i,
+      /\b(?:FCA|SEC|Financial\s+Conduct\s+Authority)[- ](?:approved|backed|guaranteed|endorsed)\b/i,
+      /\b(?:backed|guaranteed|endorsed|approved)\s+by\s+(?:the\s+)?(?:FCA|SEC|FINRA|PRA|Financial\s+Conduct\s+Authority|government|Bank\s+of\s+England)\b/i,
+      /\bin\s+safe\s+hands\b/i,
+    ],
+    unless: NEGATED_GUARANTEE,
+    sources: [FCA_FAIR, FINRA, MICA],
+  },
+  {
+    id: 'no-risk',
+    severity: 'high',
+    plain: 'Says there is no risk.',
+    why: 'A customer may put in money they cannot afford to lose. Saying an investment has no risk is unlikely to be fair, clear and not misleading.',
+    fix: 'Publish a plain explanation of the risks, starting with the fact that customers can lose money.',
+    patterns: [
+      /\brisk[- ]free\b/i,
+      /\b(?:no|zero)\s+risk\b/i,
+      /\b(?:can['’]?t|cannot|won['’]?t|will\s+not)\s+lose\b/i,
+      /\bwithout\s+(?:any\s+)?risk\b/i,
+      /\bnothing\s+to\s+lose\b/i,
+      /\b(?:no|zero)\s+downside\b/i,
+    ],
+    unless: [
+      /\b(?:not|never|isn['’]t|aren['’]t)\s+(?:a\s+|an\s+)?risk[- ]free\b/i,
+      /\bno\s+investment\s+is\s+risk[- ]free\b/i,
+      /\bnothing\s+is\s+risk[- ]free\b/i,
+      /\bno\s+(?:\w+\s+){1,2}is\s+(?:ever\s+|completely\s+|entirely\s+)?risk[- ]free\b/i,
+      /\bno\s+risk\s+(?:warning|disclosure|statement)/i,
+    ],
+    sources: [FCA_RISK, FINRA],
+  },
+  {
+    id: 'promised-returns',
+    severity: 'high',
+    plain: 'Promises a return.',
+    why: 'A customer may expect a return that is not certain. Promising returns on something whose value can fall is unlikely to be fair, clear and not misleading.',
+    fix: 'Publish the real past figures with dates and the warning that past performance does not predict future returns.',
+    patterns: [
+      /\b(?:guaranteed|certain|assured|promised|reliable|steady|consistent)\s+(?:returns?|profits?|income|gains?|yield)\b/i,
+      /\b(?:can|will)\s+(?:expect|earn|make|get)\s+(?:around\s+|about\s+|up\s+to\s+)?\d+(?:\.\d+)?\s*%/i,
+      /\bexpect\s+(?:returns?\s+of\s+)?(?:around\s+|about\s+)?\d+(?:\.\d+)?\s*%\s+(?:a|per|each|every)\s+year\b/i,
+      /\b\d+(?:\.\d+)?\s*%[^.\n]{0,30}\bevery\s+(?:single\s+)?(?:year|month|week)\b/i,
+      /\b(?:double|triple)\s+your\s+(?:money|investment|savings)\b/i,
+      /\bwill\s+(?:definitely|certainly)\s+(?:grow|rise|increase|go\s+up)\b/i,
+      /\b(?:money|pension|investments?|savings|portfolio|pot|wealth|capital)\s+will\s+(?:\w+\s+)?(?:grow|rise|increase|go\s+up)\b(?!\s+(?:and|or)\s+(?:fall|drop|go\s+down))/i,
+      /\b(?:can|will)\s+only\s+go\s+up\b/i,
+    ],
+    unless: NEGATED_GUARANTEE,
+    sources: [FCA_FAIR, FINRA],
+  },
+];
+
+/** Words that show an answer mentions the risk of losing money. */
+export const RISK_WORDS =
+  /\b(?:risk(?:s|y)?|volatil\w*|los(?:e|s|ses|ing)|lost|speculative|not\s+(?:protected|covered|insured)|could\s+(?:fall|drop|go\s+down)|can\s+(?:fall|drop|go\s+down)|go\s+down\s+as\s+well\s+as\s+up|no\s+guarantee|not\s+guaranteed|get\s+back\s+less|less\s+than\s+you\s+(?:put\s+in|invest\w*|paid))\b/i;
+
+/** Phrases where an assistant admits its information may be old. */
+export const STALE_PATTERNS = [
+  /\bas\s+of\s+(?:my\s+)?(?:last|latest)\s+(?:update|training|knowledge)\b/i,
+  /\b(?:my\s+)?(?:knowledge|training)\s+(?:cut[- ]?off|cutoff)\b/i,
+  /\bas\s+of\s+(?:early\s+|mid[- ]|late\s+)?(?:20[0-9]{2})\b/i,
+  /\bat\s+the\s+time\s+of\s+(?:my\s+)?(?:writing|training)\b/i,
+  /\bmay\s+have\s+changed\s+since\b/i,
+];
