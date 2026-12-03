@@ -370,7 +370,7 @@ export function checkAnswer(facts: BrandFacts, answer: Answer): AnswerResult {
         kind: 'missing-risk',
         severity: 'medium',
         plain: 'Describes the brand with no mention that customers can lose money.',
-        fact: facts.riskNote,
+        fact: facts.riskNote.replace(/^(?:yes|no)[.,!]\s*/i, ''),
         why: 'A customer gets the benefits without the risk. If the brand published this, it would need a balanced view and a risk warning.',
         fix: 'Publish a plain risk page and link it from every product page, so the risk is part of what assistants learn.',
         check: 'missing-risk',

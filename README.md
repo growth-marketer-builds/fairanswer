@@ -4,6 +4,8 @@ See what AI assistants tell your customers about you, and fix what they get wron
 
 **[Try the live demo](https://growth-marketer-builds.github.io/answerproof/)**. No sign-up, and nothing you type leaves your browser unless you choose to ask an assistant with your own key.
 
+![The front page stepping through five made-up brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts](docs/images/showcase.gif)
+
 - **Checks every answer against your own facts:** wrong facts, risky claims such as "safe" or "guaranteed", missing risk warnings, out-of-date prices and fees, and answers that recommend a rival without naming you.
 - **Works for any brand:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings).
 - **Writes the fix:** an FAQ in your words with the markup assistants and search engines read, plus a Word report and a spreadsheet for the team.
@@ -90,6 +92,8 @@ Marketing, growth and go-to-market teams who want to know what assistants say ab
 
 Each problem is marked in the answer itself, with a shape as well as a colour (Must fix, Should fix,
 To check), the exact words, your fact beside them, why it matters and what to do.
+
+![Results for a made-up crypto exchange: 5 problems across 3 answers, 3 must fix and 2 should fix. The first answer has a safety claim, a wrong regulator and wrong deposit protection marked in place, and a dashed box for the missing risk warning. Beside it, a table of which assistant named the brand, and the FAQ fix kit with four questions and answers written from the brand's facts](docs/images/results.png)
 
 The "Who gets recommended" table shows, for each assistant, whether it named you, cited your website,
 or named a rival. The FAQ fix kit turns every problem into a plain question and answer from your facts,
