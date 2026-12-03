@@ -1,0 +1,176 @@
+# AnswerProof
+
+See what AI assistants tell your customers about you, and fix what they get wrong.
+
+**[Try the live demo](https://growth-marketer-builds.github.io/answerproof/)**. No sign-up, and nothing you type leaves your browser unless you choose to ask an assistant with your own key.
+
+- **Checks every answer against your own facts:** wrong facts, risky claims such as "safe" or "guaranteed", missing risk warnings, out-of-date prices and fees, and answers that recommend a rival without naming you.
+- **Works for any brand:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings).
+- **Writes the fix:** an FAQ in your words with the markup assistants and search engines read, plus a Word report and a spreadsheet for the team.
+- **Tested in the open:** on answers written by a separate reviewer who never saw the checks, the first run caught 17 of 26 planted problems with 6 false alarms. That run is published as it was, with [every miss and what changed](docs/results.md).
+
+It never says an answer is "correct". It says "no problems found by AnswerProof", because it only
+knows the facts you give it. It is free to use at work under the [PolyForm Shield licence](LICENSE),
+which only rules out selling a competing product.
+
+## The problem
+
+- **Buyers ask assistants first.** In a G2 survey of 1,076 B2B software buyers in March 2026, 51%
+  said they start research with an AI chatbot more often than with Google, and 69% said they chose a
+  different vendor than planned because of a chatbot's recommendation. G2 runs a software review site,
+  so it has an interest in this finding.
+  ([G2, April 2026](https://company.g2.com/news/g2-research-the-answer-economy))
+- **Customers ask them about money too.** EY found 49% of 18,152 people in 23 countries used AI to
+  help with savings and investment decisions in the previous six months.
+  ([EY, April 2026](https://www.ey.com/en_mz/newsroom/2026/04/nearly-half-of-global-consumers-now-use-ai-to-guide-savings-and-investment-decisions))
+- **The answers are often wrong.** Which? put 40 consumer questions to six AI tools, which scored
+  between 55% and 71%. Two of them gave the wrong ISA allowance.
+  ([Which?, November 2025](https://www.which.co.uk/policy-and-insight/article/chatgpt-and-gemini-among-ai-tools-giving-risky-consumer-advice-which-finds-aBnBP0l2CE0T))
+
+Marketing teams spend years getting a brand's facts right on the website, then an assistant tells a
+customer last year's price, a product the company never offered, or that their money is protected when
+it is not. Most teams never see these answers. AnswerProof shows them, in a form a marketer can act on
+the same day.
+
+## How it spreads
+
+1. **Who starts:** one marketer, alone, because it is free, private and needs no sign-up or IT approval.
+2. **How it spreads:** they send the Word report to product, legal or the founder, and the FAQ fix goes
+   on the website. The weekly check then runs in the team's own GitHub, so the numbers keep coming.
+3. **The number that matters:** must-fix answers per week across the questions customers really ask.
+   The first target is zero must-fix answers within a month of publishing the FAQ fix.
+
+## Try it
+
+Open the [live demo](https://growth-marketer-builds.github.io/answerproof/) and pick a sample brand: a
+project management app, a crypto exchange, a bank, a payments app or a wealth manager. All five are
+made up, and so are their answers, which are labelled Assistant A, B and C so no real product is said to
+have given them.
+
+Or start with your own brand. There are four steps:
+
+1. **Start.** Pick a sample or press Start.
+2. **Your facts.** Name, website and rivals; what you offer and what you do not; your prices and fees,
+   with the old ones; where you are available; and, for financial firms, your regulators and protection.
+   You can start from a sample and change it.
+3. **The answers.** AnswerProof suggests questions from your facts. Paste in what ChatGPT, Claude,
+   Gemini or any other assistant said, or use your own API key to ask them from the page.
+4. **Results.** Every answer, with each problem marked in place, why it matters and what to do. Then who
+   gets recommended instead of you, and the FAQ fix kit.
+
+To run it on your own machine:
+
+```sh
+npm ci
+npm run demo
+```
+
+Then open http://localhost:4173.
+
+## Who it is for
+
+Marketing, growth and go-to-market teams who want to know what assistants say about them, at:
+
+- software and AI companies, where buyers shortlist vendors in a chat
+- consumer brands, where a wrong price or a product that does not exist turns into a support ticket
+- banks, payments firms, crypto exchanges and wealth managers, where a wrong answer about regulation,
+  protection or risk is a problem for compliance as well as marketing
+
+## What it checks
+
+| Check | What it finds | Example |
+| --- | --- | --- |
+| Wrong facts | Products you do not offer, markets you do not serve, wrong prices, fees and limits | "Tallowpine offers a self-hosted edition" when it is cloud only |
+| Old figures | A price or fee you used to charge | "$10 per user" when it is now $12 |
+| Regulation | Saying a firm is authorised, approved or unregulated when it is not | "authorised by the FCA" for a firm that is only registered |
+| Protection | Saying money is covered by the FSCS, FDIC or SIPC when it is not, or not covered when it is | "protected by the FSCS, just like a bank account" for an e-money firm |
+| Risky claims | Safe, guaranteed, no risk, steady or certain returns | "managed portfolios have delivered steady returns" |
+| Missing risk | An answer about a product where customers can lose money, with no warning | A beginner's question about a crypto exchange answered with no risk line |
+| Missed brand | An answer to a question about your space that names rivals but not you | "Good options for small teams: Quillmoor, Brackenly" |
+
+Each problem is marked in the answer itself, with a shape as well as a colour (Must fix, Should fix,
+To check), the exact words, your fact beside them, why it matters and what to do.
+
+The "Who gets recommended" table shows, for each assistant, whether it named you, cited your website,
+or named a rival. The FAQ fix kit turns every problem into a plain question and answer from your facts,
+ready to paste into your site as a page or as FAQPage markup.
+
+## How it works
+
+The checks are rules, not a second AI judging the first. Each answer is split into sentences and
+clauses; each clause is compared with your fact sheet for the brand name, your products, figures,
+markets, regulators and protection schemes, with negation ("does not offer") and lists handled. That
+means it is fast, free, works offline, gives the same result every time and can say exactly why it
+flagged something. It also means it only knows what is in your fact sheet, and it will miss wording it
+has not seen before.
+
+Asking assistants is optional. With your own key, the page calls OpenAI, Anthropic or Google directly
+from your browser; the key stays in that tab and is never stored or sent anywhere else. These are API
+answers, without web search or the apps' own instructions, so they can differ from what the ChatGPT,
+Claude or Gemini apps say. Pasting answers from the apps is the closest to what customers see.
+
+## Track answers every week
+
+The command line tool asks the same questions on a schedule and fails the run when a must-fix answer
+appears, so you hear about it before a customer does.
+
+```sh
+npm ci && npm run build:cli
+
+# Ask every question with every key that is set: ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY.
+# Change a model with ANTHROPIC_MODEL, OPENAI_MODEL or GOOGLE_MODEL.
+node dist/cli.js ask --facts examples/facts.json --questions examples/questions.txt --out answers.json
+
+# Check them, write the Word report, spreadsheet, FAQ page and full results, and exit with code 1 on a must-fix problem.
+node dist/cli.js check --facts examples/facts.json --answers answers.json --out report --fail-on high
+```
+
+[`examples/weekly-check.yml`](examples/weekly-check.yml) is a GitHub Actions workflow that does this
+every Monday and keeps the report as a download on the run. Copy it into `.github/workflows/` in your
+own repository, add your facts and questions, and add your keys as repository secrets.
+
+## Benchmarks
+
+Three sets of answers, each with problems planted by hand and clean answers with nothing planted, so
+false alarms count too. `npm run bench` reproduces them.
+
+| Set | Who wrote it | Answers | First run | Now |
+| --- | --- | --- | --- | --- |
+| Practice | The maintainer, while building the checks | 56 | Built against it | 53 of 53, no false alarms |
+| Held back | The maintainer, after the checks were built | 24 | 15 of 19, 4 false alarms | 20 of 20, no false alarms |
+| Blind | A separate reviewer who saw only the brand facts, never the checks | 30 | **17 of 26, 6 false alarms** | 25 of 26, no false alarms |
+
+The first-run numbers are the honest ones. The "now" numbers come after improving the checks with those
+same answers, so they are no longer blind. Two answer key corrections on the practice and held-back
+sets, and one change to how the scorer counts missing warnings, are disclosed in
+[the results](docs/results.md). The one remaining miss is a restriction ("only available on paid
+plans") that the product check does not yet read. A fresh blind set comes with each release.
+
+## Roadmap
+
+- A fresh blind set written by a new reviewer for each release, with the first run published.
+- Restrictions: "only on paid plans", "only for business accounts".
+- Answers in more languages, starting with the ones the financial layer already covers.
+- A Chrome extension that checks an answer in place on the assistant's own page.
+- A Model Context Protocol (MCP) server, so an assistant can check its own draft against your facts.
+- More regulators and protection schemes in the financial layer.
+
+## Project files
+
+- [`src/core`](src/core): the checks, the fact sheet types and the FAQ writer.
+- [`src/export`](src/export): the Word report, spreadsheet and FAQ page.
+- [`src/cli`](src/cli): the command line tool.
+- [`site`](site): the demo page.
+- [`bench`](bench) and [`docs/results.md`](docs/results.md): the test sets and every run.
+- [`examples`](examples): a fact sheet, questions, answers and the weekly workflow.
+
+## Licence
+
+[PolyForm Shield 1.0.0](LICENSE). Free to use, change and share, including at work, as long as you do
+not use it to build a product that competes with it. See [NOTICE](NOTICE).
+
+Designed, written and built with Claude Code by a marketing, growth and go-to-market leader building AI
+products. Every brand, answer and figure in the samples is made up.
+
+This is not legal, financial or regulatory advice, and a clean result does not mean an answer is
+correct or that your marketing meets any rule.
