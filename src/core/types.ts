@@ -187,4 +187,4 @@ export interface Report {
 }
 
 export const DISCLAIMER =
-  'AnswerProof is a pre-check, not legal advice. It compares AI answers with the facts you entered and flags likely problems. It can miss things and can be wrong. "No problems found by AnswerProof" does not mean an answer is correct or that any content meets the rules.';
+  'AnswerProof is a pre-check, not legal advice. It compares AI answers with the facts you entered and flags likely problems. It can miss things and can be wrong. "Nothing flagged by AnswerProof" does not mean an answer is correct or that any content meets the rules.';

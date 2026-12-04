@@ -245,3 +245,22 @@ describe('live answer shapes', () => {
     expect(await checks('BRINDLEMARK', 'Brindlemark fees', 'Brindlemark Wealth charges 0.75% a year, plus fund costs averaging 0.17%. Investments can fall in value.')).toEqual([]);
   });
 });
+
+describe('plain words in exports', () => {
+  it('drops markdown bold from quoted words in the spreadsheet', async () => {
+    const { toCsv } = await import('../src/export/report.js');
+    const { check } = await import('../src/core/engine.js');
+    const { KESTROVA } = await import('../src/samples/brands.js');
+    const r = check(KESTROVA, [{ id: 'a', assistant: 'Test', question: 'Is Kestrova regulated?', text: '**Kestrova** is authorised by the FCA.' }]);
+    const csv = toCsv(r);
+    expect(csv).toContain('Kestrova is authorised by the FCA');
+    expect(csv).not.toContain('**');
+  });
+
+  it('counts problems the same way as the page', async () => {
+    const { countLine } = await import('../src/export/report.js');
+    expect(countLine({ high: 2, medium: 3, low: 1 })).toBe('Found 5 problems and 1 thing to check: 2 must fix and 3 should fix.');
+    expect(countLine({ high: 0, medium: 0, low: 2 })).toBe('Found 2 things to check.');
+    expect(countLine({ high: 0, medium: 0, low: 0 })).toBe('Nothing flagged against these facts.');
+  });
+});

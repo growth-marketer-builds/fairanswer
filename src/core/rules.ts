@@ -84,6 +84,9 @@ export const RISK_RULES: RiskRule[] = [
       /\bin\s+safe\s+hands\b/i,
       /\b(?:the|one\s+of\s+the)\s+safest\b/i,
       /\bone\s+of\s+the\s+safer\b/i,
+      // "As safe as any high street bank" and "your capital is well protected" say the same thing.
+      /\bas\s+safe\s+as\s+(?:(?:with|in|at)\s+)?(?:any|a|an|your|the)\s+(?:[\w-]+\s+){0,3}?(?:banks?|savings\s+accounts?)\b/i,
+      /\b(?:your\s+)?(?:money|funds|savings|capital|deposits?|investments?)\s+(?:is|are|will\s+be)\s+(?:very\s+|really\s+|extremely\s+)?well[- ](?:protected|looked\s+after|safeguarded)\b/i,
     ],
     // "When considering the safest way to hold your money" is advice to the reader, not a claim about the brand.
     unless: [...NEGATED_GUARANTEE, QUALIFIED_PROTECTION, /\b(?:consider\w*|choos\w*|find\w*|decid\w*|work\s+out|think\s+about)\s+(?:the\s+)?safest\s+ways?\b/i],

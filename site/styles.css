@@ -3095,10 +3095,9 @@ section.step.dropping {
 }
 
 .result-card .all-clear {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--go);
+  display: inline;
+  color: var(--ink-2);
+  font-weight: 400;
 }
 
 .notes {

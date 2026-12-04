@@ -220,7 +220,7 @@ function answerDoc(res: AnswerResult, mk: Marked): HTMLLIElement[] {
 function summary(findings: Finding[]) {
   const toCheck = findings.filter((f) => f.severity === 'low').length;
   const n = findings.length - toCheck;
-  if (!findings.length) return 'No problems found';
+  if (!findings.length) return 'Nothing flagged';
   return `${plural(n, 'problem', 'problems')} found${toCheck ? `, and ${plural(toCheck, 'thing', 'things')} to check` : ''}`;
 }
 
@@ -856,7 +856,7 @@ function renderResults() {
   const n = r.brand.name;
   const serious = t.bySeverity.high + t.bySeverity.medium;
   const toCheck = t.bySeverity.low ? `${serious ? ' and ' : ''}${plural(t.bySeverity.low, 'thing', 'things')} to check` : '';
-  $('s4-h').textContent = serious || toCheck ? `${serious ? plural(serious, 'problem', 'problems') : ''}${toCheck} in what assistants say about ${n}` : `No problems found in what assistants say about ${n}`;
+  $('s4-h').textContent = serious || toCheck ? `${serious ? plural(serious, 'problem', 'problems') : ''}${toCheck} in what assistants say about ${n}` : `Nothing flagged in what assistants say about ${n}`;
   const demo = DEMOS.find((d) => d.facts.name === n && state.demo === d.id);
   $('result-sub').textContent = `${plural(t.answers, 'answer', 'answers')} checked against your facts${demo ? '. Sample answers written for this demo' : ''}.`;
   $('tiles').replaceChildren(
@@ -888,7 +888,8 @@ function resultCard(res: AnswerResult): HTMLLIElement {
     { class: `result-card${ok ? ' clean' : ''}` },
     h('p', { class: 'ask' }, h('span', { class: 'who' }, 'Question'), res.answer.question),
     h('div', { class: 'reply' }, h('p', { class: 'who' }, res.answer.assistant), h('ol', { class: 'preview-doc answer-doc' }, ...answerDoc(res, mk))),
-    h('p', { class: 'review-sum' }, ok ? h('span', { class: 'all-clear' }, icon(['M5 12.5l4.5 4.5L19 7.5']), 'No problems found by AnswerProof') : summary(res.findings)),
+    // No tick and no green: AnswerProof only knows the facts it was given, so nothing flagged is not the same as correct.
+    h('p', { class: 'review-sum' }, ok ? h('span', { class: 'all-clear' }, 'Nothing flagged against your facts. Read it once yourself, as AnswerProof can miss things.') : summary(res.findings)),
     ok
       ? null
       : h(

@@ -10,7 +10,8 @@ const cell = (v: string | number | undefined) => {
 };
 
 /** The quoted words without a list marker, which belongs to the answer's layout, not to the claim. */
-const plainQuote = (q: string) => q.trim().replace(/^(?:[-*\u2022]|\d+[.)])\s+/, '');
+// Markdown bold and italics from the chat app (**word**, __word__) are dropped too, so the words read plainly.
+const plainQuote = (q: string) => q.trim().replace(/^(?:[-*\u2022]|\d+[.)])\s+/, '').replace(/(\*\*|__)(.+?)\1/g, '$2').replace(/(^|\s)\*(\S[^*]*?)\*(?=\s|[.,;:!?]|$)/g, '$1$2');
 
 /** Spreadsheet apps read a cell that starts with = + - or @ as a formula, so those get a leading apostrophe. */
 const safeCell = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
@@ -80,7 +81,7 @@ export function reportDocument(r: Report): Document {
   const p = (text: string, bold = false) => new Paragraph({ children: [new TextRun({ text, bold })], spacing: { after: 120 } });
   const children: Paragraph[] = [
     new Paragraph({ text: `What AI assistants say about ${r.brand.name}`, heading: HeadingLevel.TITLE }),
-    p(`Checked ${t.answers} ${t.answers === 1 ? 'answer' : 'answers'} against the facts entered on ${r.brand.asOf}. Found ${t.findings} ${t.findings === 1 ? 'problem' : 'problems'}: ${t.bySeverity.high} must fix, ${t.bySeverity.medium} should fix, ${t.bySeverity.low} to check.`),
+    p(`Checked ${t.answers} ${t.answers === 1 ? 'answer' : 'answers'} against the facts entered on ${r.brand.asOf}. ${countLine(t.bySeverity)}`),
     p(`${r.brand.name} was named in ${t.mentionedIn} of ${t.answers} answers, and its website was cited in ${t.citedIn}.`),
   ];
   // Most serious first: answers by the weight of their problems, and problems by severity.
@@ -91,7 +92,7 @@ export function reportDocument(r: Report): Document {
   for (const res of ordered) {
     children.push(new Paragraph({ text: res.answer.question, heading: HeadingLevel.HEADING_2 }));
     children.push(new Paragraph({ children: [new TextRun({ text: `${res.answer.assistant}: `, bold: true }), new TextRun(res.answer.text.replace(/\*\*/g, ''))], spacing: { after: 160 } }));
-    if (!res.findings.length) children.push(p('No problems found by AnswerProof.'));
+    if (!res.findings.length) children.push(p('Nothing flagged against your facts. AnswerProof can miss things, so read it once yourself.'));
     for (const f of [...res.findings].sort((a, b) => rank[a.severity] - rank[b.severity])) {
       children.push(new Paragraph({ children: [new TextRun({ text: `${SEVERITY_LABELS[f.severity]}: `, bold: true }), new TextRun(f.plain)], spacing: { before: 120, after: 60 } }));
       if (f.check !== 'missing-risk' && f.check !== 'missed-brand') children.push(p(`The words: "${plainQuote(f.quote)}"`));
@@ -117,3 +118,13 @@ export function reportDocument(r: Report): Document {
     sections: [{ children }],
   });
 }
+
+/** The same count the page shows: problems (must fix and should fix), then things to check. */
+export function countLine(by: { high: number; medium: number; low: number }): string {
+  const serious = by.high + by.medium;
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  if (!serious && !by.low) return 'Nothing flagged against these facts.';
+  const check = by.low ? `${serious ? ' and ' : ''}${n(by.low, 'thing', 'things')} to check` : '';
+  return `Found ${serious ? n(serious, 'problem', 'problems') : ''}${check}${serious ? `: ${by.high} must fix and ${by.medium} should fix` : ''}.`;
+}
+

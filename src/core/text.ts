@@ -122,6 +122,47 @@ export function amounts(text: string): Amount[] {
     else if (m[4]) out.push({ value: Number(m[4].replace(/,/g, '')), unit: 'percent', raw: m[0].trim(), index: m.index });
     else if (m[6]) out.push({ value: Number(m[6].replace(/,/g, '')), unit: 'number', raw: m[0].trim(), index: m.index });
   }
+  out.push(...wordAmounts(text));
+  return out.sort((a, b) => a.index - b.index);
+}
+
+const ONES: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+};
+const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const NUM_WORD = `(?:${[...Object.keys(TENS), ...Object.keys(ONES)].join('|')}|hundred|thousand|million|and)`;
+// A number in words only counts when a unit follows, so "one of the best" is not read as 1.
+const WORD_AMOUNT = new RegExp(
+  `\\b((?:${Object.keys(TENS).join('|')}|${Object.keys(ONES).join('|')})(?:[\\s-]+${NUM_WORD})*)[\\s-]+(per\\s?cent|percent|pounds?|dollars?|euros?|quid|days?|weeks?|months?|years?|users?|seats?|people)\\b`,
+  'gi',
+);
+
+function wordsToNumber(words: string): number | undefined {
+  let total = 0;
+  let part = 0;
+  for (const w of words.toLowerCase().split(/[\s-]+/)) {
+    if (w === 'and') continue;
+    if (w in ONES) part += ONES[w]!;
+    else if (w in TENS) part += TENS[w]!;
+    else if (w === 'hundred') part = (part || 1) * 100;
+    else if (w === 'thousand' || w === 'million') {
+      total += (part || 1) * (w === 'thousand' ? 1e3 : 1e6);
+      part = 0;
+    } else return undefined;
+  }
+  return total + part;
+}
+
+/** Amounts written in words, such as "a thirty-day trial", "five percent" or "two hundred and fifty pounds". */
+function wordAmounts(text: string): Amount[] {
+  const out: Amount[] = [];
+  for (const m of text.matchAll(WORD_AMOUNT)) {
+    const value = wordsToNumber(m[1]!);
+    if (value === undefined) continue;
+    const unit = /cent/i.test(m[2]!) ? 'percent' : /pound|dollar|euro|quid/i.test(m[2]!) ? 'money' : 'number';
+    out.push({ value, unit, raw: m[0].trim(), index: m.index! });
+  }
   return out;
 }
 

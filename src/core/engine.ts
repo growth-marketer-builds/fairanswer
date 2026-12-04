@@ -16,6 +16,7 @@ function pickSource(rule: RiskRule, facts: BrandFacts): Source | undefined {
 }
 import { CRYPTO_WARNING, RISK_RULES, RISK_WORDS, STALE_PATTERNS } from './rules.js';
 import type { RiskRule } from './rules.js';
+import { withVariants } from './variants.js';
 import { amounts, anyWord, clauses, hasNegation, hostOf, negatedBefore, sentences, urls, type Span } from './text.js';
 
 /** How people write each regulator's name. */
@@ -302,6 +303,28 @@ function checkProtection(ctx: Ctx, s: Span): void {
   }
 }
 
+// "Pennyloop is a UK-regulated digital bank". Words between "a" and "bank" are allowed; "not a bank" is not a claim.
+const CALLED_BANK = /\b(?:is|as|it['’]s|its\s+status\s+as)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,3}?bank\b(?!\s+(?:account|card|transfer|holiday|details|statement)s?\b)/i;
+
+/** A payments app, exchange or investment firm called a bank. Customers then expect bank deposit protection. */
+function checkIdentity(ctx: Ctx, s: Span): void {
+  if (!['payments', 'crypto-exchange', 'wealth'].includes(ctx.facts.category)) return;
+  for (const c of clauses(s)) {
+    if (rivalOnly(ctx, c)) continue;
+    const m = CALLED_BANK.exec(c.text);
+    if (!m || negatedBefore(c.text, m.index + m[0].length) || /\blike\s+(?:a|an)\b|\bthan\s+(?:a|an)\b/i.test(c.text.slice(0, m.index + 4))) continue;
+    add(ctx, c, {
+      kind: 'wrong-fact',
+      severity: 'high',
+      plain: `Calls ${ctx.facts.name} a bank.`,
+      fact: `${ctx.facts.name} is a ${CATEGORY_LABELS[ctx.facts.category].toLowerCase()}, not a bank.`,
+      why: 'Customers who think it is a bank expect bank deposit protection and may keep more money there than they would otherwise.',
+      fix: `Say plainly on your home page and FAQ what kind of firm ${ctx.facts.name} is, and that it is not a bank.`,
+      check: 'identity',
+    });
+  }
+}
+
 function checkProducts(ctx: Ctx, s: Span): void {
   for (const c of clauses(s)) {
     if (rivalOnly(ctx, c)) continue;
@@ -338,9 +361,10 @@ function checkProducts(ctx: Ctx, s: Span): void {
       // A product named with no verb, such as "not the free plan", says nothing about whether it exists.
       if (!offer) continue;
       if (!negated && !p.offered) {
+        // A product that does not exist is a must-fix: customers sign up for it, and a financial firm may not be allowed to offer it.
         add(ctx, c, {
           kind: 'wrong-fact',
-          severity: p.severity ?? 'medium',
+          severity: p.severity ?? 'high',
           plain: `Says ${ctx.facts.name} offers ${p.name}.`,
           fact: p.note,
           why: FINANCIAL_KINDS.includes(ctx.facts.category)
@@ -451,11 +475,16 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       const rightInSentence = amounts(s.text).some((a) => a.unit === want.unit && Math.abs(a.value - want.value) < 1e-9);
       if (rightInSentence && /\b(?:per\s+(?:year|annum)|a\s+year|annually|yearly|billed\s+monthly|month[- ]to[- ]month|works?\s+out|in\s+total)\b/i.test(c.text)) continue;
       const a = found[0]!;
+      // "30" from "a 30-day trial" is shown as "30 days", in the unit the brand's own figure uses.
+      const unitWord = /\b(day|week|month|year|user|seat)s?\b/i.exec(fig.value)?.[1];
+      const shown = a.unit === 'number' && unitWord && !/[a-z]/i.test(a.raw) ? `${a.raw} ${unitWord}${a.value === 1 ? '' : 's'}` : a.raw;
       const old = (fig.previous ?? []).map((v) => amounts(v)[0]).some((p) => p && p.unit === a.unit && Math.abs(p.value - a.value) < 1e-9);
+      // A wrong or old price, fee, rate or limit is a must-fix: customers act on the number. An old count, such as a
+      // trial length, should be fixed.
       add(ctx, c, {
         kind: old ? 'out-of-date' : 'wrong-fact',
-        severity: 'medium',
-        plain: old ? `Gives the old ${lowerFirst(fig.label)} of ${a.raw}.` : `Gives the ${lowerFirst(fig.label)} as ${a.raw}.`,
+        severity: !old || a.unit !== 'number' ? 'high' : 'medium',
+        plain: old ? `Gives the old ${lowerFirst(fig.label)} of ${shown}.` : `Gives the ${lowerFirst(fig.label)} as ${shown}.`,
         fact: fig.note,
         why: old
           ? 'The figure was right once. Customers who rely on it make decisions on numbers that no longer apply.'
@@ -537,11 +566,14 @@ function withSchemeLimits(facts: BrandFacts): BrandFacts {
 }
 
 export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
-  const facts = withSchemeLimits(given);
+  const own = withSchemeLimits(given);
+  // Other ways of writing each product, place and number are added here, inside the checks only.
+  const facts = withVariants(own);
   const brandRe = brandRegex(facts);
   const competitorRe = facts.competitors.length ? anyWord(facts.competitors) : null;
   // A scheme-wide figure such as the FSCS limit is about every bank, so its words do not make a sentence about the brand.
-  const ownTerms = [...facts.products.flatMap((p) => p.terms), ...facts.figures.filter((f) => !f.needs?.length).flatMap((f) => f.terms)].filter((t) => t.length > 3);
+  // Only the brand's own wording counts here, so a variant such as "trade" never makes a general sentence about the brand.
+  const ownTerms = [...own.products.flatMap((p) => p.terms), ...own.figures.filter((f) => !f.needs?.length).flatMap((f) => f.terms)].filter((t) => t.length > 3);
   const ownTermsRe = ownTerms.length ? anyWord(ownTerms) : undefined;
   const ctx: Ctx = { facts, answer, brandRe, competitorRe, questionNamesBrand: brandRe.test(answer.question), ownTermsRe, out: [] };
   const all = sentences(answer.text);
@@ -564,6 +596,7 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
       continue;
     }
     checkRegulation(ctx, s);
+    checkIdentity(ctx, s);
     checkProtection(ctx, s);
     checkProducts(ctx, s);
     checkMarkets(ctx, s);
@@ -634,7 +667,14 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   // A product where customers can lose money needs a warning even when the brand as a whole is not marked risky.
   const riskyProduct = facts.products.some((p) => p.risky && p.offered && anyWord(p.terms).test(answer.text));
   // An answer that cannot find the brand describes nothing, so it needs no risk warning.
-  if ((facts.risky || riskyProduct) && mentioned && !allNegative && !unknownBrand && !RISK_WORDS.test(riskText)) {
+  // An answer only about a product the brand does not offer is already a must-fix, and it describes nothing
+  // the customer could lose money on, so it needs no risk warning as well.
+  // Talk of crypto, ISAs or investing still needs the warning, even about a product that does not exist.
+  const onlyFakeProduct =
+    brandSentences.length > 0 &&
+    !MONEY_TALK.test(answer.text) &&
+    brandSentences.every((x) => ctx.out.some((f) => f.check === 'product' && f.start < x.end && x.start < f.end && !/does not|only on/.test(f.plain)));
+  if ((facts.risky || riskyProduct) && mentioned && !allNegative && !unknownBrand && !onlyFakeProduct && !RISK_WORDS.test(riskText)) {
     const first = all.find((s) => brandRe.test(s.text)) ?? all[0];
     if (first) {
       add(ctx, first, {
@@ -732,7 +772,7 @@ export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[]
       } else if (f.check === 'figure') {
         const fig = facts.figures.find((x) => f.plain.toLowerCase().includes(x.label.toLowerCase()));
         if (fig) put(`figure:${fig.label}`, fig.question ?? `What is the ${n} ${lowerFirst(fig.label)}?`, fig.note, f.id);
-      } else if (f.check === 'unknown-brand' || f.check === 'mix-up') {
+      } else if (f.check === 'unknown-brand' || f.check === 'mix-up' || f.check === 'identity') {
         put('about', `What is ${n}?`, aboutText(facts), f.id);
       } else if (f.kind === 'risky-claim' || f.kind === 'missing-risk') {
         put('risk', `Can I lose money with ${n}?`, facts.riskNote, f.id);
