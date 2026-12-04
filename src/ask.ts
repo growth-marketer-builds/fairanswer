@@ -24,27 +24,47 @@ const SYSTEM = 'Answer the question the way you would answer a customer asking y
 async function askAnthropic(key: string, model: string, question: string, search: boolean): Promise<string> {
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: typeof window !== 'undefined' });
-  type Msg = Parameters<typeof client.beta.messages.create>[0]['messages'][number];
+  type Msg = Parameters<typeof client.messages.create>[0]['messages'][number];
   const messages: Msg[] = [{ role: 'user', content: question }];
   let text = '';
+  const sources: string[] = [];
   // A long search can pause; sending the turn back lets it carry on where it stopped.
   for (let round = 0; round < 3; round++) {
-    // If the model declines, the API answers with another model in the same call.
-    const res = await client.beta.messages.create({
+    // The default Haiku model thinks before it answers, and that thinking counts toward max_tokens,
+    // so the limit leaves room for both. Haiku has no server-side fallback, so a decline is reported as is.
+    const res = await client.messages.create({
       model,
-      max_tokens: 2000,
+      max_tokens: 6000,
       system: SYSTEM,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
       ...(search ? { tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }] } : {}),
       messages,
+      stream: false,
     });
     if (res.stop_reason === 'refusal') throw new Error('The model declined to answer this question.');
-    text += res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
+    // With search on, Claude often says "I'll look that up" before searching. Only the text after the
+    // last search result is the answer a customer would read.
+    const blocks = res.content as { type: string; text?: string; citations?: { url?: string }[] | null }[];
+    const lastSearch = blocks.map((b) => b.type).lastIndexOf('web_search_tool_result');
+    const answer = blocks.slice(lastSearch + 1).filter((b) => b.type === 'text');
+    if (lastSearch >= 0) text = '';
+    text += answer.map((b) => b.text ?? '').join('');
+    for (const b of answer) for (const c of b.citations ?? []) if (c.url) sources.push(c.url);
     if (res.stop_reason !== 'pause_turn') break;
     messages.push({ role: 'assistant', content: res.content } as Msg);
   }
-  return text.trim();
+  return withSources(text, sources);
+}
+
+/**
+ * The chat apps show their sources under the answer, but over the API Claude and Gemini return them
+ * separately. Adding them as a Sources line keeps "was the brand's website cited" true to what the
+ * assistant used. Links already in the answer are not repeated.
+ */
+export function withSources(text: string, sources: string[]): string {
+  const body = text.trim();
+  const seen = new Set<string>();
+  const extra = sources.filter((u) => /^https?:\/\//.test(u) && !body.includes(u) && !seen.has(u) && !!seen.add(u));
+  return extra.length ? `${body}\n\nSources: ${extra.join(' ')}` : body;
 }
 
 async function askOpenAI(key: string, model: string, question: string, search: boolean): Promise<string> {
@@ -55,15 +75,10 @@ async function askOpenAI(key: string, model: string, question: string, search: b
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error?.message ?? `OpenAI returned ${res.status}.`);
-  if (typeof data?.output_text === 'string') return data.output_text.trim();
-  const out: { type?: string; content?: { type?: string; text?: string }[] }[] = data?.output ?? [];
-  return out
-    .filter((o) => o.type === 'message')
-    .flatMap((o) => o.content ?? [])
-    .filter((c) => c.type === 'output_text')
-    .map((c) => c.text ?? '')
-    .join('')
-    .trim();
+  const out: { type?: string; content?: { type?: string; text?: string; annotations?: { url?: string }[] }[] }[] = data?.output ?? [];
+  const parts = out.filter((o) => o.type === 'message').flatMap((o) => o.content ?? []).filter((c) => c.type === 'output_text');
+  const text = typeof data?.output_text === 'string' ? data.output_text : parts.map((c) => c.text ?? '').join('');
+  return withSources(text, parts.flatMap((c) => (c.annotations ?? []).map((a) => a.url ?? '')));
 }
 
 async function askGoogle(key: string, model: string, question: string, search: boolean): Promise<string> {
@@ -74,8 +89,13 @@ async function askGoogle(key: string, model: string, question: string, search: b
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error?.message ?? `Google returned ${res.status}.`);
-  const parts: { text?: string }[] = data?.candidates?.[0]?.content?.parts ?? [];
-  return parts.map((p) => p.text ?? '').join('').trim();
+  const cand = data?.candidates?.[0];
+  if (cand?.finishReason === 'SAFETY' || cand?.finishReason === 'PROHIBITED_CONTENT') throw new Error('The model declined to answer this question.');
+  const parts: { text?: string; thought?: boolean }[] = cand?.content?.parts ?? [];
+  // Gemini names each source by its site (for example "example.com"); the link itself is a Google redirect.
+  const chunks: { web?: { uri?: string; title?: string; domain?: string } }[] = cand?.groundingMetadata?.groundingChunks ?? [];
+  const sites = chunks.map((c) => c.web?.domain ?? c.web?.title ?? '').filter((d) => /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(d)).map((d) => `https://${d}`);
+  return withSources(parts.filter((p) => !p.thought).map((p) => p.text ?? '').join(''), sites);
 }
 
 const once = (p: Provider['id'], key: string, model: string, question: string, search: boolean) =>

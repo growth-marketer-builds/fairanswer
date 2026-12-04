@@ -15,7 +15,16 @@ const cell = (v: string | number | undefined) => {
 
 /** The quoted words without a list marker, which belongs to the answer's layout, not to the claim. */
 // Markdown bold and italics from the chat app (**word**, __word__) are dropped too, so the words read plainly.
-const plainQuote = (q: string) => q.trim().replace(/^(?:[-*\u2022]|\d+[.)])\s+/, '').replace(/(\*\*|__)(.+?)\1/g, '$2').replace(/(^|\s)\*(\S[^*]*?)\*(?=\s|[.,;:!?]|$)/g, '$1$2');
+const plainQuote = (q: string) =>
+  q
+    .trim()
+    .replace(/^(?:[-*\u2022]|\d+[.)])\s+/, '')
+    .replace(/(\*\*|__)(.+?)\1/g, '$2')
+    .replace(/(^|\s)\*(\S[^*]*?)\*(?=\s|[.,;:!?]|$)/g, '$1$2')
+    // A quote can start or end inside bold text, which leaves half a marker behind.
+    .replace(/\*\*|__/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 
 /** Spreadsheet apps read a cell that starts with = + - or @ as a formula, so those get a leading apostrophe. */
 const safeCell = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);

@@ -1120,7 +1120,8 @@ function resultCard(res: AnswerResult): HTMLLIElement {
                 h(
                   'details',
                   { class: 'why' },
-                  h('summary', {}, 'Show why'),
+                  // Several cards each have one, so a screen reader hears which problem this "Show why" belongs to.
+                  h('summary', {}, 'Show why', h('span', { class: 'visually-hidden' }, `: ${f.plain}`)),
                   h('p', {}, f.why),
                   f.source ? h('p', { class: 'source' }, h('b', {}, 'Rule it would break if the brand said it: '), h('a', { href: f.source.url, target: '_blank', rel: 'noopener noreferrer' }, f.source.citation)) : null,
                 ),
