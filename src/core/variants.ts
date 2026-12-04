@@ -32,7 +32,7 @@ const PLACES: string[][] = [
   ['Wales'],
   ['Northern Ireland'],
   ['Scottish Islands', 'Scottish Isles', 'Scottish islands'],
-  ['Channel Islands', 'Jersey', 'Guernsey'],
+  ['Channel Islands', 'Jersey', 'Guernsey', 'Alderney', 'Sark'],
   ['Isle of Man', 'Manx'],
   // More EU members. When the facts do not name one, it takes the EU's answer.
   ['Belgium', 'Belgian'],
@@ -43,7 +43,17 @@ const PLACES: string[][] = [
   ['Denmark', 'Danish'],
   ['Finland', 'Finnish'],
   ['Greece', 'Greek'],
+  // Places inside a bigger one that a brand may leave out. They take the bigger place's answer only when it is not
+  // served: "not available in Canada" covers Quebec, but "available in the US" says nothing about Puerto Rico.
+  ['Alaska'],
+  ['Hawaii'],
+  ['Puerto Rico'],
+  ['Quebec', 'Québec'],
+  // Named so "New Jersey" is never read as Jersey in the Channel Islands.
+  ['New Jersey'],
 ];
+/** Places inside a bigger one, which take its answer only when the bigger place is not served. */
+const INSIDE_UNSERVED: Record<string, string> = { Alaska: 'US', Hawaii: 'US', 'Puerto Rico': 'US', 'New Jersey': 'US', Quebec: 'Canada' };
 /** The place a part belongs to when the facts leave it out: England and Northern Ireland take the UK's answer. */
 const PART_OF: Record<string, string> = { England: 'UK', Scotland: 'UK', Wales: 'UK', 'Northern Ireland': 'UK', 'Scottish Islands': 'UK', 'Channel Islands': 'UK', 'Isle of Man': 'UK' };
 /** EU members, which take the EU's answer when the facts do not name them. */
@@ -431,6 +441,15 @@ export function withVariants(facts: BrandFacts): BrandFacts {
     parts.push({ market: placeName(g), terms: g, available: whole.available, note: whole.note, guessed: true });
     named.add(i);
   });
+  // "Not available in the US" covers Alaska and Puerto Rico; "only in the UK" leaves out Quebec as part of Canada.
+  for (const [inner, whole] of Object.entries(INSIDE_UNSERVED)) {
+    const i = PLACES.findIndex((g) => g[0] === inner);
+    if (named.has(i)) continue;
+    named.add(i);
+    const w = PLACES.findIndex((g) => g[0] === whole);
+    const row = rowFor(whole) ?? (rest && !named.has(w) ? rest : undefined);
+    if (row && !row.available) parts.push({ market: placeName(PLACES[i]!), terms: PLACES[i]!, available: false, note: row.note, guessed: true });
+  }
   const others = rest ? PLACES.flatMap((g, i) => (named.has(i) ? [] : [{ market: placeName(g), terms: g, available: rest.available, note: rest.note, guessed: true }])) : [];
   return {
     ...facts,

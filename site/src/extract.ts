@@ -204,7 +204,7 @@ function label(before: string, heading: string, what: string): string {
 }
 
 // Parts of the UK and islands near it come last: a page often names them as exceptions ("not Northern Ireland").
-const COUNTRIES = ['the UK', 'the US', 'the EU', 'the EEA', 'Ireland', 'France', 'Germany', 'Spain', 'Italy', 'the Netherlands', 'Canada', 'Australia', 'New Zealand', 'Singapore', 'Hong Kong', 'Japan', 'India', 'the UAE', 'Switzerland', 'England', 'Scotland', 'Wales', 'Northern Ireland', 'the Channel Islands', 'the Isle of Man', 'the Scottish Islands', 'Poland', 'the Philippines', 'Russia', 'Belarus', 'Iran', 'North Korea', 'China', 'Alaska', 'Hawaii', 'Puerto Rico', 'Europe'];
+const COUNTRIES = ['the UK', 'the US', 'the EU', 'the EEA', 'Ireland', 'France', 'Germany', 'Spain', 'Italy', 'the Netherlands', 'Canada', 'Australia', 'New Zealand', 'Singapore', 'Hong Kong', 'Japan', 'India', 'the UAE', 'Switzerland', 'England', 'Scotland', 'Wales', 'Northern Ireland', 'the Channel Islands', 'the Isle of Man', 'the Scottish Islands', 'Poland', 'the Philippines', 'Russia', 'Belarus', 'Iran', 'North Korea', 'China', 'Alaska', 'Hawaii', 'Puerto Rico', 'Quebec', 'Europe'];
 const COUNTRY_WORDS: Record<string, RegExp> = {
   'the UK': /\b(?:the\s+)?(?:UK|United Kingdom|Great Britain)\b/i,
   'the US': /\b(?:the\s+)?(?:US|USA|United States)\b/,
@@ -216,12 +216,14 @@ const COUNTRY_WORDS: Record<string, RegExp> = {
   Ireland: /(?<!Northern\s)\b(?:the\s+Republic\s+of\s+)?Ireland\b/i,
   'Northern Ireland': /\bNorthern\s+Ireland\b/i,
   'the Scottish Islands': /\b(?:the\s+)?Scottish\s+(?:Islands|Isles)\b/i,
-  'the Channel Islands': /\b(?:the\s+)?(?:Channel\s+Islands|Jersey|Guernsey)\b/,
+  // "New Jersey" is a US state, not one of the Channel Islands.
+  'the Channel Islands': /\b(?:the\s+)?(?:Channel\s+Islands|(?<!New\s)Jersey|Guernsey|Alderney|Sark)\b/,
+  Quebec: /\bQu[eé]bec\b/i,
   'the Isle of Man': /\b(?:the\s+)?Isle\s+of\s+Man\b/i,
   'the Philippines': /\b(?:the\s+)?Philippines\b/i,
 };
 const countryRe = (c: string) => COUNTRY_WORDS[c] ?? new RegExp(`\\b${c.replace(/^the\s+/, '')}\\b`, 'i');
-const AVAIL = /\b(?:available|offered|open\s+to|open\s+accounts?\s+(?:for|to)|accepts?|sign\s+up|serves?|operates?\s+in|customers\s+(?:in|from)|people\s+(?:in|from|living\s+in)|living\s+in|(?:people|customers|anyone|residents|those)\s+(?:living\s+|based\s+)?outside|living\s+outside|live\s+in|based\s+in|residents?|(?:homes?|homeowners|households|businesses|firms|companies|employers|members|shoppers|drivers|travell?ers|users|clients|staff|employees)\s+(?:in|across|throughout)|suppl(?:y|ies|ied)|coverage|covers?|lending|flies\s+to|flights?\s+to|citizens|deliver(?:s|y|ies|ed)?|ships?\s+to|sold|sells?|send\s+(?:money\s+)?from)\b/i;
+const AVAIL = /\b(?:available|offered|open\s+to|open\s+accounts?\s+(?:for|to)|accepts?|sign\s+up|serves?|operates?\s+in|customers\s+(?:in|from)|people\s+(?:in|from|living\s+in)|living\s+in|(?:people|customers|anyone|residents|those)\s+(?:living\s+|based\s+)?outside|living\s+outside|live\s+in|based\s+in|residents?|(?:homes?|homeowners|households|businesses|firms|companies|employers|members|shoppers|drivers|travell?ers|users|clients|staff|employees)\s+(?:in|across|throughout)|suppl(?:y|ies|ied)|coverage|covers?|lending|flies\s+to|flights?\s+to|citizens|deliver(?:s|y|ies|ed)?|ships?\s+(?:to|outside|beyond)|sold|sells?|send\s+(?:money\s+)?from)\b/i;
 // "Only for UK residents", "only available in the US and Canada": these places, and nowhere else.
 const ONLY = /\bonly\b|\bexclusively\b|\bsolely\b/i;
 // "Not available outside the US and Canada": the places after "outside" are where it is available.
@@ -233,6 +235,111 @@ const DENIED = /\b(?:not|no\s+longer|unavailable|never|unable|cannot)\b|n['’]t
 // "available in England, Scotland and Wales only, not Northern Ireland", "supports the UK, and does not support Ireland":
 // a denial after a comma or "and" is its own part, so the places before it keep their yes.
 const DENIAL_START = /,\s*(?=(?:and\s+|but\s+)?(?:not|never)\b)|,?\s+and\s+(?=(?:it\s+|we\s+)?(?:(?:does|do|is|are|has|have|can)\s+not|(?:does|do|is|are|has|have|ca)n['’]t|cannot|never)\b)/i;
+
+/** Each place named in a text, keeping the longer name where two overlap: [start, end, place]. */
+function placeSpans(text: string): [number, number, string][] {
+  const all: [number, number, string][] = [];
+  for (const c of COUNTRIES) {
+    const re = countryRe(c);
+    for (const m of text.matchAll(new RegExp(re.source, re.flags.replace('g', '') + 'g'))) all.push([m.index!, m.index! + m[0].length, c]);
+  }
+  all.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const out: [number, number, string][] = [];
+  for (const s of all) if (!out.length || s[0] >= out[out.length - 1]![1]) out.push(s);
+  return out;
+}
+
+/** The places in a run like "the UK and US", "France, Spain or Italy": groups of spans joined only by list words. */
+function placeRuns(text: string): { start: number; end: number; places: string[] }[] {
+  const runs: { start: number; end: number; places: string[] }[] = [];
+  for (const [a, b, c] of placeSpans(text)) {
+    const last = runs[runs.length - 1];
+    if (last && /^(?:\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or|&)\s+|\s*\/\s*)(?:the\s+)?$/i.test(text.slice(last.end, a))) {
+      last.end = b;
+      last.places.push(c);
+    } else runs.push({ start: a, end: b, places: [c] });
+  }
+  return runs;
+}
+
+// "Canadian residents", "US citizens", "British nationals": a people word after a demonym names the place.
+const DEMONYMS: [RegExp, string][] = [
+  [/\bNorthern\s+Irish\b/g, 'Northern Ireland'],
+  [/\bCanadians?\b/g, 'Canada'],
+  [/\bAustralians?\b/g, 'Australia'],
+  [/\bAmericans?\b/g, 'US'],
+  [/\bBritish\b/g, 'UK'],
+  [/\bIrish\b/g, 'Ireland'],
+  [/\bFrench\b/g, 'France'],
+  [/\bGermans?\b/g, 'Germany'],
+  [/\bSpanish\b/g, 'Spain'],
+  [/\bItalians?\b/g, 'Italy'],
+  [/\bDutch\b/g, 'Netherlands'],
+  [/\bSwiss\b/g, 'Switzerland'],
+  [/\bJapanese\b/g, 'Japan'],
+  [/\bIndians?\b/g, 'India'],
+  [/\bChinese\b/g, 'China'],
+  [/\bRussians?\b/g, 'Russia'],
+  [/\bIranians?\b/g, 'Iran'],
+  [/\bPolish\b/g, 'Poland'],
+  [/\bSingaporeans?\b/g, 'Singapore'],
+  [/\bManx\b/g, 'Isle of Man'],
+  [/\bAlaskans?\b/g, 'Alaska'],
+  [/\bHawaiians?\b/g, 'Hawaii'],
+  [/\bPuerto\s+Ricans?\b/g, 'Puerto Rico'],
+];
+// "Canadian residents", "American, Canadian or EU citizens": the people word may end a list of places.
+const PEOPLE_AFTER = /^(?:\s*(?:,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+)(?:the\s+)?[A-Z][\w.]*(?:\s+[A-Z][\w.]*)?)*\s+(?:residents?|citizens?|nationals?|customers?|users?|people|taxpayers?|clients?|consumers?|individuals?|households?|applicants?|businesses|companies)\b/;
+
+// Things a place names when it is an adjective, not where customers live: "UK and US companies", "US shares",
+// "EU stocks", "US dollars", "US-listed funds".
+const THING_AFTER = /^(?:[\s-]+(?:listed|traded|domiciled|dollar|pound|euro|denominated)\b)?\s*(?:(?:tech|large|small|blue[\s-]chip|growth|dividend|government|corporate|listed)\s+)?(?:shares?|stocks?|equities|ETFs?|funds?|bonds?|gilts|treasuries|indices|index|indexes|stock\s+markets?|markets?|exchanges?|dollars?|pounds?|euros?|currenc(?:y|ies)|cash|property|properties|real\s+estate|bank\s+holidays?|time|phone\s+numbers?|numbers?|sizes?|plugs?|tax(?:es)?|law|listings?|tickers?|securities|options|futures|holidays?|postcodes?|zip\s+codes?)\b/i;
+// "UK and US companies" on a page about buying shares are companies to invest in.
+const COMPANY_AFTER = /^\s*(?:(?:tech|large|small|blue[\s-]chip|growth|listed)\s+)?(?:companies|firms|businesses|brands)\b/i;
+const INVESTING = /\b(?:shares?|stocks?|invest\w*|trade|trading|equities|ETFs?|portfolios?|funds?|buy\s+and\s+sell)\b/i;
+// Where data, offices or the company sit: "data residency in the US", "servers in the EU", "registered in England".
+const THING_BEFORE = /\b(?:data\s+residency|residency|(?:stored|hosted|held|kept|processed|located)|servers?|data\s*cent(?:re|er)s?|regions?|offices?|headquartered|headquarters|HQ|incorporated|registered(?:\s+(?:office|address))?|listed)\s+(?:(?:is|are|only|also)\s+)?(?:in|on)\s+(?:the\s+)?$/i;
+
+/**
+ * A sentence with its place words read for markets: demonyms before people become the place ("Canadian residents"
+ * is "Canada residents"), and places used as adjectives for things are blanked ("UK and US companies").
+ */
+function marketText(sentence: string): string {
+  let s = sentence;
+  for (const [re, place] of DEMONYMS) s = s.replace(re, (w, i: number, all: string) => (PEOPLE_AFTER.test(all.slice(i + w.length)) ? place : w));
+  for (const run of placeRuns(s).reverse()) {
+    const after = s.slice(run.end);
+    if (THING_AFTER.test(after) || (COMPANY_AFTER.test(after) && INVESTING.test(s)) || THING_BEFORE.test(s.slice(0, run.start))) s = s.slice(0, run.start) + ' '.repeat(run.end - run.start) + s.slice(run.end);
+  }
+  return s;
+}
+
+// "excluding the Channel Islands", "except Alaska and Hawaii", "other than Russia", "but not Northern Ireland": the
+// places after it are left out of what the sentence says. "Except that we have no network in Alaska" names no place.
+const EXCLUDE = /(?:\(\s*)?\b(?:excluding|exclusive\s+of|except(?:\s+for)?|other\s+than|but\s+not|apart\s+from|aside\s+from|save\s+for|with\s+the\s+exception\s+of|not\s+including|minus)\s+(?:(?:in|to|for|from)\s+)?(?:(?:customers|residents|people|those|anyone|users|clients|applicants)\s+(?:(?:who\s+(?:live|are\s+based)\s+)?in|from|of|living\s+in|based\s+in|resident\s+in)\s+)?/gi;
+// "except Alaska, where a partner network covers you": the place is served another way.
+const PARTLY = /\b(?:partners?|partner['’]s|roaming|via|through\s+(?:a|our)|third[\s-]party)\b/i;
+
+/** The places a sentence leaves out with "excluding" or "except", whether each is served, and the sentence without them. */
+function exclusions(sentence: string): { left: { places: string[]; yes: boolean }[]; rest: string } {
+  const left: { places: string[]; yes: boolean }[] = [];
+  let rest = sentence;
+  for (const m of sentence.matchAll(EXCLUDE)) {
+    const from = m.index! + m[0].length;
+    const run = placeRuns(sentence.slice(from))[0];
+    if (!run || run.start > 4) continue;
+    const end = from + run.end;
+    if (PARTLY.test(sentence.slice(end).split(/[.;]/)[0] ?? '')) continue;
+    // "Not available outside the UK, except Ireland": a place left out of a denial is served.
+    const before = sentence.slice(0, m.index).split(/;|\b(?:and|but)\b/i).pop() ?? '';
+    left.push({ places: run.places, yes: !/\bbut\s+not\b/i.test(m[0]) && DENIED.test(before) });
+    rest = rest.slice(0, m.index) + ' '.repeat(end - m.index!) + rest.slice(end);
+  }
+  return { left, rest };
+}
+
+// "Staking is not available to US customers": a product kept from some places, not the brand as a whole.
+const PRODUCT_NOT_IN = /^(?:The\s+)?([A-Z][\w-]*(?:\s+[a-z][\w-]*){0,3})\s+(?:is|are)(?:\s+not|n['’]t)\s+(?:currently\s+|yet\s+)?(?:available|offered|possible|supported)\b/;
 
 // What a page says the firm does not offer: "We do not offer loans, overdrafts or crypto", "Pennywick doesn't pay
 // interest on balances", "There is no on-premise version", "We offer no free plan".
@@ -671,6 +778,10 @@ export function extractFacts(text: string): Extracted {
   let headingRaw = '';
   // The section a line sits under, kept across bullet lines until the next heading.
   let section = '';
+  // A line such as "We cannot accept customers living in:" that the places on the lines below finish.
+  let placeLead: { yes: boolean; only: boolean } | undefined;
+  // Places only a product was said to be kept from, which a line about the brand itself overrules.
+  const softPlaces = new Set<string>();
   // The period of the last plan price, for a sibling plan that leaves it out: "Classic ... a week for £38. Family
   // ... for £62" is £62 a week.
   let planPeriod = '';
@@ -1083,20 +1194,49 @@ export function extractFacts(text: string): Extracted {
     // "Only for UK residents" and "not available outside the US and Canada" name where it is available, and say
     // it is not available anywhere else.
     // guessed: worked out from the places the page names, such as "everywhere else" from "only in the UK".
-    const addMarket = (name: string, yes: boolean, guessed = false) => {
+    // A page that says a place is not served means it, whatever a looser line seems to say: "UK and US companies"
+    // or "customers living in the US" in passing gives way to "we cannot accept customers living in the US".
+    // A product kept from a place ("Staking is not available in the US") does not overrule the brand being there.
+    const addMarket = (name: string, yes: boolean, guessed = false, firm = true) => {
       // "Ships to all 50 states" includes Alaska and Hawaii, which a page may leave out.
       const words = !yes && /^(?:Alaska|Hawaii)$/.test(name) && !out.markets.some((m) => /^(?:Alaska|Hawaii)$/.test(m.name)) ? 'all 50 states, all 50 US states, all fifty states, every US state, every state' : '';
-      if (!out.markets.some((m) => m.name === name)) out.markets.push({ name, words, yes, ...(guessed ? { guessed: true } : {}), note: '' });
+      const had = out.markets.find((m) => m.name === name);
+      if (!had) {
+        out.markets.push({ name, words, yes, ...(guessed ? { guessed: true } : {}), note: '' });
+        if (!firm) softPlaces.add(name);
+      } else if (softPlaces.has(name) && firm && !guessed) {
+        // "Staking is not available to US customers" gives way to "we serve customers in the US".
+        had.yes = yes;
+        softPlaces.delete(name);
+      } else if (had.yes && !yes && !guessed && firm) {
+        had.yes = false;
+        if (!had.words) had.words = words;
+        delete had.guessed;
+      }
     };
-    for (const sentence of line.split(/(?<=[.!?])\s+/)) {
+    // "We cannot accept customers living in:" and a list of places below it, one to a line.
+    const item = /^\s*(?:[-*\u2022]|\d+[.)])\s+/.test(line);
+    if (item && placeLead) {
+      const here = placeRuns(marketText(line)).flatMap((r) => r.places);
+      for (const c of here) addMarket(c, placeLead.yes);
+      if (here.length && placeLead.only) addMarket(EVERYWHERE_ELSE, false, true);
+    } else {
+      placeLead = /:\s*$/.test(line) && AVAIL.test(line) && !placeSpans(marketText(line)).length ? { yes: !DENIED.test(line), only: ONLY.test(line) && !DENIED.test(line) } : undefined;
+    }
+    for (const said of item && placeLead ? [] : line.split(/(?<=[.!?])\s+/)) {
+      const sentence = marketText(said);
       const avail = AVAIL.exec(sentence);
       if (!avail) continue;
       // "Staking is only available to UK customers" limits staking, not the brand.
       const only = ONLY_PLACE.exec(sentence);
       if (only && !SERVICE_SUBJECT.test(only[1]!) && !isBrand(only[1]!)) continue;
+      const kept = PRODUCT_NOT_IN.exec(sentence);
+      const firm = !(kept && !SERVICE_SUBJECT.test(kept[1]!) && !isBrand(kept[1]!));
+      // "Living in the UK, excluding the Channel Islands": the places left out are read apart from the rest.
+      const { left, rest } = exclusions(sentence);
       // "You can send from the UK and Ireland to India and Poland": the places sent to are not where customers live.
       // "Except countries under US sanctions" names no place it is or is not in.
-      const fromOnly = sentence.replace(/\b(?:US|UK|EU|UN|OFAC)\s+sanctions\b/g, 'sanctions').replace(/(\bsend\s+(?:money\s+)?from\b.*?)\s+to\s+[^.;]*/i, '$1');
+      const fromOnly = rest.replace(/\b(?:US|UK|EU|UN|OFAC)\s+sanctions\b/g, 'sanctions').replace(/(\bsend\s+(?:money\s+)?from\b.*?)\s+to\s+[^.;]*/i, '$1');
       for (const part of fromOnly.split(CONTRAST).flatMap((x) => x.split(DENIAL_START))) {
         const no = DENIED.test(part);
         const outside = OUTSIDE.exec(part);
@@ -1105,15 +1245,16 @@ export function extractFacts(text: string): Extracted {
         if (!here.length) continue;
         if (outside && no) {
           // Places named after "outside" are served; anything before it is read as usual.
-          for (const c of here) addMarket(c, countryRe(c).test(part.slice(outside.index)));
+          for (const c of here) addMarket(c, countryRe(c).test(part.slice(outside.index)), false, firm);
           addMarket(EVERYWHERE_ELSE, false, true);
         } else if (!no && ONLY.test(part)) {
           for (const c of here) addMarket(c, true);
           addMarket(EVERYWHERE_ELSE, false, true);
           // "Only in Great Britain" leaves Northern Ireland out, though both are in the UK.
           if (/\bGreat\s+Britain\b/i.test(part) && !/\b(?:UK|United\s+Kingdom|Northern\s+Ireland)\b/.test(part)) addMarket('Northern Ireland', false, true);
-        } else if (!outside) for (const c of here) addMarket(c, !no);
+        } else if (!outside) for (const c of here) addMarket(c, !no, false, firm);
       }
+      for (const x of left) for (const c of x.places) addMarket(c, x.yes, false, firm);
     }
     // "- No cryptocurrency trading" under "What we don't offer": a bullet that names something the brand does not do.
     const noBullet = /^\s*(?:#+\s*)?[-*\u2022]\s*(?:no|not)\s+([a-z][\w -]{2,40}?)\s*[.;]?\s*$/i.exec(line);

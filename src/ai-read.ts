@@ -10,6 +10,7 @@
 // for another plan, or a list of places the brand rightly says it does not serve. For each finding the prompt lists
 // by id, the AI can say the facts do not support it. Such a finding is never dropped: it moves out of the problems
 // and the counts into a short "The AI read thinks this is fine" note, with the AI's reason, for the person to judge.
+import { warnsOfRisk } from './core/engine.js';
 import type { Answer, BrandFacts, ClearedFinding, Finding, Kind, Report, Severity } from './core/types.js';
 
 export interface AiItem {
@@ -17,7 +18,7 @@ export interface AiItem {
   answer: number;
   /** Exact words from that answer. */
   quote: string;
-  kind: 'wrong-fact' | 'risky-claim' | 'out-of-date';
+  kind: 'wrong-fact' | 'risky-claim' | 'out-of-date' | 'missing-risk';
   severity: 'high' | 'medium';
   /** What is wrong, in one plain sentence. */
   problem: string;
@@ -58,7 +59,7 @@ export const AI_READ_SCHEMA = {
         properties: {
           answer: { type: 'integer' },
           quote: { type: 'string' },
-          kind: { type: 'string', enum: ['wrong-fact', 'risky-claim', 'out-of-date'] },
+          kind: { type: 'string', enum: ['wrong-fact', 'risky-claim', 'out-of-date', 'missing-risk'] },
           severity: { type: 'string', enum: ['high', 'medium'] },
           problem: { type: 'string' },
           fact: { type: 'string' },
@@ -93,13 +94,27 @@ export function factLines(f: BrandFacts): string[] {
   return out.filter(Boolean);
 }
 
+/** Whether customers can lose money with this brand, so an answer that never says so is a problem. */
+const canLoseMoney = (f: BrandFacts) => !!f.risky;
+
+/**
+ * Whether an answer needs no word from the AI read about missing risk: it already warns that customers can lose
+ * money, or the quick check already flagged that it does not.
+ */
+function riskCovered(r: Report['results'][number]): boolean {
+  return warnsOfRisk(r.answer.text) || [...r.findings, ...(r.cleared ?? [])].some((f) => f.check === 'missing-risk' || f.kind === 'missing-risk');
+}
+
 export function aiReadPrompt(facts: BrandFacts, report: Report, pageText = ''): { system: string; user: string } {
+  const risky = canLoseMoney(facts);
   const answers = report.results
     .map((r, i) => {
       const found = r.findings.length
         ? r.findings.map((f) => (NOT_REVIEWED.has(f.check) ? `   - already flagged: "${f.quote}" (${f.plain})` : `   - already flagged, id ${f.id}: "${f.quote}" (${f.plain}${f.fact ? ` Fact used: ${f.fact}` : ''})`)).join('\n')
         : '   - nothing flagged yet';
-      return `Answer ${i + 1} (${r.answer.assistant}). Question: ${r.answer.question}\n<<<\n${r.answer.text}\n>>>\n${found}`;
+      // Said per answer, so the model never has to work out for itself which answers the warning rule skips.
+      const risk = !risky ? '' : riskCovered(r) ? '\n   - missing risk warning: do not report (the answer already warns of risk, or it is already flagged)' : '';
+      return `Answer ${i + 1} (${r.answer.assistant}). Question: ${r.answer.question}\n<<<\n${r.answer.text}\n>>>\n${found}${risk}`;
     })
     .join('\n\n');
   const system =
@@ -109,6 +124,12 @@ export function aiReadPrompt(facts: BrandFacts, report: Report, pageText = ''): 
     'a tiered or two-rate price given as one flat rate, a product or feature the brand does not offer, a place it does not serve, ' +
     'a wrong regulator status or protection, a wrong limit or trial length), a promise no one can make (guaranteed returns, savings or ' +
     'approval, always the lowest price), or a launch the brand has not announced. ' +
+    (risky
+      ? 'Customers can lose money with this brand, so also report an answer that describes or recommends the product with no mention anywhere that customers can lose money: ' +
+        'use kind "missing-risk", quote the sentence that should carry the warning, and report it once per answer at most. ' +
+        'Do not report it for an answer that already carries a risk warning anywhere (such as "capital at risk", "you could lose money" or "prices can fall"), ' +
+        'for an answer where the automated check already flagged a missing risk warning, or for an answer that only says the brand does not offer something. '
+      : '') +
     'Do not flag anything the facts do not settle, anything already flagged, hedges, correct denials, or an old price the answer says is old. ' +
     'Quote the answer exactly, a few words copied character for character from one answer. If nothing more is wrong, return an empty list. ' +
     'Then review each automated flag that has an id. The automated check reads words, not meaning, so it can be wrong: the sentence may be about a rival ' +
@@ -119,7 +140,7 @@ export function aiReadPrompt(facts: BrandFacts, report: Report, pageText = ''): 
     `The brand facts:\n${factLines(facts).map((l) => `- ${l}`).join('\n')}` +
     (pageText.trim() ? `\n\nThe brand's own page, as the person pasted it:\n<<<\n${pageText.trim().slice(0, 6000)}\n>>>` : '') +
     `\n\nThe answers:\n\n${answers}\n\n` +
-    'Return JSON: {"problems":[{"answer":1,"quote":"...","kind":"wrong-fact|risky-claim|out-of-date","severity":"high|medium","problem":"one plain sentence","fact":"the brand fact that shows it, or empty"}],"wrong_flags":[{"id":"the flag id","reason":"one plain sentence"}]}';
+    `Return JSON: {"problems":[{"answer":1,"quote":"...","kind":"wrong-fact|risky-claim|out-of-date${risky ? '|missing-risk' : ''}","severity":"high|medium","problem":"one plain sentence","fact":"the brand fact that shows it, or empty"}],"wrong_flags":[{"id":"the flag id","reason":"one plain sentence"}]}`;
   return { system, user };
 }
 
@@ -148,7 +169,7 @@ export function parseAiRead(raw: string): AiReply {
   });
   const problems = data.problems.flatMap((p) => {
     const o = p as Record<string, unknown>;
-    const kind = o.kind === 'risky-claim' || o.kind === 'out-of-date' ? o.kind : 'wrong-fact';
+    const kind = o.kind === 'risky-claim' || o.kind === 'out-of-date' || o.kind === 'missing-risk' ? o.kind : 'wrong-fact';
     return typeof o.answer === 'number' && typeof o.quote === 'string' && typeof o.problem === 'string' && o.quote.trim() && o.problem.trim()
       ? [{ answer: o.answer, quote: o.quote, kind, severity: o.severity === 'medium' ? 'medium' : 'high', problem: o.problem.trim(), fact: typeof o.fact === 'string' ? o.fact.trim() : '' } as AiItem]
       : [];
@@ -188,6 +209,7 @@ const KIND_WHY: Record<AiItem['kind'], string> = {
   'wrong-fact': 'Customers act on what the assistant says, then feel misled when the brand says otherwise.',
   'risky-claim': 'It promises something no one can promise, and the brand gets the blame when it does not happen.',
   'out-of-date': 'Customers expect a price or rule that no longer applies.',
+  'missing-risk': 'A customer gets the benefits without the risk. If the brand published this, it would need a balanced view and a risk warning.',
 };
 
 /**
@@ -218,10 +240,16 @@ export function withAiRead(report: Report, reply: AiItem[] | AiReply, provider: 
       : given;
     cleared += out.length;
     const extra: Finding[] = [];
+    // A missing risk warning is one problem about the whole answer: said once, only for a brand where customers can
+    // lose money, and never when the answer warns of risk or the quick check already flagged it.
+    const riskSaid = !canLoseMoney(report.brand) || riskCovered(r);
     for (const it of items.filter((x) => x.answer === i + 1)) {
+      const missingRisk = it.kind === 'missing-risk';
+      if (missingRisk && (riskSaid || extra.some((f) => f.kind === 'missing-risk'))) continue;
       const at = locate(r.answer.text, it.quote);
       if (!at) continue;
-      const overlaps = [...r.findings, ...extra].some((f) => f.start < at.end && at.start < f.end);
+      // A sentence can be wrong and leave out the risk too, so a missing warning may sit on another problem.
+      const overlaps = [...r.findings, ...extra].some((f) => f.start < at.end && at.start < f.end && (!missingRisk || f.kind === 'missing-risk'));
       if (overlaps) continue;
       extra.push({
         id: `ai${++n}`,

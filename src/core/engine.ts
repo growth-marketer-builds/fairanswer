@@ -896,6 +896,11 @@ const OUTSIDE = /\b(?:outside(?:\s+of)?|beyond|except\s+(?:in|for))\s+(?:[\w.'�
 // A place word that says who regulates the firm, what law applies, or where the company is: "the Dutch regulator",
 // "Irish law", "a UK-based firm", "its German subsidiary".
 const NOT_A_MARKET_AFTER = /^(?:[\s-]+(?:based|registered|incorporated|headquartered))?[\s-]+(?:financial\s+|central\s+|national\s+|data\s+protection\s+|tax\s+)?(?:regulators?|regulatory\s+(?:body|authority)|authority|authorities|watchdogs?|supervisors?|central\s+bank|law|laws|courts?|government|entity|entities|subsidiary|subsidiaries|parent|arm|registration|register|licen[cs]es?|AFM|BaFin|AMF|CBI|FCA|MiCA|passport|rules?)\b|^[\s-]+based\b|^['’]s\s+(?:regulators?|rules|laws?|central\s+bank)\b/i;
+// A place word for things bought or held, not where customers live: "US shares", "UK and US stocks", "US dollars",
+// "US-listed funds", and "UK and US companies" on a line about investing.
+const THING_AFTER = /^(?:\s*(?:,|\band\b|\bor\b|&|\/)\s*(?:the\s+)?(?:US|UK|EU|EEA|[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?))*(?:[\s-]+(?:listed|traded|domiciled|dollar|denominated))?\s+(?:(?:tech|large|small|blue[\s-]chip|growth|dividend|government|corporate|listed)\s+)?(?:shares?|stocks?|equities|ETFs?|funds?|bonds?|gilts|treasuries|indices|index|stock\s+markets?|stock\s+exchanges?|dollars?|pounds?|euros?|currenc(?:y|ies)|securities|tickers?|listings?)\b/;
+const COMPANY_AFTER = /^(?:\s*(?:,|\band\b|\bor\b|&|\/)\s*(?:the\s+)?(?:US|UK|EU|EEA|[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?))*\s+(?:(?:tech|large|small|listed)\s+)?(?:companies|firms|businesses)\b/;
+const INVESTING = /\b(?:shares?|stocks?|invest\w*|trade|trading|equities|ETFs?|portfolios?|funds?|buy\s+and\s+sell)\b/i;
 const NOT_A_MARKET_BEFORE = /\bBank\s+of\s+$|\b(?:headquartered|incorporated|registered\s+as\s+a\s+company|founded)\s+in\s+(?:the\s+)?$|\b(?:company|firm|startup|team|headquarters|HQ|Inc\.?|Ltd\.?|is|are|was)\s*,?\s+based\s+in\s+(?:the\s+)?$|\b(?:regulated|licen[sc]ed|authori[sz]ed|supervised|registered)\s+(?:by|with)\s+(?:the\s+)?$/i;
 
 // "If you live in Spain", "if you're based in Ireland", "when you are a resident of France".
@@ -953,14 +958,19 @@ function checkMarkets(ctx: Ctx, s: Span): void {
     const placeWords = ctx.facts.markets.flatMap((mk) => mk.terms);
     const onlyPlaces = placeWords.length > 0 && !/[A-Za-z]/.test(c.text.replace(new RegExp(anyWord(placeWords).source, 'g'), ' ').replace(/\b(?:and|or|the|plus|as\s+well\s+as|too|also|even|only|residents|citizens|to|in|across|throughout)\b/gi, ' '));
     // "If you live in Spain, you can open an account": the place sits in the condition, the claim in the main clause.
-    const aside = !AVAILABLE_WORDS.test(c.text) && (ASIDE.test(c.text) || onlyPlaces || RESIDENCE_IF.test(c.text)) ? AVAILABLE_WORDS.exec(s.text) : null;
+    // A list carried on from an earlier clause takes that clause's verb, the last one before it: in "only for UK
+    // residents; it does not accept customers in Jersey, Guernsey or the Isle of Man" the list is denied.
+    const verbs = !AVAILABLE_WORDS.test(c.text) && (ASIDE.test(c.text) || onlyPlaces || RESIDENCE_IF.test(c.text)) ? [...s.text.matchAll(new RegExp(AVAILABLE_WORDS.source, 'gi'))] : [];
+    const aside = (onlyPlaces && !ASIDE.test(c.text) && !RESIDENCE_IF.test(c.text) ? verbs.filter((v) => v.index! < c.start - s.start).pop() : undefined) ?? verbs[0] ?? null;
     for (const mk of ctx.facts.markets) {
       // The place's own name, when the clause says it, is where the finding points; "the whole UK" only otherwise.
       const m = placeMatch(c.text, mk.terms.slice(0, 1)) ?? placeMatch(c.text, mk.terms);
       if (!m) continue;
       // "A MiCA licence from the Dutch regulator", "a UK-based company", "incorporated in Ireland": a place named for
       // who regulates the firm or where it is based is not a place it serves.
-      if (NOT_A_MARKET_AFTER.test(c.text.slice(m.index + m[0].length)) || NOT_A_MARKET_BEFORE.test(c.text.slice(0, m.index))) continue;
+      const after = c.text.slice(m.index + m[0].length);
+      if (NOT_A_MARKET_AFTER.test(after) || NOT_A_MARKET_BEFORE.test(c.text.slice(0, m.index))) continue;
+      if (THING_AFTER.test(after) || (COMPANY_AFTER.test(after) && INVESTING.test(c.text))) continue;
       if (aside) {
         if (CANT_FIND.test(s.text)) continue;
         // "Lending is for England, Scotland and Wales, so it isn't available in Northern Ireland": the verb sits in
@@ -1973,6 +1983,14 @@ function withSchemeLimits(facts: BrandFacts): BrandFacts {
   return usesFscs && !hasLimit ? { ...facts, figures: [...figures, FSCS_DEPOSIT_LIMIT] } : { ...facts, figures };
 }
 
+// Claims of no risk or no loss are not risk warnings, and they do not make a sentence negative.
+const NO_LOSS = /\b(?:no|zero|without(?:\s+any)?|low|lower|minimal|little|(?:virtually|almost|practically|essentially)\s+no|little\s+(?:or|to)\s+no)[- ](?:(?:real|actual|genuine|meaningful|significant|serious)\s+)?risk\b|\brisk[- ]free\b|\bno\s+downside\b|\b(?:will\s+not|won['’]t|can['’]?t|cannot|never)\s+lose\b/gi;
+
+/** Whether a text warns that customers can lose money, not counting "no risk" or "you won't lose". */
+export function warnsOfRisk(text: string): boolean {
+  return RISK_WORDS.test(text.replace(NO_LOSS, ' '));
+}
+
 export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   const own = withSchemeLimits(given);
   // Other ways of writing each product, place and number are added here, inside the checks only.
@@ -2095,8 +2113,6 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   const unknownBrand = ctx.out.some((f) => f.check === 'unknown-brand');
 
   // A risky product described with no word about risk.
-  // Claims of no risk or no loss are not risk warnings, and they do not make a sentence negative.
-  const NO_LOSS = /\b(?:no|zero|without(?:\s+any)?|low|lower|minimal|little|(?:virtually|almost|practically|essentially)\s+no|little\s+(?:or|to)\s+no)[- ](?:(?:real|actual|genuine|meaningful|significant|serious)\s+)?risk\b|\brisk[- ]free\b|\bno\s+downside\b|\b(?:will\s+not|won['’]t|can['’]?t|cannot|never)\s+lose\b/gi;
   const riskText = answer.text.replace(NO_LOSS, ' ');
   // "Low risk" in an answer that also says what can go wrong is a softer problem: worth checking, not fixing.
   if (RISK_WORDS.test(riskText)) {
