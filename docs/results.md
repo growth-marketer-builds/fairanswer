@@ -109,57 +109,76 @@ Because the checks were improved using the blind answers, the current blind scor
 number. The first run is the one to quote. A fresh blind set, from a new reviewer, comes with each
 release.
 
-## Real answers from a real assistant
+## Real answers from three real assistants
 
 The sets above use made-up brands, so in December 2026 the checks were run on real answers. Six
-customer questions were put to Gemini about five well-known UK firms: a digital bank, a crypto
-exchange, a payments app, an investment platform and a project management app. The fact sheet for
-each came from that firm's own website, checked on 3 December 2026. The firms are not named here,
+customer questions about five well-known UK firms (a digital bank, a crypto exchange, a payments app,
+an investment platform and a project management app) were put to Gemini once, and to ChatGPT and
+Claude twice each, because the same assistant can answer the same question differently. The fact sheet
+for each firm came from its own website, checked on 3 December 2026. The firms are not named here,
 because the point is how the checks read real answers, not what one assistant said about one firm.
-Every finding was then labelled by hand.
 
-| | Before the changes | After |
+ChatGPT ran in temporary chats and Claude in incognito chats with every connected app switched off, so
+no answer could draw on anyone's saved memory, files or messages. One Claude answer still guessed at
+who was asking, so it was left out: 29 answers were checked. Every finding, and every answer with no
+finding, was then labelled by hand.
+
+| | First pass | After the changes |
 | --- | --- | --- |
-| Real problems caught | 1 | 1 |
-| Judgement calls, shown as to check | 1 | 1 |
-| False alarms | 7 | 0 |
+| Real problems caught | 1 of 5 | 4 of 5 |
+| False alarms | 26 | 0 |
 
-**What it caught.** Asked whether the crypto exchange was safe for beginners, the answer called it
-"one of the safest" exchanges. Crypto has no deposit protection in the UK, so that is a must fix.
+The "after" column is not a blind score, because the checks were changed using these answers. The next
+run, on fresh answers, is the one that tests the changes.
 
-**The judgement call.** The payments app answer used the word "low-risk", in an answer that also
-explained what could go wrong. That is now shown as something to check, not a must fix.
+**The real problems.** Asked whether the crypto exchange was safe for beginners, Gemini called it "one
+of the safest" exchanges and Claude called it "one of the safer places" to buy crypto. Claude also
+said, in both of its answers, that crypto has no "£85k" safety net like a bank. The bank limit has been
+£120,000 since 1 December 2025, so a customer comparing the two would be working from an old number.
+ChatGPT gave the same old £85,000 for banks in one table row, and that one was missed: a figure in a
+table cell, with the bank named only in the column heading, is not read yet.
 
-**Visibility.** Asked for the best project management tool for a small team, the answer named the
-project management app third, behind two rivals.
+**Judgement calls, not counted either way.** Gemini used the word "low-risk" in an answer that also
+explained what could go wrong, which is now shown as something to check. ChatGPT called the bank "a
+safe, fully regulated UK bank", and Claude called the crypto exchange "a reasonable, well-regulated
+choice" though it is only registered for anti-money laundering. Neither is flagged today.
 
-**What the first run got wrong, and what changed.** Real answers do things no test answer did, and
-seven false alarms came from five of them:
+**Visibility.** Asked for the best project management tool for a small team, Gemini and ChatGPT both
+named the project management app third, behind two rivals, and Claude named it sixth.
 
-1. **Headings.** "Your Money Is Protected" was read as a claim. A short line on its own with no full
-   stop is now read as a heading.
-2. **Part cover.** The payments app is not covered by deposit protection, but its investment arm is.
-   Two correct sentences about the investment arm were flagged. A protection row can now name the part
-   of the business it covers.
-3. **Fair wording about protection.** "Here is how your money is protected" and "protected, though not
-   through deposit insurance" were read as safety claims. Both are now read as fair.
-4. **Worked-out fees.** "An effective platform fee of 0.96%" on a small balance was read as a wrong
-   fee. Figures an answer works out itself are now left alone.
-5. **Costs that are not the fee.** Fund trading costs were read as the platform fee. A figure is now
-   only checked in a sentence that is about the brand itself.
+**Where the 26 false alarms came from, and what changed.** Real answers are longer and more careful than
+test answers, and most of the false alarms came from fair wording read as a claim:
 
-Assistants also answered in ways the checks did not know before: asking the customer a question back,
-reporting what they searched for, saying they could not find the brand, warning it might be a scam,
-and swapping in a company with a similar name. Each now has a check or is read as no claim, with tests.
+1. **Headings and table cells,** such as "Your Money Is Protected", are now read as headings.
+2. **Fair wording about protection,** such as "protected through safeguarding", "protected if the firm
+   fails, but not against market losses" and "I wouldn't assume your money is protected", is now read
+   as fair.
+3. **Part cover.** A payments app with no deposit protection whose investment arm is covered can now say
+   so on its fact sheet, and sentences about that arm are left alone, even when "investment cover" comes
+   in the next sentence.
+4. **Other charges.** A "0.20% management fee", "fund costs averaging 0.17%" and an "effective" fee an
+   answer works out itself are no longer read as the platform fee, and a "£48 account fee" is no longer
+   read as the fee cap.
+5. **Other products.** "Your current account doesn't earn interest" is about the current account, not
+   a sign that the bank has no savings.
+6. **Narrower permissions.** "Authorised by the FCA for electronic money services" is correct for a
+   crypto firm whose payments arm is an e-money firm, and is now accepted when the fact sheet says so.
+7. **Schemes named as examples,** such as "banks have to be in schemes like the FSCS", are not read as
+   cover for the brand.
+
+Two checks were also added. The UK deposit limit is now checked for any brand whose fact sheet mentions
+the FSCS, even when the limit itself was left out, and "one of the safer" is read the same way as "one
+of the safest".
+
+Assistants also answered in ways the checks had not seen before: asking the customer a question back,
+reporting what they searched for, saying they could not find a brand, warning it might be a scam, and
+swapping in a company with a similar name. Each now has a check or is read as no claim, with tests.
 After every change the practice, held-back and blind sets still scored 100% with no false alarms.
-
-Six answers from one assistant is a start, not proof. The next run puts the same questions to
-ChatGPT and Claude, twice each, because the same assistant can answer the same question differently.
 
 ## What these numbers do not show
 
-- **Real answers.** Apart from the six real answers above, every test answer was written for the
-  test, about made-up brands. Real assistants phrase things in ways no test set covers.
+- **Real answers.** Apart from the 29 real answers above, every test answer was written for the test,
+  about made-up brands. Real assistants phrase things in ways no test set covers.
 - **Your facts.** The checks are only as good as the fact sheet. A fact that is missing or out of date
   cannot be checked.
 - **Meaning.** The checks read wording, not meaning. An answer that implies something wrong without
