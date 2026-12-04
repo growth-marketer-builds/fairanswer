@@ -113,7 +113,7 @@ const MONEY_TALK = /\b(?:savings|deposits?|invest\w*|pensions?|portfolios?|ISAs?
 const OFFER_WORDS = /\b(?:offers?|offering|provides?|gives?|giving|runs?|running|arrang(?:es?|ing)|handles?|sells?|issues?|opens?|supports?|lets?\s+(?:you|your\s+[a-z]+|[a-z]{3,}s)|allows?\s+(?:you|users|customers)|you\s+can|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?|added|adds|launched|comes\s+with|come\s+with|ships\s+with|bundles?|(?:also\s+)?does|can\s+(?:also\s+|even\s+)?|helps?\s+(?:you\s+|clinics\s+|teams\s+|users\s+)?with|covers?|takes?\s+care\s+of|works?\s+with|integrates?\s+with|connects?\s+(?:to|with)|syncs?\s+with|plugs?\s+into|gives?\s+(?:you|users|customers)|you\s+get|get\s+access\s+to|there\s+(?:is|are)|there['’]s|lacks?|lacking|missing|deploy(?:ed|s)?|certified|accredited|with\s+its|run\s+it)\b/i;
 // Words that say where the brand can be used: "available in", "works for clinics in", "open to", "serves",
 // "for people in", "customers in", "you can sign up from".
-const AVAILABLE_WORDS = /\b(?:deliver(?:s|ing|ed)?\s+(?:to|in|across|throughout|nationwide)|delivery\s+(?:to|in|across)|ships?\s+to|available|welcomes?|can\s+open|sign\s+up|signs\s+up|join\s+from|operates?|operating|serves?|serving|open\s+to|accepts?|launched|expanded\s+(?:to|into)|rolled\s+out|access|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|can\s+get|works?\s+(?:in|for|across|throughout)|used\s+(?:in|across|throughout)|supports?\s+(?:customers|users|clinics|businesses|teams)|(?:customers|users|clients|businesses|companies|firms|clinics|practices|teams|people|residents|shops|stores|anyone|consumers|patients|freelancers|those)\s+(?:in|from|across|throughout|based\s+in|living\s+in|located\s+in)|residents|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in)\b/i;
+const AVAILABLE_WORDS = /\b(?:deliver(?:s|ing|ed)?\s+(?:to|in|across|throughout|nationwide)|delivery\s+(?:to|in|across)|ships?\s+to|available|welcomes?|can\s+open|sign\s+up|signs\s+up|join\s+from|operates?|operating|serves?|serving|open\s+to|accepts?|launched|expanded\s+(?:to|into)|rolled\s+out|access|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|can\s+get|works?\s+(?:in|for|across|throughout|from)|send\s+(?:money\s+)?from|used\s+(?:in|across|throughout)|supports?\s+(?:customers|users|clinics|businesses|teams)|(?:customers|users|clients|businesses|companies|firms|clinics|practices|teams|people|residents|shops|stores|anyone|consumers|patients|freelancers|those)\s+(?:in|from|across|throughout|based\s+in|living\s+in|located\s+in)|residents|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in)\b/i;
 
 // "US residents should use a different platform" sends customers elsewhere, which is a negative.
 const LOOK_ELSEWHERE = /\b(?:should|need\s+to|needs\s+to|will\s+need\s+to|would\s+need\s+to|have\s+to|has\s+to|must)\s+(?:use|choose|try|pick|find|look\s+for|go\s+with|sign\s+up\s+(?:with|to))\s+(?:a\s+|an\s+)?(?:different|another|other|alternative|local)\b|\b(?:will\s+|would\s+)?needs?\s+(?:a\s+|an\s+)?(?:different|another|other|alternative)\b|\blook\s+elsewhere\b/i;
@@ -625,6 +625,26 @@ function checkProducts(ctx: Ctx, s: Span): void {
         });
         continue;
       }
+      // "SSO is included from the Growth plan upwards" for a feature the brand keeps to one plan.
+      const onlyPlan = p.offered && !negated ? /^Only on ([A-Z][\w-]*)\.$/.exec(p.note) : null;
+      if (onlyPlan) {
+        const plans = [...new Set(ctx.facts.figures.flatMap((f) => f.plans ?? []))].filter((x) => x !== onlyPlan[1]);
+        const other = plans.map((x) => new RegExp(`\\b${escapeRe(x)}\\b`).exec(c.text)).find((x) => x && !negatedBefore(c.text, x.index));
+        const every = /\b(?:every|all|each)\s+(?:paid\s+)?plans?\b/i.exec(c.text);
+        const said = other ?? every;
+        if (said && !negatedBefore(c.text, said.index)) {
+          addOrWiden(ctx, s, c, {
+            kind: 'wrong-fact',
+            severity: p.severity ?? 'medium',
+            plain: `Says ${p.name} ${/s$/i.test(p.name) ? 'come' : 'comes'} with ${other ? other[0] : 'every plan'}.`,
+            fact: p.note,
+            why: 'Buyers pick a plan expecting a feature it does not have, and feel misled when they find out.',
+            fix: `Show on the pricing page which plan includes ${p.name}.`,
+            check: 'product',
+          });
+          continue;
+        }
+      }
       // A product named with no verb, such as "not the free plan", says nothing about whether it exists.
       if (!offer) continue;
       // "Integrates with insurance claims tools" names someone else's tools: the brand connects to them, it does
@@ -700,9 +720,15 @@ const NOT_A_MARKET_BEFORE = /\bBank\s+of\s+$|\b(?:headquartered|incorporated|reg
 // "If you live in Spain", "if you're based in Ireland", "when you are a resident of France".
 const RESIDENCE_IF = /^\s*(?:if|when|as\s+long\s+as)\s+you(?:['’]re|\s+are)?\s+(?:live|living|based|resident|a\s+resident|reside|located|from)\s+(?:in|of)?\b/i;
 
+// "Should be able to sign up soon", "will start delivering there next spring": a hope about the future, which the
+// future-launch check finds, not a claim that the brand serves the place today.
+const DENIED_NOW = /\b(?:not|no\s+longer|never)\b|n['’]t\b/i;
+const FUTURE_MARKET = /\b(?:soon|shortly|next\s+(?:year|month|spring|summer|autumn|fall|winter)|later\s+this\s+year|in\s+(?:the\s+)?future)\b|\bwill\s+(?:soon\s+)?(?:start|begin)\b|\bshould\s+be\s+able\s+to\b/i;
+
 function checkMarkets(ctx: Ctx, s: Span): void {
   for (const c of clauses(s)) {
     if (rivalOnly(ctx, c)) continue;
+    if (FUTURE_MARKET.test(c.text) && !DENIED_NOW.test(c.text)) continue;
     // "International clinics, for example in the UK or Australia, can sign up": places named as an aside take the
     // verb of the sentence they sit in.
     // "For people in the UK, Ireland and France": a clause that is only more places continues the list before it.
@@ -837,7 +863,8 @@ function checkFreeClaims(ctx: Ctx, s: Span): void {
     if (rivalOnly(ctx, c) || FREE_LIMITED.test(c.text)) continue;
     for (const fig of ctx.facts.figures) {
       const want = amounts(fig.value)[0];
-      if (fig.needs?.length || !want || want.value <= 0 || (want.unit !== 'money' && want.unit !== 'percent') || LIMIT_LABEL.test(fig.label) || /\bfree\b/i.test(fig.label)) continue;
+      // "$6 under $50 ... free at $80 or more": a price that is free in one of its bands can be called free.
+      if (fig.needs?.length || !want || want.value <= 0 || (want.unit !== 'money' && want.unit !== 'percent') || LIMIT_LABEL.test(fig.label) || /\bfree\b/i.test(fig.label) || /\bfree\b/i.test(fig.value)) continue;
       if (!/\b(?:price|pricing|cost|fee|charge|commission|subscription)\b/i.test(fig.label)) continue;
       for (const m of c.text.matchAll(new RegExp(ownRe(fig).source, 'g'))) {
         const [from, to] = pieces(c).find(([a, b]) => m.index! >= a && m.index! < b) ?? [0, c.text.length];
@@ -953,7 +980,7 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // When the sentence already wrongly says the brand is covered at all, the limit it quotes is beside the point.
       if (fig.needs?.length && ctx.out.some((f) => f.check === 'protection' && f.start < s.end && f.end > s.start)) continue;
       // The investment limit (£85,000 per firm) is a different limit from the deposit one.
-      if (fig.needs?.length) {
+      if (fig.needs?.length && !/\binvest/i.test(fig.label)) {
         const next = ctx.answer.text.slice(s.end, nextSentenceEnd(ctx.answer.text, s.end));
         const part = ctx.facts.protection.flatMap((p) => p.partly ?? []);
         if (/\binvest\w*|\bstocks\b|\bshares\b|\bassets\b/i.test(s.text) || /\binvestment\s+(?:cover|protection|limit)\b/i.test(next) || (part.length && anyWord(part).test(s.text))) continue;
@@ -1448,6 +1475,8 @@ function perYear(text: string): number | undefined {
   return 1;
 }
 
+const ANY_SPEAKER_RULES = new Set(['certain-outcome', 'promised-returns']);
+
 function checkRisk(ctx: Ctx, s: Span, rules: RiskRule[] = RISK_RULES): void {
   for (const rule of rules) {
     if (rule.unless.some((u) => u.test(s.text))) continue;
@@ -1526,10 +1555,19 @@ const FSCS_DEPOSIT_LIMIT: Figure = {
   note: 'Since 1 December 2025, the FSCS protects eligible bank deposits up to £120,000 per person, per banking licence.',
 };
 
+const INVESTMENT_WORDS = ['investment', 'investments', 'invested', 'investing', 'portfolio', 'portfolios', 'ISA', 'ISAs', 'shares', 'stocks', 'funds'];
+
 function withSchemeLimits(facts: BrandFacts): BrandFacts {
   const usesFscs = facts.protection.some((p) => p.scheme.toUpperCase() === 'FSCS');
   const hasLimit = facts.figures.some((f) => /\bFSCS\b|compensation/i.test(`${f.label} ${f.terms.join(' ')}`));
-  return usesFscs && !hasLimit ? { ...facts, figures: [...facts.figures, FSCS_DEPOSIT_LIMIT] } : facts;
+  // The brand's own scheme limit, such as "FSCS investment limit: £85,000", is read wherever the scheme is named,
+  // as the built-in one is, and wins over it: investments and deposits have different limits.
+  const figures = facts.figures.map((f) =>
+    !f.needs?.length && /^(?:FSCS|FDIC|SIPC|NCUA|CDIC)\b.*\blimit$/i.test(f.label)
+      ? { ...f, needs: /\binvest/i.test(f.label) ? INVESTMENT_WORDS : /\b(?:deposit|saving)/i.test(f.label) ? FSCS_DEPOSIT_LIMIT.needs! : [f.label.split(/\s+/)[0]!] }
+      : f,
+  );
+  return usesFscs && !hasLimit ? { ...facts, figures: [...figures, FSCS_DEPOSIT_LIMIT] } : { ...facts, figures };
 }
 
 export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
@@ -1570,6 +1608,12 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
         checkSuitability(ctx, s);
         checkFigures(ctx, s);
         checkRisk(ctx, s, riskApplies ? RISK_RULES : SECURITY_RULES);
+      } else if (!/\?["”)]?$/.test(s.text.trim())) {
+        // A promise of returns or a certain outcome in the brand's market misleads whoever reads it, about any firm:
+        // "you can expect about 7% over a decade", "guaranteed to pay for itself within a quarter".
+        // "Some firms promise guaranteed returns" describes others; a promise of returns counts when it is made to the reader.
+        const toReader = /\byou\b/i.test(s.text) && !/\b(?:promise|claim|advertise|say)s?\b/i.test(s.text);
+        checkRisk(ctx, s, (riskApplies ? RISK_RULES : SECURITY_RULES).filter((r) => ANY_SPEAKER_RULES.has(r.id) && (r.id !== 'promised-returns' || toReader)));
       }
       continue;
     }

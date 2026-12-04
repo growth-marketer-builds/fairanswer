@@ -161,7 +161,10 @@ export function toFacts(form: FactForm): BrandFacts {
         value: x.value.trim(),
         previous: list(x.was),
         // A deposit protection limit is the same for every bank, and is not the limit for investments.
-        ...(DEPOSIT_LIMIT.test(`${x.label} ${x.words}`) ? { needs: ['deposit', 'deposits', 'savings', 'saver', 'savers', 'account', 'accounts', 'bank', 'banks'] } : {}),
+        // An investment limit ("FSCS investment limit") is said about investments, not deposits.
+        ...(DEPOSIT_LIMIT.test(`${x.label} ${x.words}`)
+          ? { needs: /\binvest/i.test(x.label) ? ['investment', 'investments', 'invested', 'investing', 'portfolio', 'portfolios', 'ISA', 'ISAs', 'shares', 'stocks', 'funds'] : ['deposit', 'deposits', 'savings', 'saver', 'savers', 'account', 'accounts', 'bank', 'banks'] }
+          : {}),
         ...(x.question?.trim() ? { question: x.question.trim() } : {}),
         // "The Pennywick Plus price", not "The Pennywick pennywick plus price".
         note: x.note.trim() || `The ${brandLabel(n, x.label, list(form.aliases))} is ${x.value.trim()}.`,

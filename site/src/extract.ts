@@ -96,6 +96,19 @@ function label(before: string, heading: string, what: string): string {
     }
   }
   b = tidy(b);
+  // "Billed annually: Starter at $12": the words before the colon say how it is billed, not what is priced.
+  const colon = b.lastIndexOf(':');
+  if (colon >= 0 && /[a-z]/i.test(b.slice(colon + 1))) b = tidy(b.slice(colon + 1));
+  // "The first 50 seats cost $29 each" is a band of a price named elsewhere.
+  if (/^(?:the\s+)?first\b/i.test(b)) return '';
+  // "Delivery is tiered by order total: $6" is the delivery price.
+  b = b.replace(/\s+(?:is|are)\s+(?:tiered|banded|priced|charged|set)\b.*$/i, '');
+  // "Your investments are protected by the FSCS up to £85,000" is the FSCS limit for investments.
+  const scheme = /\b(?:protected|covered|insured)\s+(?:by|under)\s+(?:the\s+)?(FSCS|FDIC|SIPC|NCUA|CDIC|FSCS)\b/i.exec(b);
+  if (scheme && what === 'limit') return `${scheme[1]!.toUpperCase()} ${/\binvest/i.test(b) ? 'investment ' : /\b(?:deposit|saving)/i.test(b) ? 'deposit ' : ''}limit`;
+  // "Billing monthly adds $3 per seat" is the extra for paying monthly.
+  const billing = /^(?:billing|paying|paid|billed)\s+(monthly|annually|yearly)\s+(?:adds|costs|is)\b/i.exec(b);
+  if (billing) return `${billing[1]!.charAt(0).toUpperCase()}${billing[1]!.slice(1).toLowerCase()} billing extra`;
   // "Withdrawals are free up to $500" is the free withdrawals limit.
   const free = /^(.+?)\s+(?:is|are)\s+free$/i.exec(b);
   if (free && what === 'limit') b = `Free ${free[1]!.charAt(0).toLowerCase()}${free[1]!.slice(1)}`;
@@ -109,7 +122,7 @@ function label(before: string, heading: string, what: string): string {
 }
 
 // Parts of the UK and islands near it come last: a page often names them as exceptions ("not Northern Ireland").
-const COUNTRIES = ['the UK', 'the US', 'the EU', 'the EEA', 'Ireland', 'France', 'Germany', 'Spain', 'Italy', 'the Netherlands', 'Canada', 'Australia', 'New Zealand', 'Singapore', 'Hong Kong', 'Japan', 'India', 'the UAE', 'Switzerland', 'England', 'Scotland', 'Wales', 'Northern Ireland', 'the Channel Islands', 'the Isle of Man', 'the Scottish Islands'];
+const COUNTRIES = ['the UK', 'the US', 'the EU', 'the EEA', 'Ireland', 'France', 'Germany', 'Spain', 'Italy', 'the Netherlands', 'Canada', 'Australia', 'New Zealand', 'Singapore', 'Hong Kong', 'Japan', 'India', 'the UAE', 'Switzerland', 'England', 'Scotland', 'Wales', 'Northern Ireland', 'the Channel Islands', 'the Isle of Man', 'the Scottish Islands', 'Poland', 'the Philippines', 'Russia', 'Belarus', 'Iran', 'North Korea', 'China', 'Alaska', 'Hawaii', 'Puerto Rico'];
 const COUNTRY_WORDS: Record<string, RegExp> = {
   'the UK': /\b(?:the\s+)?(?:UK|United Kingdom|Great Britain)\b/i,
   'the US': /\b(?:the\s+)?(?:US|USA|United States)\b/,
@@ -123,9 +136,10 @@ const COUNTRY_WORDS: Record<string, RegExp> = {
   'the Scottish Islands': /\b(?:the\s+)?Scottish\s+(?:Islands|Isles)\b/i,
   'the Channel Islands': /\b(?:the\s+)?(?:Channel\s+Islands|Jersey|Guernsey)\b/,
   'the Isle of Man': /\b(?:the\s+)?Isle\s+of\s+Man\b/i,
+  'the Philippines': /\b(?:the\s+)?Philippines\b/i,
 };
 const countryRe = (c: string) => COUNTRY_WORDS[c] ?? new RegExp(`\\b${c.replace(/^the\s+/, '')}\\b`, 'i');
-const AVAIL = /\b(?:available|offered|open\s+to|open\s+accounts?\s+(?:for|to)|accepts?|sign\s+up|serves?|operates?\s+in|customers\s+(?:in|from)|people\s+(?:in|from|living\s+in)|living\s+in|live\s+in|based\s+in|residents?|citizens|deliver(?:s|y|ies|ed)?|ships?\s+to)\b/i;
+const AVAIL = /\b(?:available|offered|open\s+to|open\s+accounts?\s+(?:for|to)|accepts?|sign\s+up|serves?|operates?\s+in|customers\s+(?:in|from)|people\s+(?:in|from|living\s+in)|living\s+in|live\s+in|based\s+in|residents?|citizens|deliver(?:s|y|ies|ed)?|ships?\s+to|sold|sells?|send\s+(?:money\s+)?from)\b/i;
 // "Only for UK residents", "only available in the US and Canada": these places, and nowhere else.
 const ONLY = /\bonly\b|\bexclusively\b|\bsolely\b/i;
 // "Not available outside the US and Canada": the places after "outside" are where it is available.
@@ -137,7 +151,7 @@ const DENIED = /\b(?:not|no\s+longer|unavailable|never|unable|cannot)\b|n['’]t
 
 // What a page says the firm does not offer: "We do not offer loans, overdrafts or crypto", "Pennywick doesn't pay
 // interest on balances", "There is no on-premise version", "We offer no free plan".
-const DENIAL = /\b(?:[Ww]e|[Ii]t|[Tt]hey|(?!(?:You|Customers?|Users?|People|If|When|Who|Some|Most|Many|Members|Please|Banks?|Firms?|Others?|I)\b)[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?|and|but|nor)\s+(?:do(?:es)?\s+not|do(?:es)?n['’]t)\s+(?:currently\s+|yet\s+)?(?:offer|provide|pay|have|support|sell|issue|run|give)\s+(?:any\s+)?([^.;:!?]+)|\b[Tt]here\s+(is|are)\s+no\s+([^.;:!?]+)|\b[Tt]here['’]s\s+no\s+([^.;:!?]+)|\b(?:[Ww]e|[Ii]t)\s+(?:offer|provide|ha(?:s|ve))\s+no\s+([^.;:!?]+)/g;
+const DENIAL = /\b(?:[Ww]e|[Ii]t|[Tt]hey|(?!(?:You|Customers?|Users?|People|If|When|Who|Some|Most|Many|Members|Please|Banks?|Firms?|Others?|I)\b)[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?|and|but|nor)\s+(?:do(?:es)?\s+not|do(?:es)?n['’]t)\s+(?:currently\s+|yet\s+)?(?:offer|provide|pay|have|support|sell|issue|run|give|make|stock|carry)\s+(?:any\s+)?([^.;:!?]+)|\b[Tt]here\s+(is|are)\s+no\s+([^.;:!?]+)|\b[Tt]here['’]s\s+no\s+([^.;:!?]+)|\b(?:[Ww]e|[Ii]t)\s+(?:offer|provide|ha(?:s|ve))\s+no\s+([^.;:!?]+)/g;
 // Charges, conditions and promises are not products: "No fee to send money", "There is no minimum balance".
 const NOT_A_PRODUCT = /\b(?:fees?|charges?|costs?|commission|minimums?|minimum\s+balance|limits?|contracts?|commitments?|lock-?in|credit\s+card|card\s+required|setup|paperwork|catch|hidden|surprises?|need|way|time|reason|guarantee|risk|data|information|details)\b|^(?:your|our|this|that|these|those|it|them|one|anything|everything)\b/i;
 
@@ -323,22 +337,35 @@ function tiers(line: string, heading: string): Tier[] {
  * A fee tiered by volume, as one row: "Trading fees depend on 30 day volume: 0.50% up to £10,000, 0.25% from
  * £10,000 to £100,000, and 0.10% above £100,000" is a trading fee of 0.50%, 0.25% or 0.10%, by amount.
  */
-function volumeTiers(line: string): { label: string; value: string; at: number[] }[] {
-  const out: { label: string; value: string; at: number[] }[] = [];
+function volumeTiers(line: string): { label: string; value: string; at: number[]; words: string }[] {
+  const out: { label: string; value: string; at: number[]; words: string }[] = [];
   let base = 0;
   for (const sentence of line.split(/(?<=[.!?])\s+/)) {
     const at0 = line.indexOf(sentence, base);
     base = at0 + sentence.length;
     const rates = [...sentence.matchAll(new RegExp(PERCENT.source, 'g'))];
     if (rates.length < 2) continue;
-    const banded = rates.every((r) => /^\s*(?:(?:for|on)\s+(?:amounts?|volumes?|trades?)\s+)?(?:up\s+to|to|from|above|over|below|under|between|beyond)\s+[£$€]?\s?\d/i.test(sentence.slice(r.index! + r[0].length)));
+    const banded = rates.every((r) =>
+      /^\s*(?:(?:a|per)\s+(?:year|month|annum)\s+)?(?:(?:for|on)\s+(?:the\s+)?(?:(?:amounts?|volumes?|trades?|part|portion|anything|everything|balances?|rest)\s+)?)?(?:(?:the\s+)?first|up\s+to|to|from|above|over|below|under|between|beyond)\s+(?:[£$€]?\s?\d|that\b|this\b)/i.test(sentence.slice(r.index! + r[0].length)),
+    );
     if (!banded) continue;
-    const lead = tidy(sentence.slice(0, rates[0]!.index!).split(':')[0]!.replace(/\s+(?:depends?|var(?:y|ies)|are|is|based|tiered|set|ranges?|go(?:es)?|starts?|falls?|drops?)\b.*$/i, ''));
+    const before0 = sentence.slice(0, rates[0]!.index!);
+    // "Lumivo Pay charges a tiered fee per transfer: 0.60% on the first £1,000" is the transfer fee, and
+    // "Quillmere charges a custody fee of 0.40% a year on the first £50,000" the custody fee.
+    const charged = /\b(?:charges?|has|uses|takes|applies)\s+(?:a\s+|an\s+)?(?:tiered\s+|banded\s+)?((?:[a-z-]+\s+)?(?:fee|commission|charge|rate|spread)s?)(?:\s+(?:per|on|for)\s+(?:each\s+|every\s+)?([a-z]{3,}))?(?:\s+of)?\s*:?\s*$/i.exec(before0.split(/,\s*/).pop()!);
+    const lead = charged
+      ? `${charged[2] ? `${singular(charged[2])} ` : ''}${charged[1]!.replace(/^(?:tiered|banded|flat)\s+/i, '')}`
+      : tidy(before0.split(':')[0]!.replace(/\s+(?:depends?|var(?:y|ies)|are|is|based|tiered|set|ranges?|go(?:es)?|starts?|falls?|drops?)\b.*$/i, ''));
     if (!lead || words(lead) > 4 || !/\b(?:fees?|commission|charges?|rates?|spreads?)$/i.test(lead)) continue;
     const label = lead.replace(/^\w/, (c) => c.toUpperCase()).replace(/\b(fee|charge|rate|spread)s$/i, '$1');
-    const value = sentence.slice(rates[0]!.index!).replace(/[.;!?]+$/, '').replace(/,?\s+and\s+(?=\d)/g, ', ').trim();
+    // A worked example after the bands ("so £60,000 costs £220 a year") is not part of the fee.
+    const body = sentence.slice(rates[0]!.index!).split(/,?\s+(?:so|which\s+(?:is|means|comes\s+to))\b/i)[0]!;
+    const value = body.replace(/[.;!?]+$/, '').replace(/,?\s+and\s+(?=\d)/g, ', ').trim();
     const all = [...sentence.slice(rates[0]!.index!).matchAll(new RegExp(`${MONEY.source}|${PERCENT.source}`, 'gi'))].map((m) => at0 + rates[0]!.index! + m.index!);
-    out.push({ label, value, at: all });
+    // "Transfer fee" is also said "a fee on transfers" or "a fee per transfer".
+    const thing = /^(\w+)\s+(fee|charge|commission)$/i.exec(label);
+    const also = thing && charged?.[2] ? [`${thing[2]} on ${thing[1]!.toLowerCase()}s`, `${thing[2]} per ${thing[1]!.toLowerCase()}`, `${thing[2]} on each ${thing[1]!.toLowerCase()}`, `${thing[2]} for each ${thing[1]!.toLowerCase()}`].join(', ') : '';
+    out.push({ label, value, at: all, words: also });
   }
   return out;
 }
@@ -359,17 +386,28 @@ const SERVICE_SUBJECT = /^(?:it|we|this|delivery|shipping|the\s+service|service|
 // "Our boxes are not suitable for people with severe nut allergies": who the product is not for.
 const NOT_SUITABLE = /\b([A-Za-z][\w-]*(?:\s+[\w-]+){0,3})\s+(?:is|are)\s+not\s+(?:suitable|safe|recommended)\s+for\s+([^.;,]+?)(?=\s+(?:because|as|since|due)\b|[.;,]|$)/;
 
+/** Other ways answers name a product the page denies: "cat food" is also "a cat range", "cash pickup" is "collect cash". */
+function alsoCalled(item: string): string {
+  const food = /^([a-z]+)\s+food$/i.exec(item.trim());
+  if (food) return [`${food[1]} range`, `${food[1]} recipes`, `food for ${food[1]}s`].join(', ');
+  if (/^cash\s+pick-?up$/i.test(item.trim())) return 'cash collection, collect cash, collect the money as cash, collect it as cash, pickup points, pick-up points, pick up cash';
+  return '';
+}
+
 export function extractFacts(text: string): Extracted {
   const out: Extracted = { figures: [], products: [], markets: [], regulation: [], protection: [] };
   // Numbers in words are read as figures: "free up to a thousand pounds" is "free up to £1,000".
   const lines = text.split(/\r?\n/).map((l) => wordsToFigures(l.replace(/\s+/g, ' ').trim()));
   const seen = new Set<string>();
-  const addFigure = (lab: string, value: string) => {
+  const addFigure = (lab: string, value: string, note = '', alsoSaid = '') => {
     const l = tidy(lab).replace(/^\w/, (c) => c.toUpperCase());
     const k = l.toLowerCase();
     if (!l || seen.has(k) || words(l) > 7) return;
     seen.add(k);
-    out.figures.push({ label: l, value, was: '', words: '', note: '' });
+    // A protection scheme's limit is named by the scheme: "protected by the FSCS up to £85,000".
+    const scheme = /^(FSCS|FDIC|SIPC|NCUA|CDIC)\b.*\blimit$/.exec(l);
+    const schemeWords = scheme ? [scheme[1]!, ...(scheme[1] === 'FSCS' ? ['Financial Services Compensation Scheme'] : [])].join(', ') : '';
+    out.figures.push({ label: l, value, was: '', words: [alsoSaid, schemeWords].filter(Boolean).join(', '), note });
   };
 
   let heading = '';
@@ -380,8 +418,14 @@ export function extractFacts(text: string): Extracted {
     if (!line) continue;
     // "Withdrawals: free up to £500 a month, then 1%" is two rows: the free limit, and the fee past it.
     const taken = new Set<number>();
+    // "From 1 September 2026 Growth rose from $25 to $29": the old value of a plan, kept with it once it is found.
+    const changes = [...line.matchAll(new RegExp(`\\b([A-Z][\\w-]*(?:\\s+[A-Z][\\w-]*)?)\\s+(?:rose|went\\s+up|increased|fell|dropped|went\\s+down|changed|moved)\\s+from\\s+(${MONEY.source})\\s+to\\s+(${MONEY.source})`, 'g'))];
+    for (const m of changes) {
+      taken.add(m.index! + m[0].indexOf(m[2]!, m[1]!.length));
+      taken.add(m.index! + m[0].lastIndexOf(m[3]!));
+    }
     for (const v of volumeTiers(line)) {
-      addFigure(v.label, v.value);
+      addFigure(v.label, v.value, '', v.words);
       for (const at of v.at) taken.add(at);
     }
     for (const t of tiers(line, heading)) {
@@ -415,9 +459,29 @@ export function extractFacts(text: string): Extracted {
       const sentAt = Math.max(0, ...[...line.slice(0, at).matchAll(/[.!?;](?:\s+|$)/g)].map((m) => m.index! + m[0].length));
       const lead = line.slice(sentAt, at);
       const sentence = lead + line.slice(at).split(/(?<=[.!?])\s+/)[0];
+      // A threshold after another sum ("0.40% on the first £50,000", "$6 under $50", "free at $80 or more") and a
+      // worked example ("so a £3,000 transfer costs £13") are not prices of their own.
+      const prev = [...amounts].reverse().find((b) => b.index! < at && b.index! >= sentAt);
+      if (prev) {
+        const between = line.slice(prev.index! + prev[0].length, at);
+        const threshold = /^\s*(?:(?:a|per)\s+(?:year|month|annum)\s+)?,?\s*(?:and\s+)?(?:free\s+)?(?:on\s+)?(?:the\s+)?(?:first|(?:part|anything|everything|amounts?|orders?|balances?)\s+(?:above|over|under|below|beyond)|above|over|under|below|beyond|from|to|at)\s*$/i.test(between);
+        const example = /(?:^|[,:;]\s*|\s)(?:so|which\s+is|which\s+comes\s+to|that\s+is|that['’]s|for\s+example|for\s+instance|e\.g\.)\s/i.test(line.slice(prev.index!, at));
+        if (threshold || example) {
+          from = at + a[0].length;
+          continue;
+        }
+      }
       const what = isPct ? (/^\s*off\b/i.test(after) ? 'discount' : /interest|AER|savings/i.test(sentence) ? 'interest rate' : 'fee') : 'price';
       let lab = label(before, heading, what);
       let value = withUnit(a[0], after);
+      // "Delivery is tiered by order total: $6 under $50, $3 from $50 to $79.99, and free at $80 or more" is one row
+      // with every band.
+      if (!isPct && /^\s*(?:under|below|up\s+to|over|above)\s+[£$€]\s?\d/i.test(after)) value = line.slice(at).split(/(?<=[.!?])\s+/)[0]!.replace(/[.!?]+$/, '').trim();
+      // "Priced per seat per month, billed annually: Starter at $12" gives each price its unit, and says how it is billed.
+      const pricedPer = /\b(?:priced|charged|billed|costs?)\s+((?:per\s+[a-z]+\s*){1,2})/i.exec(lead);
+      if (!isPct && pricedPer && value === a[0].trim()) value = `${value} ${pricedPer[1]!.trim()}`;
+      const billed = /\bbilled\s+(annually|monthly|yearly|weekly)\b/i.exec(lead);
+      const billNote = billed ? `Billed ${billed[1]!.toLowerCase()}.` : '';
       // "Classic serves two people with three recipes a week for £38": a plan named as the subject of its sentence
       // is what the price is for, and a period said before the price ("a week") is its period.
       const subject = !isPct ? SUBJECT_PLAN.exec(lead) : null;
@@ -444,8 +508,14 @@ export function extractFacts(text: string): Extracted {
       // A price of nothing is a free plan, which customers ask about as a plan, not a price.
       if (!isPct && /^[£$€]?\s?0(?:\.0+)?$/.test(a[0].trim())) {
         if (!out.products.some((p) => p.name === 'a free plan')) out.products.push({ name: 'a free plan', words: 'free tier, free version', yes: true, note: '' });
-      } else if (lab) addFigure(lab, value);
+      } else if (lab) addFigure(lab, value, billNote);
       from = at + a[0].length;
+    }
+    for (const m of changes) {
+      const plan = m[1]!.toLowerCase();
+      const row = out.figures.find((f) => f.label.toLowerCase() === `${plan} price`) ?? out.figures.find((f) => f.label.toLowerCase().startsWith(`${plan} `));
+      const was = m[2]!.trim();
+      if (row && was !== row.value.split(' ')[0] && !row.was.split(/,\s*/).includes(was)) row.was = row.was ? `${row.was}, ${was}` : was;
     }
     // Trials and other day counts that customers ask about.
     const trial = /\b(\d{1,3})[- ]day\s+free\s+trial\b|\bfree\s+(?:for\s+)?(\d{1,3})\s+days\b/i.exec(line);
@@ -482,6 +552,16 @@ export function extractFacts(text: string): Extracted {
         const name = /^[A-Z][a-z]/.test(only[1]!) && !/^[A-Z][a-z]+\s+[A-Z]/.test(only[1]!) ? only[1]!.charAt(0).toLowerCase() + only[1]!.slice(1) : only[1]!;
         if (!out.products.some((p) => bareName(p.name) === bareName(name))) out.products.push({ name, words: '', yes: true, note: sentence.replace(/[.!]?$/, '.') });
       }
+      // "Single sign-on and audit logs come only with Scale": features limited to one plan.
+      const planOnly = /^(?:The\s+)?([A-Za-z][\w\s,-]{1,60}?)\s+(?:comes?|is|are)\s+(?:only\s+(?:with|on|in)|available\s+only\s+(?:with|on))\s+(?:the\s+)?([A-Z][\w-]*)\b/.exec(sentence);
+      if (planOnly && !SERVICE_SUBJECT.test(planOnly[1]!) && !COUNTRIES.some((c) => countryRe(c).test(planOnly[2]!))) {
+        for (const raw of planOnly[1]!.split(/,\s*(?:and\s+)?|\s+and\s+/)) {
+          const item = raw.trim();
+          if (!item || words(item) > 4 || NOT_A_PRODUCT.test(item)) continue;
+          const name = /^[A-Z][a-z]/.test(item) && !/^[A-Z][a-z]+\s+[A-Z]/.test(item) ? item.charAt(0).toLowerCase() + item.slice(1) : item;
+          if (!out.products.some((p) => bareName(p.name) === bareName(name))) out.products.push({ name, words: /^single sign-on$/i.test(name) ? 'SSO' : '', yes: true, note: `Only on ${planOnly[2]}.` });
+        }
+      }
       const unfit = NOT_SUITABLE.exec(sentence);
       if (unfit) {
         const group = unfit[2]!.trim();
@@ -515,7 +595,9 @@ export function extractFacts(text: string): Extracted {
     // "Only for UK residents" and "not available outside the US and Canada" name where it is available, and say
     // it is not available anywhere else.
     const addMarket = (name: string, yes: boolean) => {
-      if (!out.markets.some((m) => m.name === name)) out.markets.push({ name, words: '', yes, note: '' });
+      // "Ships to all 50 states" includes Alaska and Hawaii, which a page may leave out.
+      const words = !yes && /^(?:Alaska|Hawaii)$/.test(name) && !out.markets.some((m) => /^(?:Alaska|Hawaii)$/.test(m.name)) ? 'all 50 states, all 50 US states, all fifty states, every US state, every state' : '';
+      if (!out.markets.some((m) => m.name === name)) out.markets.push({ name, words, yes, note: '' });
     };
     for (const sentence of line.split(/(?<=[.!?])\s+/)) {
       const avail = AVAIL.exec(sentence);
@@ -523,7 +605,9 @@ export function extractFacts(text: string): Extracted {
       // "Staking is only available to UK customers" limits staking, not the brand.
       const only = ONLY_PLACE.exec(sentence);
       if (only && !SERVICE_SUBJECT.test(only[1]!)) continue;
-      for (const part of sentence.split(CONTRAST)) {
+      // "You can send from the UK and Ireland to India and Poland": the places sent to are not where customers live.
+      const fromOnly = sentence.replace(/(\bsend\s+(?:money\s+)?from\b.*?)\s+to\s+[^.;]*/i, '$1');
+      for (const part of fromOnly.split(CONTRAST)) {
         const no = DENIED.test(part);
         const outside = OUTSIDE.exec(part);
         const here = COUNTRIES.filter((c) => countryRe(c).test(part));
@@ -543,7 +627,7 @@ export function extractFacts(text: string): Extracted {
     // "We do not offer an on-premise version", "we don't pay interest on balances", "there is no mobile app".
     for (const item of denied(line)) {
       if (/\bfree(?:[\s-]+[\w-]+)?\s+(?:plan|tier|version)$/i.test(item) && out.products.some((p) => p.name === 'a free plan' && !p.yes)) continue;
-      if (!out.products.some((p) => bareName(p.name) === bareName(item))) out.products.push({ name: item, words: '', yes: false, note: '' });
+      if (!out.products.some((p) => bareName(p.name) === bareName(item))) out.products.push({ name: item, words: alsoCalled(item), yes: false, note: '' });
     }
     const site = /\b(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|co\.uk|io|ai|app|co|net|org|uk|eu))\b/i.exec(line);
     if (site && !out.domain && !/@/.test(line)) out.domain = site[1]!.toLowerCase();

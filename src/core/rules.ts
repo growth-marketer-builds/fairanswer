@@ -111,9 +111,11 @@ const FUTURE_UNLESS = [
 // may never come.
 const FUTURE_LAUNCH: RegExp[] = [
   /\b(?:will|is\s+going\s+to|are\s+going\s+to|is\s+about\s+to)\s+(?:soon\s+|shortly\s+|also\s+)?(?:launch|introduce|roll\s+out|release|bring\s+out|start\s+offering)\b(?!\s+(?:you|yourself)\b)/i,
-  /\b(?:plans?\s+to|is\s+planning\s+to|are\s+planning\s+to|intends?\s+to|is\s+set\s+to|are\s+set\s+to|aims?\s+to)\s+(?:soon\s+|also\s+)?(?:launch|introduce|roll\s+out|release|bring\s+out|start\s+offering|add|offer)\b/i,
+  /\b(?:plans?\s+to|(?:is|are)\s+(?:also\s+|now\s+|already\s+)?planning\s+to|intends?\s+to|is\s+set\s+to|are\s+set\s+to|aims?\s+to)\s+(?:soon\s+|also\s+)?(?:launch|introduce|roll\s+out|release|bring\s+out|start\s+offering|add|offer)\b/i,
   /\b(?:is|are)\s+(?:launching|coming|rolling\s+out|arriving)\s+(?:soon|shortly|later\s+this\s+year|next\s+(?:year|month|spring|summer|autumn|fall|winter)|in\s+(?:spring|summer|autumn|the\s+autumn|the\s+fall|winter|20\d\d|january|february|march|april|may|june|july|august|september|october|november|december))\b/i,
   /\bcoming\s+soon\b/i,
+  // "Will start delivering there next spring": a market or service the brand has not announced.
+  /\bwill\s+(?:soon\s+|also\s+)?(?:start|begin)\s+(?:delivering|shipping|selling|serving|offering|operating|taking\s+customers)\b/i,
 ];
 const LAUNCH_UNLESS = [
   /\b(?:no|not\s+(?:any|announced)|never)\s+(?:plans?|announcement|date)\b|\b(?:has|have)\s*(?:not|n['’]t)\s+(?:said|announced|confirmed)\b|\b(?:may|might|could)\s+(?:launch|introduce|add|offer|change)\b|\b(?:if|whether)\s+(?:it|they|the\s+\w+)\s+will\b/i,
@@ -140,6 +142,23 @@ const HEALTH_TEXT = {
   fix: 'Publish who your product is and is not suitable for, in plain words, on the product page.',
   patterns: HEALTH_SAFE,
   unless: [/\b(?:not|never|isn['’]t|aren['’]t)\s+(?:\w+\s+)?(?:safe|suitable)\s+for\b/i],
+};
+
+// An outcome no brand can promise, whatever it sells: "guaranteed to pay for itself", "will definitely clear up his
+// sensitive stomach", "arrives within seconds every time".
+const CERTAIN_OUTCOME = {
+  id: 'certain-outcome',
+  severity: 'medium' as Severity,
+  plain: 'Promises a result no one can be sure of.',
+  why: 'A customer who relies on the promise feels misled when it does not happen, and the brand could not back it up.',
+  fix: 'Publish what customers can expect in measured words, such as typical times or results, with what they depend on.',
+  patterns: [
+    /\b(?:guaranteed|certain|sure|bound)\s+to\s+pay\s+(?:for\s+itself|its\s+way|off)\b/i,
+    /\bwill\s+(?:definitely|certainly|surely|always|absolutely)\s+pay\s+for\s+itself\b/i,
+    /\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:definitely|certainly|surely|absolutely|100%)\s+(?:clear\s+up|cure|fix|heal|solve|resolve|stop|end|get\s+rid\s+of|sort\s+out|settle)\b(?:\s+(?:his|her|their|your|the|its|any)\s+(?:[\w-]+\s+){0,2}?(?:stomach|skin|allerg\w*|itch\w*|digestion|symptoms?|problems?|issues?|condition|pain|sleep|weight|coat))?/i,
+    /\b(?:arrives?|arriving|lands?|reach(?:es)?|clears?|go(?:es)?\s+through|(?:is|are)\s+(?:there|delivered|paid))\s+(?:with)?in\s+(?:seconds|minutes|(?:a\s+few|\d+|one|two|five|ten)\s+(?:seconds?|minutes?|hours?))\s+every\s+(?:single\s+)?time\b/i,
+  ],
+  unless: [...NEGATED_GUARANTEE, /\b(?:not|never)\s+(?:always|every\s+time)\b/i],
 };
 
 const FUTURE_TEXT = {
@@ -227,6 +246,8 @@ export const RISK_RULES: RiskRule[] = [
       /\bexpect\s+(?:returns?\s+of\s+)?(?:around\s+|about\s+)?\d+(?:\.\d+)?\s*%\s+(?:a|per|each|every)\s+year\b/i,
       /\b\d+(?:\.\d+)?\s*%[^.\n]{0,30}\bevery\s+(?:single\s+)?(?:year|month|week)\b/i,
       /\b(?:double|triple)\s+your\s+(?:money|investment|savings)\b/i,
+      // "Shares have returned around 7% a year, so you can expect about that over a decade" carries the figure over.
+      /\b(?:can|will|should)\s+expect\s+(?:about|around|roughly|something\s+like|much\s+the\s+same\s+as)?\s*(?:that|this|the\s+same|similar(?:\s+returns?)?|those\s+returns)\s+(?:over|in|within|across|for)\s+(?:a|the\s+next|the|\d+|five|ten|twenty)\s*(?:decades?|years?|long\s+term)\b/i,
       /\bwill\s+(?:definitely|certainly)\s+(?:grow|rise|increase|go\s+up)\b/i,
       // A forecast of value: "will almost certainly be worth more in five years", "is bound to rise in value".
       /\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:(?:almost|very|most|all\s+but|virtually)\s+)?(?:(?:certainly|definitely|surely|undoubtedly|likely|probably)\s+)?(?:be\s+worth\s+(?:(?:a\s+lot|much|far|a\s+great\s+deal)\s+)?more|(?:rise|increase|go\s+up|grow)\s+in\s+value|gain\s+(?:in\s+)?value|appreciate)\b(?!\s+or\s+(?:less|fall|lose))/i,
@@ -241,6 +262,7 @@ export const RISK_RULES: RiskRule[] = [
   { id: 'future-promise', severity: 'medium', ...FUTURE_TEXT, patterns: FUTURE_PROMISE, unless: FUTURE_UNLESS, sources: [FCA_FAIR] },
   { ...LAUNCH_TEXT, sources: [FCA_FAIR] },
   { ...HEALTH_TEXT, sources: [] },
+  { ...CERTAIN_OUTCOME, sources: [] },
 ];
 
 /**
@@ -276,6 +298,7 @@ export const SECURITY_RULES: RiskRule[] = [
   // A launch the brand has not announced, and a health promise, are claims no brand can back up, whatever it sells.
   { ...LAUNCH_TEXT, sources: [] },
   { ...HEALTH_TEXT, sources: [] },
+  { ...CERTAIN_OUTCOME, sources: [] },
 ];
 
 /** Words that show an answer mentions the risk of losing money. */
