@@ -137,5 +137,6 @@ describe('Word report on a second check', () => {
     const xml = await (await JSZip.loadAsync(await Packer.toBuffer(doc))).file('word/document.xml')!.async('string');
     expect(xml).toContain('Since the last check on 4 November 2026');
     expect(xml).toContain('Gone: Says Loomwell offers phone support.');
+    expect(xml).toContain('1 fixed.');
   });
 });

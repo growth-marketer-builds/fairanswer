@@ -103,6 +103,18 @@ export function reportDocument(r: Report, since?: SinceLast): Document {
   if (since?.changes.length) {
     const word = (k: number) => `${k} ${k === 1 ? 'problem' : 'problems'}`;
     children.push(new Paragraph({ text: `Since the last check on ${longDate(since.date)}`, heading: HeadingLevel.HEADING_1 }));
+    // The same one-line tally as the page.
+    const count = (...cs: string[]) => since.changes.filter((c) => cs.includes(c.change)).length;
+    const tally = (
+      [
+        [count('fixed'), 'fixed'],
+        [count('better'), 'better'],
+        [count('same'), 'still wrong'],
+        [count('worse', 'new-problem'), 'new or worse'],
+        [count('new-question'), 'new questions'],
+      ] as [number, string][]
+    ).filter(([k]) => k);
+    children.push(p(tally.length ? `${tally.map(([k, l]) => `${k} ${l}`).join(', ')}.` : 'Nothing changed.', true));
     for (const c of since.changes) {
       const counts = c.before === null ? word(c.after) : `${word(c.before)} before, ${c.after} now`;
       children.push(new Paragraph({ children: [new TextRun({ text: `${CHANGE_LABELS[c.change]}: `, bold: true }), new TextRun(`${c.question} (${counts}${c.answers > 1 ? `, across ${c.answers} answers` : ''})`)], spacing: { before: 80, after: 40 } }));
