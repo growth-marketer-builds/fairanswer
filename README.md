@@ -49,16 +49,18 @@ project management app, a crypto exchange, a bank, a payments app or a wealth ma
 made up, and so are their answers, which are labelled Assistant A, B and C so no real product is said to
 have given them.
 
-Or start with your own brand. There are four steps:
+Or check your own brand. It takes about five minutes, on a phone or a laptop, with **nothing to
+install and no account**:
 
-1. **Start.** Pick a sample or press Start.
-2. **Your facts.** Name, website and rivals; what you offer and what you do not; your prices and fees,
-   with the old ones; where you are available; and, for financial firms, your regulators and protection.
-   You can start from a sample and change it.
-3. **The answers.** AnswerProof suggests questions from your facts. Paste in what ChatGPT, Claude,
-   Gemini or any other assistant said, or use your own API key to ask them from the page.
-4. **Results.** Every answer, with each problem marked in place, why it matters and what to do. Then who
-   gets recommended instead of you, and the FAQ fix kit.
+1. **Add your facts.** Press Check your brand, then fill in your name, website and rivals, what you **do and do
+   not offer**, your prices or fees (and the old ones), and where you are available. Banks, payments
+   firms, crypto exchanges and wealth managers also add their **regulators and protection**. You can
+   start from a sample and change it.
+2. **Add the answers.** AnswerProof suggests questions from your facts. Ask them in ChatGPT, Claude,
+   Gemini or any other assistant and **paste in what it said**. Or ask from the page with your own API key.
+3. **Read the results.** Every problem is marked in place and labelled **must fix**, should fix or to check, with why it matters and what
+   to do. Then see who gets recommended instead of you, and **download the FAQ fix**, a Word report and
+   a spreadsheet.
 
 To run it on your own machine:
 
