@@ -19,6 +19,8 @@ const plainQuote = (q: string) =>
   q
     .trim()
     .replace(/^(?:[-*\u2022]|\d+[.)])\s+/, '')
+    // A row from a table in the reply ("| Pro | $25 |") reads as plain words.
+    .replace(/^\|\s*(.*?)\s*\|?$/, (_m, row: string) => row.split(/\s*\|\s*/).filter(Boolean).join(', '))
     .replace(/(\*\*|__)(.+?)\1/g, '$2')
     .replace(/(^|\s)\*(\S[^*]*?)\*(?=\s|[.,;:!?]|$)/g, '$1$2')
     // A quote can start or end inside bold text, which leaves half a marker behind.

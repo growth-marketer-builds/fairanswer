@@ -54,6 +54,33 @@ describe('answers from each API', () => {
   });
 });
 
+describe('replies with no full answer are reported, never counted', () => {
+  const cases: [string, 'anthropic' | 'openai' | 'google', unknown, RegExp][] = [
+    ['Claude cut off', 'anthropic', { id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason: 'max_tokens', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: 'Loomwell costs' }] }, /cut off/],
+    ['Claude search never finished', 'anthropic', { id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason: 'pause_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [] }, /did not finish/],
+    ['OpenAI incomplete', 'openai', { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' }, output: [] }, /cut off/],
+    ['OpenAI refusal', 'openai', { status: 'completed', output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'No.' }] }] }, /declined/],
+    ['Gemini cut off', 'google', { candidates: [{ finishReason: 'MAX_TOKENS' }] }, /cut off/],
+    ['Gemini blocked question', 'google', { promptFeedback: { blockReason: 'SAFETY' } }, /declined/],
+    ['Gemini recitation', 'google', { candidates: [{ finishReason: 'RECITATION' }] }, /declined/],
+    ['Gemini empty', 'google', { candidates: [{ finishReason: 'STOP', content: { parts: [] } }] }, /no answer/],
+  ];
+  for (const [name, p, body, msg] of cases) {
+    it(name, async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => reply(body)));
+      await expect(ask(p, 'k', 'm', 'q', false)).rejects.toThrow(msg);
+    });
+  }
+
+  it('keeps Claude text from an earlier search round', async () => {
+    const msg = (content: unknown[], stop: string) => reply({ id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason: stop, usage: { input_tokens: 1, output_tokens: 1 }, content });
+    const search = [{ type: 'server_tool_use', id: 't', name: 'web_search', input: {} }, { type: 'web_search_tool_result', tool_use_id: 't', content: [] }];
+    const f = vi.fn().mockResolvedValueOnce(msg([...search, { type: 'text', text: 'Loomwell is a planning app. ' }], 'pause_turn')).mockResolvedValueOnce(msg([...search, { type: 'text', text: 'It costs $5 a month.' }], 'end_turn'));
+    vi.stubGlobal('fetch', f);
+    expect(await ask('anthropic', 'k', 'm', 'q')).toBe('Loomwell is a planning app. It costs $5 a month.');
+  });
+});
+
 describe('sources line', () => {
   it('lists each new link once and skips links already in the answer', () => {
     expect(withSources('See https://a.io for more.', ['https://a.io', 'https://b.io', 'https://b.io', 'not a link'])).toBe('See https://a.io for more.\n\nSources: https://b.io');
@@ -74,5 +101,12 @@ describe('quoted words in the spreadsheet', () => {
     const csv = toCsv(r);
     expect(csv).toContain('30-day free trial');
     expect(csv).not.toContain('**');
+  });
+
+  it('reads a table row from the reply as plain words', () => {
+    const facts = toFacts({ ...emptyForm(), name: 'Loomwell', category: 'software', figures: [{ label: 'Pro price', value: '$15 per user per month', was: '', words: '', note: '' }] });
+    const r = check(facts, [{ id: 'a', assistant: 'ChatGPT', question: 'How much is Loomwell Pro?', text: '| Plan | Price |\n|---|---|\n| Loomwell Pro | $25 per user per month |' }]);
+    const words = toCsv(r).split('\r\n').slice(1).join('\n');
+    expect(words).not.toMatch(/\| *\$25/);
   });
 });

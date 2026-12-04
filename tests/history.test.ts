@@ -73,6 +73,8 @@ describe('brand history', () => {
 
   it('writes a repeating calendar reminder with nothing personal in it', () => {
     const ics = reminderIcs('Pennyloop, Ltd', '2027-01-04', 'month', 'https://example.com/fairanswer/', new Date('2026-12-04T03:00:00Z'));
+    expect(ics.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
+    expect(ics.replace(/\r\n /g, '')).toContain('press Start this check');
     expect(ics).toContain('DTSTART;VALUE=DATE:20270104');
     expect(ics).toContain('RRULE:FREQ=MONTHLY');
     expect(ics).toContain('SUMMARY:FairAnswer check: Pennyloop\\, Ltd');

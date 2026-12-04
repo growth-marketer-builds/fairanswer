@@ -27,6 +27,8 @@ function h<K extends keyof HTMLElementTagNameMap>(
     else if (v !== false) el.setAttribute(k, v);
   }
   for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(c);
+  // A screen reader user is told before a link opens a new tab.
+  if (tag === 'a' && props.target === '_blank') el.append(h('span', { class: 'visually-hidden' }, ' (opens in a new tab)'));
   return el;
 }
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -111,6 +113,7 @@ interface Draft {
   /** A suggested question nobody has changed yet, so it can follow the facts when they change. */
   auto?: boolean;
 }
+const HOME_TITLE = document.title;
 const STEPS: [string, string][] = [
   ['Start', 'Start'],
   ['Facts', 'Facts'],
@@ -434,6 +437,8 @@ function goTo(step: number, focus = true, keep = false, push = true) {
   }
   document.querySelectorAll<HTMLElement>('section.step').forEach((s) => (s.hidden = Number(s.dataset.step) !== step));
   if (step === 1) fitShow();
+  // A screen reader reads the page title on each change, so it names the step the visitor is on.
+  document.title = step === 1 ? HOME_TITLE : `${STEPS[step - 1]![1]}, step ${step} of 4: FairAnswer`;
   renderStepper();
   if (focus) {
     window.scrollTo({ top: 0 });
@@ -619,7 +624,7 @@ function renderRows(set: RowSet) {
     const extra = fields.filter((_, k) => (set.fields[k] as { more?: boolean }).more);
     const filled = set.fields.some((fd) => (fd as { more?: boolean }).more && (typeof row[fd.key] === 'boolean' ? row[fd.key] === true : String(row[fd.key] ?? '').trim()));
     const more = extra.length
-      ? h('details', { class: 'more-detail' }, h('summary', {}, 'More detail', h('span', { class: 'optional-tag' }, filled ? ' filled in' : ' optional')), h('div', { class: 'row-grid' }, ...extra))
+      ? h('details', { class: 'more-detail' }, h('summary', {}, 'More detail', h('span', { class: 'visually-hidden' }, ` for ${set.title(row, i)}`), h('span', { class: 'optional-tag' }, filled ? ' filled in' : ' optional')), h('div', { class: 'row-grid' }, ...extra))
       : null;
     return h('li', { class: 'row-card' }, h('div', { class: 'row-grid' }, ...main), more, remove);
   });
@@ -985,6 +990,19 @@ function setupAnswers() {
           got++;
         } catch (err) {
           const message = (err as Error).message;
+          const stopAsking = () => (done += questions.length - questions.indexOf(q) - 1);
+          // Some company accounts block use from a web page. The key is fine, so it is not called wrong.
+          if (/\bCORS\b|from (?:a|the) browser|browser access/i.test(message)) {
+            failed.push(`Your ${p.name} account does not allow use from a web page. An admin can allow it, or use a personal key.`);
+            stopAsking();
+            break;
+          }
+          // A model name the company does not know fails every question the same way too.
+          if (/\b404\b|not[_\s-]?found|does not exist|unknown model|model.{0,40}(?:not|invalid)/i.test(message)) {
+            failed.push(`${p.name} did not recognise the model name "${models[p.id]!.value.trim()}". Check the Model box.`);
+            stopAsking();
+            break;
+          }
           // A wrong key fails every question the same way, so stop asking this assistant.
           if (/\b(?:401|403)\b|api[\s_-]?key|unauthori[sz]ed|authentication|permission|invalid.{0,20}key/i.test(message)) {
             failed.push(`Your ${p.name} key was not accepted. Check that you copied the whole key.`);
@@ -996,7 +1014,8 @@ function setupAnswers() {
             failed.push(`${p.name} said the account has hit its usage limit or has no credit left.`);
             done += questions.length - questions.indexOf(q) - 1;
             break;
-          } else if (/failed to fetch|network|load failed/i.test(message)) failed.push(`Could not reach ${p.name}. Check your connection and try again.`);
+          } else if (/failed to fetch|network|load failed|connection|timed?\s?out/i.test(message)) failed.push(`Could not reach ${p.name}. Check your connection and try again.`);
+          else if (/\b5\d\d\b|overloaded|server error|unavailable|returned 5/i.test(message)) failed.push(`${p.name} is busy right now. Try again in a few minutes.`);
           else failed.push(`${p.name}: ${message}`);
         }
       }
@@ -1121,7 +1140,7 @@ function resultCard(res: AnswerResult): HTMLLIElement {
                   'details',
                   { class: 'why' },
                   // Several cards each have one, so a screen reader hears which problem this "Show why" belongs to.
-                  h('summary', {}, 'Show why', h('span', { class: 'visually-hidden' }, `: ${f.plain}`)),
+                  h('summary', {}, 'Show why', h('span', { class: 'visually-hidden' }, `: ${f.plain} (${res.answer.assistant}, ${res.answer.question})`)),
                   h('p', {}, f.why),
                   f.source ? h('p', { class: 'source' }, h('b', {}, 'Rule it would break if the brand said it: '), h('a', { href: f.source.url, target: '_blank', rel: 'noopener noreferrer' }, f.source.citation)) : null,
                 ),

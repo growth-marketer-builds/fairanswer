@@ -170,6 +170,23 @@ export function reminderIcs(brand: string, start: string, every: 'month' | 'week
     `DESCRIPTION:${esc(`Ask your saved questions again and compare with last time. Open FairAnswer, pick ${brand}, and press Start this check. ${url}`)}`,
     'END:VEVENT',
     'END:VCALENDAR',
-    '',
-  ].join('\r\n');
+  ]
+    .map(fold)
+    .join('\r\n') + '\r\n';
+}
+
+/** Calendar lines longer than 75 bytes are folded onto the next line, as the calendar standard (RFC 5545) asks. */
+function fold(line: string): string {
+  const enc = new TextEncoder();
+  const out: string[] = [];
+  let cur = '';
+  for (const ch of line) {
+    if (enc.encode(cur + ch).length > (out.length ? 74 : 75)) {
+      out.push(cur);
+      cur = '';
+    }
+    cur += ch;
+  }
+  out.push(cur);
+  return out.join('\r\n ');
 }
