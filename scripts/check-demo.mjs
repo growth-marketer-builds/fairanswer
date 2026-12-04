@@ -1,7 +1,7 @@
 // Opens the built demo in a real browser at desktop, laptop and phone sizes, in light and dark, runs
 // every sample brand, walks the four steps with a brand of its own, tries every download, checks for
 // console errors, outside calls and sideways scrolling, and runs axe for WCAG 2.2 AA. Needs Playwright
-// with Chromium. Run `npm run build:site` first. It never calls an AI provider.
+// with Chromium. It also checks a brand a second time and compares the two checks. Run `npm run build:site` first. It never calls an AI provider.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -176,6 +176,67 @@ for (const [name, viewport] of SIZES) {
     await openAll();
     await runAxe('step 4 larger text');
     await axeCtx.close();
+
+    // A brand checked again a month later: last time's questions come back, and the results show what changed.
+    const mCtx = await browser.newContext({ viewport, colorScheme, acceptDownloads: true, bypassCSP: true });
+    const m = await mCtx.newPage();
+    m.on('pageerror', (e) => problems.push(`${where} monthly: page error ${e.message}`));
+    await m.goto(url);
+    await m.waitForSelector('.example');
+    if (colorScheme === 'dark') await m.click('#theme');
+    if (await m.isVisible('#my-brands')) problems.push(`${where} monthly: a first visit shows a brand list`);
+    await m.click('#start-own');
+    await m.fill('#f-name', 'Testbrand');
+    await m.click('#to-3');
+    const asked = await m.$$eval('#answers input[id^="q-"]', (q) => q.map((x) => x.value));
+    await m.fill('#answers textarea >> nth=0', 'Testbrand is a safe place for your savings and you cannot lose money.');
+    await m.click('#to-4');
+    if (!(await m.textContent('#history-h')).startsWith('Saved as the first check')) problems.push(`${where} monthly: the first check was not saved`);
+    // Move that check back a month, as if it ran last month, then reload.
+    await m.evaluate(() => {
+      const b = JSON.parse(localStorage.getItem('answerproof:brands'));
+      b[0].runs[0].date = '2026-01-15';
+      localStorage.setItem('answerproof:brands', JSON.stringify(b));
+    });
+    await m.reload();
+    if ((await step(m)) !== '4') problems.push(`${where} monthly: a reload did not come back to the results`);
+    await m.click('#stepper li:first-child button');
+    if (!(await m.isVisible('#my-brands'))) problems.push(`${where} monthly: the brand list is missing`);
+    if (await wide(m)) problems.push(`${where} monthly: step 1 with a brand list scrolls sideways`);
+    await m.click('#brand-list .button.primary');
+    if ((await step(m)) !== '3') problems.push(`${where} monthly: Start this check did not open the answers`);
+    if (!(await m.isVisible('#check-note'))) problems.push(`${where} monthly: no note about last time's questions`);
+    const again = await m.$$eval('#answers input[id^="q-"]', (q) => q.map((x) => x.value));
+    if (again[0] !== asked[0]) problems.push(`${where} monthly: last time's first question did not come back`);
+    if (await m.$$eval('#answers textarea', (t) => t.some((x) => x.value.trim()))) problems.push(`${where} monthly: last time's answers were not cleared`);
+    await m.fill('#answers textarea >> nth=0', 'Testbrand is a savings app.');
+    await m.click('#to-4');
+    if (!(await m.textContent('#history-h')).startsWith('Since the last check')) problems.push(`${where} monthly: no comparison with last time`);
+    if (!(await m.locator('.change-tag.fixed').count())) problems.push(`${where} monthly: a fixed answer was not shown as fixed`);
+    if ((await m.locator('.trend tbody tr').count()) !== 2) problems.push(`${where} monthly: the trend does not show two checks`);
+    if (await wide(m)) problems.push(`${where} monthly: the comparison scrolls sideways`);
+    await m.addScriptTag({ path: axePath });
+    const mv = await m.evaluate(async () =>
+      // eslint-disable-next-line no-undef
+      (await axe.run('#history', { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] })).violations.map((v) => `${v.id}: ${v.nodes.length}`),
+    );
+    for (const v of mv) problems.push(`${where} monthly: accessibility ${v}`);
+    const [ics] = await Promise.all([m.waitForEvent('download'), m.click('#history-ics')]);
+    if (!ics.suggestedFilename().endsWith('.ics')) problems.push(`${where} monthly: no calendar reminder`);
+    const [file] = await Promise.all([m.waitForEvent('download'), m.click('#history-save')]);
+    const filePath = await file.path();
+    const saved = JSON.parse(await readFile(filePath, 'utf8'));
+    if (saved.brand?.runs?.length !== 2 || saved.brand.form.name !== 'Testbrand') problems.push(`${where} monthly: the brand file is missing its checks`);
+    // Delete needs two presses; then the brand file brings it all back.
+    await m.click('#stepper li:nth-child(2) button');
+    await m.click('#brand-delete');
+    if (!(await m.textContent('#brand-delete')).startsWith('Press again')) problems.push(`${where} monthly: delete did not ask for a second press`);
+    await m.click('#brand-delete');
+    if (await m.isVisible('#brand-pick-field')) problems.push(`${where} monthly: the brand was not deleted`);
+    await m.setInputFiles('#brand-file', filePath);
+    await m.waitForFunction(() => document.getElementById('brand-status').textContent.startsWith('Opened'));
+    if (!(await m.textContent('#brand-status')).includes('2 checks')) problems.push(`${where} monthly: opening the brand file lost its checks`);
+    await mCtx.close();
     console.log(`Checked ${where}.`);
   }
 }
