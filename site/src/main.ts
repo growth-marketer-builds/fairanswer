@@ -670,7 +670,7 @@ function syncForm() {
   const risky = $<HTMLInputElement>('f-risky');
   risky.checked = f.risky;
   $('f-risk-field').hidden = !f.risky;
-  $('money-q').hidden = !FINANCIAL.includes(f.category);
+  $('money-q').hidden = !FINANCIAL.includes(f.category) && !f.regulation.some((r) => r.regulator.trim()) && !f.protection.some((p) => p.scheme.trim());
   for (const set of ROWS) renderRows(set);
 }
 
@@ -1034,6 +1034,45 @@ function setupAnswers() {
 
 // ---------- Results ----------
 
+/** The optional AI read: the answers read for meaning with the person's own key, after the checks. */
+async function runAiRead() {
+  const status = $('ai-status');
+  const keyOf = (id: string) => document.querySelector<HTMLInputElement>(`#key-${id}`)?.value.trim() ?? '';
+  const p = PROVIDERS.find((x) => keyOf(x.id));
+  if (!p) {
+    status.textContent = 'The AI read needs a key. Add one under "Ask for me, with my own key" in step 3, then check again.';
+    return;
+  }
+  const model = document.querySelector<HTMLInputElement>(`#model-${p.id}`)?.value.trim() || p.model;
+  const before = report;
+  if (!before) return;
+  status.textContent = `Reading the answers for meaning with ${p.name}. This takes up to a minute.`;
+  try {
+    const { aiRead } = await import('../../src/ai-read.js');
+    const { report: next, added } = await aiRead(p.id, keyOf(p.id), model, before.brand, before, $<HTMLTextAreaElement>('fill-text').value);
+    // A newer check replaced this one while the AI was reading.
+    if (report !== before) return;
+    report = next;
+    renderResults();
+    status.textContent = added
+      ? `The AI read found ${plural(added, 'more problem', 'more problems')}. Each is marked "AI read". Check them against your page.`
+      : 'The AI read found nothing more.';
+  } catch (err) {
+    const m = (err as Error).message;
+    status.textContent = /\bCORS\b|from (?:a|the) browser|browser access/i.test(m)
+      ? `The AI read did not run: your ${p.name} account does not allow use from a web page. An admin can allow it, or use a personal key.`
+      : /\b404\b|not[_\s-]?found|does not exist|unknown model/i.test(m)
+        ? `The AI read did not run: ${p.name} did not recognise the model name "${model}".`
+        : /\b(?:401|403)\b|api[\s_-]?key|unauthori[sz]ed|authentication|invalid.{0,20}key/i.test(m)
+          ? `The AI read did not run: your ${p.name} key was not accepted.`
+          : /\b429\b|rate.?limit|quota|credit|billing|insufficient/i.test(m)
+            ? `The AI read did not run: your ${p.name} account is out of credit or over its limit.`
+            : /Failed to fetch|NetworkError|network/i.test(m)
+              ? 'The AI read did not run: the connection failed. Check your internet and try again.'
+              : `The AI read did not run: ${m}`;
+  }
+}
+
 function runCheck(keep = false): boolean {
   if (!validFacts()) return false;
   const facts = toFacts(state.form);
@@ -1133,7 +1172,7 @@ function resultCard(res: AnswerResult): HTMLLIElement {
               h(
                 'div',
                 { class: 'note-body' },
-                h('p', { class: 'note-title' }, h('span', { class: 'visually-hidden' }, `${i + 1}. `), f.plain, ' ', h('span', { class: `tag ${cls(f)}` }, sevIcon(f.severity, 'icon'), SEV[f.severity].word)),
+                h('p', { class: 'note-title' }, h('span', { class: 'visually-hidden' }, `${i + 1}. `), f.plain, ' ', h('span', { class: `tag ${cls(f)}` }, sevIcon(f.severity, 'icon'), SEV[f.severity].word), f.check === 'ai-read' ? h('span', { class: 'tag ai' }, 'AI read') : null),
                 h('p', { class: 'kind' }, KIND_LABELS[f.kind]),
                 f.fact ? h('p', { class: 'fact' }, h('b', {}, 'Your facts: '), f.fact) : null,
                 h('p', {}, h('b', {}, 'What to do: '), f.fix),
@@ -1538,6 +1577,8 @@ function setupStatic() {
   $('to-4').addEventListener('click', () => {
     state.demo = state.demo && state.drafts.length ? state.demo : '';
     goTo(4, true, true);
+    $('ai-status').textContent = '';
+    if ($<HTMLInputElement>('ai-read').checked && state.step === 4 && report) void runAiRead();
   });
 
   const comfort = $('comfort');

@@ -237,6 +237,8 @@
           <p class="hint">Your key goes straight from your browser to that company and is never stored or sent anywhere else. FairAnswer has no server. With web search on, each one looks things up first as the chat apps do, so the answers come closer to what customers see. They can still differ.</p>
           <div id="providers" class="providers"></div>
           <label class="check-row"><input type="checkbox" id="ask-search" checked /> <span>Search the web first, like the chat apps</span></label>
+          <label class="check-row"><input type="checkbox" id="ai-read" aria-describedby="ai-read-hint" /> <span>Also read the answers for meaning when I press Check the answers</span></label>
+          <p class="hint" id="ai-read-hint">The checks catch what the facts spell out. An AI read with your key also catches the same mistake said in other words, slang or numbers in words. It sends your facts and the answers, nothing else, and marks what it finds as found by the AI read.</p>
           <div class="own-row">
             <button id="ask" type="button" class="button secondary">Ask every question</button>
           </div>
@@ -263,6 +265,7 @@
           <p class="step-of">Step 4 of 4</p>
           <h1 id="s4-h" tabindex="-1"></h1>
           <p id="result-sub" class="settings-summary"></p>
+          <p id="ai-status" class="status" role="status" aria-live="polite"></p>
         </div>
         <section class="score" aria-labelledby="score-h">
           <h2 id="score-h" class="visually-hidden">Scorecard</h2>

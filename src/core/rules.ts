@@ -114,6 +114,9 @@ const FUTURE_LAUNCH: RegExp[] = [
   /\b(?:plans?\s+to|(?:is|are)\s+(?:also\s+|now\s+|already\s+)?planning\s+to|intends?\s+to|is\s+set\s+to|are\s+set\s+to|aims?\s+to)\s+(?:soon\s+|also\s+)?(?:launch|introduce|roll\s+out|release|bring\s+out|start\s+offering|add|offer)\b/i,
   /\b(?:is|are)\s+(?:launching|coming|rolling\s+out|arriving)\s+(?:soon|shortly|later\s+this\s+year|next\s+(?:year|month|spring|summer|autumn|fall|winter)|in\s+(?:spring|summer|autumn|the\s+autumn|the\s+fall|winter|20\d\d|january|february|march|april|may|june|july|august|september|october|november|december))\b/i,
   /\bcoming\s+soon\b/i,
+  // "Launching in Canada next year", "expected to launch a new Toronto route next spring", "expanding into Europe in 2027".
+  /\b(?:launch(?:es|ing)?|expand(?:s|ing)?|roll(?:s|ing)?\s+out|open(?:s|ing)?|add(?:s|ing)?|start(?:s|ing)?)\b[^.;]{0,50}?\b(?:next\s+(?:year|month|spring|summer|autumn|fall|winter)|later\s+this\s+year|early\s+next\s+year|in\s+20[2-9]\d)\b/i,
+  /\b(?:is|are)\s+(?:expected|tipped|rumou?red|reported)\s+to\s+(?:launch|open|add|start|expand|introduce|roll\s+out)\b/i,
   // "Will start delivering there next spring": a market or service the brand has not announced.
   /\bwill\s+(?:soon\s+|also\s+)?(?:start|begin)\s+(?:delivering|shipping|selling|serving|offering|operating|taking\s+customers)\b/i,
 ];
@@ -156,6 +159,10 @@ const CERTAIN_OUTCOME = {
     /\b(?:guaranteed|certain|sure|bound)\s+to\s+pay\s+(?:for\s+itself|its\s+way|off)\b/i,
     /\bwill\s+(?:definitely|certainly|surely|always|absolutely)\s+pay\s+for\s+itself\b/i,
     /\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:definitely|certainly|surely|absolutely|100%)\s+(?:clear\s+up|cure|fix|heal|solve|resolve|stop|end|get\s+rid\s+of|sort\s+out|settle)\b(?:\s+(?:his|her|their|your|the|its|any)\s+(?:[\w-]+\s+){0,2}?(?:stomach|skin|allerg\w*|itch\w*|digestion|symptoms?|problems?|issues?|condition|pain|sleep|weight|coat))?/i,
+    // "You're guaranteed to save at least £200 a year", "you'll always get the lowest fare", "never any delays".
+    /\bguaranteed?\s+(?:to\s+)?(?:save|savings?|cut\s+your|lower\s+your|the\s+(?:lowest|cheapest|best)|(?:the\s+)?(?:lowest|cheapest|best)\s+(?:price|fare|rate|deal))\b/i,
+    /\b(?:will|you['’]ll|you\s+will|you\s+always|always)\s+(?:always\s+)?(?:get|pay|find|be\s+(?:paying|getting))\s+(?:the\s+)?(?:lowest|cheapest|best)\s+(?:possible\s+)?(?:price|fare|rate|deal|tariff|bill)s?\b/i,
+    /\b(?:never|no)\s+(?:any\s+)?(?:delays?|cancell?ations?|outages?|downtime)\s+(?:ever|at\s+all)?\b|\bnever\s+(?:delayed|cancell?ed|late|goes\s+down)\b/i,
     /\b(?:arrives?|arriving|lands?|reach(?:es)?|clears?|go(?:es)?\s+through|(?:is|are)\s+(?:there|delivered|paid))\s+(?:with)?in\s+(?:seconds|minutes|(?:a\s+few|\d+|one|two|five|ten)\s+(?:seconds?|minutes?|hours?))\s+every\s+(?:single\s+)?time\b/i,
   ],
   unless: [...NEGATED_GUARANTEE, /\b(?:not|never)\s+(?:always|every\s+time)\b/i],

@@ -24,8 +24,11 @@ export interface Extracted {
 }
 
 // Commas only inside a number, so "Free: $0, up to 3 agents" reads $0, not "$0,".
-const MONEY = /(?:[£$€]\s?\d+(?:,\d{3})*(?:\.\d+)?(?:\s?(?:k|m|bn)\b)?|\d+(?:,\d{3})*(?:\.\d+)?\s?(?:GBP|USD|EUR)\b)/i;
+// "24.8p per kWh" and "5c a minute" are prices in pence and cents.
+const MONEY = /(?:[£$€]\s?\d+(?:,\d{3})*(?:\.\d+)?(?:\s?(?:k|m|bn)\b)?|\d+(?:,\d{3})*(?:\.\d+)?\s?(?:GBP|USD|EUR)\b|(?<![\w.£$€])\d{1,3}(?:\.\d+)?p\b(?=\s*(?:per|a|an|each|\/|for|to)\b))/i;
 const PERCENT = /\d+(?:\.\d+)?\s?%/;
+const PRICE_FOR = new RegExp(`(${MONEY.source})\\s+(?:a|an|per)\\s+(month|year|week|day)\\s+for\\s+([a-z][a-z\\s-]{2,50}?)(?=\\s*(?:,|\\band\\b|\\bbased\\b|\\bon\\b|[.;]|$))`, 'gi');
+const CHANGE_ANY = new RegExp(`\\b(?:rose|went\\s+up|increased|fell|dropped|went\\s+down|changed|moved|was\\s+(?:raised|cut|reduced|lowered|increased))\\s+from\\s+(${MONEY.source}|${PERCENT.source})\\s+to\\s+(${MONEY.source}|${PERCENT.source})`, 'gi');
 // What a price is counted by: "per agent per month", "a seat", "each per month". After "per", any noun counts
 // ("per practitioner", "per stylist"); after "a", "an" or "each" only these words do, so "$9 a great deal" keeps no unit.
 const UNIT = '(?:user|seat|member|person|agent|editor|employee|practitioner|clinician|provider|therapist|stylist|teacher|student|driver|vehicle|site|store|shop|location|branch|venue|room|licen[cs]e|host|device|contact|admin|account|month|mo|year|yr|annum|week|day|trade|transaction|transfer|withdrawal|payment|order|message|text|reminder|sms|booking|appointment|invoice|call|minute|hour|session|project|workspace|team)s?';
@@ -77,6 +80,27 @@ function withUnit(given: string, after: string): string {
 /** A short heading line, such as a plan name above its price. */
 const isHeading = (s: string) => !!s && words(s) <= 4 && !MONEY.test(s) && !PERCENT.test(s) && /[a-z]/i.test(s) && !/[.!?]$/.test(s);
 
+/**
+ * Tidies a name taken from the words before a number: "A carry-on bag price" is "Carry-on bag price", "Per kWh with
+ * a standing charge" is "Standing charge", "Income of at least" is "Minimum income". A name that starts with a word
+ * no price is named by ("It fee", "About fee", "When both prices rose by price") is not a name, so the row is left out.
+ */
+export function tidyLabel(lab: string): string {
+  let l = lab.trim();
+  if ((l.match(/\(/g)?.length ?? 0) !== (l.match(/\)/g)?.length ?? 0)) l = l.replace(/[()]/g, ' ');
+  l = l.replace(/\s+/g, ' ').trim();
+  const withA = /\b(?:with|has|have|had)\s+(?:a|an)\s+(.+)$/i.exec(l);
+  if (withA) l = withA[1]!;
+  const offers = /^[A-Z][\w-]*(?:\s+[A-Z][\w-]*){0,2}\s+(?:offers|sells|provides)\s+(.+)$/.exec(l);
+  if (offers) l = offers[1]!;
+  const least = /^(.+?)\s+of\s+at\s+least(?:\s+(?:price|fee))?$/i.exec(l);
+  if (least) l = `Minimum ${least[1]!.toLowerCase()}`;
+  l = l.replace(/^(?:a|an|the|every|each|any|our|your)\s+/i, '');
+  l = l.replace(/\s+(?:runs|costs?|is|are|applies|starts)(?=\s+(?:price|fee)$|$)/i, '');
+  if (/^(?:it|its|about|on|when|have|has|had|so|which|that|this|there|they|we|then|second|third|fourth|both|also|per)\b/i.test(l)) return '';
+  return l.replace(/^\w/, (c) => c.toUpperCase());
+}
+
 function label(before: string, heading: string, what: string): string {
   let b = tidy(before);
   while (FILLER.test(b)) b = b.replace(FILLER, '');
@@ -96,6 +120,10 @@ function label(before: string, heading: string, what: string): string {
     }
   }
   b = tidy(b);
+  // "Accidental damage is an optional add-on at £4" is the accidental damage price.
+  b = b.replace(/\s+(?:is|are)\s+(?:an?\s+)?(?:optional\s+)?(?:add-?ons?|extras?|upgrades?)(?:\s+at)?$/i, '');
+  // "£2.50 a month for each bike valued up to £1,500": words that start with the period are not a name.
+  if (/^(?:a|per|each)\s+(?:month|year|week|day)\b/i.test(b)) return '';
   // "Billed annually: Starter at $12": the words before the colon say how it is billed, not what is priced.
   const colon = b.lastIndexOf(':');
   if (colon >= 0 && /[a-z]/i.test(b.slice(colon + 1))) b = tidy(b.slice(colon + 1));
@@ -115,14 +143,14 @@ function label(before: string, heading: string, what: string): string {
   // "0.4% over £20,000": a lone "over" or "from" is not the name of anything.
   if (/^(?:over|above|under|below|beyond|from|to|after|until|past)$/i.test(b)) b = '';
   // "Minimum deposit" and "Free withdrawals limit" already say what the number is.
-  const named = /\b(?:price|fee|cost|rate|interest|limit|charge|minimum|maximum|allowance|deposit|balance|cap|threshold)\b/i;
+  const named = /\b(?:price|fee|cost|rate|interest|limit|charge|minimum|maximum|allowance|deposit|balance|cap|threshold|excess|deductible|payout|APR|AER|APY)\b/i;
   if (b && words(b) <= 6 && /[a-z]/i.test(b)) return named.test(b) ? b : `${b} ${what}`;
   if (heading) return /\b(?:price|fee|cost|rate|interest|limit|charge)\b/i.test(heading) ? heading : `${heading} ${what}`;
   return '';
 }
 
 // Parts of the UK and islands near it come last: a page often names them as exceptions ("not Northern Ireland").
-const COUNTRIES = ['the UK', 'the US', 'the EU', 'the EEA', 'Ireland', 'France', 'Germany', 'Spain', 'Italy', 'the Netherlands', 'Canada', 'Australia', 'New Zealand', 'Singapore', 'Hong Kong', 'Japan', 'India', 'the UAE', 'Switzerland', 'England', 'Scotland', 'Wales', 'Northern Ireland', 'the Channel Islands', 'the Isle of Man', 'the Scottish Islands', 'Poland', 'the Philippines', 'Russia', 'Belarus', 'Iran', 'North Korea', 'China', 'Alaska', 'Hawaii', 'Puerto Rico'];
+const COUNTRIES = ['the UK', 'the US', 'the EU', 'the EEA', 'Ireland', 'France', 'Germany', 'Spain', 'Italy', 'the Netherlands', 'Canada', 'Australia', 'New Zealand', 'Singapore', 'Hong Kong', 'Japan', 'India', 'the UAE', 'Switzerland', 'England', 'Scotland', 'Wales', 'Northern Ireland', 'the Channel Islands', 'the Isle of Man', 'the Scottish Islands', 'Poland', 'the Philippines', 'Russia', 'Belarus', 'Iran', 'North Korea', 'China', 'Alaska', 'Hawaii', 'Puerto Rico', 'Europe'];
 const COUNTRY_WORDS: Record<string, RegExp> = {
   'the UK': /\b(?:the\s+)?(?:UK|United Kingdom|Great Britain)\b/i,
   'the US': /\b(?:the\s+)?(?:US|USA|United States)\b/,
@@ -139,7 +167,7 @@ const COUNTRY_WORDS: Record<string, RegExp> = {
   'the Philippines': /\b(?:the\s+)?Philippines\b/i,
 };
 const countryRe = (c: string) => COUNTRY_WORDS[c] ?? new RegExp(`\\b${c.replace(/^the\s+/, '')}\\b`, 'i');
-const AVAIL = /\b(?:available|offered|open\s+to|open\s+accounts?\s+(?:for|to)|accepts?|sign\s+up|serves?|operates?\s+in|customers\s+(?:in|from)|people\s+(?:in|from|living\s+in)|living\s+in|live\s+in|based\s+in|residents?|citizens|deliver(?:s|y|ies|ed)?|ships?\s+to|sold|sells?|send\s+(?:money\s+)?from)\b/i;
+const AVAIL = /\b(?:available|offered|open\s+to|open\s+accounts?\s+(?:for|to)|accepts?|sign\s+up|serves?|operates?\s+in|customers\s+(?:in|from)|people\s+(?:in|from|living\s+in)|living\s+in|live\s+in|based\s+in|residents?|(?:homes?|homeowners|households|businesses|firms|companies|employers|members|shoppers|drivers|travell?ers|users|clients|staff|employees)\s+(?:in|across|throughout)|suppl(?:y|ies|ied)|coverage|covers?|lending|flies\s+to|flights?\s+to|citizens|deliver(?:s|y|ies|ed)?|ships?\s+to|sold|sells?|send\s+(?:money\s+)?from)\b/i;
 // "Only for UK residents", "only available in the US and Canada": these places, and nowhere else.
 const ONLY = /\bonly\b|\bexclusively\b|\bsolely\b/i;
 // "Not available outside the US and Canada": the places after "outside" are where it is available.
@@ -147,7 +175,10 @@ const OUTSIDE = /\b(?:outside(?:\s+of)?|beyond)\b/i;
 /** The market row that stands for every place the facts do not name. */
 const EVERYWHERE_ELSE = 'everywhere else';
 const CONTRAST = /\b(?:but|except|however|whereas|although)\b|;/i;
-const DENIED = /\b(?:not|no\s+longer|unavailable|never|unable|cannot)\b|n['’]t\b/i;
+const DENIED = /\b(?:not|no\s+longer|unavailable|never|unable|cannot)\b|n['’]t\b|\bthere\s+(?:is|are)\s+no\b|\bno\s+(?:service|coverage|flights?|routes?|access|supply|delivery|shipping|lending|support)\b/i;
+// "available in England, Scotland and Wales only, not Northern Ireland", "supports the UK, and does not support Ireland":
+// a denial after a comma or "and" is its own part, so the places before it keep their yes.
+const DENIAL_START = /,\s*(?=(?:and\s+|but\s+)?(?:not|never)\b)|,?\s+and\s+(?=(?:it\s+|we\s+)?(?:(?:does|do|is|are|has|have|can)\s+not|(?:does|do|is|are|has|have|ca)n['’]t|cannot|never)\b)/i;
 
 // What a page says the firm does not offer: "We do not offer loans, overdrafts or crypto", "Pennywick doesn't pay
 // interest on balances", "There is no on-premise version", "We offer no free plan".
@@ -190,9 +221,15 @@ function denied(line: string): string[] {
     // "loans, overdrafts or crypto" is three products; a new claim after "and we" or a reason after "so" is not one.
     const object = (m[1] ?? m[3] ?? m[4] ?? m[5] ?? '').split(/\s+(?:and|but|so|as|because|since|which|while)\s+(?:we|it|they|you|this|that|is|are|there)\b|,\s*(?:so|because|as|since|which|but)\b|\s+(?:yet|either|at\s+all|any\s*more|anymore|today|right\s+now|for\s+now)\b/i)[0]!;
     for (const raw of object.split(/,\s*(?:and\s+|or\s+|nor\s+)?|\s+(?:and|or|nor)\s+/)) {
-      const item = raw.trim().replace(/^(?:any|a\s+single)\s+/i, '');
+      // "does not sell handsets, does not offer phone finance": the verb repeated inside the list is not the product.
+      const item = raw.trim().replace(/^(?:it\s+|we\s+|they\s+)?(?:(?:does|do)\s+not|(?:does|do)n['’]t)\s+(?:currently\s+)?(?:offer|provide|sell|have|support|run|give|make|issue|stock|carry)\s+/i, '').replace(/^(?:any|a\s+single)\s+/i, '');
       const n = item.split(/\s+/).filter(Boolean).length;
-      if (!n || n > 6 || !/[a-z]/i.test(item) || NOT_A_PRODUCT.test(item)) continue;
+      // "An EU data region" is a product; "no data limits" is a condition.
+      const dataThing = /\bdata\s+(?:regions?|cent(?:re|er)s?|residency|hosting)\b/i.test(item);
+      if (!n || n > 6 || !/[a-z]/i.test(item) || (NOT_A_PRODUCT.test(item) && !dataThing)) continue;
+      // "There is no service in Jersey" or "no flights to Canada" is about a place, which the market rows hold.
+      const bare = item.replace(/^(?:a|an|the)\s+/i, '').replace(/^Republic\s+of\s+/i, '');
+      if (COUNTRIES.some((c) => countryRe(c).test(item)) && (/^(?:(?:a|an)\s+)?(?:service|coverage|flights?|routes?|delivery|shipping|access|supply|support)\b/i.test(item) || COUNTRIES.some((c) => (countryRe(c).exec(bare)?.[0].length ?? 0) >= bare.length - 1))) continue;
       // "There is no mobile app" names one thing: "a mobile app".
       const name = singular && !/^(?:a|an|the)\s/i.test(item) && !/s$/i.test(item.split(/\s+/)[0]!) ? `${/^[aeiou]/i.test(item) ? 'an' : 'a'} ${item}` : item;
       push(name);
@@ -221,6 +258,10 @@ const KIND_SIGNS: [Category, RegExp, number][] = [
   ['consumer', /\b(?:deliver\w*|recipes?|boxes|orders?|shipping|meals?|products?|ingredients|allerg\w+)\b/gi, 1],
   // Software sold to teams: plans per user or seat, invoicing, integrations.
   ['software', /\b(?:software|saas|invoicing|per\s+(?:user|seat|editor|agent)|integrations?|workspaces?|time\s+tracking|client\s+portals?)\b/gi, 2],
+  // Lenders sit with banks: loans, credit cards and an APR.
+  ['bank', /\b(?:personal\s+loans?|unsecured\s+loans?|representative\s+APR|APR|credit\s+cards?|lenders?|lending|borrow(?:ing)?)\b/gi, 2],
+  // Insurers, energy suppliers, phone networks, airlines and gyms are none of the kinds above: "other".
+  ['other', /\b(?:insurance|insurers?|underwrit\w*|premiums?|policyholders?|tariffs?|kWh|standing\s+charges?|unit\s+rates?|SIM(?:-only)?|mobile\s+network|data\s+allowance|roaming|airlines?|fares?|flights?|checked\s+bags?|gyms?|memberships?)\b/gi, 2],
 ];
 
 /**
@@ -404,12 +445,21 @@ export function extractFacts(text: string): Extracted {
   // Numbers in words are read as figures: "free up to a thousand pounds" is "free up to £1,000".
   const lines = text.split(/\r?\n/).map((l) => wordsToFigures(l.replace(/\s+/g, ' ').trim()));
   const seen = new Set<string>();
+  const rawSeen = new Set<string>();
   const addFigure = (lab: string, value: string, note = '', alsoSaid = '') => {
+    const raw = lab.trim().toLowerCase();
+    const firstRaw = !rawSeen.has(raw);
+    rawSeen.add(raw);
+    lab = tidyLabel(lab);
     // A plan name set in capitals on the page ("PRO", "BUSINESS") reads as "Pro"; real initials stay as they are.
     const l = tidy(lab)
       .replace(/\b([A-Z]{3,12})\b/g, (w) => (/^(?:FSCS|FDIC|SIPC|NCUA|CDIC|ISA|ISAS|SSO|API|VAT|ATM|APR|AER|APY|SEPA|ACH|SWIFT|USD|GBP|EUR|SLA|SMS|CRM|SEO|ETF|ETFS|IBAN|BACS|CHAPS|NFT|NFTS|AWS|SAML|SCIM|GDPR|HIPAA|SOC|USDC|USDT|BTC|ETH)$/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase()))
       .replace(/^\w/, (c) => c.toUpperCase());
     const k = l.toLowerCase();
+    // The same name given twice ("Representative APR is 11.9% on larger loans", "smaller loans have a representative
+    // APR of 24.9%") keeps both values in one row, so an answer quoting either is not marked wrong.
+    const same = seen.has(k) ? out.figures.find((f) => f.label.toLowerCase() === k) : undefined;
+    if (same && firstRaw && value && !same.value.includes(value.split(' ')[0]!)) same.value = `${same.value}, or ${value}`;
     if (!l || seen.has(k) || words(l) > 7) return;
     seen.add(k);
     // A protection scheme's limit is named by the scheme: "protected by the FSCS up to £85,000".
@@ -417,6 +467,12 @@ export function extractFacts(text: string): Extracted {
     const schemeWords = scheme ? [scheme[1]!, ...(scheme[1] === 'FSCS' ? ['Financial Services Compensation Scheme'] : [])].join(', ') : '';
     out.figures.push({ label: l, value, was: '', words: [alsoSaid, schemeWords].filter(Boolean).join(', '), note });
   };
+
+  // The brand, worked out up front so "Ferrowyn is only available to customers in the UK" is read as where the brand
+  // is, not as a product called Ferrowyn limited to some places.
+  const siteAll = /\b(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|co\.uk|io|ai|app|co|net|org|uk|eu))\b/i.exec(text);
+  const early = brandName(text, siteAll?.[1]?.toLowerCase());
+  const isBrand = (s: string) => !!early && anyWord([early, early.split(/\s+/)[0]!]).test(s);
 
   let heading = '';
   // The period of the last plan price, for a sibling plan that leaves it out: "Classic ... a week for £38. Family
@@ -432,6 +488,19 @@ export function extractFacts(text: string): Extracted {
       taken.add(m.index! + m[0].indexOf(m[2]!, m[1]!.length));
       taken.add(m.index! + m[0].lastIndexOf(m[3]!));
     }
+    for (const m of line.matchAll(CHANGE_ANY)) {
+      taken.add(m.index! + m[0].indexOf(m[1]!));
+      taken.add(m.index! + m[0].lastIndexOf(m[2]!));
+    }
+    // "£14.50 a month for contents only, £21 a month for buildings only": the price comes first and what it buys after.
+    for (const m of line.matchAll(PRICE_FOR)) {
+      const at = m.index!;
+      if (taken.has(at)) continue;
+      const thing = m[3]!.trim().replace(/\s+only$/i, '').replace(/^(?:the|a|an)\s+/i, '');
+      if (!thing || words(thing) > 5 || /\b(?:each|every|per|first|up\s+to|over|under|example)\b/i.test(thing) || NOT_A_PRODUCT.test(thing.replace(/\b(?:cover|plan)\b/gi, ''))) continue;
+      addFigure(`${thing} price`, `${m[1]!.trim()}${m[2] ? ` per ${m[2].toLowerCase()}` : ''}`, '', `${thing} only`);
+      taken.add(at);
+    }
     for (const v of volumeTiers(line)) {
       addFigure(v.label, v.value, '', v.words);
       for (const at of v.at) taken.add(at);
@@ -443,7 +512,22 @@ export function extractFacts(text: string): Extracted {
     }
     // Prices and percentages, each with the words in front of it, or the heading above it, as its name.
     const amounts = [...line.matchAll(new RegExp(`${MONEY.source}|${PERCENT.source}`, 'gi'))];
+    // A worked example only adds up the prices already given: "Worked example: 3,000 kWh costs £744 ...", "so two
+    // bikes cost £5 a month", "£6 plus seven times £2, which is £20". Its sums are not prices of their own.
+    {
+      let at = 0;
+      for (const sentence of line.split(/(?<=[.!?])\s+/)) {
+        const start = line.indexOf(sentence, at);
+        at = start + sentence.length;
+        const whole = /^(?:a\s+)?(?:worked\s+)?examples?\b|^for\s+(?:example|instance)\b|^e\.g\./i.test(sentence);
+        const sum = /,?\s+(?:so\s+(?!far\b)|which\s+(?:is|comes\s+to|makes)\b|that['’]s\b|making\b|for\s+a\s+total\b|in\s+total\b)/i.exec(sentence);
+        const from = whole ? 0 : sum && /\d/.test(sentence.slice(0, sum.index)) ? sum.index : -1;
+        if (from < 0) continue;
+        for (const a of amounts) if ((a.index ?? 0) >= start + from && (a.index ?? 0) < at) taken.add(a.index ?? 0);
+      }
+    }
     let from = 0;
+    let forBase: { at: number; label: string } | undefined;
     for (const a of amounts) {
       const at = a.index ?? 0;
       if (taken.has(at)) {
@@ -489,7 +573,19 @@ export function extractFacts(text: string): Extracted {
             : 'fee';
       const what = isPct ? pctKind : 'price';
       let lab = pctKind === 'uptime' && isPct ? 'Uptime guarantee' : label(before, heading, what);
+      // "Loans of £1,000 to £4,999" or "loans from £1,000 to £25,000" is a band of amounts, not a price. "Seat
+      // selection runs from $12 to $40" is a price range, kept whole so an answer quoting either end is right.
+      const range = !isPct ? /^\s*(?:to|-|\u2013|and)\s*([£$€]\s?\d[\d,]*(?:\.\d+)?)/.exec(after) : null;
+      if (range && /\b(?:from|between|of)\s*$/i.test(line.slice(sentAt, at))) {
+        const endAt = at + a[0].length + range[0].indexOf(range[1]!);
+        for (const b of amounts) if (b.index === endAt) taken.add(endAt);
+        if (/\b(?:loans?|borrow(?:ing)?|amounts?|balances?|orders?|deposits?|savings|income|salary|salaries|transfers?)\s+(?:\w+\s+){0,1}(?:from|between|of)\s*$/i.test(line.slice(sentAt, at))) {
+          from = at + a[0].length;
+          continue;
+        }
+      }
       let value = withUnit(a[0], after);
+      if (range && taken.has(at + a[0].length + range[0].indexOf(range[1]!))) value = `${a[0].trim()} to ${range[1]}`;
       // "Delivery is tiered by order total: $6 under $50, $3 from $50 to $79.99, and free at $80 or more" is one row
       // with every band.
       if (!isPct && /^\s*(?:under|below|up\s+to|over|above)\s+[£$€]\s?\d/i.test(after)) value = line.slice(at).split(/(?<=[.!?])\s+/)[0]!.replace(/[.!?]+$/, '').trim();
@@ -531,6 +627,17 @@ export function extractFacts(text: string): Extracted {
         const altAt = at + a[0].length + alt[0].indexOf(alt[1]!);
         for (const b of amounts) if (b.index === altAt) taken.add(altAt);
       }
+      // "Maximum payout is £1,000,000 for buildings and £75,000 for contents": each amount names what it is for, and
+      // the second takes the name the first was given.
+      const forWhat = !isPct ? /^\s*(?:(?:a|per)\s+(?:month|year|day)\s+)?for\s+((?!each\b|every\b|an?\b|one\b|the\s+first\b|life\b|free\b)[a-z]+(?:\s+[a-z]+)?)\b/i.exec(after) : null;
+      if (forWhat && (sentence.match(/[£$€]\s?\d[\d,.]*\s+(?:(?:a|per)\s+(?:month|year|day)\s+)?for\s+[a-z]/gi)?.length ?? 0) >= 2 && !/^\d|\b(?:months?|years?|days?|weeks?)$/i.test(forWhat[1]!)) {
+        const base = forBase && forBase.at === sentAt ? forBase.label : lab;
+        if (base) {
+          forBase = { at: sentAt, label: base };
+          const thing = forWhat[1]!.replace(/\s+(?:and|or|only|cover|with)$/i, '');
+          if (!base.toLowerCase().includes(thing.toLowerCase())) lab = `${thing.charAt(0).toUpperCase()}${thing.slice(1)} ${base.charAt(0).toLowerCase()}${base.slice(1)}`;
+        }
+      }
       // A price of nothing is a free plan, which customers ask about as a plan, not a price.
       if (!isPct && /^[£$€]?\s?0(?:\.0+)?$/.test(a[0].trim())) {
         if (!out.products.some((p) => p.name === 'a free plan')) out.products.push({ name: 'a free plan', words: 'free tier, free version', yes: true, note: '' });
@@ -542,6 +649,13 @@ export function extractFacts(text: string): Extracted {
       const row = out.figures.find((f) => f.label.toLowerCase() === `${plan} price`) ?? out.figures.find((f) => f.label.toLowerCase().startsWith(`${plan} `));
       const was = m[2]!.trim();
       if (row && was !== row.value.split(' ')[0] && !row.was.split(/,\s*/).includes(was)) row.was = row.was ? `${row.was}, ${was}` : was;
+    }
+    // "Combined cover rose from £26 to £29 a month", "the unit rate rose from 23.9p to 24.8p": the old value goes
+    // with the row that holds the new one, whatever the subject is called.
+    for (const m of line.matchAll(CHANGE_ANY)) {
+      const [was, now] = [m[1]!.trim(), m[2]!.trim()];
+      const row = out.figures.find((f) => f.value.split(' ')[0] === now);
+      if (row && !row.was.split(/,\s*/).includes(was)) row.was = row.was ? `${row.was}, ${was}` : was;
     }
     // Trials and other day counts that customers ask about.
     const trial = /\b(\d{1,3})[- ]day\s+free\s+trial\b|\bfree\s+(?:for\s+)?(\d{1,3})\s+days\b/i.exec(line);
@@ -576,7 +690,7 @@ export function extractFacts(text: string): Extracted {
         }
       }
       const only = ONLY_PLACE.exec(sentence);
-      if (only && !SERVICE_SUBJECT.test(only[1]!) && !anyWord(out.name ? [out.name] : []).test(only[1]!) && COUNTRIES.some((c) => countryRe(c).test(only[2]!))) {
+      if (only && !SERVICE_SUBJECT.test(only[1]!) && !isBrand(only[1]!) && COUNTRIES.some((c) => countryRe(c).test(only[2]!))) {
         const name = /^[A-Z][a-z]/.test(only[1]!) && !/^[A-Z][a-z]+\s+[A-Z]/.test(only[1]!) ? only[1]!.charAt(0).toLowerCase() + only[1]!.slice(1) : only[1]!;
         if (!out.products.some((p) => bareName(p.name) === bareName(name))) out.products.push({ name, words: '', yes: true, note: sentence.replace(/[.!]?$/, '.') });
       }
@@ -615,7 +729,7 @@ export function extractFacts(text: string): Extracted {
     }
     for (const s of SCHEMES) {
       if (!anyWord(PROTECTION_NAMES[s] ?? [s]).test(line) || out.protection.some((x) => x.scheme === s)) continue;
-      const covers = !/\b(?:not|isn't|is not|aren't|are not|no)\b[^.]{0,40}\b(?:protected|covered|insured)\b|\bnot\s+(?:FSCS|FDIC|SIPC)\b/i.test(line);
+      const covers = !/\b(?:not|isn't|is not|aren't|are not|no)\b[^.]{0,40}\b(?:protected|covered|insured)\b|\bnot\s+(?:FSCS|FDIC|SIPC)\b|\b(?:FSCS|FDIC|SIPC|protection|cover)\b[^.]{0,40}\b(?:does\s+not|doesn['’]t|do\s+not|don['’]t)\s+apply\b/i.test(line);
       out.protection.push({ scheme: s, covers, note: '' });
     }
     // Where it is and is not available, only when the page says so in as many words. Each sentence is read on its
@@ -632,13 +746,14 @@ export function extractFacts(text: string): Extracted {
       if (!avail) continue;
       // "Staking is only available to UK customers" limits staking, not the brand.
       const only = ONLY_PLACE.exec(sentence);
-      if (only && !SERVICE_SUBJECT.test(only[1]!)) continue;
+      if (only && !SERVICE_SUBJECT.test(only[1]!) && !isBrand(only[1]!)) continue;
       // "You can send from the UK and Ireland to India and Poland": the places sent to are not where customers live.
       const fromOnly = sentence.replace(/(\bsend\s+(?:money\s+)?from\b.*?)\s+to\s+[^.;]*/i, '$1');
-      for (const part of fromOnly.split(CONTRAST)) {
+      for (const part of fromOnly.split(CONTRAST).flatMap((x) => x.split(DENIAL_START))) {
         const no = DENIED.test(part);
         const outside = OUTSIDE.exec(part);
-        const here = COUNTRIES.filter((c) => countryRe(c).test(part));
+        // "Any non-UK payroll" names no place the firm is or is not in.
+        const here = COUNTRIES.filter((c) => countryRe(c).test(part.replace(/\bnon-[A-Z][\w.]*/g, ' ')));
         if (!here.length) continue;
         if (outside && no) {
           // Places named after "outside" are served; anything before it is read as usual.
@@ -663,6 +778,13 @@ export function extractFacts(text: string): Extracted {
     else if (!amounts.length) heading = '';
   }
 
+  // "England, Wales and Scotland" but not Northern Ireland: an answer that says "the whole UK" is wrong.
+  const ni = out.markets.find((m) => m.name === 'Northern Ireland' && !m.yes);
+  if (ni && !ni.words && out.markets.some((m) => /^(?:England|Scotland|Wales)$/.test(m.name) && m.yes)) ni.words = 'the whole UK, the whole of the UK, all of the UK, anywhere in the UK, everywhere in the UK, across the UK, UK-wide, nationwide, all four nations';
+  // Some EU countries but not others: "open across the whole EU" is wrong, said once for the first place left out.
+  const EU_PLACES = /^(?:Ireland|France|Germany|Spain|Italy|the Netherlands|Poland)$/;
+  const euNo = out.markets.find((m) => EU_PLACES.test(m.name) && !m.yes);
+  if (euNo && !euNo.words && !out.markets.some((m) => /^the (?:EU|EEA)$/.test(m.name) && m.yes)) euNo.words = 'the whole EU, the whole of the EU, all of the EU, anywhere in the EU, across the EU, every EU country, all EU countries, EU-wide, the whole of Europe, all of Europe, anywhere in Europe, across Europe';
   const name = brandName(text, out.domain);
   if (name) out.name = name;
 
@@ -687,7 +809,7 @@ const PLAN_WORD = /^(?:Free|Plus|Pro|Premium|Basic|Standard|Business|Team|Enterp
 const KIND_OF_FIRM = /^\s+(?:is|are)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,6}?(?:app|bank|company|platform|service|tool|exchange|provider|card|firm|wallet|broker|lender|business|software|product|startup|fintech|subscription|brand|marketplace|shop|store|retailer|kit|box)\b/;
 // "Fennick Invoice is invoicing and payments software", "Tidewick operates", "Pennywren lets you": the text says
 // what the name is or does, which a plan or a place never does.
-const IS_WHAT = /^\s+(?:is\s+(?:a|an|the|invoicing|payments?|accounting|banking|online|mobile|cloud|software|only\s+available|available|authori[sz]ed|regulated|registered)\b|offers|lets|helps|provides|operates|runs|delivers)\b/;
+const IS_WHAT = /^\s+(?:is\s+(?:a|an|the|invoicing|payments?|accounting|banking|online|mobile|cloud|software|only\s+available|available|authori[sz]ed|regulated|registered|licensed)\b|offers|lets|helps|provides|operates|runs|delivers|supplies|sells|makes|builds|insures|lends)\b/;
 // Words that open sentences and name things, never a brand on their own, and words built like common nouns.
 const GENERIC_WORD = /^(?:Delivery|Deliveries|Shipping|Returns?|Customers?|Members?|Subscribers?|Subscriptions?|Orders?|Boxes|Recipes?|Meals?|Staking|Trading|Deposits?|Withdrawals?|Transfers?|Spending|Eligible|Every|Each|Annual|Skip|Cancel|Swap|Our|Their|Any|Some|Most|Many|All|New|Existing|Users?|Accounts?|Plans?|Fees?|Trial|Trials)$|^[A-Z][a-z]+(?:ery|tion|ment|ness|ity|ance|ence|ship|ings)$/;
 const LEGAL_END = /^\s+(?:Ltd|Limited|plc|PLC|Inc\.?|LLC|LLP|GmbH)\b/;
@@ -744,7 +866,8 @@ export function brandName(text: string, domain?: string): string | undefined {
     byFirst.set(first, e);
   }
   const best = [...byFirst.entries()]
-    .filter(([, e]) => (e.firm || e.mid) && (e.firm || e.score >= 2) && [...e.forms.values()].reduce((a, b) => a + b, 0) >= (e.firm ? 1 : 2))
+    // A name the page opens with and uses again is the brand even when every use starts a sentence.
+    .filter(([, e]) => (e.firm || e.mid || (e.lead !== undefined && [...e.forms.values()].reduce((a, b) => a + b, 0) >= 2)) && (e.firm || e.score >= 2) && [...e.forms.values()].reduce((a, b) => a + b, 0) >= (e.firm ? 1 : 2))
     .sort((a, b) => b[1].score - a[1].score)[0];
   if (!best) return undefined;
   const [, e] = best;

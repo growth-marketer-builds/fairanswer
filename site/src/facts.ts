@@ -75,7 +75,9 @@ export function toForm(f: BrandFacts): FactForm {
 
 export function toFacts(form: FactForm): BrandFacts {
   const n = form.name.trim();
-  const financial = FINANCIAL.includes(form.category);
+  // Regulators and protection count for any firm that names them, such as an insurer, a lender or an energy
+  // supplier, not only for the financial kinds the form lists.
+  const financial = FINANCIAL.includes(form.category) || form.regulation.some((r) => r.regulator.trim()) || form.protection.some((p) => p.scheme.trim());
   return {
     name: n,
     aliases: list(form.aliases),

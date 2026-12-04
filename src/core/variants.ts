@@ -236,6 +236,17 @@ export function productVariants(term: string): string[] {
       }
     }
   }
+  // "In-flight Wi-Fi" is also just "Wi-Fi", and "solar installation" is "installs solar" or "solar panels".
+  for (const t of [...out]) {
+    const lead = /^(?:in-?flight|on-?board|built-?in|rooftop|home|onsite|on-site)\s+(.{3,})$/.exec(t);
+    if (lead && !TOO_VAGUE.test(lead[1]!)) out.add(lead[1]!);
+    const job = /^(.{3,}?)\s+(installation|installs|fitting)$/.exec(t);
+    if (job) for (const v of [job[1]!, `install ${job[1]}`, `installs ${job[1]}`, `installing ${job[1]}`, `${job[1]} panels`, `${job[1]} installs`]) out.add(v);
+    if (/\bwi-?fi\b/.test(t)) out.add(t.replace(/\bwi-?fi\b/, 'wifi')).add(t.replace(/\bwi-?fi\b/, 'wi-fi'));
+    // "self-hosting" is also "self-hosted".
+    const ing = /^(.*\b[a-z-]{3,}?)ing$/.exec(t);
+    if (ing && /-/.test(t)) out.add(`${ing[1]}ed`);
+  }
   // "crypto trading" also reads as "trade crypto" or "buy and sell crypto".
   for (const t of [...out]) {
     const verbNoun = /^(\S+)\s+(trading|trade)$/.exec(t);

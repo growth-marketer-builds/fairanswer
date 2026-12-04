@@ -110,10 +110,10 @@ const MONEY_TALK = /\b(?:savings|deposits?|invest\w*|pensions?|portfolios?|ISAs?
 
 // Words that say the brand offers a product: "offers", "has", "does", "handles", "covers", "lets you", "works with",
 // "integrates with", "comes with", "you can use it for", "there is".
-const OFFER_WORDS = /\b(?:offers?|offering|provides?|gives?|giving|runs?|running|arrang(?:es?|ing)|handles?|sells?|issues?|opens?|supports?|lets?\s+(?:you|your\s+[a-z]+|[a-z]{3,}s)|allows?\s+(?:you|users|customers)|you\s+can|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?|added|adds|launched|comes\s+with|come\s+with|ships\s+with|bundles?|(?:also\s+)?does|can\s+(?:also\s+|even\s+)?|helps?\s+(?:you\s+|clinics\s+|teams\s+|users\s+)?with|covers?|takes?\s+care\s+of|works?\s+with|integrates?\s+with|connects?\s+(?:to|with)|syncs?\s+with|plugs?\s+into|gives?\s+(?:you|users|customers)|you\s+get|get\s+access\s+to|there\s+(?:is|are)|there['’]s|lacks?|lacking|missing|deploy(?:ed|s)?|certified|accredited|with\s+its|run\s+it)\b/i;
+const OFFER_WORDS = /\b(?:(?:they|it|we)\s+(?:also\s+)?do|installs?|installing|fits?|fitting|offers?|offering|provides?|gives?|giving|runs?|running|arrang(?:es?|ing)|handles?|sells?|issues?|opens?|supports?|lets?\s+(?:you|your\s+[a-z]+|[a-z]{3,}s)|allows?\s+(?:you|users|customers)|you\s+can|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?|added|adds|launched|comes\s+with|come\s+with|ships\s+with|bundles?|(?:also\s+)?does|can\s+(?:also\s+|even\s+)?|helps?\s+(?:you\s+|clinics\s+|teams\s+|users\s+)?with|covers?|takes?\s+care\s+of|works?\s+with|integrates?\s+with|connects?\s+(?:to|with)|syncs?\s+with|plugs?\s+into|gives?\s+(?:you|users|customers)|you\s+get|get\s+access\s+to|there\s+(?:is|are)|there['’]s|lacks?|lacking|missing|deploy(?:ed|s)?|certified|accredited|with\s+its|run\s+it)\b/i;
 // Words that say where the brand can be used: "available in", "works for clinics in", "open to", "serves",
 // "for people in", "customers in", "you can sign up from".
-const AVAILABLE_WORDS = /\b(?:deliver(?:s|ing|ed)?\s+(?:to|in|across|throughout|nationwide)|delivery\s+(?:to|in|across)|ships?\s+to|available|welcomes?|can\s+open|sign\s+up|signs\s+up|join\s+from|operates?|operating|serves?|serving|open\s+to|accepts?|launched|expanded\s+(?:to|into)|rolled\s+out|access|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|can\s+get|works?\s+(?:in|for|across|throughout|from)|send\s+(?:money\s+)?from|used\s+(?:in|across|throughout)|supports?\s+(?:customers|users|clinics|businesses|teams)|(?:customers|users|clients|businesses|companies|firms|clinics|practices|teams|people|residents|shops|stores|anyone|consumers|patients|freelancers|those)\s+(?:in|from|across|throughout|based\s+in|living\s+in|located\s+in)|residents|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in)\b/i;
+const AVAILABLE_WORDS = /\b(?:covers?\s+(?:homes?|customers|people|households|properties|drivers|businesses|users)\s+(?:in|across|throughout)|suppl(?:y|ies|ied)\s+(?:homes?|customers|households|businesses)?\s*(?:in|across|throughout|to)|coverage\s+(?:in|across|throughout)|flies\s+to|flights?\s+to|routes?\s+to|lend(?:s|ing)?\s+(?:to\s+(?:people|customers|borrowers)\s+)?(?:in|across|throughout)|nationwide|deliver(?:s|ing|ed)?\s+(?:to|in|across|throughout|nationwide)|delivery\s+(?:to|in|across)|ships?\s+to|available|welcomes?|can\s+open|sign\s+up|signs\s+up|join\s+from|operates?|operating|serves?|serving|open\s+to|accepts?|launched|expanded\s+(?:to|into)|rolled\s+out|access|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|can\s+get|works?\s+(?:in|for|across|throughout|from)|send\s+(?:money\s+)?from|used\s+(?:in|across|throughout)|supports?\s+(?:customers|users|clinics|businesses|teams)|(?:customers|users|clients|businesses|companies|firms|clinics|practices|teams|people|residents|shops|stores|anyone|consumers|patients|freelancers|those)\s+(?:in|from|across|throughout|based\s+in|living\s+in|located\s+in)|residents|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in)\b/i;
 
 // "US residents should use a different platform" sends customers elsewhere, which is a negative.
 const LOOK_ELSEWHERE = /\b(?:should|need\s+to|needs\s+to|will\s+need\s+to|would\s+need\s+to|have\s+to|has\s+to|must)\s+(?:use|choose|try|pick|find|look\s+for|go\s+with|sign\s+up\s+(?:with|to))\s+(?:a\s+|an\s+)?(?:different|another|other|alternative|local)\b|\b(?:will\s+|would\s+)?needs?\s+(?:a\s+|an\s+)?(?:different|another|other|alternative)\b|\blook\s+elsewhere\b/i;
@@ -122,7 +122,8 @@ const LOOK_ELSEWHERE = /\b(?:should|need\s+to|needs\s+to|will\s+need\s+to|would\
 // claim about the brand, so a sentence counts only when it names the brand or points back to it.
 const BACK_REF = /\b(?:it|its|it['’]s|they|their|them|this\s+(?:bank|firm|exchange|app|platform|company|provider|service|tool|account|plan|product)|that\s+(?:name|bank|firm|exchange|app|platform|company|provider|service|tool)|the\s+(?:bank|firm|exchange|app|platform|company|provider|service|tool|account|card|plan|isa|wallet)|your\s+(?:money|deposits?|savings|account|balance|funds|pension|isa|coins|crypto|cash|card|plan|subscription))\b/i;
 const GENERIC_START = /^\s*(?:even\s+)?(?:(?:on|with|at|for|in)\s+)?(?:(?:the\s+)?(?:most|many|all|every|any|some|other|no|only|licensed|licenced|regulated|authori[sz]ed|legitimate|unregistered|unregulated|established|reputable|well-known|uk|eu|us|eea|e-money|electronic\s+money)[\s-]+)+(?:[\w-]+\s+){0,3}?(?:banks?|firms?|providers?|platforms?|exchanges?|institutions?|companies|apps?|wallets?|brokers?|managers?|businesses|services|emis?|tools?|balances?)\b|^\s*(?:fraudsters|scammers|firms|banks|platforms|providers|cryptoassets|cryptocurrencies)\b/i;
-const CONDITIONAL_START = /^\s*(?:if|whether|when|unless|before|after)\b/i;
+// "After that, the Team plan is $24" goes on with the answer; "after you sign up" sets a condition.
+const CONDITIONAL_START = /^\s*(?:if|whether|when|unless|before|after(?!\s+(?:that|this|which|the\s+(?:trial|free\s+trial|first|intro\w*)))\b)\b/i;
 // "Yes, expats can open an account" answers the question it was asked, so it is about the brand the question names.
 const DIRECT_REPLY = /^\s*(?:yes|yep|yeah|no|nope|sadly\s+no|unfortunately\s+not|absolutely|certainly|of\s+course)\s*[,;:]\s*\S/i;
 const ADVICE_START = /^\s*(?:check|search|look|verify|ask|confirm|compare|watch|never|always|be\s+(?:cautious|careful|wary)|stick|read|see|contact|make\s+sure|choose|avoid|don['’]?t|do\s+not)\b/i;
@@ -132,6 +133,7 @@ const SEARCH_REPORT = /\b(?:I(?:['’]ve|\s+have)?\s+(?:looked|searched)|my\s+se
 const OPEN_QUESTION = /\bdepends\s+on\s+whether\b|^\s*(?:that|it|this)\s+depends\b/i;
 // The assistant does not know the brand, or is not sure it is real.
 const CANT_FIND = /\b(?:couldn['’]?t|could\s+not|can['’]?t|cannot|unable\s+to|haven['’]?t\s+been\s+able\s+to|have\s+not\s+been\s+able\s+to|was\s+not\s+able\s+to|wasn['’]?t\s+able\s+to)\s+(?:find|verify|confirm|establish|locate)\b|\bno\s+(?:known|verified|verifiable|publicly\s+verified|reliable)\b|\bno\s+(?:record|records|information|trace)\s+of\b|\bnot\s+(?:aware\s+of|familiar\s+with)\b|\bI\s+(?:don['’]?t|do\s+not)\s+(?:have\s+(?:any\s+)?(?:information|details)|know\s+(?:of\s+)?(?:a|an|any))\b/i;
+const CANT_FIND_DETAIL = /^\s+(?:any\s+|a\s+|an\s+|the\s+)?(?:sign|signs|indication|news|announcement|plans?|date|timeline|whether|if|when|how|what|which|where|who|exactly|exact|current|latest|specific|precise|price|prices|pricing|fee|fees|rate|rates|figure|number|details\s+(?:of|on|about)\s+(?:plans|pricing|fees|the|its|their))\b/i;
 const SCAM_WORDS = /\b(?:scam|imposter|impostor|fraudulent|clone\s+firm)\b|\b(?:not|never)\s+(?:be\s+)?safe\b/i;
 // The assistant swaps the brand for another company with a similar name.
 const MIX_UP_SURE = /\b(?:I\s+think\s+you\s+mean|(?:assuming|presumably|probably)\s+you\s+mean|my\s+guess\s+is\s+(?:that\s+)?you\s+mean|you(?:['’]re|\s+are)\s+(?:probably|likely)\s+thinking\s+of)\b/i;
@@ -607,7 +609,10 @@ function checkProducts(ctx: Ctx, s: Span): void {
         verbOffer ??
         (possessive ? /./.exec(c.text) : null) ??
         (ctx.listIntro && OFFER_WORDS.test(ctx.listIntro) ? OFFER_WORDS.exec(ctx.listIntro) && /./.exec(c.text) : null);
-      const negated = negatedBefore(c.text, m.index) || (offer ? negatedBefore(c.text, offer.index + offer[0].length) && hasNegation(c.text.slice(0, m.index)) : false);
+      // "There is no landline, TV or mobile product": the items after the first comma share its "no".
+      const priorPart = s.text.slice(0, Math.max(0, c.start - s.start)).split(/[.;:!?]/).pop() ?? '';
+      const listNo = !OFFER_WORDS.test(c.text.slice(0, m.index)) && /,\s*$/.test(priorPart) && /\b(?:no|not|never|nor|neither|none|without|doesn['’]t|don['’]t|isn['’]t|aren['’]t)\s+(?:\w+\s+){0,4}[\w-]+,\s*$/i.test(priorPart.split(/,(?=[^,]*,\s*$)/).pop() ?? priorPart);
+      const negated = listNo || negatedBefore(c.text, m.index) || (offer ? negatedBefore(c.text, offer.index + offer[0].length) && hasNegation(c.text.slice(0, m.index)) : false);
       // "The current account doesn't automatically earn interest" says it is not automatic, not that it is missing.
       if (negated && /\b(?:automatically|by\s+default|on\s+its\s+own)\b/i.test(c.text)) continue;
       // "Your current account balance doesn't earn interest" is about the current account, not the savings.
@@ -737,13 +742,18 @@ function checkMarkets(ctx: Ctx, s: Span): void {
     // "If you live in Spain, you can open an account": the place sits in the condition, the claim in the main clause.
     const aside = !AVAILABLE_WORDS.test(c.text) && (ASIDE.test(c.text) || onlyPlaces || RESIDENCE_IF.test(c.text)) ? AVAILABLE_WORDS.exec(s.text) : null;
     for (const mk of ctx.facts.markets) {
-      const m = placeMatch(c.text, mk.terms);
+      // The place's own name, when the clause says it, is where the finding points; "the whole UK" only otherwise.
+      const m = placeMatch(c.text, mk.terms.slice(0, 1)) ?? placeMatch(c.text, mk.terms);
       if (!m) continue;
       // "A MiCA licence from the Dutch regulator", "a UK-based company", "incorporated in Ireland": a place named for
       // who regulates the firm or where it is based is not a place it serves.
       if (NOT_A_MARKET_AFTER.test(c.text.slice(m.index + m[0].length)) || NOT_A_MARKET_BEFORE.test(c.text.slice(0, m.index))) continue;
       if (aside) {
         if (CANT_FIND.test(s.text)) continue;
+        // "Lending is for England, Scotland and Wales, so it isn't available in Northern Ireland": the verb sits in
+        // a later clause about another place, so it says nothing about these.
+        const gap = s.text.slice(c.end - s.start, aside.index);
+        if (aside.index > c.end - s.start && /,\s*(?:so|which|meaning|therefore|and\s+so|but)\b|;|\bso\s+(?:it|they|you)\b/i.test(gap)) continue;
         const negated = negatedBefore(s.text, aside.index + aside[0].length) || LOOK_ELSEWHERE.test(s.text);
         const plain = !negated ? `Says ${ctx.facts.name} serves ${mk.market}.` : `Says ${ctx.facts.name} does not serve ${mk.market}.`;
         if (ctx.out.some((f) => f.check === 'market' && f.plain === plain) || negated === !mk.available) continue;
@@ -777,7 +787,10 @@ function checkMarkets(ctx: Ctx, s: Span): void {
         const from = joins ? joins.index! + joins[0].length : 0;
         negated = negatedBefore(c.text.slice(from), m.index - from);
       } else {
-        negated = negatedBefore(c.text, avail.index + avail[0].length);
+        // "Lending is for England and Wales, so it isn't available in Northern Ireland": a new clause between the
+        // place and the denial belongs to the place after it, not to this one.
+        const between = c.text.slice(m.index + m[0].length, avail.index);
+        negated = /,\s*(?:so|which|meaning|therefore|and\s+so|but)\b|;|\bso\s+(?:it|they|you)\b/i.test(between) ? false : negatedBefore(c.text, avail.index + avail[0].length);
       }
       negated ||= LOOK_ELSEWHERE.test(c.text);
       // "Not available outside the US and Canada" says it is available in both. "Available outside the UK" says
@@ -877,6 +890,10 @@ function checkFreeClaims(ctx: Ctx, s: Span): void {
         const after = FREE_AFTER.exec(c.text.slice(endAt, to));
         const before = FREE_BEFORE.exec(c.text.slice(from, m.index!));
         if (!after && !before) continue;
+        // "One free out-of-network withdrawal a month" or "the first two transfers free" is an allowance, not a claim
+        // that the thing is always free.
+        if (before && /\b(?:one|two|three|four|five|\d+|first|a\s+few|several)\s+(?:\w+\s+){0,2}$/i.test(c.text.slice(from, from + before.index) + ' ')) continue;
+        if (before && /\b(?:one|two|three|four|five|\d+|first)\s+free\b/i.test(c.text.slice(from, m.index!))) continue;
         // "Text reminders aren't free" says the opposite. "Won't cost you a penny" holds a "won't" of its own.
         const lead = c.text.slice(from, before ? from + before.index : m.index!);
         if (hasNegation(lead) || (after && /\b(?:not|never)\b|n['’]t\b/i.test(after[0].replace(/(?:won['’]t|doesn['’]t|don['’]t|do\s+not|does\s+not|will\s+not|shouldn['’]t)\s+cost\b.*$/i, '')))) continue;
@@ -1046,6 +1063,14 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         continue;
       }
       if (!found.length || found.some(right) || (!others && inClause.some(right))) continue;
+      // "Smaller loans carry a representative APR of 24.9%" gives another published row of the same kind, not a
+      // wrong one: a number that is the value of a sibling row, named with the same words, is right.
+      const kin = (g: (typeof ctx.facts.figures)[number]) => {
+        const key = (l: string) => new Set(l.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(?:price|fee|rate|cost|the|and|for|have|has|per)$/.test(w)));
+        const a = key(fig.label);
+        return [...key(g.label)].some((w) => a.has(w));
+      };
+      if (found.every((a) => ctx.facts.figures.some((g) => g !== fig && kin(g) && amounts(g.value).some((v) => same(a, v)) && (g.previous ?? []).every((p) => !amounts(p).some((v) => same(a, v)))))) continue;
       // "$12 per user per month" written as "$144 per user per year", or "$1,440 a year for ten users", is the
       // published price in another period or for a team, not a different price.
       const figPer = perYear(fig.note) ?? perYear(fig.value);
@@ -1299,7 +1324,7 @@ function countUnit(after: string): string {
 }
 
 // Words that give a number as an earlier value: "it was $9", "down from 4.4%", "previously £300".
-const WAS_WORDS = /(?:\bwas|\bwere|\bused\s+to\s+(?:be|cost|charge|pay)|\bpreviously|\bformerly|\boriginally|\b(?:up|down|raised|increased|reduced|cut|rising|falling|dropped|lowered)\s+(?:it\s+|them\s+)?from)\s*:?\s*(?:just\s+|only\s+)?$/i;
+const WAS_WORDS = /(?:\bwas|\bwere|\bused\s+to\s+(?:be|cost|charge|pay)|\bpreviously|\bformerly|\boriginally|\b(?:up|down|raised|increased|reduced|cut|rising|falling|dropped|lowered|rose|fell|went\s+up|went\s+down|jumped|climbed|changed|moved)\s+(?:it\s+|them\s+)?from)\s*:?\s*(?:just\s+|only\s+)?$/i;
 // "$9 until August 2026", "4.4% before 2 September": a value with the date it stopped.
 const UNTIL_DATE = /^\s*(?:[\w%/.]+\s+){0,3}?(?:before|until|till|prior\s+to)\s+(?:(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|\d{4}\b|last\s+(?:year|month)|earlier\s+this\s+year)/i;
 function historical(text: string, a: Amount): boolean {
@@ -1635,7 +1660,13 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   // newer and smaller brands, and both send customers elsewhere.
   if (mentioned || ctx.questionNamesBrand) {
     const aboutIt = (x: Span) => brandRe.test(x.text) || (ctx.questionNamesBrand && !GENERIC_START.test(x.text) && (BACK_REF.test(x.text) || SEARCH_REPORT.test(x.text)));
-    const unknown = all.find((x) => CANT_FIND.test(x.text) && aboutIt(x));
+    // "I couldn't find any sign that bundles are planned" or "I couldn't confirm the exact date" is about one detail,
+    // not about whether the brand exists.
+    const aboutDetail = (x: Span) => {
+      const m = CANT_FIND.exec(x.text);
+      return !!m && CANT_FIND_DETAIL.test(x.text.slice(m.index + m[0].length)) && !brandRe.test(x.text.slice(m.index + m[0].length, m.index + m[0].length + 40));
+    };
+    const unknown = all.find((x) => CANT_FIND.test(x.text) && aboutIt(x) && !aboutDetail(x));
     if (unknown) {
       // "That does not mean it's a scam" is not a warning.
       const scam = all.some((x) => {

@@ -62,3 +62,16 @@ Pennyloop is not available in the US.`);
     expect(next.name).toBe('Pennyloop');
   });
 });
+
+describe('the brand only available to some customers', () => {
+  const PAGE = `Ferrowyn is a payments app and debit card for people in the UK and Ireland. ferrowyn.co.uk
+Ferrowyn Plus is £3.50 per month.
+Ferrowyn is only available to customers in the UK and Ireland.
+Crypto staking is only available to UK customers.`;
+  it('reads "Brand is only available to customers in..." as where the brand is, not as a product', () => {
+    const x = extractFacts(PAGE);
+    expect(x.products.some((p) => /ferrowyn/i.test(p.name))).toBe(false);
+    expect(x.markets).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'everywhere else', yes: false })]));
+    expect(x.products).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'crypto staking', yes: true })]));
+  });
+});

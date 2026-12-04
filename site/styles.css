@@ -3766,3 +3766,6 @@ section.step.dropping {
   gap: 8px;
   color: var(--ink-2);
 }
+
+/* A problem found by the optional AI read, marked so the person checks it against their page. */
+.tag.ai { background: transparent; border: 1px solid currentColor; color: var(--ink-2); }

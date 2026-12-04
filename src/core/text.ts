@@ -69,7 +69,7 @@ export function clauses(s: Span): Span[] {
   return out.length ? out : [s];
 }
 
-const NEG = /\b(?:not|never|no|none|neither|nor|without|isn['’]t|aren['’]t|wasn['’]t|doesn['’]t|don['’]t|didn['’]t|cannot|can['’]t|won['’]t|unregulated|unlicensed|unavailable|lacks?|no\s+longer|rather\s+than|instead\s+of)\b/i;
+const NEG = /\b(?:not|never|no|none|nothing|neither|nor|without|isn['’]t|aren['’]t|wasn['’]t|doesn['’]t|don['’]t|didn['’]t|cannot|can['’]t|won['’]t|unregulated|unlicensed|unavailable|lacks?|no\s+longer|rather\s+than|instead\s+of)\b/i;
 
 /** True when the words before the term in this clause negate it. */
 export function negatedBefore(clause: string, termIndex: number): boolean {
