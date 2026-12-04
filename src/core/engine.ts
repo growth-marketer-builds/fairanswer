@@ -948,6 +948,9 @@ function deniedNearby(ctx: Ctx, s: Span): boolean {
   return denial.test(prev) && !can.test(s.text) && (ctx.brandRe.test(prev) || /^\s*(?:it|they)\b/i.test(prev));
 }
 
+/** "except those in", "excluding", "other than": the place straight after is left out. */
+const EXCEPT_BEFORE = /\b(?:except(?:\s+for)?|excluding|other\s+than|apart\s+from|aside\s+from|but\s+not|with\s+the\s+exception\s+of|not\s+including)\s+(?:(?:those|people|residents|customers|anyone|users|members)\s+)?(?:(?:in|from|living\s+in|based\s+in|of)\s+)?(?:the\s+)?(?:[A-Z][\w.-]*,?\s+(?:(?:and|or)\s+)?){0,4}$/;
+
 function checkMarkets(ctx: Ctx, s: Span): void {
   for (const c of clauses(s)) {
     if (rivalOnly(ctx, c)) continue;
@@ -1017,6 +1020,8 @@ function checkMarkets(ctx: Ctx, s: Span): void {
         negated = /,\s*(?:so|which|meaning|therefore|and\s+so|but)\b|;|\bso\s+(?:it|they|you)\b/i.test(between) ? false : negatedBefore(c.text, avail.index + avail[0].length);
       }
       negated ||= LOOK_ELSEWHERE.test(c.text);
+      // "Accepts Canadian residents except those in Ontario": a place named as the exception is not served.
+      negated ||= EXCEPT_BEFORE.test(c.text.slice(Math.max(0, m.index - 60), m.index));
       // "Residents of the US, Canada and Australia cannot book": the denial after the list covers this place too.
       negated ||= deniedAfterList(ctx, s, c.start - s.start + m.index + m[0].length);
       // "Not available outside the US and Canada" says it is available in both. "Available outside the UK" says

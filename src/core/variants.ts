@@ -48,12 +48,16 @@ const PLACES: string[][] = [
   ['Alaska'],
   ['Hawaii'],
   ['Puerto Rico'],
-  ['Quebec', 'Québec'],
+  ['Quebec', 'Québec', 'Montreal', 'Montréal', 'Quebec City'],
+  // Canadian provinces a brand often leaves out (crypto firms and Ontario), with their biggest cities.
+  ['Ontario', 'Toronto', 'Ottawa'],
+  ['British Columbia', 'Vancouver'],
+  ['Alberta', 'Calgary', 'Edmonton'],
   // Named so "New Jersey" is never read as Jersey in the Channel Islands.
   ['New Jersey'],
 ];
 /** Places inside a bigger one, which take its answer only when the bigger place is not served. */
-const INSIDE_UNSERVED: Record<string, string> = { Alaska: 'US', Hawaii: 'US', 'Puerto Rico': 'US', 'New Jersey': 'US', Quebec: 'Canada' };
+const INSIDE_UNSERVED: Record<string, string> = { Alaska: 'US', Hawaii: 'US', 'Puerto Rico': 'US', 'New Jersey': 'US', Quebec: 'Canada', Ontario: 'Canada', 'British Columbia': 'Canada', Alberta: 'Canada' };
 /** The place a part belongs to when the facts leave it out: England and Northern Ireland take the UK's answer. */
 const PART_OF: Record<string, string> = { England: 'UK', Scotland: 'UK', Wales: 'UK', 'Northern Ireland': 'UK', 'Scottish Islands': 'UK', 'Channel Islands': 'UK', 'Isle of Man': 'UK' };
 /** EU members, which take the EU's answer when the facts do not name them. */

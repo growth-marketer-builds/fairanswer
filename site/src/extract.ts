@@ -204,7 +204,7 @@ function label(before: string, heading: string, what: string): string {
 }
 
 // Parts of the UK and islands near it come last: a page often names them as exceptions ("not Northern Ireland").
-const COUNTRIES = ['the UK', 'the US', 'the EU', 'the EEA', 'Ireland', 'France', 'Germany', 'Spain', 'Italy', 'the Netherlands', 'Canada', 'Australia', 'New Zealand', 'Singapore', 'Hong Kong', 'Japan', 'India', 'the UAE', 'Switzerland', 'England', 'Scotland', 'Wales', 'Northern Ireland', 'the Channel Islands', 'the Isle of Man', 'the Scottish Islands', 'Poland', 'the Philippines', 'Russia', 'Belarus', 'Iran', 'North Korea', 'China', 'Alaska', 'Hawaii', 'Puerto Rico', 'Quebec', 'Europe'];
+const COUNTRIES = ['the UK', 'the US', 'the EU', 'the EEA', 'Ireland', 'France', 'Germany', 'Spain', 'Italy', 'the Netherlands', 'Canada', 'Australia', 'New Zealand', 'Singapore', 'Hong Kong', 'Japan', 'India', 'the UAE', 'Switzerland', 'England', 'Scotland', 'Wales', 'Northern Ireland', 'the Channel Islands', 'the Isle of Man', 'the Scottish Islands', 'Poland', 'the Philippines', 'Russia', 'Belarus', 'Iran', 'North Korea', 'China', 'Alaska', 'Hawaii', 'Puerto Rico', 'Quebec', 'Ontario', 'British Columbia', 'Alberta', 'Europe'];
 const COUNTRY_WORDS: Record<string, RegExp> = {
   'the UK': /\b(?:the\s+)?(?:UK|United Kingdom|Great Britain)\b/i,
   'the US': /\b(?:the\s+)?(?:US|USA|United States)\b/,
@@ -1236,7 +1236,8 @@ export function extractFacts(text: string): Extracted {
       const { left, rest } = exclusions(sentence);
       // "You can send from the UK and Ireland to India and Poland": the places sent to are not where customers live.
       // "Except countries under US sanctions" names no place it is or is not in.
-      const fromOnly = rest.replace(/\b(?:US|UK|EU|UN|OFAC)\s+sanctions\b/g, 'sanctions').replace(/(\bsend\s+(?:money\s+)?from\b.*?)\s+to\s+[^.;]*/i, '$1');
+      // "Ontario (Canada)" names the province, not the whole country.
+      const fromOnly = rest.replace(/\s*\((?:Canada|the\s+US|USA|US|United\s+States|Australia|the\s+UK|UK)\)/g, '').replace(/\b(?:US|UK|EU|UN|OFAC)\s+sanctions\b/g, 'sanctions').replace(/(\bsend\s+(?:money\s+)?from\b.*?)\s+to\s+[^.;]*/i, '$1');
       for (const part of fromOnly.split(CONTRAST).flatMap((x) => x.split(DENIAL_START))) {
         const no = DENIED.test(part);
         const outside = OUTSIDE.exec(part);
