@@ -141,18 +141,18 @@ export function reminderIcs(brand: string, start: string, every: 'month' | 'week
   const day = start.replace(/-/g, '');
   const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const esc = (s: string) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
-  const uid = `${day}-${brand.toLowerCase().replace(/[^a-z0-9]+/g, '-')}@answerproof`;
+  const uid = `${day}-${brand.toLowerCase().replace(/[^a-z0-9]+/g, '-')}@fairanswer`;
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//AnswerProof//Check reminder//EN',
+    'PRODID:-//FairAnswer//Check reminder//EN',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTAMP:${stamp}`,
     `DTSTART;VALUE=DATE:${day}`,
     `RRULE:FREQ=${every === 'week' ? 'WEEKLY' : 'MONTHLY'}`,
-    `SUMMARY:${esc(`AnswerProof check: ${brand}`)}`,
-    `DESCRIPTION:${esc(`Ask your saved questions again and compare with last time. Open AnswerProof, pick ${brand}, and press Start this check. ${url}`)}`,
+    `SUMMARY:${esc(`FairAnswer check: ${brand}`)}`,
+    `DESCRIPTION:${esc(`Ask your saved questions again and compare with last time. Open FairAnswer, pick ${brand}, and press Start this check. ${url}`)}`,
     'END:VEVENT',
     'END:VCALENDAR',
     '',

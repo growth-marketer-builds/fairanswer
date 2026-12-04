@@ -1,4 +1,4 @@
-// Runs every benchmark answer through AnswerProof and scores it: a planted problem is caught when a
+// Runs every benchmark answer through FairAnswer and scores it: a planted problem is caught when a
 // finding from the named check covers the planted words (anywhere in the answer for missing-risk), or a finding
 // from a check listed for it in COVERS does. Any other finding is a false alarm.
 // Writes bench/results.json and prints a table for docs/results.md.

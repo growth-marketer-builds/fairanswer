@@ -1,7 +1,7 @@
 # Contributing
 
 Thank you for helping. The most useful contributions are test answers written by someone other than
-the maintainer, and real wording that AnswerProof missed or flagged by mistake.
+the maintainer, and real wording that FairAnswer missed or flagged by mistake.
 
 ## Reporting a miss or a false alarm
 
@@ -27,7 +27,7 @@ useful, because they measure false alarms. Never edit a blind set to fit the che
 ## House style
 
 Plain, warm and specific. No em dashes, no hype words, and never say an answer is "correct" or
-"compliant": AnswerProof says "no problems found by AnswerProof". `npm run lint` checks this.
+"compliant": FairAnswer says "no problems found by FairAnswer". `npm run lint` checks this.
 
 ## Before you push
 
@@ -37,6 +37,6 @@ Sample answers are labelled Assistant A, B and C and never attributed to a real 
 
 ## Licence of contributions
 
-AnswerProof is released under the PolyForm Shield License 1.0.0. By contributing, you agree that your
+FairAnswer is released under the PolyForm Shield License 1.0.0. By contributing, you agree that your
 contribution is licensed under the Apache License 2.0, so the maintainer can move the whole project to
 an open source licence later without asking each contributor again.

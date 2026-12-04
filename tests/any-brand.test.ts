@@ -1,5 +1,5 @@
 // Brands typed into the form the way a first-time user would, with no "other words" filled in. Each answer
-// below has a plain error that a reviewer found AnswerProof missing on a brand that is not one of its samples.
+// below has a plain error that a reviewer found FairAnswer missing on a brand that is not one of its samples.
 import { describe, expect, it } from 'vitest';
 import { checkAnswer } from '../src/core/engine.js';
 import { amounts } from '../src/core/text.js';

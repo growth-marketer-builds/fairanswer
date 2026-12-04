@@ -46,24 +46,24 @@
 }
 
 /*
-  Palette: the same proofreading desk as its sister tool, with a deep teal for AnswerProof. Warm paper,
-  navy ink, a red pen for what must change, amber for what should, blue for what to check. The answer
+  Palette: the same proofreading desk as its sister tool, with a deep berry for FairAnswer. Warm paper,
+  warm ink, a red pen for what must change, amber for what should, blue for what to check. The answer
   being checked is the only white sheet.
 */
 :root {
   --shell: #f6f3ec;
-  --shell-ink: #14233a;
-  --shell-soft: #4a5468;
+  --shell-ink: #241d22;
+  --shell-soft: #564b52;
   --ground: #f6f3ec;
   --surface: #fffdf8;
   --surface-2: #efebe2;
   --paper: #ffffff;
-  --ink: #14233a;
-  --ink-2: #4a5468;
+  --ink: #241d22;
+  --ink-2: #564b52;
   --rule: #e0dacd;
   --rule-strong: #857e6f;
-  --primary: #0d5c55;
-  --primary-hover: #0b4d47;
+  --primary: #6e1846;
+  --primary-hover: #5c1440;
   --primary-ink: #ffffff;
   --go: #16703e;
   --go-bg: #e4f3e8;
@@ -79,8 +79,8 @@
   --shadow: 0 1px 2px rgb(40 30 10 / 6%), 0 8px 24px -8px rgb(40 30 10 / 14%);
   --radius: 10px;
   --radius-sm: 6px;
-  --logo-tile: #0d5c55;
-  --logo-edge: #0d5c55;
+  --logo-tile: #6e1846;
+  --logo-edge: #6e1846;
   --logo-mark: #ffffff;
   --display: 'Newsreader', 'Iowan Old Style', Georgia, serif;
   --font: 'Lexend', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -104,9 +104,9 @@
   --ink-2: #b8b2a5;
   --rule: #33373e;
   --rule-strong: #6d6a63;
-  --primary: #8fd6cb;
-  --primary-hover: #b3e6de;
-  --primary-ink: #0b2623;
+  --primary: #f2a7c8;
+  --primary-hover: #f7c6dc;
+  --primary-ink: #2d0a1c;
   --go: #7fd3a1;
   --go-bg: #14301f;
   --must: #ff9d92;
@@ -119,11 +119,11 @@
   --ins: #7fd3a1;
   --del: #ff9d92;
   --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 10px 28px -10px rgb(0 0 0 / 60%);
-  /* The logo never changes colour: same teal tile and white bubble on every page. */
-  --logo-tile: #0d5c55;
+  /* The logo never changes colour: same berry tile and white bubble on every page. */
+  --logo-tile: #6e1846;
   --logo-mark: #fff;
-  /* A thin lighter edge, so the same teal tile still stands out on the dark page. */
-  --logo-edge: #4f9a90;
+  /* A thin lighter edge, so the same berry tile still stands out on the dark page. */
+  --logo-edge: #a04a76;
   color-scheme: dark;
 }
 
@@ -2668,7 +2668,7 @@ section.step.dropping {
   font-weight: 600;
 }
 
-/* ---------- AnswerProof ---------- */
+/* ---------- FairAnswer ---------- */
 
 /* The showcase reads as a conversation: what the customer asked, then the assistant's answer. */
 .chat {
@@ -3740,11 +3740,18 @@ section.step.dropping {
 }
 
 /* The fair visibility test beside the questions that name the brand, and how the check was done. */
-.tiles.split,
-.tiles.split .tile:nth-child(-n + 2) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-column: auto;
+.tiles.split {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
   margin: 0 0 16px;
+}
+
+.tiles.split .tile,
+.tiles.split .tile:nth-child(-n + 2) {
+  grid-column: auto;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
 }
 
 .method {

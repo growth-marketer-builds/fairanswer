@@ -1,12 +1,12 @@
 {
-  "name": "answerproof",
+  "name": "fairanswer",
   "version": "0.1.0",
   "description": "See what AI assistants tell your customers about your brand, and fix what they get wrong.",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "type": "module",
   "bin": {
-    "answerproof": "dist/cli.js"
+    "fairanswer": "dist/cli.js"
   },
   "scripts": {
     "build:cli": "esbuild src/cli/main.ts --bundle --platform=node --format=esm --outfile=dist/cli.js --banner:js=\"#!/usr/bin/env node\"",

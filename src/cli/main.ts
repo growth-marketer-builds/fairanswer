@@ -1,7 +1,7 @@
-// AnswerProof on the command line, for checking answers on a schedule.
+// FairAnswer on the command line, for checking answers on a schedule.
 //
-//   answerproof ask   --facts facts.json --questions questions.txt --out answers.json
-//   answerproof check --facts facts.json --answers answers.json [--out report-folder] [--fail-on high]
+//   fairanswer ask   --facts facts.json --questions questions.txt --out answers.json
+//   fairanswer check --facts facts.json --answers answers.json [--out report-folder] [--fail-on high]
 //
 // "ask" reads API keys from ANTHROPIC_API_KEY, OPENAI_API_KEY and GEMINI_API_KEY, and asks every
 // question with every key it finds. "check" prints a summary and, with --out, writes the Word report,
@@ -13,11 +13,11 @@ import { DISCLAIMER, SEVERITY_LABELS } from '../core/types.js';
 import type { Answer, BrandFacts, Severity } from '../core/types.js';
 import { ask, PROVIDERS } from '../ask.js';
 
-const HELP = `AnswerProof: see what AI assistants tell your customers about you.
+const HELP = `FairAnswer: see what AI assistants tell your customers about you.
 
 Usage:
-  answerproof ask   --facts facts.json --questions questions.txt --out answers.json
-  answerproof check --facts facts.json --answers answers.json [--out folder] [--fail-on high|medium|low]
+  fairanswer ask   --facts facts.json --questions questions.txt --out answers.json
+  fairanswer check --facts facts.json --answers answers.json [--out folder] [--fail-on high|medium|low]
 
 facts.json      Your brand facts. See examples/facts.json.
 questions.txt   One question per line.

@@ -100,11 +100,11 @@ for (const [name, viewport] of SIZES) {
       if (button === '#export-kit') {
         const { default: JSZip } = await import('jszip');
         const zip = await JSZip.loadAsync(await readFile(await d.path()));
-        for (const f of ['answerproof/facts.json', 'answerproof/questions.txt', '.github/workflows/answerproof.yml', 'README.txt'])
+        for (const f of ['fairanswer/facts.json', 'fairanswer/questions.txt', '.github/workflows/fairanswer.yml', 'README.txt'])
           if (!zip.file(f)) problems.push(`${where}: the kit has no ${f}`);
-        const qs = (await zip.file('answerproof/questions.txt')?.async('string')) ?? '';
+        const qs = (await zip.file('fairanswer/questions.txt')?.async('string')) ?? '';
         if (!qs.trim()) problems.push(`${where}: the kit has no questions`);
-        const facts = JSON.parse((await zip.file('answerproof/facts.json')?.async('string')) ?? '{}');
+        const facts = JSON.parse((await zip.file('fairanswer/facts.json')?.async('string')) ?? '{}');
         if (!facts.name) problems.push(`${where}: the kit facts have no brand name`);
       }
     }
@@ -219,9 +219,9 @@ for (const [name, viewport] of SIZES) {
     if (!(await m.textContent('#history-h')).startsWith('Saved as the first check')) problems.push(`${where} monthly: the first check was not saved`);
     // Move that check back a month, as if it ran last month, then reload.
     await m.evaluate(() => {
-      const b = JSON.parse(localStorage.getItem('answerproof:brands'));
+      const b = JSON.parse(localStorage.getItem('fairanswer:brands'));
       b[0].runs[0].date = '2026-01-15';
-      localStorage.setItem('answerproof:brands', JSON.stringify(b));
+      localStorage.setItem('fairanswer:brands', JSON.stringify(b));
     });
     await m.reload();
     if ((await step(m)) !== '4') problems.push(`${where} monthly: a reload did not come back to the results`);

@@ -1,8 +1,8 @@
-# AnswerProof
+# FairAnswer
 
 See what AI assistants tell your customers about you, and fix what they get wrong.
 
-**[Try the live demo](https://growth-marketer-builds.github.io/answerproof/)**. No sign-up, and nothing you type leaves your browser unless you choose to ask an assistant with your own key.
+**[Try the live demo](https://growth-marketer-builds.github.io/fairanswer/)**. No sign-up, and nothing you type leaves your browser unless you choose to ask an assistant with your own key.
 
 ![The front page stepping through five made-up brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts. Beside it, the list of assistants it checks answers from](docs/images/showcase.gif)
 
@@ -12,6 +12,7 @@ Claude or Gemini with your own key and web search, or paste an answer from any a
 
 - **Checks every answer against your own facts:** wrong facts, risky claims such as "safe" or "guaranteed", missing risk warnings, out-of-date prices and fees, and answers that recommend a rival without naming you.
 - **Works for any brand:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings).
+- **Numbers you can repeat:** questions that name you are counted apart from questions that don't, because asking "Is Kestrova safe?" always gets Kestrova named. Ask the same question a few times and it shows the spread ("named in 2 of 5 answers"), and every report says how it was checked: which assistants, how many answers, and the date of your facts.
 - **Writes the fix:** an FAQ in your words with the markup assistants and search engines read, plus a Word report and a spreadsheet for the team.
 - **Tested in the open:** four test sets, two of them written by reviewers who never saw the checks. Every planted problem is caught, 147 of 147, with no false alarms, and every answer that found a gap is now a permanent test. 29 real answers from ChatGPT, Claude and Gemini were also labelled by hand. [How it was tested](docs/results.md).
 
@@ -35,7 +36,7 @@ which only rules out offering a competing product.
 
 Marketing teams spend years getting a brand's facts right on the website, then an assistant tells a
 customer last year's price, a product the company never offered, or that their money is protected when
-it is not. Most teams never see these answers. AnswerProof shows them, in a form a marketer can act on
+it is not. Most teams never see these answers. FairAnswer shows them, in a form a marketer can act on
 the same day.
 
 ## How it spreads
@@ -48,7 +49,7 @@ the same day.
 
 ## Try it
 
-Open the [live demo](https://growth-marketer-builds.github.io/answerproof/) and pick a sample brand: a
+Open the [live demo](https://growth-marketer-builds.github.io/fairanswer/) and pick a sample brand: a
 project management app, a crypto exchange, a bank, a payments app or a wealth manager. All five are
 made up, and so are their answers, which are labelled Assistant A, B and C so no real product is said to
 have given them.
@@ -60,7 +61,7 @@ install and no account**:
    not offer**, your prices or fees (and the old ones), and where you are available. Banks, payments
    firms, crypto exchanges and wealth managers also add their **regulators and protection**. You can
    start from a sample and change it.
-2. **Add the answers.** AnswerProof suggests questions from your facts. Ask them in ChatGPT, Claude,
+2. **Add the answers.** FairAnswer suggests questions from your facts. Ask them in ChatGPT, Claude,
    Gemini or any other assistant and **paste in what it said**. Or ask from the page with your own API key.
 3. **Read the results.** Every problem is marked in place and labelled **must fix**, should fix or to check, with why it matters and what
    to do. Then see who gets recommended instead of you, and **download the FAQ fix**, a Word report and

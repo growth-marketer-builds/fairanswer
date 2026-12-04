@@ -3,19 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>AnswerProof: see what AI assistants tell your customers about you</title>
+    <title>FairAnswer: see what AI assistants tell your customers about you</title>
     <meta
       name="description"
-      content="Enter your brand's facts once. AnswerProof checks what AI assistants say about you, marks wrong facts, risky claims and old figures, shows who they recommend instead, and writes the FAQ that fixes it. Runs in your browser."
+      content="Enter your brand's facts once. FairAnswer checks what AI assistants say about you, marks wrong facts, risky claims and old figures, shows who they recommend instead, and writes the FAQ that fixes it. Runs in your browser."
     />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'none'" />
     <meta name="referrer" content="no-referrer" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://growth-marketer-builds.github.io/answerproof/" />
-    <meta property="og:title" content="AnswerProof: see what AI assistants tell your customers about you" />
+    <meta property="og:url" content="https://growth-marketer-builds.github.io/fairanswer/" />
+    <meta property="og:title" content="FairAnswer: see what AI assistants tell your customers about you" />
     <meta property="og:description" content="Marks wrong facts, risky claims and old figures in AI answers about your brand, shows who they recommend instead, and writes the FAQ that fixes it. Free, and runs in your browser." />
-    <meta property="og:image" content="https://growth-marketer-builds.github.io/answerproof/social-preview.png" />
-    <meta property="og:image:alt" content="AnswerProof marks a product that does not exist, an old price and a dated-answer hedge in an AI answer about a made-up project management app." />
+    <meta property="og:image" content="https://growth-marketer-builds.github.io/fairanswer/social-preview.png" />
+    <meta property="og:image:alt" content="FairAnswer marks a product that does not exist, an old price and a dated-answer hedge in an AI answer about a made-up project management app." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="color-scheme" content="light" />
     <link rel="icon" href="logo.svg" type="image/svg+xml" />
@@ -28,13 +28,13 @@
 
     <header class="topbar">
       <div class="wrap topbar-inner">
-        <a class="brand" href="./" aria-label="AnswerProof home">
+        <a class="brand" href="./" aria-label="FairAnswer home">
           <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true">
             <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.5" fill="var(--logo-tile)" stroke="var(--logo-edge)" stroke-width="1.5" />
-            <path d="M15 17.5a4.5 4.5 0 0 1 4.5-4.5h25a4.5 4.5 0 0 1 4.5 4.5v18a4.5 4.5 0 0 1-4.5 4.5H28l-9.5 9v-9h1a4.5 4.5 0 0 1-4.5-4.5z" fill="var(--logo-mark)" />
-            <path d="M24.5 26.5l5 5 10-10" fill="none" stroke="var(--logo-tile)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M14 18a5 5 0 0 1 5-5h26a5 5 0 0 1 5 5v18a5 5 0 0 1-5 5H29l-10 9v-9a5 5 0 0 1-5-5z" fill="none" stroke="var(--logo-mark)" stroke-width="4" stroke-linejoin="round" />
+            <path d="M25.5 23h13M25.5 31.5h13" stroke="#f2b233" stroke-width="5" stroke-linecap="round" />
           </svg>
-          <span class="wordmark">Answer<b>Proof</b></span>
+          <span class="wordmark">Fair<b>Answer</b></span>
         </a>
         <p class="private">
           <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
@@ -77,7 +77,7 @@
         </section>
         <div class="hero">
           <h1 id="s1-h" tabindex="-1">See what AI assistants tell your customers about you.</h1>
-          <p class="lede">Enter your brand's facts once, then check what assistants say about you. AnswerProof marks wrong facts, risky claims and old figures, shows who they recommend instead, and writes the FAQ that fixes it.</p>
+          <p class="lede">Enter your brand's facts once, then check what assistants say about you. FairAnswer marks wrong facts, risky claims and old figures, shows who they recommend instead, and writes the FAQ that fixes it.</p>
           <section class="covers" aria-labelledby="covers-h">
             <h2 id="covers-h" class="covers-h">Checks answers from</h2>
             <ul class="covers-list" id="covers-list">
@@ -98,7 +98,7 @@
             <a class="text-link" href="#ex-h">or try a sample brand</a>
           </div>
           <section class="showcase" aria-labelledby="show-h">
-            <h2 id="show-h" class="visually-hidden">Examples of AI answers AnswerProof has checked</h2>
+            <h2 id="show-h" class="visually-hidden">Examples of AI answers FairAnswer has checked</h2>
             <div class="show-bar">
               <div class="show-tabs" role="tablist" aria-label="Kind of company" id="show-tabs"></div>
               <button type="button" class="show-pause" id="show-pause" aria-pressed="false">
@@ -146,7 +146,7 @@
       <section class="step" data-step="2" aria-labelledby="s2-h" hidden>
         <p class="step-of">Step 2 of 4</p>
         <h1 id="s2-h" tabindex="-1">Your facts</h1>
-        <p class="lede">AnswerProof compares every answer with these facts, so they need to be right. Start from a sample if it helps, then change anything.</p>
+        <p class="lede">FairAnswer compares every answer with these facts, so they need to be right. Start from a sample if it helps, then change anything.</p>
         <div class="brand-bar" id="brand-bar">
           <div class="field brand-pick-field" id="brand-pick-field"><label for="brand-pick">Brand</label><select id="brand-pick"></select></div>
           <div class="brand-bar-actions">
@@ -157,7 +157,7 @@
           <p id="brand-status" class="status" role="status" aria-live="polite"></p>
         </div>
         <details class="panel byok fill" id="fill">
-          <summary><span class="byok-title">Fastest: paste your pricing or about page</span><span class="hint">AnswerProof fills in what it finds, for you to check.</span></summary>
+          <summary><span class="byok-title">Fastest: paste your pricing or about page</span><span class="hint">FairAnswer fills in what it finds, for you to check.</span></summary>
           <div class="field wide"><label for="fill-text">Text from your website</label><textarea id="fill-text" rows="6" spellcheck="false" aria-describedby="fill-hint"></textarea><p class="hint" id="fill-hint">Select everything on your pricing, fees or legal page, copy it, and paste it here. Prices, trial lengths, rates, regulators, protection and where you are available are filled in below.</p></div>
           <div class="own-row"><button id="fill-go" type="button" class="button secondary">Fill in my facts</button></div>
           <p id="fill-status" class="status" role="status" aria-live="polite"></p>
@@ -173,7 +173,7 @@
             <div class="grid-2">
               <div class="field"><label for="f-name">Brand name</label><input id="f-name" required autocomplete="organization" /><p class="error" id="f-name-error" role="alert"></p></div>
               <div class="field"><label for="f-aliases">Other names people use <span class="optional-tag">optional</span></label><input id="f-aliases" aria-describedby="f-aliases-hint" /><p class="hint" id="f-aliases-hint">Separate them with commas.</p></div>
-              <div class="field"><label for="f-domain">Your website</label><input id="f-domain" inputmode="url" aria-describedby="f-domain-hint" /><p class="hint" id="f-domain-hint">Such as example.com, so AnswerProof can see when answers cite you.</p></div>
+              <div class="field"><label for="f-domain">Your website</label><input id="f-domain" inputmode="url" aria-describedby="f-domain-hint" /><p class="hint" id="f-domain-hint">Such as example.com, so FairAnswer can see when answers cite you.</p></div>
               <div class="field"><label for="f-rivals">Rivals <span class="optional-tag">optional</span></label><input id="f-rivals" aria-describedby="f-rivals-hint" /><p class="hint" id="f-rivals-hint">Separate them with commas. Used to show who gets recommended instead of you.</p></div>
             </div>
           </fieldset>
@@ -216,7 +216,7 @@
       <section class="step" data-step="3" aria-labelledby="s3-h" hidden>
         <p class="step-of">Step 3 of 4</p>
         <h1 id="s3-h" tabindex="-1">The answers to check</h1>
-        <p class="lede">Press an assistant's name under a question to ask it there, then press <b>Paste answer</b> when you come back. Or let AnswerProof ask for you with your own key.</p>
+        <p class="lede">Press an assistant's name under a question to ask it there, then press <b>Paste answer</b> when you come back. Or let FairAnswer ask for you with your own key.</p>
         <p id="check-note" class="note" hidden></p>
         <div class="answer-tools">
           <button id="copy-questions" type="button" class="button secondary small">
@@ -226,7 +226,7 @@
           <p id="copy-status" class="status" role="status" aria-live="polite"></p>
         </div>
         <details class="panel byok bulk" id="bulk">
-          <summary><span class="byok-title">Asked them all at once? Paste the whole reply</span><span class="hint">AnswerProof splits it into one answer per question.</span></summary>
+          <summary><span class="byok-title">Asked them all at once? Paste the whole reply</span><span class="hint">FairAnswer splits it into one answer per question.</span></summary>
           <div class="field wide"><label for="bulk-text">The whole reply</label><textarea id="bulk-text" rows="6" spellcheck="false"></textarea></div>
           <div class="field"><label for="bulk-who">Which assistant answered</label><input id="bulk-who" list="assistant-names" placeholder="Such as: ChatGPT" /></div>
           <div class="own-row"><button id="bulk-split" type="button" class="button secondary">Split into answers</button></div>
@@ -234,7 +234,7 @@
         </details>
         <details class="panel byok" id="byok">
           <summary><span class="byok-title">Ask for me, with my own key</span><span class="hint">Optional. OpenAI, Anthropic or Google keys work.</span></summary>
-          <p class="hint">Your key goes straight from your browser to that company and is never stored or sent anywhere else. AnswerProof has no server. With web search on, each one looks things up first as the chat apps do, so the answers come closer to what customers see. They can still differ.</p>
+          <p class="hint">Your key goes straight from your browser to that company and is never stored or sent anywhere else. FairAnswer has no server. With web search on, each one looks things up first as the chat apps do, so the answers come closer to what customers see. They can still differ.</p>
           <div id="providers" class="providers"></div>
           <label class="check-row"><input type="checkbox" id="ask-search" checked /> <span>Search the web first, like the chat apps</span></label>
           <div class="own-row">
@@ -319,7 +319,7 @@
           <button id="export-kit" type="button" class="button ghost">Download automatic check kit</button>
         </div>
         <p id="kit-status" class="status" role="status" aria-live="polite"></p>
-        <p class="hint track-note">Each check of your brand is kept in this browser, so next month you can ask the same questions again and see what changed. To run them automatically without opening this page, download the automatic check kit: it holds your facts, your questions and a ready-made <a href="https://github.com/growth-marketer-builds/answerproof#track-answers-every-week">example GitHub workflow</a> that asks them again on the same schedule.</p>
+        <p class="hint track-note">Each check of your brand is kept in this browser, so next month you can ask the same questions again and see what changed. To run them automatically without opening this page, download the automatic check kit: it holds your facts, your questions and a ready-made <a href="https://github.com/growth-marketer-builds/fairanswer#track-answers-every-week">example GitHub workflow</a> that asks them again on the same schedule.</p>
       </section>
     </main>
 
@@ -333,10 +333,10 @@
                 <path d="M15 17.5a4.5 4.5 0 0 1 4.5-4.5h25a4.5 4.5 0 0 1 4.5 4.5v18a4.5 4.5 0 0 1-4.5 4.5H28l-9.5 9v-9h1a4.5 4.5 0 0 1-4.5-4.5z" fill="var(--logo-mark)" />
                 <path d="M24.5 26.5l5 5 10-10" fill="none" stroke="var(--logo-tile)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
-              <span class="wordmark">Answer<b>Proof</b></span>
+              <span class="wordmark">Fair<b>Answer</b></span>
             </p>
             <p class="foot-credit">Designed, written and built with Claude Code by a marketing, growth and go-to-market leader, to show how brands can see and fix what AI tells their customers.</p>
-            <p class="foot-links"><a class="button secondary foot-link" href="https://github.com/growth-marketer-builds/answerproof">How it's built and tested</a> <a class="button link foot-link" href="https://github.com/growth-marketer-builds">More builds</a></p>
+            <p class="foot-links"><a class="button secondary foot-link" href="https://github.com/growth-marketer-builds/fairanswer">How it's built and tested</a> <a class="button link foot-link" href="https://github.com/growth-marketer-builds">More builds</a></p>
           </div>
           <div class="foot-legal">
             <h2 class="foot-h">Before you rely on it</h2>

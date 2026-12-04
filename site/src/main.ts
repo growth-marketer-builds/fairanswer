@@ -67,7 +67,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 function store<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(`answerproof:${key}`);
+    // Saved under the tool's earlier name before the rename, so nobody loses their brands.
+    const raw = localStorage.getItem(`fairanswer:${key}`) ?? localStorage.getItem(`answerproof:${key}`);
     return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
     return fallback;
@@ -75,7 +76,7 @@ function store<T>(key: string, fallback: T): T {
 }
 function save(key: string, value: unknown) {
   try {
-    localStorage.setItem(`answerproof:${key}`, JSON.stringify(value));
+    localStorage.setItem(`fairanswer:${key}`, JSON.stringify(value));
   } catch {
     // Private windows can block storage. The page still works; it just forgets on reload.
   }
@@ -483,7 +484,7 @@ const ROWS: RowSet[] = [
       { key: 'words', label: 'Other words people use', kind: 'text', hint: 'Separate them with commas.', more: true },
       { key: 'every', label: 'Is it on every plan, the free one too?', kind: 'yesno', yes: 'Yes', no: 'No', more: true },
       { key: 'risky', label: 'Can customers lose money with it?', kind: 'yesno', yes: 'Yes', no: 'No', more: true },
-      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and AnswerProof writes a plain sentence.', more: true },
+      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and FairAnswer writes a plain sentence.', more: true },
     ],
   },
   {
@@ -497,7 +498,7 @@ const ROWS: RowSet[] = [
       { key: 'value', label: 'The number now', kind: 'text', placeholder: 'Such as: $12 or 0.5%' },
       { key: 'was', label: 'Old values', kind: 'text', optional: true, hint: 'Separate them with commas.' },
       { key: 'words', label: 'Other words people use', kind: 'text', hint: 'Such as: per user, monthly price.', more: true },
-      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and AnswerProof writes a plain sentence.', more: true },
+      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and FairAnswer writes a plain sentence.', more: true },
     ],
   },
   {
@@ -510,7 +511,7 @@ const ROWS: RowSet[] = [
       { key: 'name', label: 'Place or group of customers', kind: 'text', placeholder: 'Such as: the US' },
       { key: 'yes', label: 'Are you available there?', kind: 'yesno', yes: 'Yes', no: 'No' },
       { key: 'words', label: 'Other words people use', kind: 'text', hint: 'Such as: USA, United States.', more: true },
-      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and AnswerProof writes a plain sentence.', more: true },
+      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and FairAnswer writes a plain sentence.', more: true },
     ],
   },
   {
@@ -533,7 +534,7 @@ const ROWS: RowSet[] = [
         ],
         hint: 'Registered only means a narrow registration, such as for anti-money laundering. A UK bank is authorised by the PRA and regulated by the FCA.',
       },
-      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and AnswerProof writes a plain sentence.', more: true },
+      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and FairAnswer writes a plain sentence.', more: true },
     ],
   },
   {
@@ -546,7 +547,7 @@ const ROWS: RowSet[] = [
       { key: 'scheme', label: 'Scheme', kind: 'select', options: SCHEMES.map((x) => [x, x]) },
       { key: 'covers', label: 'Does it cover your customers?', kind: 'yesno', yes: 'Yes', no: 'No' },
       { key: 'partly', label: 'Covers only one part?', kind: 'text', hint: 'If you said no, but it covers one part, such as your investment arm, name that part here. Separate names with commas.', more: true },
-      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and AnswerProof writes a plain sentence.', more: true },
+      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and FairAnswer writes a plain sentence.', more: true },
     ],
   },
 ];
@@ -711,7 +712,7 @@ function setupFacts() {
     const x = extractFacts(text);
     const { form, added } = mergeFacts(state.form, x);
     if (!added && form.domain === state.form.domain) {
-      status.textContent = 'AnswerProof found no prices, rates, regulators or places in that text. Fill in the questions below instead.';
+      status.textContent = 'FairAnswer found no prices, rates, regulators or places in that text. Fill in the questions below instead.';
       return;
     }
     if (state.demo) state.demo = '';
@@ -876,7 +877,7 @@ function setupAnswers() {
     copyText(
       `Answer each question on its own, under its number.\n\n${state.drafts.map((d) => d.question.trim()).filter(Boolean).map((q, i) => `${i + 1}. ${q}`).join('\n')}`,
       $('copy-status'),
-      'Copied. Paste them into an assistant, then paste its whole reply into the box below and AnswerProof splits it.',
+      'Copied. Paste them into an assistant, then paste its whole reply into the box below and FairAnswer splits it.',
     ),
   );
   $('bulk-split').addEventListener('click', () => {
@@ -891,7 +892,7 @@ function setupAnswers() {
     }
     const parts = splitReply(reply, asked.map((d) => d.question));
     if (!parts) {
-      status.textContent = 'AnswerProof could not find the questions in that reply. Paste each answer under its own question instead.';
+      status.textContent = 'FairAnswer could not find the questions in that reply. Paste each answer under its own question instead.';
       return;
     }
     let filled = 0;
@@ -1063,8 +1064,8 @@ function resultCard(res: AnswerResult): HTMLLIElement {
     { class: `result-card${ok ? ' clean' : ''}` },
     h('p', { class: 'ask' }, h('span', { class: 'who' }, 'Question'), res.answer.question),
     h('div', { class: 'reply' }, h('p', { class: 'who' }, res.answer.assistant), h('ol', { class: 'preview-doc answer-doc' }, ...answerDoc(res, mk))),
-    // No tick and no green: AnswerProof only knows the facts it was given, so nothing flagged is not the same as correct.
-    h('p', { class: 'review-sum' }, ok ? h('span', { class: 'all-clear' }, 'Nothing flagged against your facts. Read it once yourself, as AnswerProof can miss things.') : summary(res.findings)),
+    // No tick and no green: FairAnswer only knows the facts it was given, so nothing flagged is not the same as correct.
+    h('p', { class: 'review-sum' }, ok ? h('span', { class: 'all-clear' }, 'Nothing flagged against your facts. Read it once yourself, as FairAnswer can miss things.') : summary(res.findings)),
     ok
       ? null
       : h(
@@ -1157,7 +1158,7 @@ function setupExports() {
   $('export-csv').addEventListener('click', async () => {
     if (!report) return;
     const { toCsv } = await import('../../src/export/report.js');
-    download(`${fileBase()}.answerproof.csv`, `﻿${toCsv(report)}`, 'text/csv;charset=utf-8');
+    download(`${fileBase()}.fairanswer.csv`, `﻿${toCsv(report)}`, 'text/csv;charset=utf-8');
   });
   $('export-docx').addEventListener('click', async () => {
     if (!report) return;
@@ -1165,7 +1166,7 @@ function setupExports() {
     btn.disabled = true;
     try {
       const [{ reportDocument }, { Packer }] = await Promise.all([import('../../src/export/report.js'), import('docx')]);
-      download(`${fileBase()}.answerproof.docx`, await Packer.toBlob(reportDocument(report)), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      download(`${fileBase()}.fairanswer.docx`, await Packer.toBlob(reportDocument(report)), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     } finally {
       btn.disabled = false;
     }
@@ -1188,7 +1189,7 @@ function setupExports() {
     const { kitZip } = await import('./kit.js');
     const questions = [...new Set(state.drafts.map((d) => d.question.trim()).filter(Boolean))];
     const every = (!state.demo && brand()?.every) || 'month';
-    download(`${fileBase()}.answerproof-kit.zip`, await kitZip(toFacts(state.form), questions, every), 'application/zip');
+    download(`${fileBase()}.fairanswer-kit.zip`, await kitZip(toFacts(state.form), questions, every), 'application/zip');
     $('kit-status').textContent = `Downloaded. Open README.txt in the zip for the three steps. It asks your ${questions.length} questions every ${every}.`;
   });
   $('download-faq').addEventListener('click', async () => {
@@ -1276,23 +1277,24 @@ function renderBrandBar() {
 }
 
 function brandFile(b: Brand) {
-  return JSON.stringify({ answerproof: 1, saved: today(), brand: { form: b.form, questions: savedQuestions(b.runs), drafts: b.drafts, runs: b.runs, every: b.every } }, null, 2);
+  return JSON.stringify({ fairanswer: 1, saved: today(), brand: { form: b.form, questions: savedQuestions(b.runs), drafts: b.drafts, runs: b.runs, every: b.every } }, null, 2);
 }
 
 function saveBrandFile(status: HTMLElement) {
   const b = brand();
   if (!b) return;
   const name = b.form.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'brand';
-  download(`${name}.answerproof.json`, brandFile(b), 'application/json');
+  download(`${name}.fairanswer.json`, brandFile(b), 'application/json');
   status.textContent = `Saved ${b.form.name.trim()} with ${plural(b.runs.length, 'check', 'checks')}. Open this file on another computer to carry on there.`;
 }
 
 /** A brand file from this or another computer. Checks from both are kept; the file wins on the same day. */
 async function openBrandFile(file: File, status: HTMLElement) {
   try {
-    const data = JSON.parse(await file.text()) as { answerproof?: number; brand?: Partial<Brand> };
+    const data = JSON.parse(await file.text()) as Record<string, unknown> & { brand?: Partial<Brand> };
     const got = data.brand;
-    if (data.answerproof !== 1 || !got?.form || typeof got.form.name !== 'string' || !got.form.name.trim()) throw new Error('shape');
+    // Files saved before the rename carry the earlier name as their marker.
+    if ((data.fairanswer ?? data.answerproof) !== 1 || !got?.form || typeof got.form.name !== 'string' || !got.form.name.trim()) throw new Error('shape');
     const form: FactForm = { ...emptyForm(), ...got.form };
     const runs = (Array.isArray(got.runs) ? got.runs : []).filter((r): r is SavedRun => typeof r?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && Array.isArray(r.answers));
     const drafts = (Array.isArray(got.drafts) ? got.drafts : []).filter((d) => typeof d?.question === 'string').map((d) => newDraft(d.question, String(d.assistant ?? ''), String(d.text ?? '')));
@@ -1312,7 +1314,7 @@ async function openBrandFile(file: File, status: HTMLElement) {
     renderBrandBar();
     status.textContent = `Opened ${form.name.trim()} with ${plural(brand()!.runs.length, 'check', 'checks')}.`;
   } catch {
-    status.textContent = 'That file is not an AnswerProof brand file. Save one from AnswerProof first.';
+    status.textContent = 'That file is not an FairAnswer brand file. Save one from FairAnswer first.';
   }
 }
 
@@ -1391,7 +1393,7 @@ function renderHistory() {
   if (!prev) {
     $('history-h').textContent = `Saved as the first check for ${n}`;
     $('history-body').replaceChildren(
-      h('p', {}, `Next time, open AnswerProof and press Start this check next to ${n}. The same ${plural(savedQuestions(runs).length, 'question', 'questions')} come back ready to ask again, you can add new ones, and this page shows what got fixed since ${longDate(cur.date)}.`),
+      h('p', {}, `Next time, open FairAnswer and press Start this check next to ${n}. The same ${plural(savedQuestions(runs).length, 'question', 'questions')} come back ready to ask again, you can add new ones, and this page shows what got fixed since ${longDate(cur.date)}.`),
     );
     return;
   }

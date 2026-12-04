@@ -8,11 +8,11 @@ export interface TrendPoint {
   medium: number;
 }
 
-const INK = '#14233a';
-const SOFT = '#4a5468';
+const INK = '#241d22';
+const SOFT = '#564b52';
 const PAPER = '#fffdf8';
 const RULE = '#e0dacd';
-const TEAL = '#0d5c55';
+const BRAND = '#6e1846';
 const MUST = '#b4231a';
 const SHOULD = '#8a4f00';
 
@@ -36,7 +36,7 @@ export async function scorecardPng(r: Report, trend: TrendPoint[], when: string)
   const serif = (size: number) => `500 ${size}px Newsreader, Georgia, serif`;
   g.fillStyle = PAPER;
   g.fillRect(0, 0, W, H);
-  g.fillStyle = TEAL;
+  g.fillStyle = BRAND;
   g.fillRect(0, 0, W, 14);
 
   const h = headline(r);
@@ -110,6 +110,6 @@ export async function scorecardPng(r: Report, trend: TrendPoint[], when: string)
   g.fillStyle = SOFT;
   g.font = sans(22);
   g.textAlign = 'right';
-  g.fillText('Made with AnswerProof', W - 90, 870);
+  g.fillText('Made with FairAnswer', W - 90, 870);
   return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The image could not be made.'))), 'image/png'));
 }

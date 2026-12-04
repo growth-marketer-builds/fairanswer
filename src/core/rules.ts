@@ -1,4 +1,4 @@
-// Risky-claim rules, adapted from PromoProof (github.com/growth-marketer-builds/promoproof), where each
+// Risky-claim rules, adapted from FairPromo (github.com/growth-marketer-builds/fairpromo), where each
 // one is traced to the regulator's own text. An AI assistant is not the brand, so these findings say
 // what a regulator would likely object to if the brand made the same claim, and why a customer who
 // reads it may be misled.

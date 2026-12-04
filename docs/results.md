@@ -1,6 +1,6 @@
 # Results
 
-How AnswerProof is tested, what each test set found, and what changed because of it. `npm run bench`
+How FairAnswer is tested, what each test set found, and what changed because of it. `npm run bench`
 runs the practice set, `npx tsx scripts/bench.ts holdout`, `blind` and `blind2` run the others, and
 each writes its summary results to `bench/results-<set>.json`.
 
@@ -205,7 +205,7 @@ it caught on its own samples:
 - "a UK-regulated digital bank" said of a payments app, "as safe as any high street bank" and "your
   capital is well protected"
 
-AnswerProof now tries the usual other ways of writing products, places and numbers on its own, reads
+FairAnswer now tries the usual other ways of writing products, places and numbers on its own, reads
 numbers written in words, and checks when a payments app, exchange or investment firm is called a bank.
 A product the brand does not offer, and a wrong or old price, fee, rate or limit, are now must-fix
 rather than should-fix. A clean answer no longer gets a green tick: it says "nothing flagged against
