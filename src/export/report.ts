@@ -3,6 +3,7 @@
 import { Document, HeadingLevel, Paragraph, TextRun } from 'docx';
 import { DISCLAIMER, KIND_LABELS, SEVERITY_LABELS } from '../core/types.js';
 import type { Report } from '../core/types.js';
+import { methodLines, methodOf } from '../core/method.js';
 
 const cell = (v: string | number | undefined) => {
   const s = String(v ?? '');
@@ -109,6 +110,8 @@ export function reportDocument(r: Report): Document {
       children.push(p(e.answer));
     }
   }
+  children.push(new Paragraph({ text: 'How this was checked', heading: HeadingLevel.HEADING_2 }));
+  for (const line of methodLines(methodOf(r), r.brand.name)) children.push(p(line));
   children.push(new Paragraph({ text: 'About this report', heading: HeadingLevel.HEADING_2 }));
   children.push(p(DISCLAIMER));
   return new Document({

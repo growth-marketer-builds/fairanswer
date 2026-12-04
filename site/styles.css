@@ -3738,3 +3738,19 @@ section.step.dropping {
   flex: 1 1 100%;
   margin-bottom: -2px;
 }
+
+/* The fair visibility test beside the questions that name the brand, and how the check was done. */
+.tiles.split,
+.tiles.split .tile:nth-child(-n + 2) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-column: auto;
+  margin: 0 0 16px;
+}
+
+.method {
+  margin: 0;
+  padding-left: 1.1em;
+  display: grid;
+  gap: 8px;
+  color: var(--ink-2);
+}

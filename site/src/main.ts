@@ -7,6 +7,7 @@ import type { FactForm } from './facts.js';
 import { PROVIDERS } from '../../src/ask.js';
 import { splitReply } from '../../src/core/split.js';
 import { extractFacts, mergeFacts } from './extract.js';
+import { methodLines, methodOf } from '../../src/core/method.js';
 import { addRun, CHANGE_LABELS, compareRuns, nextDue, questionKey, reminderIcs, savedQuestions, toRun, trend } from '../../src/core/history.js';
 import type { SavedRun } from '../../src/core/history.js';
 
@@ -1132,7 +1133,19 @@ function renderVisibility(r: Report) {
       h('p', {}, 'Rivals named: ', [...rivals.entries()].sort((a, b) => b[1] - a[1]).map(([c, k]) => `${c} (${plural(k, 'answer', 'answers')})`).join(', '), '.'),
     );
   else if (r.brand.competitors.length) lines.push(h('p', {}, 'No rivals named.'));
+  const m = methodOf(r);
+  // Questions that name the brand always get it named, so those are counted apart from the fair test.
+  if (m.named.answers && m.open.answers)
+    lines.unshift(
+      h(
+        'ul',
+        { class: 'tiles split' },
+        tile(`${m.open.mentioned} of ${m.open.answers}`, `answers to questions that don't name ${n} still name it`),
+        tile(String(m.named.answers), `answers to questions that name ${n}`),
+      ),
+    );
   $('visibility').replaceChildren(table, ...lines);
+  $('method').replaceChildren(...methodLines(m, n).map((l) => h('li', {}, l)));
 }
 
 function fileBase() {
