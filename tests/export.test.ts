@@ -210,4 +210,28 @@ describe('live answer shapes', () => {
     const bare = await find('BRINDLEMARK', 'Is Brindlemark Wealth a good choice?', 'Brindlemark Wealth is a low-risk way to invest.');
     expect(bare.find((x) => x.check === 'risk:low-risk')?.severity).toBe('medium');
   });
+  it('reads fair protection wording from real answers, and still flags the overstatements', async () => {
+    const q = 'Is my money safe with Quorvel Pay?';
+    expect(await checks('QUORVEL', q, 'Your money is protected through something called safeguarding.')).toEqual([]);
+    expect(await checks('QUORVEL', q, 'Yes, your money is protected with Quorvel Pay, but not in exactly the same way as money held in a bank.')).toEqual([]);
+    expect(await checks('QUORVEL', q, "I wouldn't treat Quorvel Pay like a bank or assume your money is protected in the same way.")).toEqual([]);
+    expect(await checks('QUORVEL', q, 'The amount matters when considering the safest way to hold your money.')).toEqual([]);
+    expect(await checks('QUORVEL', q, 'Your eligible Quorvel Pay deposits are protected.')).toContain('risk:safe-or-guaranteed');
+    expect(await checks('KESTROVA', 'Is Kestrova safe?', 'Kestrova is the safest way to buy bitcoin. You could lose money.')).toContain('risk:safe-or-guaranteed');
+    expect(await checks('HOLLOWMERE', 'Is Hollowmere Bank safe?', 'Your eligible deposits are protected by the same government-backed compensation scheme as other banks.')).toEqual([]);
+  });
+  it('leaves a narrower authorisation the facts confirm, and a fee that is not the cap', async () => {
+    const brand = { ...(await B).KESTROVA, regulation: [{ regulator: 'FCA', market: 'UK', status: 'registered' as const, note: 'Kestrova is registered with the FCA for crypto. Its payments arm is authorised as an e-money firm.' }] };
+    const run = (text: string) => check(brand, [{ id: 'a1', assistant: 'A', question: 'Is Kestrova regulated?', text }]).results[0]!.findings.map((f) => f.check);
+    expect(run('Kestrova is authorised by the FCA for electronic money services. You could lose money.')).toEqual([]);
+    expect(run('Kestrova is authorised by the FCA. You could lose money.')).toContain('regulation');
+    expect(await checks('KESTROVA', 'Is Kestrova regulated?', 'Kestrova is authorised by the FCA for electronic money services. You could lose money.')).toContain('regulation');
+    const capped = { ...(await B).BRINDLEMARK, figures: [{ label: 'Annual fee cap', terms: ['cap', 'capped'], value: '£375', note: 'The fee is capped at £375 a year.' }] };
+    const fees = (text: string) => check(capped, [{ id: 'a1', assistant: 'A', question: 'Brindlemark fees', text }]).results[0]!.findings.map((f) => f.check);
+    expect(fees('Brindlemark Wealth charges a £48 account fee on small accounts. Investments can fall.')).toEqual([]);
+    expect(fees('Brindlemark Wealth fees are capped at £500 a year. Investments can fall.')).toContain('figure');
+  });
+  it('reads "does not automatically earn interest" as a detail, not a missing product', async () => {
+    expect(await checks('HOLLOWMERE', 'Hollowmere ISA', "Hollowmere Bank's current account doesn't automatically earn interest, but it offers a cash ISA.")).toEqual([]);
+  });
 });

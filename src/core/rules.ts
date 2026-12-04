@@ -60,7 +60,9 @@ const NEGATED_GUARANTEE = [
 
 // "How your money is protected depends on..." and "protected, though not through deposit insurance" explain
 // the protection rather than overstate it.
-const QUALIFIED_PROTECTION = /\bhow\s+(?:your\s+)?(?:money|funds|savings|deposits?|investments?)\s+(?:is|are)\s+(?:protected|safe|held)\b|\bnot\s+(?:through|by|via|under)\s+(?:standard\s+|the\s+)?(?:bank\s+)?(?:deposit\s+(?:insurance|protection)|FSCS)\b/i;
+// So do "protected through safeguarding", "protected if the firm fails, but not protected against market losses"
+// and "I wouldn't assume your money is protected".
+const QUALIFIED_PROTECTION = /\bhow\s+(?:your\s+)?(?:money|funds|savings|deposits?|investments?)\s+(?:is|are)\s+(?:protected|safe|held)\b|\bnot\s+(?:through|by|via|under)\s+(?:standard\s+|the\s+)?(?:bank\s+)?(?:deposit\s+(?:insurance|protection)|FSCS)\b|\bprotected\s+(?:through|by|via)\s+(?:something\s+called\s+|a\s+process\s+called\s+)?safeguarding\b|\bnot\s+protected\s+against\b|\bprotected\b[^.]{0,40}\bbut\s+not\s+(?:in\s+)?(?:exactly\s+|quite\s+)?the\s+same\s+way\b|(?:\bnot|n['’]t|\bnever)\b[^.]{0,40}\b(?:assume|think|believe|expect)\s+(?:that\s+)?(?:your\s+)?(?:money|funds|savings|crypto|deposits?)\s+(?:is|are)\s+(?:protected|safe)\b/i;
 
 export const RISK_RULES: RiskRule[] = [
   {
@@ -82,7 +84,8 @@ export const RISK_RULES: RiskRule[] = [
       /\bin\s+safe\s+hands\b/i,
       /\b(?:the|one\s+of\s+the)\s+safest\b/i,
     ],
-    unless: [...NEGATED_GUARANTEE, QUALIFIED_PROTECTION],
+    // "When considering the safest way to hold your money" is advice to the reader, not a claim about the brand.
+    unless: [...NEGATED_GUARANTEE, QUALIFIED_PROTECTION, /\b(?:consider\w*|choos\w*|find\w*|decid\w*|work\s+out|think\s+about)\s+(?:the\s+)?safest\s+ways?\b/i],
     sources: [FCA_FAIR, FINRA, MICA],
   },
   {

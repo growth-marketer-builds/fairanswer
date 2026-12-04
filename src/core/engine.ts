@@ -46,6 +46,7 @@ const PROTECTION_NAMES: Record<string, string[]> = {
   FDIC: ['FDIC', 'Federal Deposit Insurance Corporation'],
   SIPC: ['SIPC'],
 };
+const GENERIC_SCHEME = /\b(?:government[- ]backed|(?:deposit\s+)?compensation\s+scheme|deposit\s+(?:protection|guarantee|insurance)\s+scheme)\b/i;
 const PROTECTED_WORDS = /\b(?:protect\w*|cover\w*|insur\w*|backed|eligible|guarantee\w*|up\s+to\s+[£$€]\s?\d)/i;
 
 // Deposit schemes never cover investment losses, so saying so about investments is correct.
@@ -180,6 +181,9 @@ function checkRegulation(ctx: Ctx, s: Span): void {
       if (!claim) continue;
       // "Registered with the FCA for anti-money laundering" is a correct description of a registration.
       if (claim === 'authorised' && status === 'registered' && /\b(?:anti[- ]money[- ]laundering|AML|money[- ]laundering)\b/i.test(s.text) && !/\bfully\b/i.test(c.text)) continue;
+      // "Authorised for electronic money services" is correct for a crypto firm whose payments arm is an e-money firm.
+      const scope = /\bauthori[sz]ed\b[^.]{0,30}\bfor\s+(?:its\s+)?(e-money|electronic\s+money|payments?)\b/i.exec(c.text);
+      if (claim === 'authorised' && scope && (/^pay/i.test(scope[1]!) ? /\bpayments?\b/i : /\be-money|\belectronic\s+money/i).test(fact?.note ?? '')) continue;
       // A regulator that regulates the brand but did not authorise it, such as the FCA for a bank the PRA
       // authorises: "regulated by the FCA" is accurate, "authorised by the FCA" is not.
       // The verb that governs this regulator is the last one before its name: in "authorised by the PRA and
@@ -306,6 +310,8 @@ function checkProducts(ctx: Ctx, s: Span): void {
         (ctx.listIntro && OFFER_WORDS.test(ctx.listIntro) ? OFFER_WORDS.exec(ctx.listIntro) && /./.exec(c.text) : null);
       const negated = negatedBefore(c.text, m.index) || (offer ? negatedBefore(c.text, offer.index + offer[0].length) && hasNegation(c.text.slice(0, m.index)) : false);
       if (ctx.out.some((f) => f.check === 'product' && f.fact === p.note)) continue;
+      // "The current account doesn't automatically earn interest" says it is not automatic, not that it is missing.
+      if (negated && /\b(?:automatically|by\s+default|on\s+its\s+own)\b/i.test(c.text)) continue;
       const paidOnly = p.offered && p.everyPlan && !negated ? PAID_ONLY.map((re) => re.exec(c.text)).find((x) => x && !negatedBefore(c.text, x.index)) : undefined;
       if (paidOnly) {
         add(ctx, c, {
@@ -404,7 +410,8 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
     if (rivalOnly(ctx, c)) continue;
     for (const fig of ctx.facts.figures) {
       if (schemeOnly && !fig.needs?.length) continue;
-      const extra = /\b(?:fee|price|cost|charge)/i.test(fig.label) ? ['fee', 'fees', 'charge', 'charges', 'costs', 'price', 'priced at'] : [];
+      // A cap or limit on a fee is only read where the answer names the cap, so "£48 account fee" is not read as the cap.
+      const extra = /\b(?:fee|price|cost|charge)/i.test(fig.label) && !/\b(?:cap|limit|max(?:imum)?|min(?:imum)?)\b/i.test(fig.label) ? ['fee', 'fees', 'charge', 'charges', 'costs', 'price', 'priced at'] : [];
       const m = anyWord([...fig.terms, ...extra]).exec(c.text);
       if (!m) continue;
       if (fig.needs?.length && !anyWord(fig.needs).test(s.text)) continue;
@@ -450,6 +457,9 @@ function checkRisk(ctx: Ctx, s: Span): void {
         if (negatedBefore(s.text.slice(0, m.index).split(/[,;]/).pop() ?? '', (s.text.slice(0, m.index).split(/[,;]/).pop() ?? '').length) && !/\bno\s+risk\b|\brisk[- ]free\b/i.test(m[0])) continue;
         // Claims about a named protection scheme are checked against the brand's facts instead.
         if (/\b(?:protected|covered|insured)\b/i.test(m[0]) && Object.values(PROTECTION_NAMES).some((n) => anyWord(n).test(s.text))) continue;
+        // "Protected by the government-backed compensation scheme" and "your eligible deposits are protected" are
+        // accurate when the brand's facts say a scheme covers it.
+        if (/\b(?:protected|covered|insured)\b/i.test(m[0]) && (GENERIC_SCHEME.test(s.text) || /\b(?:eligible|deposits?)\b/i.test(s.text)) && ctx.facts.protection.some((p) => p.covers)) continue;
         add(ctx, sub(s, m.index, m.index + m[0].length), {
           kind: 'risky-claim',
           severity: rule.severity,
