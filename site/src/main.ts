@@ -490,12 +490,13 @@ const ROWS: RowSet[] = [
   {
     host: 'rows-protection',
     list: () => state.form.protection as unknown as Record<string, unknown>[],
-    blank: () => ({ scheme: 'FSCS', covers: false, note: '' }),
+    blank: () => ({ scheme: 'FSCS', covers: false, partly: '', note: '' }),
     add: 'Add a protection scheme',
     title: (r) => `Protection: ${String(r.scheme)}`,
     fields: [
       { key: 'scheme', label: 'Scheme', kind: 'select', options: SCHEMES.map((x) => [x, x]) },
       { key: 'covers', label: 'Does it cover your customers?', kind: 'yesno', yes: 'Yes', no: 'No' },
+      { key: 'partly', label: 'Covers only one part?', kind: 'text', hint: 'If you said no, but it covers one part, such as your investment arm, name that part here. Separate names with commas.', more: true },
       { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and AnswerProof writes a plain sentence.', more: true },
     ],
   },

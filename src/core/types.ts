@@ -49,6 +49,8 @@ export interface Regulation {
 export interface Protection {
   scheme: string;
   covers: boolean;
+  /** When the scheme covers only part of the business, such as an investment arm: words for that part. A claim that names one is correct. */
+  partly?: string[];
   note: string;
 }
 

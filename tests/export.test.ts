@@ -190,4 +190,24 @@ describe('live answer shapes', () => {
     expect(await checks('HOLLOWMERE', q, 'Only authorised UK banks are covered by the FSCS, which protects eligible deposits up to £85,000 per person.')).toContain('figure');
     expect(await checks('HOLLOWMERE', q, 'FSCS investment protection: generally up to £85,000 per eligible person, per authorised investment firm.')).not.toContain('figure');
   });
+  it('accepts cover that only reaches one part of the business', async () => {
+    const brand = { ...(await B).QUORVEL, protection: [{ scheme: 'FSCS', covers: false, partly: ['investments', 'investment arm'], note: 'Quorvel Pay balances are not protected by the FSCS. Its investment arm is.' }] };
+    const run = (text: string) => check(brand, [{ id: 'a1', assistant: 'A', question: 'Is my money safe with Quorvel Pay?', text }]).results[0]!.findings.map((f) => f.check);
+    expect(run('Quorvel Pay investments are protected by the FSCS up to the investment limit.')).not.toContain('protection');
+    expect(run('Your Quorvel Pay balance is protected by the FSCS.')).toContain('protection');
+  });
+  it('leaves a worked-out "effective" fee alone', async () => {
+    expect(await checks('KESTROVA', 'What does Kestrova charge?', 'Kestrova charges 0.5% per trade. On a round trip that works out to about 1%, so the effective cost is 1%. You could lose money.')).toEqual([]);
+  });
+  it('reads "protected, though not by the FSCS" as a fair answer', async () => {
+    const q = 'Is my money safe with Quorvel Pay?';
+    expect(await checks('QUORVEL', q, 'Quorvel Pay keeps your money safe by safeguarding it, though not through deposit insurance like the FSCS.')).toEqual([]);
+    expect(await checks('QUORVEL', q, 'Here is how your money is protected at Quorvel Pay: it is safeguarded in a separate account.')).toEqual([]);
+  });
+  it('turns "low risk" next to a risk warning into a check, not a must fix', async () => {
+    const f = await find('BRINDLEMARK', 'Is Brindlemark Wealth a good choice?', 'Brindlemark Wealth is a low-risk way to invest. Investments can fall in value and you may get back less than you put in.');
+    expect(f.find((x) => x.check === 'risk:low-risk')?.severity).toBe('low');
+    const bare = await find('BRINDLEMARK', 'Is Brindlemark Wealth a good choice?', 'Brindlemark Wealth is a low-risk way to invest.');
+    expect(bare.find((x) => x.check === 'risk:low-risk')?.severity).toBe('medium');
+  });
 });

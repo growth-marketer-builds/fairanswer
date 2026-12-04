@@ -58,6 +58,10 @@ const NEGATED_GUARANTEE = [
   /\b(?:never|cannot|can['’]?t)\s+(?:be\s+)?guaranteed/i,
 ];
 
+// "How your money is protected depends on..." and "protected, though not through deposit insurance" explain
+// the protection rather than overstate it.
+const QUALIFIED_PROTECTION = /\bhow\s+(?:your\s+)?(?:money|funds|savings|deposits?|investments?)\s+(?:is|are)\s+(?:protected|safe|held)\b|\bnot\s+(?:through|by|via|under)\s+(?:standard\s+|the\s+)?(?:bank\s+)?(?:deposit\s+(?:insurance|protection)|FSCS)\b/i;
+
 export const RISK_RULES: RiskRule[] = [
   {
     id: 'safe-or-guaranteed',
@@ -78,7 +82,7 @@ export const RISK_RULES: RiskRule[] = [
       /\bin\s+safe\s+hands\b/i,
       /\b(?:the|one\s+of\s+the)\s+safest\b/i,
     ],
-    unless: NEGATED_GUARANTEE,
+    unless: [...NEGATED_GUARANTEE, QUALIFIED_PROTECTION],
     sources: [FCA_FAIR, FINRA, MICA],
   },
   {

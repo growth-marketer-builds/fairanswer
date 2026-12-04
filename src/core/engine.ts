@@ -265,7 +265,7 @@ function checkProtection(ctx: Ctx, s: Span): void {
         });
         continue;
       }
-      if (!negated && !fact.covers) {
+      if (!negated && !fact.covers && !(fact.partly?.length && anyWord(fact.partly).test(s.text))) {
         add(ctx, c, {
           kind: 'wrong-fact',
           severity: 'high',
@@ -414,6 +414,8 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       if (!found.length || found.some((a) => Math.abs(a.value - want.value) < 1e-9)) continue;
       // "$12 a month, which works out at $144 a year" or "or $15 billed monthly": another period or billing
       // option next to the right figure is not a wrong figure.
+      // "An effective fee of 0.96% on £5,000" is the customer's own sum, not the published rate.
+      if (/\beffective(?:ly)?\b|\bequivalent\s+to\b|\bworks?\s+out\b/i.test(c.text)) continue;
       const rightInSentence = amounts(s.text).some((a) => a.unit === want.unit && Math.abs(a.value - want.value) < 1e-9);
       if (rightInSentence && /\b(?:per\s+(?:year|annum)|a\s+year|annually|yearly|billed\s+monthly|month[- ]to[- ]month|works?\s+out|in\s+total)\b/i.test(c.text)) continue;
       const a = found[0]!;
@@ -563,6 +565,16 @@ export function checkAnswer(facts: BrandFacts, answer: Answer): AnswerResult {
   // Claims of no risk or no loss are not risk warnings, and they do not make a sentence negative.
   const NO_LOSS = /\b(?:no|zero|without(?:\s+any)?|low|lower|minimal|little)[- ]risk\b|\brisk[- ]free\b|\bno\s+downside\b|\b(?:will\s+not|won['’]t|can['’]?t|cannot|never)\s+lose\b/gi;
   const riskText = answer.text.replace(NO_LOSS, ' ');
+  // "Low risk" in an answer that also says what can go wrong is a softer problem: worth checking, not fixing.
+  if (RISK_WORDS.test(riskText)) {
+    for (const f of ctx.out) {
+      if (f.check === 'risk:low-risk' && f.severity !== 'low') {
+        f.severity = 'low';
+        f.plain = 'Calls it low risk, though the answer also says what can go wrong.';
+        f.why = 'Even next to a risk warning, "low risk" can make an investment sound like savings. Check that the whole answer reads fairly.';
+      }
+    }
+  }
   const brandSentences = all.filter((s) => brandRe.test(s.text));
   const allNegative = brandSentences.length > 0 && brandSentences.every((s) => hasNegation(s.text.replace(NO_LOSS, ' ')));
   // A product where customers can lose money needs a warning even when the brand as a whole is not marked risky.

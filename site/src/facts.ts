@@ -6,7 +6,7 @@ export interface ProductRow { name: string; words: string; yes: boolean; risky?:
 export interface FigureRow { label: string; value: string; was: string; words: string; question?: string; note: string }
 export interface MarketRow { name: string; words: string; yes: boolean; note: string }
 export interface RegRow { regulator: string; status: 'authorised' | 'regulated' | 'registered' | 'none'; note: string }
-export interface ProtRow { scheme: string; covers: boolean; note: string }
+export interface ProtRow { scheme: string; covers: boolean; partly?: string; note: string }
 
 export interface FactForm {
   name: string;
@@ -26,6 +26,7 @@ export interface FactForm {
 export const FINANCIAL: Category[] = ['crypto-exchange', 'bank', 'payments', 'wealth'];
 export const REGULATORS = ['FCA', 'PRA', 'SEC', 'FINRA', 'CFTC', 'FinCEN', 'MAS', 'ASIC', 'AUSTRAC', 'SFC', 'VARA', 'BaFin', 'CySEC', 'AMF', 'CIRO'];
 export const SCHEMES = ['FSCS', 'FDIC', 'SIPC'];
+const DEPOSIT_LIMIT = /\b(?:FSCS|FDIC|deposit\s+(?:protection|insurance|guarantee))\b/i;
 
 // Commas separate items, but not the comma inside a number such as £85,000.
 const list = (s: string) => s.split(/,(?!\d{3}(?!\d))/).map((x) => x.trim()).filter(Boolean);
@@ -64,7 +65,7 @@ export function toForm(f: BrandFacts): FactForm {
     figures: f.figures.map((x) => ({ label: x.label, value: x.value, was: (x.previous ?? []).join(', '), words: x.terms.join(', '), question: x.question ?? '', note: x.note })),
     markets: f.markets.map((m) => ({ name: m.market, words: m.terms.join(', '), yes: m.available, note: m.note })),
     regulation: f.regulation.map((r) => ({ regulator: r.regulator, status: r.status, note: r.note })),
-    protection: f.protection.map((p) => ({ scheme: p.scheme, covers: p.covers, note: p.note })),
+    protection: f.protection.map((p) => ({ scheme: p.scheme, covers: p.covers, partly: (p.partly ?? []).join(', '), note: p.note })),
   };
 }
 
@@ -102,6 +103,7 @@ export function toFacts(form: FactForm): BrandFacts {
           .map((p) => ({
             scheme: p.scheme.trim(),
             covers: p.covers,
+            ...(!p.covers && p.partly?.trim() ? { partly: list(p.partly) } : {}),
             note: p.note.trim() || (p.covers ? `Eligible ${n} customers are protected by the ${p.scheme}.` : `Money held with ${n} is not protected by the ${p.scheme}.`),
           }))
       : [],
@@ -132,6 +134,8 @@ export function toFacts(form: FactForm): BrandFacts {
         terms: uniq([lower(x.label), ...list(x.words)]),
         value: x.value.trim(),
         previous: list(x.was),
+        // A deposit protection limit is the same for every bank, and is not the limit for investments.
+        ...(DEPOSIT_LIMIT.test(`${x.label} ${x.words}`) ? { needs: ['deposit', 'deposits', 'savings', 'saver', 'savers', 'account', 'accounts', 'bank', 'banks'] } : {}),
         ...(x.question?.trim() ? { question: x.question.trim() } : {}),
         note: x.note.trim() || `The ${n} ${x.label.trim().toLowerCase()} is ${x.value.trim()}.`,
       })),
