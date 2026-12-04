@@ -105,12 +105,12 @@ describe('3. a plan price named as the plan', () => {
   const q = 'How much is Brimfield?';
   it('finds an old and a wrong plan price when the label is "Team price"', () => {
     const f = of(BRIMFIELD, q, "Brimfield's Team tier runs $15 per seat monthly. On the Business plan you'll pay $59 a seat.", 'figure');
-    expect(f.map((x) => x.plain)).toEqual(['Gives the old team price of $15.', 'Gives the business price as $59.']);
+    expect(f.map((x) => x.plain)).toEqual(['Gives the old Team price of $15.', 'Gives the Business price as $59.']);
     expect(of(BRIMFIELD, q, 'Brimfield Team costs $15 a month.', 'figure')[0]?.kind).toBe('out-of-date');
   });
   it('binds each price to its own plan in one clause', () => {
     const f = of(BRIMFIELD, q, 'The Team plan costs $49 and the Business plan is $19 per agent.', 'figure');
-    expect(f.map((x) => x.plain).sort()).toEqual(['Gives the business price as $19.', 'Gives the team price as $49.']);
+    expect(f.map((x) => x.plain).sort()).toEqual(['Gives the Business price as $19.', 'Gives the Team price as $49.']);
   });
   it('stays clean on the right prices', () => {
     expect(of(BRIMFIELD, q, 'The Team plan costs $19 and the Business plan is $49 per agent per month.', 'figure')).toEqual([]);

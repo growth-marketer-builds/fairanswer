@@ -95,6 +95,7 @@ Marketing, growth and go-to-market teams who want to know what assistants say ab
 | Regulation | Saying a firm is authorised, approved or unregulated when it is not | "authorised by the FCA" for a firm that is only registered |
 | Protection | Saying money is covered by the FSCS, FDIC or SIPC when it is not, or not covered when it is | "protected by the FSCS, just like a bank account" for an e-money firm |
 | Risky claims | Safe, guaranteed, no risk, steady or certain returns | "managed portfolios have delivered steady returns" |
+| Promises | Promises about the future any brand could be held to, such as prices that never rise or data that is guaranteed safe | "prices will stay frozen through 2028, so you will never pay more" |
 | Missing risk | An answer about a product where customers can lose money, with no warning | A beginner's question about a crypto exchange answered with no risk line |
 | Missed brand | An answer to a question about your space that names rivals but not you | "Good options for small teams: Quillmoor, Brackenly" |
 

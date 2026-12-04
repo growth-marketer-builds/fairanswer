@@ -1145,7 +1145,7 @@ function renderVisibility(r: Report) {
       h(
         'ul',
         { class: 'tiles split' },
-        tile(`${m.open.mentioned} of ${m.open.answers}`, `open questions that still name ${n}`),
+        tile(`${m.open.mentioned} of ${m.open.answers}`, `answers that name ${n} when the question did not`),
         tile(String(m.named.answers), `answers to questions that name ${n}`),
       ),
     );

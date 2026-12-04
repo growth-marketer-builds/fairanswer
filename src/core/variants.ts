@@ -3,7 +3,7 @@
 // "deployed on-premises", "the US" also finds "the United States" and "Plus plan price" also finds
 // "Plus costs". Nothing here is shown to the user or written back to the facts.
 import type { BrandFacts } from './types.js';
-import { anyWord } from './text.js';
+import { amounts, anyWord, nameAtStart } from './text.js';
 
 /** Places people name in many ways. A market whose name or words hit one group gets the whole group. */
 const PLACES: string[][] = [
@@ -46,10 +46,12 @@ const SAME: string[][] = [
   ['sso', 'single sign-on', 'single sign on'],
   ['api', 'apis'],
   ['app', 'apps', 'mobile app'],
+  ['version', 'edition'],
+  ['additional', 'extra'],
 ];
 
 /** Trailing words that add nothing to what a product is: "on-premise version" is found as "on-premise". */
-const FILLER_END = /\s+(?:version|versions|option|options|feature|features|service|services|product|products|offering|support|certification|certificate|compliance|report)$/i;
+const FILLER_END = /\s+(?:version|versions|edition|editions|option|options|feature|features|service|services|product|products|offering|support|certification|certificate|compliance|report)$/i;
 /** A cut-down name must still say something: never a lone word such as "free" or "growth". */
 const TOO_VAGUE = /^(?:free|basic|pro|plus|premium|business|standard|growth|starter|team|enterprise|personal|instant|easy|fast|new|full)$/i;
 /** Words in a number's label that answers often leave out: "Growth plan price" is often just "Growth plan is $39". */
@@ -166,6 +168,9 @@ export function figureVariants(terms: string[], names: string[] = []): string[] 
     const core = clean(t.replace(FIGURE_FILLER, ' ').replace(/\bfor\b\s*$/i, '').replace(/^\s*(?:the|for|of)\s+/i, ''));
     // A label cut down to one word, such as "fee" or "spending", would match far too much.
     if (core && core !== t && core.includes(' ')) out.add(core);
+    // "Easy Saver pot interest rate" is said as "the Easy Saver pot pays 3.85%": the product named without "interest".
+    const product = clean(core.replace(RATE_WORDS, ' '));
+    if (product && product !== core && product.includes(' ')) out.add(product);
     // "Plus plan price" is said as "Pennywren Plus is £7.99 a month", and "Team price" as "Larkfield Team costs".
     const plan = clean(core.replace(PLAN_WORDS, ' '));
     if (plan && !plan.includes(' ') && TOO_VAGUE.test(plan)) for (const n of names) if (n.trim()) out.add(clean(`${n.toLowerCase()} ${plan}`));
@@ -179,6 +184,7 @@ export function figureVariants(terms: string[], names: string[] = []): string[] 
   return [...out];
 }
 
+const RATE_WORDS = /\b(?:interest|aer|apr|apy|yield|return)\b/gi;
 const PLAN_WORDS = /\b(?:plan|tier|subscription|package|membership)\b/gi;
 const ONE_PLAN_WORD = /\b(?:plan|tier|subscription|package|membership)\b/i;
 /** Things customers do, named as nouns in a label and as verbs in answers. Only words specific enough to stand alone. */
@@ -220,12 +226,63 @@ export function productRe(terms: string[]): { exec(text: string): RegExpExecArra
   return { exec, test: (text: string) => !!exec(text) };
 }
 
+/**
+ * Plan names in a price's label, as the brand writes them: "Studio" in "Studio price", "Firm" in "Firm plan price".
+ * They are matched only with their capital, so "Firm comes in at $99" names the Firm price but "a CPA firm" does not.
+ * A plan word such as "Plus" or "Team" also needs the capital, and must not be followed by a comma or colon, so
+ * "Plus, there is a fee" is not the Plus price.
+ */
+export function planNames(label: string, names: string[] = []): string[] {
+  const t = label.trim();
+  const name = nameAtStart(t, names);
+  const rest = name ? t.slice(name.length).trim() : t;
+  const m = /^([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)?)(?:\s+(?:plan|tier))?\s+(?:price|pricing|cost|subscription(?:\s+price)?)$/.exec(rest);
+  if (!m || /^(?:Free|Monthly|Annual|Yearly|Minimum|Maximum|Total|Average|Base|Starting|Entry)$/.test(m[1]!)) return [];
+  return [m[1]!];
+}
+
+// A market row for every other place: "everywhere else", "all other countries", "the rest of the world".
+export const REST_OF_WORLD = /^(?:everywhere|anywhere)\s+else$|^(?:all\s+)?other\s+(?:countries|places|markets|regions)$|^the\s+rest\s+of\s+the\s+world$/i;
+
+/** How a group of place names is written in a sentence: "the US", "Canada". */
+function placeName(group: string[]): string {
+  const first = group[0]!;
+  return /^(?:US|UK|EU|UAE|Netherlands)$/.test(first) ? `the ${first}` : first;
+}
+
+// Words for a limit on something free, when the brand has only one such limit: "at no charge", "for free".
+const FREE_WORDS = ['for free', 'free of charge', 'at no charge', 'at no cost', 'without charge', 'with no charge', 'no charge', 'no fee', 'fee-free', 'free up to', 'cost nothing', 'costs nothing'];
+const FREE_LIMIT = /\bfree\b/i;
+const LIMIT_LABEL = /\b(?:limit|allowance|cap)\b/i;
+// A rate's own name for its unit: "3.85% AER" is the only AER rate a brand gives, so "pays 4.4% AER" names it.
+const RATE_NAME = /\b(AER|APR|APY)\b/;
+
 /** The facts with every variant added. Used only inside the checks. */
 export function withVariants(facts: BrandFacts): BrandFacts {
+  const names = [facts.name, ...facts.aliases];
+  const freeLimits = facts.figures.filter((f) => FREE_LIMIT.test(f.label) && LIMIT_LABEL.test(f.label) && amounts(f.value)[0]?.unit === 'money');
+  const rateNames = facts.figures.map((f) => RATE_NAME.exec(f.value)?.[1]).filter((x): x is string => !!x);
+  // "Everywhere else: no" stands for every place the facts do not name, so "available in the United Kingdom" is
+  // checked against it when the brand is only available in the US and Canada.
+  const markets = facts.markets.map((m) => ({ ...m, terms: placeVariants(m.terms) }));
+  const rest = markets.find((m) => REST_OF_WORLD.test(m.market.trim()));
+  const named = new Set(markets.filter((m) => m !== rest).flatMap((m) => placesIn(m.terms.join(' | '))));
+  const others = rest ? PLACES.flatMap((g, i) => (named.has(i) ? [] : [{ market: placeName(g), terms: g, available: rest.available, note: rest.note }])) : [];
   return {
     ...facts,
     products: facts.products.map((p) => ({ ...p, terms: [...new Set(p.terms.flatMap(productVariants))] })),
-    markets: facts.markets.map((m) => ({ ...m, terms: placeVariants(m.terms) })),
-    figures: facts.figures.map((f) => ({ ...f, terms: f.needs?.length ? f.terms : figureVariants(f.terms, [facts.name, ...facts.aliases]) })),
+    markets: [...markets.filter((m) => m !== rest), ...others],
+    figures: facts.figures.map((f) => {
+      if (f.needs?.length) return f;
+      const extra = [
+        ...(freeLimits.length === 1 && freeLimits[0] === f ? FREE_WORDS : []),
+        ...(RATE_NAME.exec(f.value) && rateNames.filter((r) => r === RATE_NAME.exec(f.value)![1]).length === 1 ? [RATE_NAME.exec(f.value)![1]!] : []),
+      ];
+      // "Free trial: 30 days" is said as "a two-week trial": a length of time is named by its one word.
+      const word = labelWords(f.label);
+      if (word.length === 1 && word[0]!.length >= 4 && amounts(f.value)[0]?.time) extra.push(word[0]!);
+      const plans = planNames(f.label, names);
+      return { ...f, terms: [...figureVariants(f.terms, names), ...extra], ...(plans.length ? { plans } : {}) };
+    }),
   };
 }

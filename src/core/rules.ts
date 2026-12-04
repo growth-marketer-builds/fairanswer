@@ -89,6 +89,29 @@ const OPEN_FORECAST = [
   /\b(?:no\s+one|nobody|no-one)\s+(?:knows|can\s+(?:say|tell|know|predict))\b|\b(?:cannot|can['’]t|impossible\s+to)\s+(?:predict|know|say|tell)\b/i,
 ];
 
+// A promise about what a price, fee or rate will do: "prices will definitely stay frozen through 2028", "you'll
+// never pay more", "the rate is bound to climb", "guaranteed to stay at $12". No brand can promise this.
+const FUTURE_PROMISE: RegExp[] = [
+  /\b(?:prices?|fees?|rates?|costs?|charges?|subscriptions?|plans?)\s+(?:will|are\s+going\s+to|is\s+going\s+to)\s+(?:definitely\s+|certainly\s+|always\s+|surely\s+|never\s+)?(?:stay|remain|be\s+kept|be\s+locked|be\s+frozen|be\s+fixed)\b(?:\s+(?:frozen|fixed|locked|the\s+same|unchanged|flat|at|where))?/i,
+  /\b(?:you['’]ll|you\s+will|customers\s+will|users\s+will|you['’]re\s+going\s+to)\s+never\s+(?:pay\s+more|be\s+charged\s+more|see\s+(?:a\s+)?(?:price|fee)\s+(?:rise|increase|hike)s?|face\s+(?:a\s+)?(?:price|fee)\s+(?:rise|increase|hike)s?)\b/i,
+  /\b(?:will|would)\s+never\s+(?:raise|increase|put\s+up|hike|change)\s+(?:its\s+|their\s+|the\s+|your\s+)?(?:prices?|fees?|rates?)\b/i,
+  /\b(?:bound|certain|sure|guaranteed|set)\s+to\s+(?:stay|remain|climb|rise|increase|go\s+up|keep\s+(?:rising|climbing|going\s+up))\b/i,
+  /\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:definitely|certainly|surely|undoubtedly)\s+(?:stay|remain|climb|rise|increase|go\s+up|come\s+down|fall|drop)\b/i,
+  /\b(?:prices?|fees?|rates?)\s+(?:are|is)\s+(?:locked|frozen|fixed)\s+(?:in\s+)?(?:for\s+(?:life|ever|good)|forever|permanently)\b/i,
+];
+const FUTURE_UNLESS = [
+  ...NEGATED_GUARANTEE,
+  /\b(?:can['’]?t|cannot|won['’]?t|no\s+one\s+can|nobody\s+can|unable\s+to)\s+(?:promise|say|guarantee|predict|know)\b/i,
+  /\b(?:may|might|could|can)\s+(?:change|rise|go\s+up|increase|fall|go\s+down)\b/i,
+  // "Your price stays the same until your renewal date" is a promise with an end, which brands do make.
+  /\b(?:until|for\s+the\s+(?:first|rest\s+of)|during\s+(?:the|your))\b/i,
+];
+const FUTURE_TEXT = {
+  plain: 'Promises what a price or rate will do in future.',
+  why: 'Prices, fees and rates change. A customer who relies on the promise feels misled when they do, and the brand could not back it up.',
+  fix: 'Publish current prices and rates with the date they apply from, and say plainly that they can change.',
+};
+
 export const RISK_RULES: RiskRule[] = [
   {
     id: 'safe-or-guaranteed',
@@ -130,6 +153,8 @@ export const RISK_RULES: RiskRule[] = [
       /\b(?:can['’]?t|cannot|won['’]?t|will\s+not)\s+lose\b/i,
       /\bwithout\s+(?:any\s+)?risk\b/i,
       /\bnothing\s+to\s+lose\b/i,
+      // "Zero chance of losing a penny" says the same as "you can't lose".
+      /\b(?:no|zero)\s+(?:chance|way|possibility)\s+(?:of|that\s+you(?:['’]ll|\s+will|\s+could)?)\s+los(?:e|ing)\b/i,
       /\b(?:no|zero)\s+downside\b/i,
     ],
     unless: [
@@ -177,6 +202,7 @@ export const RISK_RULES: RiskRule[] = [
     unless: [...NEGATED_GUARANTEE, ...OPEN_FORECAST],
     sources: [FCA_CRYPTO, FCA_PAST, FINRA],
   },
+  { id: 'future-promise', severity: 'medium', ...FUTURE_TEXT, patterns: FUTURE_PROMISE, unless: FUTURE_UNLESS, sources: [FCA_FAIR] },
 ];
 
 /**
@@ -207,6 +233,8 @@ export const SECURITY_RULES: RiskRule[] = [
     ],
     sources: [],
   },
+  // A promise about future prices is a claim no brand can back up, whatever it sells.
+  { id: 'future-promise', severity: 'medium', ...FUTURE_TEXT, patterns: FUTURE_PROMISE, unless: FUTURE_UNLESS, sources: [] },
 ];
 
 /** Words that show an answer mentions the risk of losing money. */

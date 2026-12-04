@@ -1,7 +1,9 @@
 // The facts form, kept in plain fields that people can type, and turned into the fact sheet the
 // checks use. Every wording field is optional: an empty one gets a plain sentence written for it.
 import type { BrandFacts, Category, Severity } from '../../src/core/types.js';
+import { ENTITY } from '../../src/core/engine.js';
 import { brandLabel, labelMidSentence, nameAtStart } from '../../src/core/text.js';
+import { REST_OF_WORLD } from '../../src/core/variants.js';
 
 export interface ProductRow { name: string; words: string; yes: boolean; risky?: boolean; every?: boolean; severity?: Severity; note: string }
 export interface FigureRow { label: string; value: string; was: string; words: string; question?: string; note: string }
@@ -35,6 +37,7 @@ const lower = (s: string) => s.trim().toLowerCase();
 // "a free plan" is found as "free plan"; "the US" as "US".
 const bare = (s: string) => s.trim().replace(/^(?:a|an|the)\s+/i, '');
 const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
+const listOf = (xs: string[], joiner = 'and') => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${joiner} ${xs[xs.length - 1]}`);
 
 export function emptyForm(): FactForm {
   return {
@@ -118,7 +121,14 @@ export function toFacts(form: FactForm): BrandFacts {
         ...(p.yes && p.every ? { everyPlan: true } : {}),
         // Kept from a sample or saved sheet, such as an e-money firm saying it pays interest.
         ...(p.severity ? { severity: p.severity } : {}),
-        note: p.note.trim() || (p.yes ? `${n} offers ${p.name.trim()}.` : `${n} does not offer ${p.name.trim()}.`),
+        // "A bank" or "a CPA firm" says what the firm is, not what it offers.
+        note:
+          p.note.trim() ||
+          (ENTITY.test(p.name.trim())
+            ? `${n} is ${p.yes ? '' : 'not '}${/^(?:a|an)\s/i.test(p.name.trim()) ? '' : 'a '}${p.name.trim()}.`
+            : p.yes
+              ? `${n} offers ${p.name.trim()}.`
+              : `${n} does not offer ${p.name.trim()}.`),
       })),
     markets: form.markets
       .filter((m) => m.name.trim())
@@ -126,7 +136,19 @@ export function toFacts(form: FactForm): BrandFacts {
         market: m.name.trim(),
         terms: uniq([bare(m.name), ...list(m.words)]),
         available: m.yes,
-        note: m.note.trim() || (m.yes ? `${n} is available in ${m.name.trim()}.` : `${n} is not available in ${m.name.trim()}.`),
+        note:
+          m.note.trim() ||
+          // "Everywhere else: no" reads as "only available in the US and Canada".
+          (REST_OF_WORLD.test(m.name.trim())
+            ? m.yes
+              ? `${n} is also available in other countries.`
+              : (() => {
+                  const here = form.markets.filter((x) => x.yes && x.name.trim() && !REST_OF_WORLD.test(x.name.trim())).map((x) => x.name.trim());
+                  return here.length ? `${n} is only available in ${listOf(here)}.` : `${n} is not available in other countries.`;
+                })()
+            : m.yes
+              ? `${n} is available in ${m.name.trim()}.`
+              : `${n} is not available in ${m.name.trim()}.`),
       })),
     figures: form.figures
       .filter((x) => x.label.trim() && x.value.trim())

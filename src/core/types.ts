@@ -87,6 +87,8 @@ export interface Figure {
   value: string;
   /** Earlier values, so an answer quoting one is marked as out of date rather than simply wrong. */
   previous?: string[];
+  /** Plan names said with their capital, such as "Studio" for "Studio price". Added inside the checks only. */
+  plans?: string[];
   /**
    * For a figure that is the same for every firm, such as the FSCS deposit limit: it is checked anywhere in an
    * answer about the brand, and one of these words must sit in the sentence, so "up to £85,000" for investments

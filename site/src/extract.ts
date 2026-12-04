@@ -2,8 +2,8 @@
 // lengths, rates, regulators, protection schemes, where it is available) into the facts form. It only
 // suggests: every row it adds is shown for the person to check before anything is compared with it.
 import type { Category } from '../../src/core/types.js';
-import { PROTECTION_NAMES, regulatorsIn } from '../../src/core/engine.js';
-import { anyWord } from '../../src/core/text.js';
+import { ENTITY, PROTECTION_NAMES, regulatorsIn } from '../../src/core/engine.js';
+import { anyWord, wordsToFigures } from '../../src/core/text.js';
 import { REGULATORS, SCHEMES } from './facts.js';
 import type { FactForm, FigureRow, MarketRow, ProductRow, ProtRow, RegRow } from './facts.js';
 
@@ -26,18 +26,28 @@ export interface Extracted {
 // Commas only inside a number, so "Free: $0, up to 3 agents" reads $0, not "$0,".
 const MONEY = /(?:[£$€]\s?\d+(?:,\d{3})*(?:\.\d+)?(?:\s?(?:k|m|bn)\b)?|\d+(?:,\d{3})*(?:\.\d+)?\s?(?:GBP|USD|EUR)\b)/i;
 const PERCENT = /\d+(?:\.\d+)?\s?%/;
-const UNIT = '(?:user|seat|member|person|month|mo|year|yr|annum|trade|transaction|transfer|withdrawal)';
-const PER = new RegExp(`^\\s*(?:(?:(?:per|a|an|each)\\s+${UNIT}\\b\\s*)+|(?:monthly|annually|yearly)\\b|AER\\b|APR\\b|gross\\b|p\\.a\\.)`, 'i');
+// What a price is counted by: "per agent per month", "a seat", "each per month".
+const UNIT = '(?:user|seat|member|person|agent|editor|employee|licen[cs]e|host|device|location|contact|admin|account|month|mo|year|yr|annum|week|day|trade|transaction|transfer|withdrawal|payment|order)s?';
+const PER = new RegExp(`^\\s*(?:(?:(?:per|a|an|each)\\s+${UNIT}\\b\\s*|each\\b\\s*)+|(?:monthly|annually|yearly)\\b|AER\\b|APR\\b|gross\\b|p\\.a\\.)`, 'i');
 const FILLER = /^(?:from|just|only|starting at|starts at|now|was|then|billed|pay|save|get|for|and|or|plus|with|is|are|costs?|at|our|the|your)\b\s*/i;
 // Verbs and joining words at the end of the words before a number: "Pennywren Plus costs" is "Pennywren Plus".
 const TRAILING = /\s+(?:costs?|is|are|was|will\s+cost|at|from|for|only|just|now|of|to|starts?\s+at|starting\s+at|priced\s+at|set\s+at|charged\s+at|comes?\s+in\s+at)\s*$/i;
 // Words that make the number a limit: "Free ATM withdrawals up to £400".
 const LIMIT_WORDS = /\s+(?:up\s+to|upto|max(?:imum)?(?:\s+of)?|limit(?:ed)?\s+(?:of|to|at)|capped\s+at|no\s+more\s+than)\s*$/i;
 // Words that make the number an earlier value of the one before it: "(was £3.99)", "previously £300".
-const PREVIOUS = /(?:\bwas|\bused\s+to\s+be|\bpreviously|\bformerly|\bup\s+from|\bdown\s+from|\breduced\s+from|\bincreased\s+from|\brising\s+from|\bcut\s+from)\s*:?\s*$/i;
+const PREVIOUS = /(?:\bwas|\bwere|\bused\s+to\s+be|\bpreviously|\bformerly|\boriginally|\b(?:up|down|reduced|increased|raised|lowered|dropped|changed|rising|falling|cut)\s+(?:it\s+|them\s+)?from)\s*:?\s*$/i;
+// "$9 until August 2026", "4.4% AER before 2 September 2026": a value with the date it stopped applying.
+const UNTIL_DATE = /^\s*(?:[\w%/.]+\s+){0,4}?(?:before|until|till|prior\s+to)\s+(?:(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|\d{4}\b|last\s+(?:year|month))/i;
 const UNIT_WORDS: Record<string, string> = { mo: 'month', yr: 'year', annum: 'year' };
 
-const tidy = (s: string) => s.replace(/\s+/g, ' ').replace(/[:\-|•*#>]+\s*$/, '').replace(/^[\s:\-|•*#>]+/, '').trim();
+// Dashes and stray punctuation around a label are layout, not part of the name: "Solo \u2014 $12" is the Solo price.
+const tidy = (s: string) =>
+  s
+    .replace(/\s+/g, ' ')
+    .replace(/\s+[-\u2012-\u2015]+\s+/g, ' ')
+    .replace(/[\s:\-\u2012-\u2015|•*#>.,;!?(\[]+$/, '')
+    .replace(/^[\s:\-\u2012-\u2015|•*#>.,;!?)\]]+/, '')
+    .trim();
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
 /** "£15 / user / mo" reads as "£15 per user per month". */
@@ -47,7 +57,8 @@ function withUnit(given: string, after: string): string {
   if (!m) return amount;
   const unit = m[0]
     .trim()
-    .replace(/\b(?:a|an|each)\b/gi, 'per')
+    // "a month" is "per month", but "each per month" keeps its "each".
+    .replace(/\b(?:a|an|each)\s+(?!per\b)/gi, 'per ')
     .replace(/\b(mo|yr|annum)\b/gi, (w) => UNIT_WORDS[w.toLowerCase()] ?? w)
     .replace(/\s+/g, ' ');
   return `${amount} ${unit}`;
@@ -75,7 +86,9 @@ function label(before: string, heading: string, what: string): string {
     }
   }
   b = tidy(b);
-  if (b && words(b) <= 6 && /[a-z]/i.test(b)) return /\b(?:price|fee|cost|rate|interest|limit|charge)\b/i.test(b) ? b : `${b} ${what}`;
+  // "Minimum deposit" and "Free withdrawals limit" already say what the number is.
+  const named = /\b(?:price|fee|cost|rate|interest|limit|charge|minimum|maximum|allowance|deposit|balance|cap|threshold)\b/i;
+  if (b && words(b) <= 6 && /[a-z]/i.test(b)) return named.test(b) ? b : `${b} ${what}`;
   if (heading) return /\b(?:price|fee|cost|rate|interest|limit|charge)\b/i.test(heading) ? heading : `${heading} ${what}`;
   return '';
 }
@@ -90,22 +103,45 @@ const COUNTRY_WORDS: Record<string, RegExp> = {
   'the UAE': /\b(?:the\s+)?(?:UAE|United Arab Emirates)\b/,
 };
 const countryRe = (c: string) => COUNTRY_WORDS[c] ?? new RegExp(`\\b${c.replace(/^the\s+/, '')}\\b`, 'i');
-const AVAIL = /\b(?:available|offered|open\s+to|serves?|operates?\s+in|customers\s+in|residents\s+(?:of|in))\b/i;
+const AVAIL = /\b(?:available|offered|open\s+to|open\s+accounts?\s+(?:for|to)|accepts?|sign\s+up|serves?|operates?\s+in|customers\s+(?:in|from)|people\s+(?:in|from|living\s+in)|living\s+in|based\s+in|residents?|citizens)\b/i;
+// "Only for UK residents", "only available in the US and Canada": these places, and nowhere else.
+const ONLY = /\bonly\b|\bexclusively\b|\bsolely\b/i;
+// "Not available outside the US and Canada": the places after "outside" are where it is available.
+const OUTSIDE = /\b(?:outside(?:\s+of)?|beyond)\b/i;
+/** The market row that stands for every place the facts do not name. */
+const EVERYWHERE_ELSE = 'everywhere else';
 const CONTRAST = /\b(?:but|except|however|whereas|although)\b|;/i;
-const DENIED = /\b(?:not|no\s+longer|unavailable|never)\b|n['’]t\b/i;
+const DENIED = /\b(?:not|no\s+longer|unavailable|never|unable|cannot)\b|n['’]t\b/i;
 
 // What a page says the firm does not offer: "We do not offer loans, overdrafts or crypto", "Pennywick doesn't pay
 // interest on balances", "There is no on-premise version", "We offer no free plan".
-const DENIAL = /\b(?:[Ww]e|[Ii]t|[Tt]hey|(?!(?:You|Customers?|Users?|People|If|When|Who|Some|Most|Many|Members|Please|Banks?|Firms?|Others?|I)\b)[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)\s+(?:do(?:es)?\s+not|do(?:es)?n['’]t)\s+(?:currently\s+|yet\s+)?(?:offer|provide|pay|have|support|sell|issue|run)\s+(?:any\s+)?([^.;:!?]+)|\b[Tt]here\s+(is|are)\s+no\s+([^.;:!?]+)|\b[Tt]here['’]s\s+no\s+([^.;:!?]+)|\b(?:[Ww]e|[Ii]t)\s+(?:offer|provide|ha(?:s|ve))\s+no\s+([^.;:!?]+)/g;
+const DENIAL = /\b(?:[Ww]e|[Ii]t|[Tt]hey|(?!(?:You|Customers?|Users?|People|If|When|Who|Some|Most|Many|Members|Please|Banks?|Firms?|Others?|I)\b)[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?|and|but|nor)\s+(?:do(?:es)?\s+not|do(?:es)?n['’]t)\s+(?:currently\s+|yet\s+)?(?:offer|provide|pay|have|support|sell|issue|run|give)\s+(?:any\s+)?([^.;:!?]+)|\b[Tt]here\s+(is|are)\s+no\s+([^.;:!?]+)|\b[Tt]here['’]s\s+no\s+([^.;:!?]+)|\b(?:[Ww]e|[Ii]t)\s+(?:offer|provide|ha(?:s|ve))\s+no\s+([^.;:!?]+)/g;
 // Charges, conditions and promises are not products: "No fee to send money", "There is no minimum balance".
 const NOT_A_PRODUCT = /\b(?:fees?|charges?|costs?|commission|minimums?|minimum\s+balance|limits?|contracts?|commitments?|lock-?in|credit\s+card|card\s+required|setup|paperwork|catch|hidden|surprises?|need|way|time|reason|guarantee|risk|data|information|details)\b|^(?:your|our|this|that|these|those|it|them|one|anything|everything)\b/i;
 
 /** "an on-premise version" and "on-premise version" are the same product. */
 const bareName = (s: string) => s.trim().toLowerCase().replace(/^(?:a|an|the|any)\s+/, '');
 
+// "Stocks and shares ISAs aren't available", "Crypto is not offered": a product named before the denial.
+const NOT_AVAILABLE = /(?:^|[.;:!?]\s+|,\s*)([A-Za-z][\w\s&'’-]{1,60}?)\s+(?:is|are)(?:\s+not|n['’]t)\s+(?:currently\s+|yet\s+)?(?:available|offered|supported)\b(?!\s+(?:in|outside|to|for|beyond|anywhere|everywhere|on\s+the\s+free))/g;
+// "Elmsworth is not a bank", "we are not a CPA firm": what the firm is not.
+const NOT_A = /\b(?:[A-Z][\w-]*|[Ii]t|[Ww]e)\s+(?:is|are)(?:\s+not|n['’]t)\s+(a|an)\s+([^.;:!?,()]+?)(?=\s*(?:[.;:!?,()]|$)|\s+(?:and|but|so|because|which|while|or|nor)\b)/g;
+
 /** The products a line says the firm does not offer, each as the page names it. */
 function denied(line: string): string[] {
   const out: string[] = [];
+  const push = (name: string) => {
+    if (!out.some((x) => bareName(x) === bareName(name))) out.push(name);
+  };
+  for (const m of line.matchAll(NOT_AVAILABLE)) {
+    const subject = m[1]!.trim().replace(/^(?:and|but|also|sadly|currently|unfortunately)\s+/i, '');
+    const n = subject.split(/\s+/).length;
+    if (n > 6 || NOT_A_PRODUCT.test(subject) || /^(?:it|this|that|they|we|you|[A-Z][\w-]*)$/.test(subject) || /\b(?:customers?|people|users|residents|accounts?)\b/i.test(subject)) continue;
+    if (COUNTRIES.some((c) => countryRe(c).test(subject))) continue;
+    // "Stocks and shares ISAs" starts a sentence, so its first capital goes; "Premium Bonds" is a name and keeps both.
+    push(/^[A-Z][a-z]+(?:\s+[a-z]|$)/.test(subject) ? subject.charAt(0).toLowerCase() + subject.slice(1) : subject);
+  }
+  for (const m of line.matchAll(NOT_A)) if (ENTITY.test(m[2]!.trim())) push(`${m[1]!.toLowerCase()} ${m[2]!.trim()}`);
   // Each claim on its own: "We do not pay interest and we do not offer loans" is two.
   const claims = line.split(/[.;:!?](?:\s|$)|\s+(?:and|but|while)\s+(?=(?:we|it|they)\s)/i);
   for (const m of claims.flatMap((c) => [...c.matchAll(DENIAL)])) {
@@ -118,7 +154,7 @@ function denied(line: string): string[] {
       if (!n || n > 6 || !/[a-z]/i.test(item) || NOT_A_PRODUCT.test(item)) continue;
       // "There is no mobile app" names one thing: "a mobile app".
       const name = singular && !/^(?:a|an|the)\s/i.test(item) && !/s$/i.test(item.split(/\s+/)[0]!) ? `${/^[aeiou]/i.test(item) ? 'an' : 'a'} ${item}` : item;
-      if (!out.some((x) => bareName(x) === bareName(name))) out.push(name);
+      push(name);
     }
   }
   return out;
@@ -133,15 +169,28 @@ const KIND_SIGNS: [Category, RegExp, number][] = [
   ['wealth', /\b(?:invest(?:ing|ments?|ors?)?|portfolios?)\b/gi, 1],
   ['bank', /\b(?:banking\s+licen[cs]e|savings\s+accounts?|current\s+accounts?|mortgages?|(?:is|are)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,3}bank)\b/gi, 3],
   ['bank', /\b(?:bank|savings|deposits?|overdrafts?|loans?)\b/gi, 1],
-  ['payments', /\b(?:e-money|electronic\s+money|payment\s+(?:institution|services)|safeguard\w*|payments?\s+(?:app|firm|company|provider))\b/gi, 3],
+  // A savings app leads with savings, easy access, AER and the FSCS: the closest kind is a bank or savings provider.
+  ['bank', /\b(?:savings\s+(?:apps?|pots?|goals?|providers?)|easy[- ]access|instant[- ]access|fixed[- ]term\s+(?:savings|bonds?|accounts?)|AER|put\s+money\s+aside)\b/gi, 3],
+  ['bank', /\b(?:FSCS|Financial\s+Services\s+Compensation\s+Scheme|interest\s+rates?|savers?)\b/gi, 1],
+  // How the firm is licensed outweighs what it says about savings: an e-money firm that pays AER is still not a bank.
+  ['payments', /\b(?:e-money|electronic\s+money|payment\s+(?:institution|services)|safeguard\w*|payments?\s+(?:app|firm|company|provider))\b/gi, 4],
   ['payments', /\b(?:payments?|cards?|transfers?|send(?:ing)?\s+money|money\s+abroad|exchange\s+rates?|top[- ]?ups?|split(?:ting)?\s+bills?)\b/gi, 1],
 ];
 
-/** The text with every denial taken out: from "not", "no" or "never" to the end of that part of the sentence. */
+/**
+ * The text with every denial taken out, from the start of the phrase that holds "not", "no" or "never", so
+ * "Stocks and shares ISAs aren't available" says nothing about ISAs, "Elmsworth is not a bank; savings are held
+ * with partner banks" keeps what follows the semicolon, and "an e-money firm, not a bank" keeps the e-money firm.
+ */
 function withoutDenials(text: string): string {
+  const NEG = /\b(?:not|no|never|nor|neither|without|cannot|(?:do|does|did|is|are|was|were|can|will|have|has)n['’]t|won['’]t)\b/i;
   return text
     .split(/(?<=[.!?])\s+|\n+/)
-    .map((x) => x.replace(/\b(?:not|no|never|nor|neither|without|cannot|(?:do|does|did|is|are|was|were|can|will|have|has)n['’]t|won['’]t)\b.*?(?=\b(?:but|however|whereas|although)\b|;|$)/gi, ' '))
+    .flatMap((x) => x.split(/;|\b(?=(?:but|however|whereas|although)\b)/i))
+    .map((x) => {
+      const n = NEG.exec(x);
+      return n ? x.slice(0, Math.max(0, x.lastIndexOf(',', n.index))) : x;
+    })
     .join(' ');
 }
 
@@ -156,9 +205,54 @@ export function guessCategory(text: string, financial: boolean): Category | unde
   return best;
 }
 
+// "Free up to £500 a month, then 1%", "free for the first $1,000 each month, after that 2.9%".
+const TIER = new RegExp(
+  `\\bfree\\s+(?:up\\s+to|for\\s+the\\s+first|on\\s+the\\s+first|below|under)\\s+(${MONEY.source})([^,;.]*?)[,;]?\\s*(?:and\\s+)?(?:then|after\\s+(?:that|which)|above\\s+(?:that|this)|beyond\\s+(?:that|this)|thereafter|over\\s+that)\\s*,?\\s*(${PERCENT.source}|${MONEY.source})`,
+  'gi',
+);
+
+/** "Withdrawals" reads "withdrawal" before "fee". */
+const singular = (s: string) => s.replace(/([a-z]{3,}[^s])s$/i, '$1');
+
+interface Tier {
+  limitLabel: string;
+  limit: string;
+  feeLabel: string;
+  fee: string;
+  /** Where the two numbers sit in the line, so they are not read again as prices. */
+  at: number[];
+}
+
+/** The free limit and the fee past it, from each tiered line. */
+function tiers(line: string, heading: string): Tier[] {
+  const out: Tier[] = [];
+  for (const m of line.matchAll(TIER)) {
+    // What is free: the words before "free" in this sentence, such as "Withdrawals:" or "Payment processing with Quillfen is".
+    const start = Math.max(line.lastIndexOf('. ', m.index!) + 1, line.lastIndexOf('; ', m.index!) + 1, 0);
+    let what = tidy(line.slice(start, m.index!))
+      .replace(/\s+(?:is|are)$/i, '')
+      .replace(/\s+(?:with|at|from|on|through|via)\s+[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?$/, '')
+      .replace(FILLER, '');
+    what = tidy(what) || heading;
+    if (!what || words(what) > 5) continue;
+    const thing = what.charAt(0).toLowerCase() + what.slice(1);
+    const limitAt = m.index! + m[0].indexOf(m[1]!);
+    const feeAt = m.index! + m[0].lastIndexOf(m[3]!);
+    out.push({
+      limitLabel: `Free ${/^[A-Z]{2,}/.test(what) ? what : thing} limit`,
+      limit: withUnit(m[1]!, m[2]!),
+      feeLabel: `${singular(what)} fee`,
+      fee: withUnit(m[3]!, line.slice(feeAt + m[3]!.length)),
+      at: [limitAt, feeAt],
+    });
+  }
+  return out;
+}
+
 export function extractFacts(text: string): Extracted {
   const out: Extracted = { figures: [], products: [], markets: [], regulation: [], protection: [] };
-  const lines = text.split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim());
+  // Numbers in words are read as figures: "free up to a thousand pounds" is "free up to £1,000".
+  const lines = text.split(/\r?\n/).map((l) => wordsToFigures(l.replace(/\s+/g, ' ').trim()));
   const seen = new Set<string>();
   const addFigure = (lab: string, value: string) => {
     const l = tidy(lab).replace(/^\w/, (c) => c.toUpperCase());
@@ -171,14 +265,27 @@ export function extractFacts(text: string): Extracted {
   let heading = '';
   for (const line of lines) {
     if (!line) continue;
+    // "Withdrawals: free up to £500 a month, then 1%" is two rows: the free limit, and the fee past it.
+    const taken = new Set<number>();
+    for (const t of tiers(line, heading)) {
+      addFigure(t.limitLabel, t.limit);
+      addFigure(t.feeLabel, t.fee);
+      for (const at of t.at) taken.add(at);
+    }
     // Prices and percentages, each with the words in front of it, or the heading above it, as its name.
     const amounts = [...line.matchAll(new RegExp(`${MONEY.source}|${PERCENT.source}`, 'gi'))];
     let from = 0;
     for (const a of amounts) {
       const at = a.index ?? 0;
-      // "(was £3.99)" or "previously £300" is the earlier value of the number just before it.
+      if (taken.has(at)) {
+        from = at + a[0].length;
+        continue;
+      }
+      // "(was £3.99)", "previously £300", "raised from $9" or "$9 until August 2026" is the earlier value of the
+      // number just before it.
       const last = out.figures[out.figures.length - 1];
-      if (PREVIOUS.test(line.slice(Math.max(0, at - 30), at).replace(/[([]\s*$/, ''))) {
+      const untilDate = UNTIL_DATE.test(line.slice(at + a[0].length)) && !!last && (amounts.indexOf(a) > 0 || /^\s*\(?\s*(?:it\s+)?was\b/i.test(line));
+      if (PREVIOUS.test(line.slice(Math.max(0, at - 30), at).replace(/[([]\s*$/, '')) || untilDate) {
         const was = a[0].trim();
         if (last && was !== last.value && !last.was.split(/,\s*/).includes(was)) last.was = last.was ? `${last.was}, ${was}` : was;
         from = at + a[0].length;
@@ -224,12 +331,27 @@ export function extractFacts(text: string): Extracted {
     }
     // Where it is and is not available, only when the page says so in as many words. Each sentence is read on its
     // own, and a "but not" part of it apart from the rest: "available in the UK and EEA but not in the US".
+    // "Only for UK residents" and "not available outside the US and Canada" name where it is available, and say
+    // it is not available anywhere else.
+    const addMarket = (name: string, yes: boolean) => {
+      if (!out.markets.some((m) => m.name === name)) out.markets.push({ name, words: '', yes, note: '' });
+    };
     for (const sentence of line.split(/(?<=[.!?])\s+/)) {
       const avail = AVAIL.exec(sentence);
       if (!avail) continue;
       for (const part of sentence.split(CONTRAST)) {
         const no = DENIED.test(part);
-        for (const c of COUNTRIES) if (countryRe(c).test(part) && !out.markets.some((m) => m.name === c)) out.markets.push({ name: c, words: '', yes: !no, note: '' });
+        const outside = OUTSIDE.exec(part);
+        const here = COUNTRIES.filter((c) => countryRe(c).test(part));
+        if (!here.length) continue;
+        if (outside && no) {
+          // Places named after "outside" are served; anything before it is read as usual.
+          for (const c of here) addMarket(c, countryRe(c).test(part.slice(outside.index)));
+          addMarket(EVERYWHERE_ELSE, false);
+        } else if (!no && ONLY.test(part)) {
+          for (const c of here) addMarket(c, true);
+          addMarket(EVERYWHERE_ELSE, false);
+        } else if (!outside) for (const c of here) addMarket(c, !no);
       }
     }
     // "We do not offer an on-premise version", "we don't pay interest on balances", "there is no mobile app".
