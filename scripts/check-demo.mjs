@@ -109,6 +109,12 @@ for (const [name, viewport] of SIZES) {
     if (!(await page.textContent('#f-name-error')).trim()) problems.push(`${where}: no message for a missing brand name`);
     await page.fill('#f-name', 'Testbrand');
     await page.fill('#f-domain', 'testbrand.example');
+    // Pasting a pricing page fills in the numbers.
+    if (!(await page.isVisible('#fill-text'))) problems.push(`${where}: the paste-your-page box is closed for a new brand`);
+    await page.fill('#fill-text', 'Team\n£8 / user / month\nStart a 14-day free trial.');
+    await page.click('#fill-go');
+    const filled = await page.$$eval('#rows-figures input', (i) => i.map((x) => x.value).join('|'));
+    if (!filled.includes('Team price') || !filled.includes('£8 per user per month')) problems.push(`${where}: pasting a pricing page did not fill the price (${filled})`);
     if (await wide(page)) problems.push(`${where}: step 2 scrolls sideways`);
     await page.click('#to-3');
     if ((await step(page)) !== '3') problems.push(`${where}: Next did not open the answers`);

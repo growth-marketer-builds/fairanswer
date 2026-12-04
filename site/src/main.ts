@@ -6,6 +6,7 @@ import { emptyForm, FINANCIAL, REGULATORS, SCHEMES, suggestQuestions, toFacts, t
 import type { FactForm } from './facts.js';
 import { PROVIDERS } from '../../src/ask.js';
 import { splitReply } from '../../src/core/split.js';
+import { extractFacts, mergeFacts } from './extract.js';
 import { addRun, CHANGE_LABELS, compareRuns, nextDue, questionKey, reminderIcs, savedQuestions, toRun, trend } from '../../src/core/history.js';
 import type { SavedRun } from '../../src/core/history.js';
 
@@ -416,7 +417,11 @@ function goTo(step: number, focus = true, keep = false, push = true) {
   state.reached = Math.max(state.reached, step);
   persist();
   if (step === 1) renderMyBrands();
-  if (step === 2) renderBrandBar();
+  if (step === 2) {
+    renderBrandBar();
+    // Open for a new brand, where it saves the most typing.
+    $<HTMLDetailsElement>('fill').open = !state.form.figures.some((f) => f.label.trim()) && !state.demo;
+  }
   document.querySelectorAll<HTMLElement>('section.step').forEach((s) => (s.hidden = Number(s.dataset.step) !== step));
   if (step === 1) fitShow();
   renderStepper();
@@ -693,6 +698,33 @@ function setupFacts() {
     state.form.risky = (e.target as HTMLInputElement).checked;
     $('f-risk-field').hidden = !state.form.risky;
     persist();
+  });
+  $('fill-go').addEventListener('click', () => {
+    const status = $('fill-status');
+    const text = $<HTMLTextAreaElement>('fill-text').value;
+    if (!text.trim()) {
+      status.textContent = 'Paste the text from your page first.';
+      $('fill-text').focus();
+      return;
+    }
+    const x = extractFacts(text);
+    const { form, added } = mergeFacts(state.form, x);
+    if (!added && form.domain === state.form.domain) {
+      status.textContent = 'AnswerProof found no prices, rates, regulators or places in that text. Fill in the questions below instead.';
+      return;
+    }
+    if (state.demo) state.demo = '';
+    state.form = form;
+    persist();
+    syncForm();
+    const found = [
+      x.figures.length && plural(x.figures.length, 'number', 'numbers'),
+      x.products.length && plural(x.products.length, 'plan', 'plans'),
+      x.regulation.length && plural(x.regulation.length, 'regulator', 'regulators'),
+      x.protection.length && plural(x.protection.length, 'protection scheme', 'protection schemes'),
+      x.markets.length && plural(x.markets.length, 'place', 'places'),
+    ].filter(Boolean) as string[];
+    status.textContent = `Filled in ${found.length ? found.join(', ') : 'your website'}. Check each one below, and add anything people often get wrong.`;
   });
   const starter = $<HTMLSelectElement>('starter');
   starter.replaceChildren(
