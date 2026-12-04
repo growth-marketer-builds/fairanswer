@@ -1034,7 +1034,7 @@ function renderResults() {
   $('s4-h').textContent = serious || toCheck ? `${serious ? plural(serious, 'problem', 'problems') : ''}${toCheck} in what assistants say about ${n}` : `Nothing flagged in what assistants say about ${n}`;
   const demo = DEMOS.find((d) => d.facts.name === n && state.demo === d.id);
   const clean = r.results.filter((x) => !x.findings.some((f) => f.severity !== 'low')).length;
-  $('result-sub').textContent = `${clean} of ${plural(t.answers, 'answer', 'answers')} with nothing to fix, checked against your facts${demo ? '. Sample answers written for this demo' : ''}.`;
+  $('result-sub').textContent = `${clean} of ${plural(t.answers, 'answer', 'answers')} with nothing to fix, checked against your facts${demo ? '. Sample answers written for this demo' : ''}.${t.answers < 5 ? ' That is a small sample: ask each question two or three times before reading much into the counts.' : ''}`;
   $('tiles').replaceChildren(
     tile(`${t.mentionedIn} of ${t.answers}`, `answers name ${n}`),
     tile(`${t.citedIn} of ${t.answers}`, 'cite your website'),
@@ -1391,9 +1391,9 @@ function renderHistory() {
   $<HTMLSelectElement>('history-every').value = b.every;
   $('history-due').textContent = `Next check due ${longDate(nextDue(cur.date, b.every))}.`;
   if (!prev) {
-    $('history-h').textContent = `Saved as the first check for ${n}`;
+    $('history-h').textContent = `Saved in this browser as the first check for ${n}`;
     $('history-body').replaceChildren(
-      h('p', {}, `Next time, open FairAnswer and press Start this check next to ${n}. The same ${plural(savedQuestions(runs).length, 'question', 'questions')} come back ready to ask again, you can add new ones, and this page shows what got fixed since ${longDate(cur.date)}.`),
+      h('p', {}, `Next time, open FairAnswer and press Start this check next to ${n}. ${savedQuestions(runs).length === 1 ? 'The same question comes' : `The same ${savedQuestions(runs).length} questions come`} back ready to ask again, you can add new ones, and this page shows what got fixed since ${longDate(cur.date)}.`),
     );
     return;
   }

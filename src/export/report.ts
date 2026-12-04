@@ -37,12 +37,15 @@ export function toCsv(r: Report): string {
 }
 
 /** schema.org FAQPage markup, the format search engines and assistants read for questions and answers. */
+/** FAQ entries that have an answer. An empty one would publish a question with nothing under it. */
+const answered = (r: Report) => r.faq.filter((e) => e.answer.trim());
+
 export function faqJsonLd(r: Report): string {
   return JSON.stringify(
     {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
-      mainEntity: r.faq.map((e) => ({ '@type': 'Question', name: e.question, acceptedAnswer: { '@type': 'Answer', text: e.answer } })),
+      mainEntity: answered(r).map((e) => ({ '@type': 'Question', name: e.question, acceptedAnswer: { '@type': 'Answer', text: e.answer } })),
     },
     null,
     2,
@@ -69,7 +72,7 @@ ${ld}
 <body>
 <main>
 <h1>${n}: questions and answers</h1>
-${r.faq.map((e) => `<h2>${esc(e.question)}</h2>\n<p>${esc(e.answer)}</p>`).join('\n')}
+${answered(r).map((e) => `<h2>${esc(e.question)}</h2>\n<p>${esc(e.answer)}</p>`).join('\n')}
 <p><small>Last checked ${esc(r.brand.asOf)}.</small></p>
 </main>
 </body>
@@ -103,9 +106,9 @@ export function reportDocument(r: Report): Document {
       if (f.source) children.push(p(`Source: ${f.source.citation}, ${f.source.url}`));
     }
   }
-  if (r.faq.length) {
+  if (answered(r).length) {
     children.push(new Paragraph({ text: 'FAQ fix kit', heading: HeadingLevel.HEADING_1 }));
-    for (const e of r.faq) {
+    for (const e of answered(r)) {
       children.push(p(e.question, true));
       children.push(p(e.answer));
     }

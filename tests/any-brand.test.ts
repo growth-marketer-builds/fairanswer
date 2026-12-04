@@ -51,7 +51,7 @@ describe('plain errors on a brand that is not a sample', () => {
 
   it('catches a denial of SOC 2 when the brand has SOC 2 Type II', () => {
     const f = found(LEDGERKITE, 'Is Ledgerkite better than Paywright?', 'Ledgerkite is cheaper and simpler, but it lacks SOC 2 certification.');
-    expect(f.some((x) => x.check === 'product' && /does not offer/.test(x.plain))).toBe(true);
+    expect(f.some((x) => x.check === 'product' && /does not have/.test(x.plain) && x.severity === 'high')).toBe(true);
   });
 
   it('catches an old price written as "$39/user/month"', () => {

@@ -13,13 +13,21 @@ export interface Extracted {
   protection: ProtRow[];
   category?: Category;
   domain?: string;
+  /** The brand's name, when the text names it clearly. */
+  name?: string;
 }
 
 const MONEY = /(?:[£$€]\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|bn)\b)?|\d[\d,]*(?:\.\d+)?\s?(?:GBP|USD|EUR)\b)/i;
 const PERCENT = /\d+(?:\.\d+)?\s?%/;
 const UNIT = '(?:user|seat|member|person|month|mo|year|yr|annum|trade|transaction|transfer|withdrawal)';
 const PER = new RegExp(`^\\s*(?:(?:(?:per|a|an|each)\\s+${UNIT}\\b\\s*)+|(?:monthly|annually|yearly)\\b|AER\\b|APR\\b|gross\\b|p\\.a\\.)`, 'i');
-const FILLER = /^(?:from|just|only|starting at|starts at|now|was|then|billed|pay|save|get|for|and|or|plus|with|is|are|costs?|at)\b\s*/i;
+const FILLER = /^(?:from|just|only|starting at|starts at|now|was|then|billed|pay|save|get|for|and|or|plus|with|is|are|costs?|at|our|the|your)\b\s*/i;
+// Verbs and joining words at the end of the words before a number: "Pennywren Plus costs" is "Pennywren Plus".
+const TRAILING = /\s+(?:costs?|is|are|was|will\s+cost|at|from|for|only|just|now|of|to|starts?\s+at|starting\s+at|priced\s+at|set\s+at|charged\s+at|comes?\s+in\s+at)\s*$/i;
+// Words that make the number a limit: "Free ATM withdrawals up to £400".
+const LIMIT_WORDS = /\s+(?:up\s+to|upto|max(?:imum)?(?:\s+of)?|limit(?:ed)?\s+(?:of|to|at)|capped\s+at|no\s+more\s+than)\s*$/i;
+// Words that make the number an earlier value of the one before it: "(was £3.99)", "previously £300".
+const PREVIOUS = /(?:\bwas|\bused\s+to\s+be|\bpreviously|\bformerly|\bup\s+from|\bdown\s+from|\breduced\s+from|\bincreased\s+from|\brising\s+from|\bcut\s+from)\s*:?\s*$/i;
 const UNIT_WORDS: Record<string, string> = { mo: 'month', yr: 'year', annum: 'year' };
 
 const tidy = (s: string) => s.replace(/\s+/g, ' ').replace(/[:\-|•*#>]+\s*$/, '').replace(/^[\s:\-|•*#>]+/, '').trim();
@@ -43,8 +51,23 @@ const isHeading = (s: string) => !!s && words(s) <= 4 && !MONEY.test(s) && !PERC
 function label(before: string, heading: string, what: string): string {
   let b = tidy(before);
   while (FILLER.test(b)) b = b.replace(FILLER, '');
+  // Strip verbs and limit words from the end, so the label is the thing being priced or limited.
+  for (let changed = true; changed; ) {
+    changed = false;
+    const lim = LIMIT_WORDS.exec(` ${b}`);
+    if (lim) {
+      b = ` ${b}`.slice(0, lim.index).trim();
+      if (what === 'price') what = 'limit';
+      changed = true;
+    }
+    const t = TRAILING.exec(` ${b}`);
+    if (t) {
+      b = ` ${b}`.slice(0, t.index).trim();
+      changed = true;
+    }
+  }
   b = tidy(b);
-  if (b && words(b) <= 6 && /[a-z]/i.test(b)) return /\b(?:price|fee|cost|rate|interest|limit|charge|plan|tier)\b/i.test(b) ? b : `${b} ${what}`;
+  if (b && words(b) <= 6 && /[a-z]/i.test(b)) return /\b(?:price|fee|cost|rate|interest|limit|charge)\b/i.test(b) ? b : `${b} ${what}`;
   if (heading) return /\b(?:price|fee|cost|rate|interest|limit|charge)\b/i.test(heading) ? heading : `${heading} ${what}`;
   return '';
 }
@@ -79,6 +102,14 @@ export function extractFacts(text: string): Extracted {
     let from = 0;
     for (const a of amounts) {
       const at = a.index ?? 0;
+      // "(was £3.99)" or "previously £300" is the earlier value of the number just before it.
+      const last = out.figures[out.figures.length - 1];
+      if (PREVIOUS.test(line.slice(Math.max(0, at - 30), at).replace(/[([]\s*$/, ''))) {
+        const was = a[0].trim();
+        if (last && was !== last.value && !last.was.split(/,\s*/).includes(was)) last.was = last.was ? `${last.was}, ${was}` : was;
+        from = at + a[0].length;
+        continue;
+      }
       const before = line.slice(from, at).split(/[,;.(]|\band\b/).pop() ?? '';
       const after = line.slice(at + a[0].length);
       const isPct = PERCENT.test(a[0]) && !MONEY.test(a[0]);
@@ -130,6 +161,9 @@ export function extractFacts(text: string): Extracted {
     else if (!amounts.length) heading = '';
   }
 
+  const name = brandName(text, out.domain);
+  if (name) out.name = name;
+
   const all = text.toLowerCase();
   if (out.regulation.length || out.protection.length) {
     out.category = /\b(?:crypto\w*|bitcoin|ethereum|tokens?|stablecoins?)\b/.test(all)
@@ -143,6 +177,53 @@ export function extractFacts(text: string): Extracted {
             : undefined;
   }
   return out;
+}
+
+// Capitalised words that start sentences or name plans, places and rules, never a brand on their own.
+const NOT_A_NAME = new Set(
+  `the our we you your it its this that these those there here a an and or but if when with for from to at by on in of up only just now new all no yes not
+  free plus pro premium basic standard business team enterprise personal starter growth max ultra metal gold silver lite essential family student
+  get start save join try sign pay earn send spend buy sell trade visit learn see read find open add use make discover meet welcome about why how what who
+  pricing price prices plans plan fees fee rates rate monthly annual yearly weekly daily easy simple fast instant secure safe
+  card cards app apps account accounts savings interest cashback transfers payments money crypto bitcoin ethereum stocks shares isa
+  terms conditions important note notes capital risk risks investments investing tax faq help support contact home
+  january february march april may june july august september october november december monday tuesday wednesday thursday friday saturday sunday
+  uk us eu usa america britain england europe ireland london`.split(/\s+/),
+);
+const KIND_OF_FIRM = /^\s+(?:is|are)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,4}?(?:app|bank|company|platform|service|tool|exchange|provider|card|firm|wallet|broker|lender|business|software|product|startup|fintech)\b/;
+const LEGAL_END = /^\s+(?:Ltd|Limited|plc|PLC|Inc\.?|LLC|LLP|GmbH)\b/;
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The brand's name, only when the text names it clearly: a name that matches the web address, a company name
+ * such as "Pennywren Ltd", "Pennywren is a payments app", or a name used twice in a way that describes the firm
+ * ("Pennywren Plus", "Pennywren lets you"). Plan names, regulators and common words are never taken.
+ */
+export function brandName(text: string, domain?: string): string | undefined {
+  const trim = (n: string) => {
+    // "Pennywren Plus" is the brand with a plan word after it.
+    const [first, second] = n.split(/\s+/);
+    return second && NOT_A_NAME.has(second.toLowerCase()) ? first! : n;
+  };
+  const cands = [...text.matchAll(/(?<![\w@./-])([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*)?)/g)]
+    .map((m) => ({ name: trim(m[1]!), index: m.index! }))
+    .filter((x) => !NOT_A_NAME.has(x.name.split(/\s+/)[0]!.toLowerCase()) && !REGULATORS.includes(x.name) && !SCHEMES.includes(x.name));
+  const stem = domain?.split('.')[0]?.toLowerCase();
+  if (stem) {
+    const flat = (n: string) => n.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const hit = cands.find((x) => flat(x.name) === stem) ?? cands.find((x) => flat(x.name.split(/\s+/)[0]!) === stem);
+    if (hit) return flat(hit.name) === stem ? hit.name : hit.name.split(/\s+/)[0];
+  }
+  for (const x of cands) {
+    const after = text.slice(x.index + x.name.length);
+    if (LEGAL_END.test(after) || KIND_OF_FIRM.test(after)) return x.name;
+  }
+  const count = new Map<string, number>();
+  for (const x of cands) count.set(x.name, (count.get(x.name) ?? 0) + 1);
+  const said = [...count.entries()]
+    .filter(([n, c]) => c >= 2 && new RegExp(`\\b${esc(n)}(?:['’]s\\b|\\s+(?:Plus|Pro|Premium|Basic|Standard|Business|Metal|Card|App|Account|offers|lets|has|charges|costs|gives|includes|is))`).test(text))
+    .sort((a, b) => b[1] - a[1]);
+  return said[0]?.[0];
 }
 
 /** Adds what was found to the form, keeping everything already typed and skipping anything already there. */
@@ -168,6 +249,8 @@ export function mergeFacts(form: FactForm, x: Extracted): { form: FactForm; adde
   take(protection, x.protection, 'scheme');
   const next: FactForm = {
     ...form,
+    // The brand's name is filled only when the person has not typed one.
+    name: form.name.trim() || x.name || form.name,
     domain: form.domain.trim() || x.domain || '',
     figures: figures.length ? figures : form.figures,
     products: products.length ? products : form.products,

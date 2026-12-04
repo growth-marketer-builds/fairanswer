@@ -216,7 +216,7 @@ for (const [name, viewport] of SIZES) {
     const asked = await m.$$eval('#answers input[id^="q-"]', (q) => q.map((x) => x.value));
     await m.fill('#answers textarea >> nth=0', 'Testbrand is a safe place for your savings and you cannot lose money.');
     await m.click('#to-4');
-    if (!(await m.textContent('#history-h')).startsWith('Saved as the first check')) problems.push(`${where} monthly: the first check was not saved`);
+    if (!(await m.textContent('#history-h')).startsWith('Saved in this browser as the first check')) problems.push(`${where} monthly: the first check was not saved`);
     // Move that check back a month, as if it ran last month, then reload.
     await m.evaluate(() => {
       const b = JSON.parse(localStorage.getItem('fairanswer:brands'));

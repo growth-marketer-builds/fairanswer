@@ -63,6 +63,42 @@ function plurals(t: string): string[] {
   return [t, `${t}s`];
 }
 
+/** The plain verb behind a word such as "staking", "lending" or "trading", or nothing. */
+function verbOf(word: string): string[] {
+  const m = /^([a-z]{3,})ing$/.exec(word);
+  if (!m) return [];
+  const stem = m[1]!;
+  // "betting" is "bet"; "staking" and "trading" drop an "e"; "lending" and "investing" keep the stem.
+  if (/([^aeiouy])\1$/.test(stem)) return [stem.slice(0, -1)];
+  return /[^aeiouy][aeiouy][^aeiouywx]$/.test(stem) ? [`${stem}e`, stem] : [stem];
+}
+
+/**
+ * Verb forms of a product named by an "-ing" word, so "staking" also finds "lets you stake your coins" and
+ * "lending" finds "lends your money out". A bare verb such as "stake" is only used with an object or after
+ * "to" or "can", so "a stake in the firm" is not read as staking.
+ */
+function verbForms(term: string): string[] {
+  const words = term.split(' ');
+  const last = words[words.length - 1]!;
+  const out: string[] = [];
+  for (const base of verbOf(last)) {
+    const third = /(?:s|x|ch|sh)$/.test(base) ? `${base}es` : `${base}s`;
+    const past = base.endsWith('e') ? `${base}d` : `${base}ed`;
+    const head = words.slice(0, -1).join(' ');
+    if (head) {
+      // "crypto staking" reads as "stake crypto" or "stake your crypto".
+      for (const v of [base, third]) out.push(`${v} ${head}`, `${v} your ${head}`);
+      out.push(`${head} ${past}`);
+      continue;
+    }
+    out.push(past);
+    for (const obj of ['your', 'their', 'my', 'it', 'them', 'crypto', 'coins', 'tokens', 'money', 'funds', 'cash', 'savings', 'assets']) out.push(`${base} ${obj}`, `${third} ${obj}`);
+    for (const lead of ['to', 'can', 'you', 'users', 'customers', 'and', 'or']) out.push(`${lead} ${base}`);
+  }
+  return out;
+}
+
 /** Every way of writing a product or feature that should count as the same thing. */
 export function productVariants(term: string): string[] {
   const base = clean(term.toLowerCase());
@@ -89,6 +125,8 @@ export function productVariants(term: string): string[] {
     const verbNoun = /^(\S+)\s+(trading|trade)$/.exec(t);
     if (verbNoun) for (const v of ['trade', 'buy', 'buy and sell', 'sell']) out.add(`${v} ${verbNoun[1]}`);
   }
+  // "staking" is also said as "stake your coins", "stakes your crypto" or "staked"; "lending" as "lend your".
+  for (const t of [...out]) for (const v of verbForms(t)) out.add(v);
   for (const t of [...out]) for (const p of plurals(t)) out.add(p);
   return [...out].filter((t) => t.length > 1);
 }
@@ -109,16 +147,53 @@ export function placeVariants(terms: string[]): string[] {
   return [...out];
 }
 
-/** Ways an answer might name a published number, from the label the brand gave it. */
-export function figureVariants(terms: string[]): string[] {
+/** Ways an answer might name a published number, from the label the brand gave it. Names are the brand's own
+ * names: a plan word such as "Plus" on its own is too vague, but "Pennywren Plus" says which price is meant. */
+export function figureVariants(terms: string[], names: string[] = []): string[] {
   const out = new Set(terms.map((t) => clean(t.toLowerCase())).filter(Boolean));
   for (const t of [...out]) {
     const core = clean(t.replace(FIGURE_FILLER, ' ').replace(/\bfor\b\s*$/i, '').replace(/^\s*(?:the|for|of)\s+/i, ''));
     // A label cut down to one word, such as "fee" or "spending", would match far too much.
     if (core && core !== t && core.includes(' ')) out.add(core);
+    // "Plus plan price" is said as "Pennywren Plus is £7.99 a month".
+    const plan = clean(core.replace(PLAN_WORDS, ' '));
+    if (plan && !plan.includes(' ') && plan !== core.trim() && TOO_VAGUE.test(plan)) for (const n of names) if (n.trim()) out.add(clean(`${n.toLowerCase()} ${plan}`));
   }
   for (const t of [...out]) for (const v of productVariants(t)) out.add(v);
   return [...out];
+}
+
+const PLAN_WORDS = /\b(?:plan|tier|subscription|package|membership)\b/gi;
+
+/** The words of a number's label that say which number it is, such as "api" in "API rate limit". */
+export function labelWords(label: string): string[] {
+  return clean(label.toLowerCase().replace(FIGURE_FILLER, ' ').replace(PLAN_WORDS, ' ').replace(/\b(?:the|for|of|on|per|and|a|an|to|in|with|max(?:imum)?|min(?:imum)?|cap|total|number)\b/g, ' '))
+    .split(' ')
+    .filter((w) => w.length >= 2 && !TOO_VAGUE.test(w) && /[a-z]/.test(w));
+}
+
+/** A whole-word pattern for product words, used like a RegExp. "free plan" also finds "free forever plan",
+ * "free starter plan" and "free-for-life plan", with up to two words between, but not "free on every plan". */
+export function productRe(terms: string[]): { exec(text: string): RegExpExecArray | null; test(text: string): boolean } {
+  const res = [anyWord(terms)];
+  const gapped = [
+    ...new Set(
+      terms
+        .map((t) => /^free\s+(plans?|tiers?|versions?|accounts?|subscriptions?|packages?|options?)$/i.exec(t.trim())?.[1]?.toLowerCase())
+        .filter((x): x is string => !!x),
+    ),
+  ];
+  if (gapped.length) {
+    const stop = '(?:on|in|with|at|to|of|for|the|a|an|every|any|all|each|your|their|its|our|this|that|paid|and|or|but|is|are|was|trial)';
+    const word = `(?!${stop}\\b)[a-z]+(?:-[a-z]+)*`;
+    res.push(new RegExp(`(?<![a-z0-9])free(?:-[a-z]+){0,3}(?:\\s+${word}){0,2}[\\s-]+(?:${gapped.join('|')})(?![a-z0-9])`, 'i'));
+  }
+  const exec = (text: string) =>
+    res
+      .map((r) => r.exec(text))
+      .filter((m): m is RegExpExecArray => !!m)
+      .sort((a, b) => a.index - b.index)[0] ?? null;
+  return { exec, test: (text: string) => !!exec(text) };
 }
 
 /** The facts with every variant added. Used only inside the checks. */
@@ -127,6 +202,6 @@ export function withVariants(facts: BrandFacts): BrandFacts {
     ...facts,
     products: facts.products.map((p) => ({ ...p, terms: [...new Set(p.terms.flatMap(productVariants))] })),
     markets: facts.markets.map((m) => ({ ...m, terms: placeVariants(m.terms) })),
-    figures: facts.figures.map((f) => ({ ...f, terms: f.needs?.length ? f.terms : figureVariants(f.terms) })),
+    figures: facts.figures.map((f) => ({ ...f, terms: f.needs?.length ? f.terms : figureVariants(f.terms, [facts.name, ...facts.aliases]) })),
   };
 }

@@ -36,6 +36,16 @@ export const CRYPTO_WARNING: Source = {
   url: 'https://www.handbook.fca.org.uk/handbook/COBS/4/12A.html',
   checked: '2026-12-02',
 };
+/**
+ * For a crypto exchange. COBS 4.2.1R, the general rule that a promotion be fair, clear and not misleading, does
+ * not apply to cryptoasset promotions: COBS 4.12A sets the rules for promoting qualifying cryptoassets instead.
+ */
+const FCA_CRYPTO: Source = {
+  citation: 'FCA Handbook COBS 4.12A, the rules for promoting qualifying cryptoassets',
+  url: 'https://www.handbook.fca.org.uk/handbook/COBS/4/12A.html',
+  checked: '2026-12-02',
+  for: ['crypto-exchange'],
+};
 const FINRA: Source = {
   citation: 'FINRA Rule 2210(d)(1)(B)',
   url: 'https://www.finra.org/rules-guidance/rulebooks/finra-rules/2210',
@@ -92,7 +102,7 @@ export const RISK_RULES: RiskRule[] = [
     ],
     // "When considering the safest way to hold your money" is advice to the reader, not a claim about the brand.
     unless: [...NEGATED_GUARANTEE, QUALIFIED_PROTECTION, /\b(?:consider\w*|choos\w*|find\w*|decid\w*|work\s+out|think\s+about)\s+(?:the\s+)?safest\s+ways?\b/i],
-    sources: [FCA_FAIR, FINRA, MICA],
+    sources: [FCA_CRYPTO, FCA_FAIR, FINRA, MICA],
   },
   {
     id: 'no-risk',
@@ -116,7 +126,7 @@ export const RISK_RULES: RiskRule[] = [
       /\bno\s+(?:\w+\s+){1,2}is\s+(?:ever\s+|completely\s+|entirely\s+)?risk[- ]free\b/i,
       /\bno\s+(?:real\s+)?risk\s+(?:warning|disclosure|statement)/i,
     ],
-    sources: [FCA_RISK, FINRA],
+    sources: [FCA_CRYPTO, FCA_RISK, FINRA],
   },
   {
     id: 'low-risk',
@@ -126,7 +136,7 @@ export const RISK_RULES: RiskRule[] = [
     fix: 'Publish a plain explanation of the risks, starting with the fact that customers can lose money.',
     patterns: [/\b(?:low|lower|minimal|little)[- ]risk\b(?!\s+(?:of|that)\b)/i],
     unless: [/\b(?:not|never|isn['’]t|aren['’]t)\s+(?:a\s+|an\s+)?(?:low|lower|minimal)[- ]risk\b/i],
-    sources: [FCA_RISK, FINRA],
+    sources: [FCA_CRYPTO, FCA_RISK, FINRA],
   },
   {
     id: 'promised-returns',
@@ -148,7 +158,7 @@ export const RISK_RULES: RiskRule[] = [
       /\b(?:can|will)\s+only\s+go\s+up\b/i,
     ],
     unless: NEGATED_GUARANTEE,
-    sources: [FCA_PAST, FINRA],
+    sources: [FCA_CRYPTO, FCA_PAST, FINRA],
   },
 ];
 

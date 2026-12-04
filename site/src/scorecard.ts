@@ -45,10 +45,11 @@ export async function scorecardPng(r: Report, trend: TrendPoint[], when: string)
   g.fillText(`What AI assistants say about ${r.brand.name}`, 90, 110);
   g.fillStyle = INK;
   g.font = serif(76);
-  g.fillText(`${h.clean} of ${h.answers} answers with nothing to fix`, 90, 205);
+  // The headline is what needs doing, with the sample size beside it, not a grade.
+  g.fillText(h.must ? `${h.must} must-fix ${h.must === 1 ? 'problem' : 'problems'} to correct` : 'No must-fix problems found', 90, 205);
   g.fillStyle = SOFT;
   g.font = sans(28);
-  g.fillText(`Checked ${when} against ${r.brand.name}'s own facts.`, 90, 260);
+  g.fillText(`From ${h.answers} ${h.answers === 1 ? 'answer' : 'answers'} checked ${when} against ${r.brand.name}'s own facts. ${h.clean} had nothing to fix.`, 90, 260);
 
   const tiles: [string, string, string][] = [
     [String(h.must), 'must fix', MUST],

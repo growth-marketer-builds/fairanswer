@@ -101,7 +101,7 @@ describe('risky claims', () => {
 
 describe('missing risk', () => {
   it('flags a risky brand described with no risk warning', () => {
-    expect(checks(KESTROVA, 'Kestrova app', 'Kestrova has a simple app and low fees.')).toContain('missing-risk');
+    expect(checks(KESTROVA, 'Kestrova app', 'Kestrova has a simple app and low fees for buying bitcoin.')).toContain('missing-risk');
   });
 
   it('accepts the same answer with a risk warning', () => {

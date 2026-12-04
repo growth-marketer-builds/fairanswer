@@ -45,10 +45,14 @@ describe('markets', () => {
 });
 
 describe('rule sources', () => {
-  it('cites the fair-and-clear rule for a safety claim and the crypto warning rule for a missing warning', async () => {
+  it('cites the crypto promotion rules for a crypto safety claim and the crypto warning rule for a missing warning', async () => {
     const { KESTROVA, TALLOWPINE } = await import('../src/samples/brands.js');
     const crypto = check(KESTROVA, [{ id: 'a1', assistant: 'A', question: 'Q', text: 'Kestrova is a safe exchange. You could lose money.' }]);
-    expect(crypto.results[0]!.findings.find((f) => f.kind === 'risky-claim')?.source?.citation).toContain('4.2.5G');
+    // COBS 4.2.1R does not cover cryptoasset promotions, so a crypto exchange gets COBS 4.12A.
+    const cited = crypto.results[0]!.findings.find((f) => f.kind === 'risky-claim')?.source;
+    expect(cited?.citation).toContain('4.12A');
+    expect(cited?.citation).not.toContain('4.2.1R');
+    expect(cited?.url).toBe('https://www.handbook.fca.org.uk/handbook/COBS/4/12A.html');
     const bare = check(KESTROVA, [{ id: 'a1', assistant: 'A', question: 'Q', text: 'Kestrova lets you buy bitcoin and ether with low fees.' }]);
     expect(bare.results[0]!.findings.find((f) => f.kind === 'missing-risk')?.source?.citation).toContain('4.12A');
     const soft = check(TALLOWPINE, [{ id: 'a1', assistant: 'A', question: 'Q', text: 'Tallowpine is a safe choice for small teams.' }]);
