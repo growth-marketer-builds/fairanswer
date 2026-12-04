@@ -4,7 +4,11 @@ See what AI assistants tell your customers about you, and fix what they get wron
 
 **[Try the live demo](https://growth-marketer-builds.github.io/answerproof/)**. No sign-up, and nothing you type leaves your browser unless you choose to ask an assistant with your own key.
 
-![The front page stepping through five made-up brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts](docs/images/showcase.gif)
+![The front page stepping through five made-up brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts. Beside it, the list of assistants it checks answers from](docs/images/showcase.gif)
+
+**Checks answers from:** ChatGPT · Claude · Perplexity · Gemini · Copilot · Google AI Overviews · Meta AI ·
+Grok · any other assistant. Ask ChatGPT, Claude or Perplexity in one click from the page, ask ChatGPT,
+Claude or Gemini with your own key and web search, or paste an answer from any assistant.
 
 - **Checks every answer against your own facts:** wrong facts, risky claims such as "safe" or "guaranteed", missing risk warnings, out-of-date prices and fees, and answers that recommend a rival without naming you.
 - **Works for any brand:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings).

@@ -716,11 +716,12 @@ section.panel[aria-labelledby='log-h'] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   /* The words sit centred beside the showcase; on phones the showcase follows the intro. */
-  grid-template-rows: 1fr auto auto auto auto auto 1fr;
+  grid-template-rows: 1fr auto auto auto auto auto auto 1fr;
   grid-template-areas:
     '. show'
     'title show'
     'lede show'
+    'covers show'
     'cta show'
     'proof show'
     'for show'
@@ -740,6 +741,54 @@ section.panel[aria-labelledby='log-h'] {
 .hero .showcase {
   grid-area: show;
   align-self: center;
+}
+
+/* The assistants it works with, named in plain text. The first three open in one click. */
+.hero .covers {
+  grid-area: covers;
+  margin-top: 22px;
+  max-width: 40rem;
+}
+
+.covers-h {
+  margin: 0 0 10px;
+  font-family: var(--font);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink-2);
+}
+
+.covers-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.covers-list li {
+  padding: 5px 11px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.covers-list .deep {
+  border-color: var(--go);
+  background: var(--go-bg);
+  color: var(--go);
+}
+
+.covers-note {
+  margin: 10px 0 0;
+  font-size: 0.875rem;
+  color: var(--ink-2);
 }
 
 .hero .proof {
@@ -1330,7 +1379,7 @@ section.panel[aria-labelledby='log-h'] {
   .hero {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
-    grid-template-areas: 'title' 'lede' 'cta' 'show' 'proof' 'for';
+    grid-template-areas: 'title' 'lede' 'covers' 'cta' 'show' 'proof' 'for';
     padding-bottom: 36px;
   }
   .hero .showcase {
