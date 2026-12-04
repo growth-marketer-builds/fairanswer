@@ -5,6 +5,7 @@ import { DEMOS } from './demo.js';
 import { emptyForm, FINANCIAL, REGULATORS, SCHEMES, suggestQuestions, toFacts, toForm } from './facts.js';
 import type { FactForm } from './facts.js';
 import { PROVIDERS } from '../../src/ask.js';
+import { splitReply } from '../../src/core/split.js';
 
 // ---------- Small DOM helpers. User text is only ever set with textContent, never as HTML. ----------
 
@@ -679,6 +680,14 @@ function ensureDrafts() {
   persist();
 }
 
+// The chat apps open with the question filled in. ChatGPT opens a temporary chat, so past chats and memory
+// do not change the answer. These links are not official and may stop working.
+const ASK_IN: { name: string; url: (q: string) => string }[] = [
+  { name: 'ChatGPT', url: (q) => `https://chatgpt.com/?temporary-chat=true&q=${encodeURIComponent(q)}` },
+  { name: 'Claude', url: (q) => `https://claude.ai/new?q=${encodeURIComponent(q)}` },
+  { name: 'Perplexity', url: (q) => `https://www.perplexity.ai/search?q=${encodeURIComponent(q)}` },
+];
+
 function renderDrafts() {
   ensureDrafts();
   const list = $('answers');
@@ -712,7 +721,43 @@ function renderDrafts() {
           { class: 'answer-fields' },
           h('div', { class: 'field wide' }, h('label', { for: qId }, `Question ${i + 1}`), q),
           h('div', { class: 'field' }, h('label', { for: aId }, 'Which assistant answered'), who),
+          h('div', { class: 'ask-in' }, h('span', { class: 'hint' }, 'Ask in'), ...ASK_IN.map((a) => h('a', {
+            class: 'button secondary small',
+            href: a.url(d.question.trim()),
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            onclick: (e: Event) => {
+              // The question may have been edited since the card was drawn.
+              (e.currentTarget as HTMLAnchorElement).href = a.url(d.question.trim());
+              if (!d.assistant.trim()) {
+                d.assistant = a.name;
+                who.value = a.name;
+                persist();
+              }
+            },
+          }, a.name, h('span', { class: 'visually-hidden' }, ` (question ${i + 1}, opens in a new tab)`)))),
           h('div', { class: 'field wide' }, h('label', { for: tId }, 'Its answer, pasted in'), text),
+          h('div', { class: 'paste-row' },
+            h('button', {
+              type: 'button',
+              class: 'button secondary small',
+              onclick: async () => {
+                const status = $(`ps-${d.id}`);
+                try {
+                  const got = (await navigator.clipboard.readText()).trim();
+                  if (!got) throw new Error('empty');
+                  d.text = got;
+                  text.value = got;
+                  persist();
+                  status.textContent = 'Pasted.';
+                } catch {
+                  text.focus();
+                  status.textContent = 'Your browser did not allow it. Paste into the box instead.';
+                }
+              },
+            }, 'Paste answer', h('span', { class: 'visually-hidden' }, ` for question ${i + 1}`)),
+            h('span', { class: 'status', id: `ps-${d.id}`, role: 'status', 'aria-live': 'polite' }),
+          ),
           h(
             'button',
             {
@@ -745,11 +790,41 @@ function setupAnswers() {
   });
   $('copy-questions').addEventListener('click', () =>
     copyText(
-      state.drafts.map((d) => d.question.trim()).filter(Boolean).join('\n'),
+      `Answer each question on its own, under its number.\n\n${state.drafts.map((d) => d.question.trim()).filter(Boolean).map((q, i) => `${i + 1}. ${q}`).join('\n')}`,
       $('copy-status'),
-      'Copied. Paste them into an assistant one at a time, so each answer stands alone.',
+      'Copied. Paste them into an assistant, then paste its whole reply into the box below and AnswerProof splits it.',
     ),
   );
+  $('bulk-split').addEventListener('click', () => {
+    const status = $('bulk-status');
+    const reply = $<HTMLTextAreaElement>('bulk-text').value;
+    const who = $<HTMLInputElement>('bulk-who').value.trim();
+    const asked = state.drafts.filter((d) => d.question.trim());
+    if (!reply.trim()) {
+      status.textContent = 'Paste the reply first.';
+      $('bulk-text').focus();
+      return;
+    }
+    const parts = splitReply(reply, asked.map((d) => d.question));
+    if (!parts) {
+      status.textContent = 'AnswerProof could not find the questions in that reply. Paste each answer under its own question instead.';
+      return;
+    }
+    let filled = 0;
+    asked.forEach((d, i) => {
+      const part = parts[i]!;
+      if (!part) return;
+      // A second assistant's reply gets its own cards, so the first one's answers are kept.
+      const target = !d.text.trim() || d.assistant.trim() === who ? d : null;
+      if (target) Object.assign(target, { text: part, assistant: who || target.assistant });
+      else state.drafts.push(newDraft(d.question, who, part));
+      filled++;
+    });
+    persist();
+    renderDrafts();
+    $<HTMLTextAreaElement>('bulk-text').value = '';
+    status.textContent = `Split into ${plural(filled, 'answer', 'answers')}. Check each one below.`;
+  });
 
   // Bring your own key: the key lives in this input only, and is never saved.
   const keys: Record<string, HTMLInputElement> = {};
@@ -790,16 +865,23 @@ function setupAnswers() {
     const total = chosen.length * questions.length;
     // Questions with no answer yet are filled in place; the rest get a new card per assistant.
     for (const p of chosen) {
+      const label = `${p.name} ${models[p.id]!.value.trim()}`;
       for (const q of questions) {
         status.textContent = `Asking ${p.name}: ${done + 1} of ${total}`;
         try {
           const text = await ask(p.id, keys[p.id]!.value.trim(), models[p.id]!.value.trim(), q);
-          const empty = state.drafts.find((d) => d.question.trim() === q && !d.text.trim());
-          const label = `${p.name} ${models[p.id]!.value.trim()}`;
-          if (empty) Object.assign(empty, { assistant: label, text });
+          // Asking again replaces this assistant's last answer, so a second run never doubles the cards.
+          const target = state.drafts.find((d) => d.question.trim() === q && d.assistant.trim() === label) ?? state.drafts.find((d) => d.question.trim() === q && !d.text.trim());
+          if (target) Object.assign(target, { assistant: label, text });
           else state.drafts.push(newDraft(q, label, text));
         } catch (err) {
-          failed.push(`${p.name}: ${(err as Error).message}`);
+          const message = (err as Error).message;
+          failed.push(`${p.name}: ${message}`);
+          // A wrong key fails every question the same way, so stop asking this assistant.
+          if (/\b(?:401|403)\b|api[\s_-]?key|unauthori[sz]ed|authentication|permission/i.test(message)) {
+            done += questions.length - questions.indexOf(q);
+            break;
+          }
         }
         done++;
       }

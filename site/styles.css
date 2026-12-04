@@ -2894,6 +2894,39 @@ section.step.dropping {
   resize: vertical;
 }
 
+.answer-fields .ask-in,
+.answer-fields .paste-row {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0;
+}
+
+.ask-in .ask-label {
+  color: var(--ink-2);
+}
+
+.ask-in a {
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.paste-row .status {
+  margin: 0;
+}
+
+.bulk .field {
+  margin: 0 0 12px;
+}
+
+.bulk textarea {
+  width: 100%;
+  resize: vertical;
+}
+
 @media (max-width: 720px) {
   .answer-card {
     grid-template-columns: minmax(0, 1fr);

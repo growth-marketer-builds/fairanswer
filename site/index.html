@@ -169,7 +169,7 @@
       <!-- Step 3 -->
       <section class="step" data-step="3" aria-labelledby="s3-h" hidden>
         <h1 id="s3-h" tabindex="-1">The answers to check</h1>
-        <p class="lede">Ask an assistant each question, then paste its answer under it. Or let AnswerProof ask for you with your own key.</p>
+        <p class="lede">Press an assistant's name under a question to ask it there, then press <b>Paste answer</b> when you come back. Or let AnswerProof ask for you with your own key.</p>
         <div class="answer-tools">
           <button id="copy-questions" type="button" class="button secondary small">
             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 9h10v11H9z" /><path d="M5 15V4h10" /></svg>
@@ -177,6 +177,13 @@
           </button>
           <p id="copy-status" class="status" role="status" aria-live="polite"></p>
         </div>
+        <details class="panel byok bulk" id="bulk">
+          <summary><span class="byok-title">Asked them all at once? Paste the whole reply</span><span class="hint">AnswerProof splits it into one answer per question.</span></summary>
+          <div class="field wide"><label for="bulk-text">The whole reply</label><textarea id="bulk-text" rows="6" spellcheck="false"></textarea></div>
+          <div class="field"><label for="bulk-who">Which assistant answered</label><input id="bulk-who" list="assistant-names" placeholder="Such as: ChatGPT" /></div>
+          <div class="own-row"><button id="bulk-split" type="button" class="button secondary">Split into answers</button></div>
+          <p id="bulk-status" class="status" role="status" aria-live="polite"></p>
+        </details>
         <details class="panel byok" id="byok">
           <summary><span class="byok-title">Ask for me, with my own key</span><span class="hint">Optional. OpenAI, Anthropic or Google keys work.</span></summary>
           <p class="hint">Your key goes straight from your browser to that company and is never stored or sent anywhere else. AnswerProof has no server. Answers from these services can differ from the chat apps, which may search the web.</p>
