@@ -103,7 +103,7 @@ On the page these are grouped into five kinds: wrong facts, risky claims, no ris
 figures and your brand left out. Each problem is marked in the answer itself, with a shape as well as
 a colour (Must fix, Should fix, To check), the exact words, your fact beside them, why it matters and what to do.
 
-![Results for a made-up project management app: 3 problems across 3 answers, 3 should fix and 1 to check. The first answer has a product the brand does not offer, an old price and a dated-answer hedge marked in place, each with the brand's own fact, why it matters and what to do. Beside it, a table of which assistant named the brand and which rivals were named instead, and the FAQ fix kit written from the brand's facts](docs/images/results.png)
+![Results for a made-up project management app: 3 problems and 1 thing to check across 3 answers: 2 must fix, 1 should fix and 1 to check. The first answer has a product the brand does not offer, a dated-answer hedge and an old price marked in place, each with the brand's own fact, why it matters and what to do. Beside it, a table of which assistant named the brand and which rivals were named instead, and the FAQ fix kit written from the brand's facts](docs/images/results.png)
 
 The "Who gets recommended" table shows, for each assistant, how often it named you and cited your
 website and how many problems its answers had, then which rivals were named and how often. The FAQ fix kit turns every problem into a plain question and answer from your facts,

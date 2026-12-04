@@ -13,7 +13,7 @@ const INK = '#241d22';
 const SOFT = '#564b52';
 const PAPER = '#fffdf8';
 const RULE = '#e0dacd';
-const BRAND = '#6e1846';
+const BRAND = '#0b5560';
 const MUST = '#b4231a';
 const SHOULD = '#8a4f00';
 
