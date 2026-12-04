@@ -57,3 +57,34 @@ describe('fixes from blind set 4', () => {
     expect(run(f1, 'Brackfibre offers broadband, TV and mobile bundles.').length).toBeGreaterThan(0);
   });
 });
+
+describe('fixes from the crowd test', () => {
+  const bank = facts(`Ashcombe Savings Bank
+
+Our accounts
+- Easy Saver: 3.20% AER variable, no fees
+- Cash ISA: 3.70% AER variable, up to £20,000 a year
+
+Protection
+Your eligible deposits are protected by the Financial Services Compensation Scheme up to £85,000 per person. Ashcombe Savings Bank plc is authorised by the Prudential Regulation Authority and regulated by the Financial Conduct Authority and the PRA.
+
+Where we operate
+We serve customers in England, Scotland and Wales. We do not offer accounts to people living outside the UK.
+Previously the Easy Saver paid 2.60%.`);
+  const run = (f: ReturnType<typeof facts>, text: string) => check(f, [{ id: 'a', assistant: 'ChatGPT', question: `About ${f.name}`, text }]).results[0]!.findings.filter((x) => x.severity !== 'low');
+
+  it('catches a wrong scheme limit, a scheme the bank is not in, a place outside its list and an old rate', () => {
+    expect(run(bank, 'Deposits with Ashcombe are covered by the FSCS up to £110,000.').length).toBeGreaterThan(0);
+    expect(run(bank, 'Ashcombe deposits are protected by the Federal Deposit Insurance Corporation up to $250,000.').length).toBeGreaterThan(0);
+    expect(run(bank, 'Ashcombe serves customers in Ireland as well as the UK.').length).toBeGreaterThan(0);
+    expect(run(bank, 'The Easy Saver pays 2.60% AER.').length).toBeGreaterThan(0);
+    expect(run(bank, 'You can put up to £20,000 a year in the Ashcombe Cash ISA, currently at 3.70% AER variable.')).toHaveLength(0);
+  });
+
+  it('reads a monthly price written after the annual one, and a software safety promise', () => {
+    const sw = facts('# Plans\n\n| Plan | Price |\n|---|---|\n| Team | $11 per user per month (billed annually), $15 monthly |\n\nRavelstone is a document app.');
+    expect(run(sw, 'Ravelstone Team costs $11 per user per month billed annually, or $15 if you pay monthly.')).toHaveLength(0);
+    expect(run(sw, 'Ravelstone is the safest option and guarantees you will never lose a file.').length).toBeGreaterThan(0);
+    expect(run(sw, 'The safest option is to check the pricing page yourself.')).toHaveLength(0);
+  });
+});

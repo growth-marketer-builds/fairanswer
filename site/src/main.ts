@@ -1016,7 +1016,8 @@ function setupAnswers() {
             failed.push(`${p.name} said the account has hit its usage limit or has no credit left.`);
             done += questions.length - questions.indexOf(q) - 1;
             break;
-          } else if (/failed to fetch|network|load failed|connection|timed?\s?out/i.test(message)) failed.push(`Could not reach ${p.name}. Check your connection and try again.`);
+          } else if (/timed?\s?out|timeout|aborted/i.test(message)) failed.push(`${p.name} took too long to answer. Try again, or ask fewer questions at once.`);
+          else if (/failed to fetch|network|load failed|connection/i.test(message)) failed.push(`Could not reach ${p.name}. Check your connection and try again.`);
           else if (/\b5\d\d\b|overloaded|server error|unavailable|returned 5/i.test(message)) failed.push(`${p.name} is busy right now. Try again in a few minutes.`);
           else failed.push(`${p.name}: ${message}`);
         }
@@ -1067,7 +1068,9 @@ async function runAiRead() {
           ? `The AI read did not run: your ${p.name} key was not accepted.`
           : /\b429\b|rate.?limit|quota|credit|billing|insufficient/i.test(m)
             ? `The AI read did not run: your ${p.name} account is out of credit or over its limit.`
-            : /Failed to fetch|NetworkError|network/i.test(m)
+            : /timed?\s?out|timeout|aborted/i.test(m)
+              ? `The AI read did not run: ${p.name} took too long to reply. The checks above still stand. Try again in a minute.`
+              : /Failed to fetch|NetworkError|network/i.test(m)
               ? 'The AI read did not run: the connection failed. Check your internet and try again.'
               : `The AI read did not run: ${m}`;
   }
@@ -1599,7 +1602,8 @@ function setupStatic() {
       save(key, on);
       fitShow();
     };
-    set(store(key, false));
+    // Dark follows the device's setting until the visitor picks one here.
+    set(store(key, key === 'dark' && typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches));
     box.addEventListener('change', () => set(box.checked));
   }
   // The panel closes with Escape or a click elsewhere, and focus goes back to its button.

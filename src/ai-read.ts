@@ -184,7 +184,7 @@ const CUT_OFF = 'The AI reply was cut off before it finished. Try fewer answers 
 
 async function readAnthropic(key: string, model: string, system: string, user: string): Promise<string> {
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
-  const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: typeof window !== 'undefined' });
+  const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: typeof window !== 'undefined', timeout: 120000, maxRetries: 1 });
   // Newer Claude models think before they answer and that thinking counts toward max_tokens, so the limit
   // leaves room for both and the list is never cut off halfway.
   const res = await client.messages.create({
@@ -203,6 +203,8 @@ async function readAnthropic(key: string, model: string, system: string, user: s
 async function readOpenAI(key: string, model: string, system: string, user: string): Promise<string> {
   const res = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
+    // A reply that never comes ends with an error the page can show, so the button never stays stuck.
+    signal: AbortSignal.timeout(120000),
     headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
     body: JSON.stringify({ model, instructions: system, input: user, text: { format: { type: 'json_schema', name: 'ai_read', schema: AI_READ_SCHEMA, strict: true } } }),
   });
@@ -223,6 +225,8 @@ async function readOpenAI(key: string, model: string, system: string, user: stri
 async function readGoogle(key: string, model: string, system: string, user: string): Promise<string> {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
+    // A reply that never comes ends with an error the page can show, so the button never stays stuck.
+    signal: AbortSignal.timeout(120000),
     headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { responseMimeType: 'application/json' } }),
   });

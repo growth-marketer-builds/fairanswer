@@ -132,8 +132,9 @@ function label(before: string, heading: string, what: string): string {
   // "Delivery is tiered by order total: $6" is the delivery price.
   b = b.replace(/\s+(?:is|are)\s+(?:tiered|banded|priced|charged|set)\b.*$/i, '');
   // "Your investments are protected by the FSCS up to £85,000" is the FSCS limit for investments.
-  const scheme = /\b(?:protected|covered|insured)\s+(?:by|under)\s+(?:the\s+)?(FSCS|FDIC|SIPC|NCUA|CDIC|FSCS)\b/i.exec(b);
-  if (scheme && what === 'limit') return `${scheme[1]!.toUpperCase()} ${/\binvest/i.test(b) ? 'investment ' : /\b(?:deposit|saving)/i.test(b) ? 'deposit ' : ''}limit`;
+  const scheme = /\b(?:protected|covered|insured)\s+(?:by|under)\s+(?:the\s+)?(FSCS|FDIC|SIPC|NCUA|CDIC|Financial\s+Services\s+Compensation\s+Scheme|Federal\s+Deposit\s+Insurance\s+Corporation|Securities\s+Investor\s+Protection\s+Corporation)\b/i.exec(b);
+  const SCHEME_SHORT: Record<string, string> = { financial: 'FSCS', federal: 'FDIC', securities: 'SIPC' };
+  if (scheme && what === 'limit') return `${(SCHEME_SHORT[scheme[1]!.split(/\s+/)[0]!.toLowerCase()] ?? scheme[1]!).toUpperCase()} ${/\binvest/i.test(b) ? 'investment ' : /\b(?:deposit|saving)/i.test(b) ? 'deposit ' : ''}limit`;
   // "Billing monthly adds $3 per seat" is the extra for paying monthly.
   const billing = /^(?:billing|paying|paid|billed)\s+(monthly|annually|yearly)\s+(?:adds|costs|is)\b/i.exec(b);
   if (billing) return `${billing[1]!.charAt(0).toUpperCase()}${billing[1]!.slice(1).toLowerCase()} billing extra`;
@@ -167,7 +168,7 @@ const COUNTRY_WORDS: Record<string, RegExp> = {
   'the Philippines': /\b(?:the\s+)?Philippines\b/i,
 };
 const countryRe = (c: string) => COUNTRY_WORDS[c] ?? new RegExp(`\\b${c.replace(/^the\s+/, '')}\\b`, 'i');
-const AVAIL = /\b(?:available|offered|open\s+to|open\s+accounts?\s+(?:for|to)|accepts?|sign\s+up|serves?|operates?\s+in|customers\s+(?:in|from)|people\s+(?:in|from|living\s+in)|living\s+in|live\s+in|based\s+in|residents?|(?:homes?|homeowners|households|businesses|firms|companies|employers|members|shoppers|drivers|travell?ers|users|clients|staff|employees)\s+(?:in|across|throughout)|suppl(?:y|ies|ied)|coverage|covers?|lending|flies\s+to|flights?\s+to|citizens|deliver(?:s|y|ies|ed)?|ships?\s+to|sold|sells?|send\s+(?:money\s+)?from)\b/i;
+const AVAIL = /\b(?:available|offered|open\s+to|open\s+accounts?\s+(?:for|to)|accepts?|sign\s+up|serves?|operates?\s+in|customers\s+(?:in|from)|people\s+(?:in|from|living\s+in)|living\s+in|(?:people|customers|anyone|residents|those)\s+(?:living\s+|based\s+)?outside|living\s+outside|live\s+in|based\s+in|residents?|(?:homes?|homeowners|households|businesses|firms|companies|employers|members|shoppers|drivers|travell?ers|users|clients|staff|employees)\s+(?:in|across|throughout)|suppl(?:y|ies|ied)|coverage|covers?|lending|flies\s+to|flights?\s+to|citizens|deliver(?:s|y|ies|ed)?|ships?\s+to|sold|sells?|send\s+(?:money\s+)?from)\b/i;
 // "Only for UK residents", "only available in the US and Canada": these places, and nowhere else.
 const ONLY = /\bonly\b|\bexclusively\b|\bsolely\b/i;
 // "Not available outside the US and Canada": the places after "outside" are where it is available.
@@ -440,7 +441,26 @@ function alsoCalled(item: string): string {
   return '';
 }
 
+/**
+ * Page source pasted by mistake ("<table><tr><td>Pro</td>...") is turned back into the text a visitor reads, and
+ * a decimal comma ("€9,99") reads as a decimal point.
+ */
+export function plainText(text: string): string {
+  let t = text;
+  if ((t.match(/<\/?[a-z][a-z0-9]*\b[^>]*>/gi)?.length ?? 0) >= 3) {
+    t = t
+      .replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<\/(?:td|th)>/gi, ' | ')
+      .replace(/<(?:br|hr)\b[^>]*>|<\/(?:p|div|li|tr|h[1-6]|section|article|header|footer|ul|ol|table|dt|dd)>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&pound;/g, '£').replace(/&euro;/g, '€').replace(/&#36;|&dollar;/g, '$').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
+  }
+  return t.replace(/([£$€]\s?\d{1,3}),(\d{2})(?!\d)|(\d{1,3}),(\d{2})(\s?[€£$])/g, (_m, a, b, c, d, e) => (a ? `${a}.${b}` : `${c}.${d}${e}`));
+}
+
 export function extractFacts(text: string): Extracted {
+  text = plainText(text);
   const out: Extracted = { figures: [], products: [], markets: [], regulation: [], protection: [] };
   // Numbers in words are read as figures: "free up to a thousand pounds" is "free up to £1,000".
   const lines = text.split(/\r?\n/).map((l) => wordsToFigures(l.replace(/\s+/g, ' ').trim()));
@@ -538,9 +558,22 @@ export function extractFacts(text: string): Extracted {
       // number just before it.
       const last = out.figures[out.figures.length - 1];
       const untilDate = UNTIL_DATE.test(line.slice(at + a[0].length)) && !!last && (amounts.indexOf(a) > 0 || /^\s*\(?\s*(?:it\s+)?was\b/i.test(line));
-      if (PREVIOUS.test(line.slice(Math.max(0, at - 30), at).replace(/[([]\s*$/, '')) || untilDate) {
+      // "Previously the Everyday Saver paid 2.50%", "Price update: Team was $12 before March": an old value said in a
+      // sentence of its own.
+      const sentStart = Math.max(0, ...[...line.slice(0, at).matchAll(/[.!?](?:\s+|$)/g)].map((m) => m.index! + m[0].length));
+      const sentLead = line.slice(sentStart, at);
+      const pastSentence = /^\s*(?:[\w ]{0,20}:\s*)?(?:previously|formerly|originally|until|before|up\s+until|last\s+year)\b/i.test(sentLead) && /\b(?:was|were|paid|cost|charged|used\s+to\s+(?:be|cost|pay))\s*:?\s*$/i.test(sentLead);
+      if (PREVIOUS.test(line.slice(Math.max(0, at - 30), at).replace(/[([]\s*$/, '')) || untilDate || pastSentence) {
         const was = a[0].trim();
-        if (last && was !== last.value && !last.was.split(/,\s*/).includes(was)) last.was = last.was ? `${last.was}, ${was}` : was;
+        // The row the sentence names ("Team was $12") wins over the row said just before it.
+        const stem = (l: string) => l.replace(/\s+(?:price|fee|interest\s+rate|rate|limit|charge|cost)$/i, '').toLowerCase();
+        const named = out.figures
+          .filter((f) => stem(f.label).length >= 3 && new RegExp(`\\b${stem(f.label).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(sentLead))
+          .sort((x, y) => stem(y.label).length - stem(x.label).length)[0];
+        const firstWord = (l: string) => stem(l).split(/\s+/)[0]!;
+        const byFirst = named ? [] : out.figures.filter((f) => firstWord(f.label).length >= 4 && new RegExp(`\\b${firstWord(f.label).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(sentLead));
+        const row = named ?? (byFirst.length === 1 ? byFirst[0] : undefined) ?? last;
+        if (row && was !== row.value.split(' ')[0] && !row.was.split(/,\s*/).includes(was)) row.was = row.was ? `${row.was}, ${was}` : was;
         from = at + a[0].length;
         continue;
       }
@@ -566,13 +599,16 @@ export function extractFacts(text: string): Extracted {
       // A percentage is a discount, a rate of interest, an uptime promise ("99.9% SLA"), or else a fee.
       const pctKind = /^\s*off\b/i.test(after)
         ? 'discount'
-        : /interest|AER|APY|savings|yield/i.test(sentence)
+        : /interest|AER|APY|APR|EAR|AIR|savings|yield/.test(sentence) || /interest|savings|yield/i.test(sentence)
           ? 'interest rate'
           : /uptime|availability|\bSLA\b|service\s+level/i.test(sentence)
             ? 'uptime'
             : 'fee';
       const what = isPct ? pctKind : 'price';
       let lab = pctKind === 'uptime' && isPct ? 'Uptime guarantee' : label(before, heading, what);
+      // "- Cash ISA: 3.80% AER variable, up to £20,000 a year": a later amount on a "Name: ..." line belongs to that name.
+      const lineName = /^\s*(?:[-*\u2022]\s*)?([A-Z][\w-]*(?:\s+[\w-]+){0,3}):\s/.exec(line);
+      if (lineName && heading && lab && !lab.toLowerCase().includes(lineName[1]!.toLowerCase()) && lab.toLowerCase().includes(heading.split(/\s+/).pop()!.toLowerCase()) && !GENERIC_WORD.test(lineName[1]!)) lab = `${lineName[1]} ${/\blimit$/i.test(lab) ? 'limit' : what}`;
       // "Loans of £1,000 to £4,999" or "loans from £1,000 to £25,000" is a band of amounts, not a price. "Seat
       // selection runs from $12 to $40" is a price range, kept whole so an answer quoting either end is right.
       const range = !isPct ? /^\s*(?:to|-|\u2013|and)\s*([£$€]\s?\d[\d,]*(?:\.\d+)?)/.exec(after) : null;
@@ -613,6 +649,14 @@ export function extractFacts(text: string): Extracted {
       // "$15 per user / month billed annually ($19 billed monthly)": both prices are right, so both go in one row,
       // and an answer quoting either one is not marked wrong.
       const billedAlt = !isPct ? /^[^()]{0,60}\(\s*([£$€]\s?\d[\d,]*(?:\.\d+)?)\s+(?:if\s+|when\s+)?(?:billed|paid)\s+(monthly|annually|yearly)\s*\)/i.exec(after) : null;
+      // "$14 per user per month (billed annually), $18 monthly": the second price is the same plan paid monthly.
+      const monthlyAlt = !isPct && !billedAlt ? /^[^,;.]{0,60}\(\s*billed\s+(annually|yearly)\s*\)\s*,?\s*(?:or\s+)?([£$€]\s?\d[\d,]*(?:\.\d+)?)\s+(?:a\s+month\s+|per\s+month\s+)?(?:monthly|billed\s+monthly|if\s+(?:paid|billed)\s+monthly|month[- ]to[- ]month)\b/i.exec(after) : null;
+      if (monthlyAlt && lab) {
+        const unit = value.slice(a[0].trim().length).trim();
+        value = `${a[0].trim()}${unit ? ` ${unit}` : ''} billed annually, or ${monthlyAlt[2]}${unit ? ` ${unit}` : ''} billed monthly`;
+        const altAt = at + a[0].length + monthlyAlt[0].indexOf(monthlyAlt[2]!);
+        for (const b of amounts) if (b.index === altAt) taken.add(altAt);
+      }
       if (billedAlt && lab) {
         const unit = value.slice(a[0].trim().length).replace(/\s*billed\s+\w+$/i, '').trim();
         const mainBilled = /\bbilled\s+(annually|monthly|yearly)\b/i.exec(after.slice(0, after.indexOf('(')))?.[1]?.toLowerCase();
@@ -748,7 +792,8 @@ export function extractFacts(text: string): Extracted {
       const only = ONLY_PLACE.exec(sentence);
       if (only && !SERVICE_SUBJECT.test(only[1]!) && !isBrand(only[1]!)) continue;
       // "You can send from the UK and Ireland to India and Poland": the places sent to are not where customers live.
-      const fromOnly = sentence.replace(/(\bsend\s+(?:money\s+)?from\b.*?)\s+to\s+[^.;]*/i, '$1');
+      // "Except countries under US sanctions" names no place it is or is not in.
+      const fromOnly = sentence.replace(/\b(?:US|UK|EU|UN|OFAC)\s+sanctions\b/g, 'sanctions').replace(/(\bsend\s+(?:money\s+)?from\b.*?)\s+to\s+[^.;]*/i, '$1');
       for (const part of fromOnly.split(CONTRAST).flatMap((x) => x.split(DENIAL_START))) {
         const no = DENIED.test(part);
         const outside = OUTSIDE.exec(part);

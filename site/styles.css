@@ -724,8 +724,8 @@ section.panel[aria-labelledby='log-h'] {
     '. show'
     'title show'
     'lede show'
-    'covers show'
     'cta show'
+    'covers show'
     'proof show'
     'for show'
     '. show';
@@ -1382,7 +1382,7 @@ section.panel[aria-labelledby='log-h'] {
   .hero {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
-    grid-template-areas: 'title' 'lede' 'covers' 'cta' 'show' 'proof' 'for';
+    grid-template-areas: 'title' 'lede' 'cta' 'covers' 'show' 'proof' 'for';
     padding-bottom: 36px;
   }
   .hero .showcase {

@@ -293,6 +293,11 @@ export const SECURITY_RULES: RiskRule[] = [
       /\b(?:unhackable|hack[- ]?proof|breach[- ]?proof|impossible\s+to\s+(?:hack|breach))\b/i,
       /\b(?:(?:can|will|could)\s+(?:not|never)|can['’]t|cannot|won['’]t)\s+(?:ever\s+)?be\s+(?:hacked|breached|leaked)\b/i,
       /\b(?:no|zero)\s+(?:risk|chance)\s+of\s+(?:a\s+|any\s+)?(?:breach|hack|leak|data\s+loss)/i,
+      // "Guarantees you will never lose a file", "your data can never be lost".
+      /\bguarantee(?:s|d)?\s+(?:that\s+)?(?:you|customers|users|teams)\s+(?:will\s+)?never\s+(?:lose|be\s+hacked)\b/i,
+      /\b(?:will|can|could)\s+never\s+(?:lose|be\s+lost|be\s+deleted|go\s+missing)\b(?=[^.]{0,30}\b(?:file|files|data|work|documents?|records?|photos?|messages?)\b)|\b(?:files?|data|work|documents?|records?|photos?)\s+(?:will|can|could)\s+never\s+(?:be\s+)?(?:lost|deleted|leaked|go\s+missing)\b/i,
+      // "The safest option" is a security promise no software brand can back up.
+      /\b(?:is|are|as)\s+(?:the\s+)?(?:safest|most\s+secure)\s+(?:option|choice|tool|app|platform|service|software|provider)\b/i,
     ],
     // "No system is 100% secure" is a fair warning.
     unless: [

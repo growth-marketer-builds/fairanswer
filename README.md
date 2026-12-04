@@ -2,7 +2,7 @@
 
 See what AI assistants tell your customers about you, and fix what they get wrong.
 
-**[Try the live demo](https://growth-marketer-builds.github.io/fairanswer/)**. No sign-up, and nothing you type leaves your browser unless you choose to ask an assistant with your own key.
+**[Try the live demo](https://growth-marketer-builds.github.io/fairanswer/)**. No sign-up, and nothing you type leaves your browser unless you choose to use your own AI key.
 
 ![The front page stepping through five made-up brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts. Beside it, the list of assistants it checks answers from](docs/images/showcase.gif)
 
@@ -15,6 +15,15 @@ Claude or Gemini with your own key and web search, or paste an answer from any a
 - **Numbers you can repeat:** questions that name you are counted apart from questions that don't, because asking "Is Kestrova safe?" always gets Kestrova named. Ask the same question a few times and it shows the spread ("named in 2 of 5 answers"), and every report says how it was checked: which assistants, how many answers, and the date of your facts.
 - **Writes the fix:** an FAQ in your words with the markup assistants and search engines read, plus a Word report and a spreadsheet for the team.
 - **Tested in the open:** four test sets, two of them written by AI reviewers who never saw the checks. The checks were fixed against each set after its first run, so the sets now guard against regressions rather than test blind, and every answer that found a gap is now a permanent test. 29 real answers from ChatGPT, Claude and Gemini were also labelled by hand. [How it was tested](docs/results.md).
+
+**Two ways to check.** The checks run in your browser for free and catch what your facts spell out: the
+same product, place, price or claim in the words your page uses and the common ways of saying it. An
+answer can say the same wrong thing in words no rule expects, such as a two-rate price given as one
+"roughly 20p a unit", or a fee written out in words. Tick **Also read the answers for meaning** and add
+your own Anthropic, OpenAI or Google key, and an AI model reads the answers for meaning too. It sends
+your facts, any page you pasted and the answers to the provider you chose, nothing else. Every quote it
+returns is checked against the answer before it is shown, it never repeats something the checks already
+found, and what it finds is marked "AI read" so you can tell the two apart.
 
 It never says an answer is "correct". It says "nothing flagged against your facts", because it only
 knows the facts you give it. It is free to use at work under the [PolyForm Shield licence](LICENSE),

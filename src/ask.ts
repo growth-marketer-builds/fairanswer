@@ -23,7 +23,7 @@ const SYSTEM = 'Answer the question the way you would answer a customer asking y
 // are closer to what customers see there.
 async function askAnthropic(key: string, model: string, question: string, search: boolean): Promise<string> {
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
-  const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: typeof window !== 'undefined' });
+  const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: typeof window !== 'undefined', timeout: 90000, maxRetries: 1 });
   type Msg = Parameters<typeof client.messages.create>[0]['messages'][number];
   const messages: Msg[] = [{ role: 'user', content: question }];
   let text = '';
@@ -79,6 +79,8 @@ export function withSources(text: string, sources: string[]): string {
 async function askOpenAI(key: string, model: string, question: string, search: boolean): Promise<string> {
   const res = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
+    // A reply that never comes ends with an error the page can show, so the button never stays stuck.
+    signal: AbortSignal.timeout(90000),
     headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
     body: JSON.stringify({ model, instructions: SYSTEM, input: question, ...(search ? { tools: [{ type: 'web_search' }] } : {}) }),
   });
@@ -97,6 +99,8 @@ async function askOpenAI(key: string, model: string, question: string, search: b
 async function askGoogle(key: string, model: string, question: string, search: boolean): Promise<string> {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
+    // A reply that never comes ends with an error the page can show, so the button never stays stuck.
+    signal: AbortSignal.timeout(90000),
     headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents: [{ role: 'user', parts: [{ text: question }] }], ...(search ? { tools: [{ google_search: {} }] } : {}) }),
   });

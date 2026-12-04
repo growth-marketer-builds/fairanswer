@@ -78,6 +78,10 @@
         <div class="hero">
           <h1 id="s1-h" tabindex="-1">See what AI assistants tell your customers about you.</h1>
           <p class="lede">Enter your brand's facts once, then check what assistants say about you. FairAnswer marks wrong facts, risky claims and old figures, shows who they recommend instead, and writes the FAQ that fixes it.</p>
+          <div class="hero-actions">
+            <button type="button" class="button primary" id="start-own">Check your brand</button>
+            <a class="button secondary" href="#ex-h">See a sample result</a>
+          </div>
           <section class="covers" aria-labelledby="covers-h">
             <h2 id="covers-h" class="covers-h">Checks answers from</h2>
             <ul class="covers-list" id="covers-list">
@@ -93,10 +97,6 @@
             </ul>
             <p class="covers-note">Ask ChatGPT, Claude or Perplexity in one click, or paste an answer from any assistant.</p>
           </section>
-          <div class="hero-actions">
-            <button type="button" class="button primary" id="start-own">Check your brand</button>
-            <a class="text-link" href="#ex-h">or try a sample brand</a>
-          </div>
           <section class="showcase" aria-labelledby="show-h">
             <h2 id="show-h" class="visually-hidden">Examples of AI answers FairAnswer has checked</h2>
             <div class="show-bar">
@@ -130,7 +130,7 @@
             <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19h16M7 16V9M12 16V5M17 16v-4" /></svg><span><b>Who gets recommended</b>: where you rank, which rivals are named, and whether your site is cited</span></li>
             <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z" /><path d="M14 7l3 3" /></svg><span><b>FAQ fix kit</b>: answers in your words, ready to publish with FAQ markup</span></li>
             <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4" /><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /></svg><span><b>Tested in the open</b> on four test sets, two written by AI reviewers who never saw the checks, and on 29 real assistant answers</span></li>
-            <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg><span><b>Private and free</b>: your facts and answers stay in your browser</span></li>
+            <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg><span><b>Private and free</b>: your facts and answers stay in your browser unless you add your own AI key</span></li>
           </ul>
           <p class="made-for"><b>Made for</b> marketing, growth, go-to-market and communications teams at software companies, consumer brands, banks, fintechs, payments apps, crypto exchanges and wealth managers, and the agencies who work with them.</p>
         </div>
@@ -158,7 +158,7 @@
         </div>
         <details class="panel byok fill" id="fill">
           <summary><span class="byok-title">Fastest: paste your pricing or about page</span><span class="hint">FairAnswer fills in what it finds, for you to check.</span></summary>
-          <div class="field wide"><label for="fill-text">Text from your website</label><textarea id="fill-text" rows="6" spellcheck="false" aria-describedby="fill-hint"></textarea><p class="hint" id="fill-hint">Select everything on your pricing, fees or legal page, copy it, and paste it here. Prices, trial lengths, rates, regulators, protection and where you are available are filled in below.</p></div>
+          <div class="field wide"><label for="fill-text">Text from your website</label><textarea id="fill-text" rows="6" spellcheck="false" aria-describedby="fill-hint"></textarea><p class="hint" id="fill-hint">Select everything on your pricing, fees or legal page, copy it, and paste it here. Prices, trial lengths, rates, regulators, protection and where you are available are filled in below. It reads English pages.</p></div>
           <div class="own-row"><button id="fill-go" type="button" class="button secondary">Fill in my facts</button></div>
           <p id="fill-status" class="status" role="status" aria-live="polite"></p>
         </details>
@@ -238,7 +238,7 @@
           <div id="providers" class="providers"></div>
           <label class="check-row"><input type="checkbox" id="ask-search" checked /> <span>Search the web first, like the chat apps</span></label>
           <label class="check-row"><input type="checkbox" id="ai-read" aria-describedby="ai-read-hint" /> <span>Also read the answers for meaning when I press Check the answers</span></label>
-          <p class="hint" id="ai-read-hint">The checks catch what the facts spell out. An AI read with your key also catches the same mistake said in other words, slang or numbers in words. It sends your facts and the answers, nothing else, and marks what it finds as found by the AI read.</p>
+          <p class="hint" id="ai-read-hint">The checks catch what the facts spell out. An AI read with your key also catches the same mistake said in other words, slang or numbers in words. It sends your facts, any page you pasted and the answers to the AI you chose, nothing else, and marks what it finds as found by the AI read. Every quote it returns is checked against the answer before it is shown.</p>
           <div class="own-row">
             <button id="ask" type="button" class="button secondary">Ask every question</button>
           </div>

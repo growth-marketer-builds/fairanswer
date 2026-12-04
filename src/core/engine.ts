@@ -399,6 +399,20 @@ function checkProtection(ctx: Ctx, s: Span): void {
       const m = anyWord(names).exec(c.text);
       if (!m) continue;
       const fact = ctx.facts.protection.find((p) => p.scheme.toUpperCase() === scheme);
+      // "Protected by the FDIC" for a UK bank whose deposits the FSCS covers: a scheme the brand is not in.
+      const own = ctx.facts.protection.filter((p) => p.scheme.trim() && p.scheme.toUpperCase() !== scheme);
+      if (!fact && own.length && !/\bschemes?\s+(?:like|such\s+as)\s+(?:the\s+)?$/i.test(c.text.slice(0, m.index)) && PROTECTED_WORDS.test(c.text) && !hasNegation(c.text) && (ctx.brandRe.test(c.text) || /\b(?:your|its|their)\s+(?:money|balance|funds|deposits?|savings|cash)\b|\bdeposits\b/i.test(c.text))) {
+        add(ctx, c, {
+          kind: 'wrong-fact',
+          severity: 'high',
+          plain: `Says customers are protected by the ${scheme}.`,
+          fact: own.map((p) => p.note).filter(Boolean).join(' ') || `${ctx.facts.name} names ${own.map((p) => p.scheme).join(' and ')}, not the ${scheme}.`,
+          why: 'A customer is told their money sits under a scheme that does not cover it, so they do not know what protection they really have.',
+          fix: `Say plainly which scheme covers ${ctx.facts.name} customers, up to what limit, and link to it.`,
+          check: 'protection',
+        });
+        continue;
+      }
       if (!fact) continue;
       // "Banks have to be in deposit schemes like the FSCS" names the scheme as an example, not as cover for the brand.
       if (/\bschemes?\s+(?:like|such\s+as)\s+(?:the\s+)?$/i.test(c.text.slice(0, m.index))) continue;
