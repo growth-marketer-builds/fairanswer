@@ -952,7 +952,7 @@ function setupAnswers() {
       for (const q of questions) {
         status.textContent = `Asking ${p.name}: ${done + 1} of ${total}`;
         try {
-          const text = await ask(p.id, keys[p.id]!.value.trim(), models[p.id]!.value.trim(), q);
+          const text = await ask(p.id, keys[p.id]!.value.trim(), models[p.id]!.value.trim(), q, $<HTMLInputElement>('ask-search').checked);
           // Asking again replaces this assistant's last answer, so a second run never doubles the cards.
           const target = state.drafts.find((d) => d.question.trim() === q && d.assistant.trim() === label) ?? state.drafts.find((d) => d.question.trim() === q && !d.text.trim());
           if (target) Object.assign(target, { assistant: label, text });

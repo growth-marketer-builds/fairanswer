@@ -219,8 +219,9 @@
         </details>
         <details class="panel byok" id="byok">
           <summary><span class="byok-title">Ask for me, with my own key</span><span class="hint">Optional. OpenAI, Anthropic or Google keys work.</span></summary>
-          <p class="hint">Your key goes straight from your browser to that company and is never stored or sent anywhere else. AnswerProof has no server. Answers from these services can differ from the chat apps, which may search the web.</p>
+          <p class="hint">Your key goes straight from your browser to that company and is never stored or sent anywhere else. AnswerProof has no server. With web search on, each one looks things up first as the chat apps do, so the answers come closer to what customers see. They can still differ.</p>
           <div id="providers" class="providers"></div>
+          <label class="check-row"><input type="checkbox" id="ask-search" checked /> <span>Search the web first, like the chat apps</span></label>
           <div class="own-row">
             <button id="ask" type="button" class="button secondary">Ask every question</button>
           </div>
