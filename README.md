@@ -9,9 +9,9 @@ See what AI assistants tell your customers about you, and fix what they get wron
 - **Checks every answer against your own facts:** wrong facts, risky claims such as "safe" or "guaranteed", missing risk warnings, out-of-date prices and fees, and answers that recommend a rival without naming you.
 - **Works for any brand:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings).
 - **Writes the fix:** an FAQ in your words with the markup assistants and search engines read, plus a Word report and a spreadsheet for the team.
-- **Tested in the open:** on answers written by a separate Claude session that never saw the checks, the first run caught 17 of 26 planted problems with 6 false alarms. That run is published as it was, with [every miss and what changed](docs/results.md).
+- **Tested in the open:** on answers written by a separate Claude session that never saw the checks, the first run caught 17 of 26 planted problems with 6 false alarms. On 29 real answers from ChatGPT, Claude and Gemini, the first pass caught 1 of 5 real problems with 26 false alarms. Both runs are published as they were, with [every miss and what changed](docs/results.md).
 
-It never says an answer is "correct". It says "no problems found by AnswerProof", because it only
+It never says an answer is "correct". It says "nothing flagged against your facts", because it only
 knows the facts you give it. It is free to use at work under the [PolyForm Shield licence](LICENSE),
 which only rules out offering a competing product.
 
@@ -49,7 +49,7 @@ project management app, a crypto exchange, a bank, a payments app or a wealth ma
 made up, and so are their answers, which are labelled Assistant A, B and C so no real product is said to
 have given them.
 
-Or check your own brand. It takes about five minutes, on a phone or a laptop, with **nothing to
+Or check your own brand. It takes about 10 minutes the first time, on a phone or a laptop, with **nothing to
 install and no account**:
 
 1. **Add your facts.** Press Check your brand, then fill in your name, website and rivals, what you **do and do
@@ -160,7 +160,7 @@ sets, and one change to how the scorer counts missing warnings, are disclosed in
 ## Roadmap
 
 - A fresh blind set written by a new reviewer for each release, with the first run published.
-- A first real run: the same questions put to the live assistants about a made-up brand's published facts, with every answer and finding published.
+- A real run with every release: the same questions put to ChatGPT, Claude and Gemini on fresh answers, with the first pass published.
 - Risk per product, so a bank's savings answers and its investment answers are checked differently.
 - More restrictions: "only for business accounts", "only in some countries".
 - Answers in more languages, starting with the ones the financial layer already covers.

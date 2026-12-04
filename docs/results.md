@@ -175,6 +175,29 @@ reporting what they searched for, saying they could not find a brand, warning it
 swapping in a company with a similar name. Each now has a check or is read as no claim, with tests.
 After every change the practice, held-back and blind sets still scored 100% with no false alarms.
 
+## Five buyers tried it on their own brands
+
+Five reviewers played real buyers and typed in made-up brands of their own, the way a first-time user
+would, without filling in the optional "other words" boxes. On those brands it missed plain errors that
+it caught on its own samples:
+
+- "can be deployed on-premises" when the brand had typed "on-premise version"
+- "lacks SOC 2 certification" when the brand had typed "SOC 2 Type II"
+- "$39/user/month", an old price, when the label was "Growth plan price"
+- "buy and sell crypto" when the brand had typed "crypto trading"
+- "£250 of free ATM withdrawals", an old limit, when the label was "free cash withdrawals abroad"
+- "a UK-regulated digital bank" said of a payments app, "as safe as any high street bank" and "your
+  capital is well protected"
+
+AnswerProof now tries the usual other ways of writing products, places and numbers on its own, reads
+numbers written in words, and checks when a payments app, exchange or investment firm is called a bank.
+A product the brand does not offer, and a wrong or old price, fee, rate or limit, are now must-fix
+rather than should-fix. A clean answer no longer gets a green tick: it says "nothing flagged against
+your facts", because a miss would look the same.
+
+These cases are now tests, so they are no longer blind. After the changes the practice, held-back and
+blind sets still score 100% with no false alarms, and the 29 real answers give no new false alarms.
+
 ## What these numbers do not show
 
 - **Real answers.** Apart from the 29 real answers above, every test answer was written for the test,
