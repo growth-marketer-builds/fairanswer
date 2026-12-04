@@ -94,9 +94,19 @@ for (const [name, viewport] of SIZES) {
       if ((await page.locator('#faq li').count()) === 0) problems.push(`${where}: sample ${id} wrote no FAQ fixes`);
       if (await wide(page)) problems.push(`${where}: sample ${id} scrolls sideways`);
     }
-    for (const button of ['#export-docx', '#export-csv', '#download-faq', '#export-png']) {
+    for (const button of ['#export-docx', '#export-csv', '#download-faq', '#export-png', '#export-kit']) {
       const [d] = await Promise.all([page.waitForEvent('download'), page.click(button)]);
       if (!d.suggestedFilename()) problems.push(`${where}: ${button} gave no file`);
+      if (button === '#export-kit') {
+        const { default: JSZip } = await import('jszip');
+        const zip = await JSZip.loadAsync(await readFile(await d.path()));
+        for (const f of ['answerproof/facts.json', 'answerproof/questions.txt', '.github/workflows/answerproof.yml', 'README.txt'])
+          if (!zip.file(f)) problems.push(`${where}: the kit has no ${f}`);
+        const qs = (await zip.file('answerproof/questions.txt')?.async('string')) ?? '';
+        if (!qs.trim()) problems.push(`${where}: the kit has no questions`);
+        const facts = JSON.parse((await zip.file('answerproof/facts.json')?.async('string')) ?? '{}');
+        if (!facts.name) problems.push(`${where}: the kit facts have no brand name`);
+      }
     }
 
     // A brand of its own: the facts step will not go on without a name, nor the answers step without an answer.

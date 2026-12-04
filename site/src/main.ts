@@ -1170,6 +1170,14 @@ function setupExports() {
     const points = trend(runs).map((x) => ({ date: x.date, high: x.high, medium: x.medium }));
     download(`${fileBase()}.scorecard.png`, await scorecardPng(report, points, longDate(today())), 'image/png');
   });
+  $('export-kit').addEventListener('click', async () => {
+    if (!report) return;
+    const { kitZip } = await import('./kit.js');
+    const questions = [...new Set(state.drafts.map((d) => d.question.trim()).filter(Boolean))];
+    const every = (!state.demo && brand()?.every) || 'month';
+    download(`${fileBase()}.answerproof-kit.zip`, await kitZip(toFacts(state.form), questions, every), 'application/zip');
+    $('kit-status').textContent = `Downloaded. Open README.txt in the zip for the three steps. It asks your ${questions.length} questions every ${every}.`;
+  });
   $('download-faq').addEventListener('click', async () => {
     if (!report) return;
     const { faqHtml } = await import('../../src/export/report.js');
