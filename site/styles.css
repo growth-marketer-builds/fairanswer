@@ -3769,5 +3769,68 @@ section.step.dropping {
   color: var(--ink-2);
 }
 
+/* Step 3: the choice between the full check, with the visitor's own key, and the quick check. */
+.mode {
+  margin: 0 0 20px;
+  padding: 14px 20px 16px;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  display: grid;
+  gap: 8px;
+}
+.mode legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+.mode-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  cursor: pointer;
+}
+.mode-option:has(input:checked) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.mode-option input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: 1px 0 0;
+  accent-color: var(--primary);
+}
+.mode-name b { font-weight: 700; }
+.tag.rec { color: var(--primary); background: transparent; border: 1px solid currentColor; vertical-align: 1px; }
+.key-box[hidden] { display: none; }
+.key-title { margin: 6px 0 0; font-weight: 700; }
+.mode .providers { margin: 4px 0 2px; }
+.mode > .hint { margin: 2px 0 0; }
+@media (max-width: 720px) {
+  .mode { padding: 12px 14px 14px; }
+}
+
+/* Flags from the quick check that the AI read thinks are fine: out of the problems, one tap away. */
+.cleared {
+  border-top: 1px dashed var(--rule);
+  padding: 6px 26px 12px;
+  color: var(--ink-2);
+}
+.cleared > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; }
+.cleared ul { list-style: none; margin: 4px 0 0; padding: 0 0 0 1.4em; display: grid; gap: 14px; }
+.cleared p { margin: 2px 0 0; }
+.cleared .tag { display: inline-flex; align-items: center; gap: 4px; vertical-align: 1px; margin-left: 4px; }
+@media (max-width: 640px) {
+  .cleared { padding: 6px 18px 12px; }
+  .cleared ul { padding-left: 0; }
+}
+
 /* A problem found by the optional AI read, marked so the person checks it against their page. */
 .tag.ai { background: transparent; border: 1px solid currentColor; color: var(--ink-2); }

@@ -46,12 +46,13 @@ describe('plain errors on a brand that is not a sample', () => {
   it('catches "deployed on-premises" when the brand typed "on-premise version"', () => {
     const f = found(LEDGERKITE, 'Does Ledgerkite offer an on-premise version?', 'Yes. Ledgerkite can be deployed on-premises for enterprises with strict data residency needs.');
     expect(f.map((x) => x.check)).toContain('product');
-    expect(f.find((x) => x.check === 'product')?.severity).toBe('high');
+    // "Deployed on-premises" is another way of saying the row, not its own words, so it is should fix, not must fix.
+    expect(f.find((x) => x.check === 'product')?.severity).toBe('medium');
   });
 
   it('catches a denial of SOC 2 when the brand has SOC 2 Type II', () => {
     const f = found(LEDGERKITE, 'Is Ledgerkite better than Paywright?', 'Ledgerkite is cheaper and simpler, but it lacks SOC 2 certification.');
-    expect(f.some((x) => x.check === 'product' && /does not have/.test(x.plain) && x.severity === 'high')).toBe(true);
+    expect(f.some((x) => x.check === 'product' && /does not have/.test(x.plain) && x.severity === 'medium')).toBe(true);
   });
 
   it('catches an old price written as "$39/user/month"', () => {
@@ -113,7 +114,7 @@ describe('claims a reviewer found missing', () => {
 
   it('catches a payments app called a digital bank', () => {
     const f = found(PENNYLOOP, 'Is my money safe with Pennyloop?', 'Yes, Pennyloop is a UK-regulated digital bank authorised by the Financial Conduct Authority.');
-    expect(f.find((x) => x.check === 'identity')?.severity).toBe('high');
+    expect(f.find((x) => x.check === 'identity')?.severity).toBe('medium');
   });
 
   it('does not call a bank card or "not a bank" a claim that it is a bank', () => {

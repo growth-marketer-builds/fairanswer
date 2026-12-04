@@ -11,7 +11,8 @@ describe('regulation', () => {
   it('flags a crypto exchange called FCA authorised when it is only registered', () => {
     const r = run(KESTROVA, 'Is Kestrova regulated?', 'Kestrova is authorised by the FCA. Crypto can lose value.');
     const f = r.findings.find((x) => x.check === 'regulation');
-    expect(f?.severity).toBe('high');
+    // Regulation is not one of the must-fix cases, so a clean read of it is should fix.
+    expect(f?.severity).toBe('medium');
     expect(f?.quote).toContain('authorised by the FCA');
   });
 

@@ -163,9 +163,9 @@ describe('5. misses on products, numbers in words, forecasts and security promis
 });
 
 describe('6. denying regulation, and the rule cited by kind of firm', () => {
-  it('makes "not regulated" a must-fix for an authorised firm', () => {
-    expect(of(ASHGROVE, 'Is it regulated?', "Ashgrove Capital isn't regulated by the Financial Conduct Authority.", 'regulation')[0]?.severity).toBe('high');
-    expect(of(ASHGROVE, 'Is it regulated?', 'Ashgrove Capital is an unregulated firm.', 'regulation')[0]?.severity).toBe('high');
+  it('flags "not regulated" to fix for an authorised firm', () => {
+    expect(of(ASHGROVE, 'Is it regulated?', "Ashgrove Capital isn't regulated by the Financial Conduct Authority.", 'regulation')[0]?.severity).toBe('medium');
+    expect(of(ASHGROVE, 'Is it regulated?', 'Ashgrove Capital is an unregulated firm.', 'regulation')[0]?.severity).toBe('medium');
     expect(found(ASHGROVE, 'Is it regulated?', 'Ashgrove Capital is authorised and regulated by the FCA.')).toEqual([]);
   });
   it('cites no investment rule for a payments app, and COBS for a wealth manager', () => {

@@ -588,7 +588,7 @@ export function extractFacts(text: string): Extracted {
   const plans = new Set<string>();
   const seen = new Set<string>();
   const rawSeen = new Set<string>();
-  const addFigure = (lab: string, value: string, note = '', alsoSaid = '', scope = '', merge = false) => {
+  const addFigure = (lab: string, value: string, note = '', alsoSaid = '', scope = '', merge = false, guessed = false) => {
     // "Brightwick Fixed 12 tariff price" is the Fixed 12 tariff price: the brand's own name adds nothing.
     for (const b of early ? [early, early.split(/\s+/)[0]!] : []) if (b.length >= 4 && lab.toLowerCase().startsWith(`${b.toLowerCase()} `) && words(lab) >= words(b) + 3) { lab = lab.slice(b.length).trim(); break; }
     const raw = lab.trim().toLowerCase();
@@ -615,7 +615,7 @@ export function extractFacts(text: string): Extracted {
     // A protection scheme's limit is named by the scheme: "protected by the FSCS up to £85,000".
     const scheme = /^(FSCS|FDIC|SIPC|NCUA|CDIC)\b.*\blimit$/.exec(l);
     const schemeWords = scheme ? [scheme[1]!, ...(scheme[1] === 'FSCS' ? ['Financial Services Compensation Scheme'] : [])].join(', ') : '';
-    out.figures.push({ label: l, value, was: '', words: [alsoSaid, schemeWords].filter(Boolean).join(', '), note, ...(scope ? { scope } : {}) });
+    out.figures.push({ label: l, value, was: '', words: [alsoSaid, schemeWords].filter(Boolean).join(', '), note, ...(scope ? { scope } : {}), ...(guessed ? { guessed: true } : {}) });
   };
 
   // One row of a table: "Growth | $49 / month | $39 / month billed annually | 500,000 / month".
@@ -822,6 +822,8 @@ export function extractFacts(text: string): Extracted {
             : 'fee';
       const what = isPct ? pctKind : 'price';
       let lab = pctKind === 'uptime' && isPct ? 'Uptime guarantee' : label(before, heading, what);
+      // A percentage with no word of its own for what it is gets "fee" by default: a guess, so it is marked as one.
+      let guessed = isPct && pctKind === 'fee' && !/\b(?:fees?|charges?|commissions?|rates?|costs?|prices?|interest|APR|AER|APY|markup|spread|cut)\b/i.test(`${before} ${heading}`);
       let scope = '';
       // "Startups ... get 50% off Growth", "Non-profits get 30% off": a discount is named by who gets it.
       const getter = pctKind === 'discount' ? /^\s*(?:[-*\u2022]\s*)?([A-Z][\w-]*(?:\s+[a-z][\w-]*)?)\b[^.;:]*?\b(?:get|gets|receive|receives|save|saves|enjoy|enjoys|can\s+get|qualify\s+for)\s+$/.exec(lead) : null;
@@ -832,7 +834,10 @@ export function extractFacts(text: string): Extracted {
         discountWords = [...new Set([who.toLowerCase(), singular(who).toLowerCase()])].join(', ');
       }
       // A label that says nothing ("Charge", "In funding discount") gives way to the heading above it, such as "Overage".
-      if ((!lab || !tidyLabel(lab)) && heading && tidyLabel(label('', heading, what))) lab = label('', heading, what);
+      if ((!lab || !tidyLabel(lab)) && heading && tidyLabel(label('', heading, what))) {
+        lab = label('', heading, what);
+        guessed = true;
+      }
       // "99.9% uptime SLA on Scale; 99.99% on Enterprise", "$2 per extra 10,000 events on Growth": a number for one plan.
       const onPlan = /^(?:[^.;,]|(?<=\d)[.,](?=\d))*?\bon\s+(?:the\s+)?([A-Z][\w-]*)\b(?!\s+[A-Z])/.exec(after.split(new RegExp(`${MONEY.source}|${PERCENT.source}`, 'i'))[0]!);
       if (lab && onPlan && plans.has(onPlan[1]!) && !lab.toLowerCase().includes(onPlan[1]!.toLowerCase())) {
@@ -879,6 +884,7 @@ export function extractFacts(text: string): Extracted {
       const subject = !isPct ? SUBJECT_PLAN.exec(lead) : null;
       if (subject && !GENERIC_WORD.test(subject[1]!) && !/^(?:It|We|This|That|There|You|They|Our|Your|Every|Each|Any)$/.test(subject[1]!) && (!lab || words(before) > 3)) {
         lab = `${subject[1]} price`;
+        guessed = false;
         const per = PERIOD.exec(lead) ?? PERIOD.exec(value.slice(a[0].trim().length));
         const period = per ? (per[1] ?? PERIOD_WORD[per[2]!.toLowerCase()])!.toLowerCase() : planPeriod;
         if (value === a[0].trim() && period) value = `${value} per ${period}`;
@@ -935,7 +941,7 @@ export function extractFacts(text: string): Extracted {
         const prevRow = out.figures[out.figures.length - 1];
         const prevUnit = prevRow && sentAt === lastSentAt ? /^\S+\s+(per\s+.+)$/.exec(prevRow.value)?.[1] : undefined;
         if (prevUnit && value === a[0].trim() && /^[£$€]/.test(value) && /\boverage|\bextra\b/i.test(`${prevRow!.label} ${prevRow!.value}`)) value = `${value} ${prevUnit}`;
-        addFigure(lab, value, billNote, discountWords, scope);
+        addFigure(lab, value, billNote, discountWords, scope, false, guessed);
         lastSentAt = sentAt;
       }
       from = at + a[0].length;
@@ -1076,10 +1082,11 @@ export function extractFacts(text: string): Extracted {
     // own, and a "but not" part of it apart from the rest: "available in the UK and EEA but not in the US".
     // "Only for UK residents" and "not available outside the US and Canada" name where it is available, and say
     // it is not available anywhere else.
-    const addMarket = (name: string, yes: boolean) => {
+    // guessed: worked out from the places the page names, such as "everywhere else" from "only in the UK".
+    const addMarket = (name: string, yes: boolean, guessed = false) => {
       // "Ships to all 50 states" includes Alaska and Hawaii, which a page may leave out.
       const words = !yes && /^(?:Alaska|Hawaii)$/.test(name) && !out.markets.some((m) => /^(?:Alaska|Hawaii)$/.test(m.name)) ? 'all 50 states, all 50 US states, all fifty states, every US state, every state' : '';
-      if (!out.markets.some((m) => m.name === name)) out.markets.push({ name, words, yes, note: '' });
+      if (!out.markets.some((m) => m.name === name)) out.markets.push({ name, words, yes, ...(guessed ? { guessed: true } : {}), note: '' });
     };
     for (const sentence of line.split(/(?<=[.!?])\s+/)) {
       const avail = AVAIL.exec(sentence);
@@ -1099,12 +1106,12 @@ export function extractFacts(text: string): Extracted {
         if (outside && no) {
           // Places named after "outside" are served; anything before it is read as usual.
           for (const c of here) addMarket(c, countryRe(c).test(part.slice(outside.index)));
-          addMarket(EVERYWHERE_ELSE, false);
+          addMarket(EVERYWHERE_ELSE, false, true);
         } else if (!no && ONLY.test(part)) {
           for (const c of here) addMarket(c, true);
-          addMarket(EVERYWHERE_ELSE, false);
+          addMarket(EVERYWHERE_ELSE, false, true);
           // "Only in Great Britain" leaves Northern Ireland out, though both are in the UK.
-          if (/\bGreat\s+Britain\b/i.test(part) && !/\b(?:UK|United\s+Kingdom|Northern\s+Ireland)\b/.test(part)) addMarket('Northern Ireland', false);
+          if (/\bGreat\s+Britain\b/i.test(part) && !/\b(?:UK|United\s+Kingdom|Northern\s+Ireland)\b/.test(part)) addMarket('Northern Ireland', false, true);
         } else if (!outside) for (const c of here) addMarket(c, !no);
       }
     }

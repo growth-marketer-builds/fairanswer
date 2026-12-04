@@ -5,7 +5,12 @@
 //
 // The AI can only point at words that are really in an answer, and only at problems measured against the facts
 // the person gave. Anything else it says is dropped, so it cannot quote text that is not there.
-import type { Answer, BrandFacts, Finding, Kind, Report, Severity } from './core/types.js';
+//
+// It also reviews what the checks found. The rules read words, so they can flag a sentence about a rival, a number
+// for another plan, or a list of places the brand rightly says it does not serve. For each finding the prompt lists
+// by id, the AI can say the facts do not support it. Such a finding is never dropped: it moves out of the problems
+// and the counts into a short "The AI read thinks this is fine" note, with the AI's reason, for the person to judge.
+import type { Answer, BrandFacts, ClearedFinding, Finding, Kind, Report, Severity } from './core/types.js';
 
 export interface AiItem {
   /** Which answer, counted from 1 as the prompt lists them. */
@@ -20,9 +25,32 @@ export interface AiItem {
   fact: string;
 }
 
+/** A finding from the checks that the AI read says the brand's facts do not support. */
+export interface WrongFlag {
+  /** The finding's id, as the prompt listed it. */
+  id: string;
+  /** Why the facts do not support it, in one plain sentence. */
+  reason: string;
+}
+
+/** What the AI read sends back: more problems, and findings from the checks it thinks are wrong. */
+export interface AiReply {
+  problems: AiItem[];
+  wrongFlags: WrongFlag[];
+}
+
 export const AI_READ_SCHEMA = {
   type: 'object',
   properties: {
+    wrong_flags: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { id: { type: 'string' }, reason: { type: 'string' } },
+        required: ['id', 'reason'],
+        additionalProperties: false,
+      },
+    },
     problems: {
       type: 'array',
       items: {
@@ -40,9 +68,18 @@ export const AI_READ_SCHEMA = {
       },
     },
   },
-  required: ['problems'],
+  required: ['problems', 'wrong_flags'],
   additionalProperties: false,
 } as const;
+
+// Findings about the answer as a whole, or that the assistant itself said its information may be old: there is
+// nothing in the facts for the AI to weigh them against, so they are not put to it.
+const NOT_REVIEWED = new Set(['missed-brand', 'stale', 'ai-read']);
+
+/** The findings from the checks the AI read is asked to review, with the answer each sits in, counted from 1. */
+export function reviewable(report: Report): { answer: number; finding: Finding }[] {
+  return report.results.flatMap((r, i) => r.findings.filter((f) => !NOT_REVIEWED.has(f.check)).map((finding) => ({ answer: i + 1, finding })));
+}
 
 /** The brand's facts as plain lines, the way the person gave them. */
 export function factLines(f: BrandFacts): string[] {
@@ -59,7 +96,9 @@ export function factLines(f: BrandFacts): string[] {
 export function aiReadPrompt(facts: BrandFacts, report: Report, pageText = ''): { system: string; user: string } {
   const answers = report.results
     .map((r, i) => {
-      const found = r.findings.length ? r.findings.map((f) => `   - already flagged: "${f.quote}" (${f.plain})`).join('\n') : '   - nothing flagged yet';
+      const found = r.findings.length
+        ? r.findings.map((f) => (NOT_REVIEWED.has(f.check) ? `   - already flagged: "${f.quote}" (${f.plain})` : `   - already flagged, id ${f.id}: "${f.quote}" (${f.plain}${f.fact ? ` Fact used: ${f.fact}` : ''})`)).join('\n')
+        : '   - nothing flagged yet';
       return `Answer ${i + 1} (${r.answer.assistant}). Question: ${r.answer.question}\n<<<\n${r.answer.text}\n>>>\n${found}`;
     })
     .join('\n\n');
@@ -71,36 +110,50 @@ export function aiReadPrompt(facts: BrandFacts, report: Report, pageText = ''): 
     'a wrong regulator status or protection, a wrong limit or trial length), a promise no one can make (guaranteed returns, savings or ' +
     'approval, always the lowest price), or a launch the brand has not announced. ' +
     'Do not flag anything the facts do not settle, anything already flagged, hedges, correct denials, or an old price the answer says is old. ' +
-    'Quote the answer exactly, a few words copied character for character from one answer. If nothing more is wrong, return an empty list.';
+    'Quote the answer exactly, a few words copied character for character from one answer. If nothing more is wrong, return an empty list. ' +
+    'Then review each automated flag that has an id. The automated check reads words, not meaning, so it can be wrong: the sentence may be about a rival ' +
+    'or another product, the number may belong to another plan or another kind of charge, a list of places may be ones the answer rightly says the brand ' +
+    'does not serve, or the facts may say the brand does offer the thing in some form. If the brand facts and page show a flag is wrong, add its id and ' +
+    'a one-sentence reason to wrong_flags. Leave a flag alone if it is right or if you are not sure. Use only ids from the list.';
   const user =
     `The brand facts:\n${factLines(facts).map((l) => `- ${l}`).join('\n')}` +
     (pageText.trim() ? `\n\nThe brand's own page, as the person pasted it:\n<<<\n${pageText.trim().slice(0, 6000)}\n>>>` : '') +
     `\n\nThe answers:\n\n${answers}\n\n` +
-    'Return JSON: {"problems":[{"answer":1,"quote":"...","kind":"wrong-fact|risky-claim|out-of-date","severity":"high|medium","problem":"one plain sentence","fact":"the brand fact that shows it, or empty"}]}';
+    'Return JSON: {"problems":[{"answer":1,"quote":"...","kind":"wrong-fact|risky-claim|out-of-date","severity":"high|medium","problem":"one plain sentence","fact":"the brand fact that shows it, or empty"}],"wrong_flags":[{"id":"the flag id","reason":"one plain sentence"}]}';
   return { system, user };
 }
 
-/** Pulls the JSON out of a reply, even if the model wrapped it in a code fence or a sentence. */
-export function parseAiRead(raw: string): AiItem[] {
+/**
+ * Pulls the JSON out of a reply, even if the model wrapped it in a code fence or a sentence. A reply from before
+ * the review was added has no "wrong_flags", and reads as a reply that clears nothing.
+ */
+export function parseAiRead(raw: string): AiReply {
   // A reply with no readable list is an error, so it is never reported as "nothing more found".
   const unreadable = () => new Error('The AI reply could not be read.');
   const start = raw.indexOf('{');
   const end = raw.lastIndexOf('}');
   if (start < 0 || end <= start) throw unreadable();
-  let data: { problems?: unknown };
+  let data: { problems?: unknown; wrong_flags?: unknown };
   try {
-    data = JSON.parse(raw.slice(start, end + 1)) as { problems?: unknown };
+    data = JSON.parse(raw.slice(start, end + 1)) as { problems?: unknown; wrong_flags?: unknown };
   } catch {
     throw unreadable();
   }
   if (!Array.isArray(data.problems)) throw unreadable();
-  return data.problems.flatMap((p) => {
+  const wrongFlags = (Array.isArray(data.wrong_flags) ? data.wrong_flags : []).flatMap((w) => {
+    const o = (w ?? {}) as Record<string, unknown>;
+    const id = typeof o.id === 'string' ? o.id.trim() : typeof o.id === 'number' ? String(o.id) : '';
+    const reason = typeof o.reason === 'string' ? o.reason.trim() : '';
+    return id ? [{ id, reason: reason || 'The AI read gave no reason.' }] : [];
+  });
+  const problems = data.problems.flatMap((p) => {
     const o = p as Record<string, unknown>;
     const kind = o.kind === 'risky-claim' || o.kind === 'out-of-date' ? o.kind : 'wrong-fact';
     return typeof o.answer === 'number' && typeof o.quote === 'string' && typeof o.problem === 'string' && o.quote.trim() && o.problem.trim()
       ? [{ answer: o.answer, quote: o.quote, kind, severity: o.severity === 'medium' ? 'medium' : 'high', problem: o.problem.trim(), fact: typeof o.fact === 'string' ? o.fact.trim() : '' } as AiItem]
       : [];
   });
+  return { problems, wrongFlags };
 }
 
 const squash = (s: string) => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').toLowerCase();
@@ -138,13 +191,32 @@ const KIND_WHY: Record<AiItem['kind'], string> = {
 };
 
 /**
- * Adds the AI's items to the report, keeping only those that quote words really in that answer and that do not
- * sit on a problem the checks already found, and counts the totals again.
+ * Moves the findings the AI read says are wrong out of the problems, into each answer's "cleared" list with the AI's
+ * reason, then adds the AI's own items, keeping only those that quote words really in that answer and that do not
+ * sit on a problem the checks still flag, and counts the totals again. An id that names no finding the AI was asked
+ * to review is ignored.
  */
-export function withAiRead(report: Report, items: AiItem[], provider: string): { report: Report; added: number } {
+export function withAiRead(report: Report, reply: AiItem[] | AiReply, provider: string): { report: Report; added: number; cleared: number } {
+  const { problems: items, wrongFlags } = Array.isArray(reply) ? { problems: reply, wrongFlags: [] as WrongFlag[] } : reply;
+  const asked = new Set(reviewable(report).map((x) => x.finding.id));
+  const reasons = new Map<string, string>();
+  for (const w of wrongFlags) if (asked.has(w.id) && !reasons.has(w.id)) reasons.set(w.id, w.reason);
   let added = 0;
+  let cleared = 0;
   let n = 0;
-  const results = report.results.map((r, i) => {
+  const results = report.results.map((given, i) => {
+    const out = given.findings.filter((f) => reasons.has(f.id));
+    const r = out.length
+      ? {
+          ...given,
+          findings: given.findings.filter((f) => !reasons.has(f.id)),
+          cleared: [
+            ...(given.cleared ?? []),
+            ...out.map((f): ClearedFinding => ({ ...f, severity: 'low', was: f.severity, reason: reasons.get(f.id)!, by: provider })),
+          ],
+        }
+      : given;
+    cleared += out.length;
     const extra: Finding[] = [];
     for (const it of items.filter((x) => x.answer === i + 1)) {
       const at = locate(r.answer.text, it.quote);
@@ -176,7 +248,14 @@ export function withAiRead(report: Report, items: AiItem[], provider: string): {
     bySeverity[f.severity]++;
     byKind[f.kind]++;
   }
-  return { report: { ...report, results, totals: { ...report.totals, findings: findings.length, bySeverity, byKind } }, added };
+  // An FAQ entry written only for findings the AI read cleared has nothing left to answer.
+  const faq = reasons.size
+    ? report.faq.flatMap((e) => {
+        const left = e.findings.filter((id) => !reasons.has(id));
+        return e.findings.length && !left.length ? [] : [{ ...e, findings: left }];
+      })
+    : report.faq;
+  return { report: { ...report, results, faq, totals: { ...report.totals, findings: findings.length, bySeverity, byKind } }, added, cleared };
 }
 
 const DECLINED = 'The model declined to read these answers.';
@@ -248,7 +327,7 @@ export async function aiRead(
   facts: BrandFacts,
   report: Report,
   pageText = '',
-): Promise<{ report: Report; added: number }> {
+): Promise<{ report: Report; added: number; cleared: number }> {
   const { system, user } = aiReadPrompt(facts, report, pageText);
   const read = provider === 'anthropic' ? readAnthropic : provider === 'openai' ? readOpenAI : readGoogle;
   const raw = await read(key.trim(), model.trim(), system, user);

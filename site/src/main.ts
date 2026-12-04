@@ -153,6 +153,12 @@ const state = {
   current: store<string>('current', ''),
 };
 let report: Report | null = null;
+// Reports the full check has read for meaning, and the one it is reading now, so the headline never calls a quick
+// check a clean bill.
+const fullyRead = new WeakSet<Report>();
+let reading: Report | null = null;
+/** Whether the person chose the full check, which reads the answers for meaning with their own key. */
+const fullChosen = () => $<HTMLInputElement>('ai-read').checked;
 let draftSeq = Date.now();
 const newDraft = (question = '', assistant = '', text = ''): Draft => ({ id: `d${++draftSeq}`, question, assistant, text });
 const brand = () => state.brands.find((b) => b.id === state.current);
@@ -589,6 +595,8 @@ function renderRows(set: RowSet) {
         const input = h('input', { id, value: String(row[fd.key] ?? ''), placeholder: fd.placeholder ?? '', 'aria-describedby': hintId || false });
         input.addEventListener('input', () => {
           row[fd.key] = input.value;
+          // A row the person has changed is theirs, not a guess from the page.
+          delete row.guessed;
           persist();
         });
         const label = h('label', { for: id }, fd.label, fd.optional ? h('span', { class: 'optional-tag' }, ' optional') : null);
@@ -599,6 +607,7 @@ function renderRows(set: RowSet) {
         const sel = h('select', { id, 'aria-describedby': selHint || false }, ...fd.options.map(([v, l]) => h('option', { value: v, selected: row[fd.key] === v }, l)));
         sel.addEventListener('change', () => {
           row[fd.key] = sel.value;
+          delete row.guessed;
           persist();
           if (fd.key === 'regulator' || fd.key === 'scheme') renderRows(set);
         });
@@ -610,6 +619,7 @@ function renderRows(set: RowSet) {
         input.checked = (row[fd.key] ?? false) === val;
         input.addEventListener('change', () => {
           row[fd.key] = val;
+          delete row.guessed;
           persist();
         });
         return h('label', { class: 'pill' }, input, h('span', {}, label));
@@ -989,12 +999,29 @@ function setupAnswers() {
       );
     }),
   );
+  // The full check is the recommended way, and the choice is remembered on this device. The key fields sit with it.
+  const syncMode = () => {
+    $('key-box').hidden = !fullChosen();
+  };
+  $<HTMLInputElement>(store<string>('mode', 'full') === 'quick' ? 'quick-check' : 'ai-read').checked = true;
+  for (const id of ['ai-read', 'quick-check'])
+    $(id).addEventListener('change', () => {
+      save('mode', fullChosen() ? 'full' : 'quick');
+      syncMode();
+    });
+  syncMode();
   $('ask').addEventListener('click', async () => {
     const status = $('ask-status');
     const chosen = PROVIDERS.filter((p) => keys[p.id]!.value.trim());
     const questions = [...new Set(state.drafts.map((d) => d.question.trim()).filter(Boolean))];
     if (!chosen.length) {
-      status.textContent = 'Enter at least one key first.';
+      // The key fields sit under Full check, so they are shown before asking for one.
+      if (!fullChosen()) {
+        $<HTMLInputElement>('ai-read').checked = true;
+        save('mode', 'full');
+        syncMode();
+      }
+      status.textContent = 'Enter at least one key under Full check above, then try again.';
       keys[PROVIDERS[0]!.id]!.focus();
       return;
     }
@@ -1075,38 +1102,46 @@ async function runAiRead() {
   const keyOf = (id: string) => document.querySelector<HTMLInputElement>(`#key-${id}`)?.value.trim() ?? '';
   const p = PROVIDERS.find((x) => keyOf(x.id));
   if (!p) {
-    status.textContent = 'The AI read needs a key. Add one under "Ask for me, with my own key" in step 3, then check again.';
+    status.textContent = 'This was the quick check: the full check needs your own AI key. Add one under Full check in step 3, then check again.';
     return;
   }
   const model = document.querySelector<HTMLInputElement>(`#model-${p.id}`)?.value.trim() || p.model;
   const before = report;
   if (!before) return;
-  status.textContent = `Reading the answers for meaning with ${p.name}. This takes up to a minute.`;
+  status.textContent = `The full check is reading the answers for meaning with ${p.name}. This takes up to a minute.`;
+  reading = before;
+  renderResults();
   try {
     const { aiRead } = await import('../../src/ai-read.js');
-    const { report: next, added } = await aiRead(p.id, keyOf(p.id), model, before.brand, before, $<HTMLTextAreaElement>('fill-text').value);
+    const { report: next, added, cleared } = await aiRead(p.id, keyOf(p.id), model, before.brand, before, $<HTMLTextAreaElement>('fill-text').value);
     // A newer check replaced this one while the AI was reading.
     if (report !== before) return;
+    reading = null;
     report = next;
+    fullyRead.add(next);
     renderResults();
-    status.textContent = added
-      ? `The AI read found ${plural(added, 'more problem', 'more problems')}. Each is marked "AI read". Check them against your page.`
-      : 'The AI read found nothing more.';
+    const more = added ? `found ${plural(added, 'more problem', 'more problems')}, each marked "AI read"` : 'found nothing more';
+    const fine = cleared ? ` It thinks ${plural(cleared, 'quick check flag is', 'quick check flags are')} fine: see "The AI read thinks this is fine" under the answer.` : '';
+    status.textContent = `The full check ${more}.${fine} Check what it says against your page.`;
   } catch (err) {
+    if (reading === before) {
+      reading = null;
+      renderResults();
+    }
     const m = (err as Error).message;
     status.textContent = /\bCORS\b|from (?:a|the) browser|browser access/i.test(m)
-      ? `The AI read did not run: your ${p.name} account does not allow use from a web page. An admin can allow it, or use a personal key.`
+      ? `The full check did not run: your ${p.name} account does not allow use from a web page. An admin can allow it, or use a personal key.`
       : /\b404\b|not[_\s-]?found|does not exist|unknown model/i.test(m)
-        ? `The AI read did not run: ${p.name} did not recognise the model name "${model}".`
+        ? `The full check did not run: ${p.name} did not recognise the model name "${model}".`
         : /\b(?:401|403)\b|api[\s_-]?key|unauthori[sz]ed|authentication|invalid.{0,20}key/i.test(m)
-          ? `The AI read did not run: your ${p.name} key was not accepted.`
+          ? `The full check did not run: your ${p.name} key was not accepted.`
           : /\b429\b|rate.?limit|quota|credit|billing|insufficient/i.test(m)
-            ? `The AI read did not run: your ${p.name} account is out of credit or over its limit.`
+            ? `The full check did not run: your ${p.name} account is out of credit or over its limit.`
             : /timed?\s?out|timeout|aborted/i.test(m)
-              ? `The AI read did not run: ${p.name} took too long to reply. The checks above still stand. Try again in a minute.`
+              ? `The full check did not run: ${p.name} took too long to reply. The quick check above still stands. Try again in a minute.`
               : /Failed to fetch|NetworkError|network/i.test(m)
-              ? 'The AI read did not run: the connection failed. Check your internet and try again.'
-              : `The AI read did not run: ${m}`;
+              ? 'The full check did not run: the connection failed. Check your internet and try again.'
+              : `The full check did not run: ${m}`;
   }
 }
 
@@ -1173,11 +1208,18 @@ function renderResults() {
   const toCheck = t.bySeverity.low ? `${serious ? ' and ' : ''}${plural(t.bySeverity.low, 'thing', 'things')} to check` : '';
   // With no prices and no products there was nothing to hold the answers to, which is not a clean bill.
   const noFacts = !r.brand.figures.length && !r.brand.products.length;
+  // The quick check reads exact wording only, so with nothing flagged it never reads as a clean bill. The samples are
+  // made-up answers written for the rules, so they are not called a quick check.
+  const quick = !fullyRead.has(r);
   $('s4-h').textContent = serious || toCheck
     ? `${serious ? plural(serious, 'problem', 'problems') : ''}${toCheck} in what assistants say about ${n}`
     : noFacts
       ? `No facts to check the answers against for ${n}`
-      : `Nothing flagged in what assistants say about ${n}`;
+      : quick
+        ? reading === r
+          ? 'Nothing flagged by the quick check yet. The full check is reading the answers for meaning.'
+          : 'Nothing flagged by the quick check. It reads exact wording; turn on the full check to read for meaning.'
+        : `Nothing flagged in what assistants say about ${n}`;
   const demo = DEMOS.find((d) => d.facts.name === n && state.demo === d.id);
   const clean = r.results.filter((x) => !x.findings.some((f) => f.severity !== 'low')).length;
   const english = r.results.every((x) => looksEnglish(x.answer.text));
@@ -1220,7 +1262,7 @@ function resultCard(all: AnswerResult): HTMLLIElement {
     h('p', { class: 'ask' }, h('span', { class: 'who' }, 'Question'), res.answer.question),
     h('div', { class: 'reply' }, h('p', { class: 'who' }, res.answer.assistant), h('ol', { class: 'preview-doc answer-doc' }, ...answerDoc(res, mk))),
     // No tick and no green: FairAnswer only knows the facts it was given, so nothing flagged is not the same as correct.
-    h('p', { class: 'review-sum' }, ok ? h('span', { class: 'all-clear' }, 'Nothing flagged against your facts. Read it once yourself before you rely on it.') : summary(res.findings)),
+    h('p', { class: 'review-sum' }, ok ? h('span', { class: 'all-clear' }, report && !fullyRead.has(report) ? 'Nothing flagged by the quick check. Read it once yourself before you rely on it.' : 'Nothing flagged against your facts. Read it once yourself before you rely on it.') : summary(res.findings)),
     ok
       ? null
       : h(
@@ -1252,6 +1294,27 @@ function resultCard(all: AnswerResult): HTMLLIElement {
           ),
         ),
     hidden ? h('p', { class: 'hint' }, `${plural(hidden, 'more note is', 'more notes are')} not shown here. The spreadsheet and Word downloads list them all.`) : null,
+    // Quick check flags the AI read thinks are fine: out of the problems and the counts, but never hidden.
+    all.cleared?.length
+      ? h(
+          'details',
+          { class: 'cleared' },
+          h('summary', {}, `The AI read thinks this is fine (${all.cleared.length})`, h('span', { class: 'visually-hidden' }, ` (${res.answer.assistant}, ${res.answer.question})`)),
+          h(
+            'ul',
+            {},
+            ...all.cleared.map((f) =>
+              h(
+                'li',
+                {},
+                h('p', {}, f.plain, ' ', h('span', { class: 'tag check' }, sevIcon('low', 'icon'), SEV.low.word)),
+                h('p', {}, h('b', {}, 'The words: '), `"${f.quote}"`),
+                h('p', {}, h('b', {}, `Why the AI read (${f.by}) thinks it is fine: `), f.reason),
+              ),
+            ),
+          ),
+        )
+      : null,
   );
 }
 
@@ -1670,9 +1733,11 @@ function setupStatic() {
   $('to-4').addEventListener('click', () => {
     state.demo = state.demo && state.drafts.length ? state.demo : '';
     goTo(4, true, true);
-    // Without the AI read, say once what the checks cannot see, so a clean result is not read as a pass.
-    $('ai-status').textContent = state.demo || $<HTMLInputElement>('ai-read').checked ? '' : 'Checked against the facts you gave. An assistant can say the same wrong thing in other words. To catch those too, tick "Also read the answers for meaning" in step 3 and add your own AI key.';
-    if ($<HTMLInputElement>('ai-read').checked && state.step === 4 && report) void runAiRead();
+    // Without the full check, say once what the quick check cannot see, so a clean result is not read as a pass.
+    $('ai-status').textContent = state.demo || fullChosen()
+      ? ''
+      : 'This was the quick check: it reads exact numbers and named products, so an assistant can say the same wrong thing in other words and pass. Choose Full check in step 3 and add your own AI key to read for meaning.';
+    if (fullChosen() && state.step === 4 && report) void runAiRead();
   });
 
   const comfort = $('comfort');

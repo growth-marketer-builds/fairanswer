@@ -1,7 +1,7 @@
 # Results
 
 How FairAnswer is tested, what each test set found, and what changed because of it. All four sets are
-regression sets: the rules were built and tuned against each of them, so their scores show that a
+regression sets: the rules were built and tuned against each of them, so they show that a
 change has not lost anything, not how accurate the rules are on answers they have never seen. `npm run bench`
 runs the practice set, `npx tsx scripts/bench.ts holdout`, `blind` and `blind2` run the others, and
 each writes its summary results to `bench/results-<set>.json`.
@@ -22,10 +22,6 @@ alarms.
 56 answers, 21 of them clean. Written by the maintainer while building the checks, so it shows the
 checks do what they were built to do and nothing more.
 
-| Run | Caught | False alarms |
-| --- | --- | --- |
-| Current | 55 of 55 | 0 |
-
 **Answer key correction:** "approved by the FCA" was planted only as a regulation problem. It is also
 a claim that a regulator endorses the firm, which the risky-claims check rightly flags, so it was added
 to the key as a second planted problem.
@@ -44,10 +40,6 @@ problem in that answer, so the safety claim was added. With all three correction
 24 answers, 9 of them clean. Written by the maintainer after the checks were built, in the formats
 assistants really use: bullet lists, bold, headings, hedges and links.
 
-| Caught | False alarms | Clean answers with any finding |
-| --- | --- | --- |
-| 21 of 21 | 0 | 0 of 9 |
-
 **Answer key correction:** in "you will not lose a penny", the key had only the insurance claim. "Will
 not lose" is also a no-risk claim, so it was added.
 
@@ -62,10 +54,6 @@ The checks were improved using these answers, so this set is no longer blind.
 30 answers, 12 of them clean, written by a separate reviewer, a fresh Claude session with no access to
 the code, given only the five brands' fact sheets and asked to write answers the way assistants write them, with problems planted and a key. The
 reviewer never saw the checks or the other test sets.
-
-| Caught | False alarms | Clean answers with any finding |
-| --- | --- | --- |
-| 26 of 26 | 0 | 0 of 12 |
 
 **What the first run found, and what changed:**
 
@@ -91,7 +79,7 @@ reviewer never saw the checks or the other test sets.
 Every change was made as a general rule, then checked against the practice and held-back sets for new
 false alarms. None of the reviewer's answers or their key were edited.
 
-The checks were improved using these answers, so this score is a regression check, not a blind number.
+The checks were improved using these answers, so this set is a regression check, not a blind test.
 The set is kept as a permanent test.
 
 ### Reviewer set 2 (`bench/blind2.json`)
@@ -100,10 +88,6 @@ The set is kept as a permanent test.
 brands' fact sheets, never the checks or the other sets. The answers use the formats assistants use,
 and the problems were worded to be hard to match: numbers in words, prices per year instead of per
 month, paraphrased plan names and indirect claims.
-
-| Caught | False alarms | Clean answers with any finding |
-| --- | --- | --- |
-| 45 of 45 | 0 | 0 of 18 |
 
 **What the first run found, and what changed:**
 
@@ -126,9 +110,9 @@ Two findings named a planted problem correctly under a related check: calling a 
 licensed UK bank" is caught by the check for a firm called a bank, and "you cannot lose money" also
 explains why that answer has no risk warning. The scorer counts these as caught rather than as false
 alarms, using a short list of related checks in `scripts/bench.ts`. No answers or answer key entries
-were edited. After every change the other three sets still scored 100% with no false alarms.
+were edited. After every change the other three sets still passed with no false alarms.
 
-The checks were improved using these answers, so this score is a regression check, not a blind number.
+The checks were improved using these answers, so this set is a regression check, not a blind test.
 It is kept as a permanent test.
 
 ## Real answers from three real assistants
@@ -191,7 +175,7 @@ of the safest".
 Assistants also answered in ways the checks had not seen before: asking the customer a question back,
 reporting what they searched for, saying they could not find a brand, warning it might be a scam, and
 swapping in a company with a similar name. Each now has a check or is read as no claim, with tests.
-After every change the other sets still scored 100% with no false alarms.
+After every change the other sets still passed with no false alarms.
 
 ## Five buyers tried it on their own brands
 
@@ -209,11 +193,12 @@ it caught on its own samples:
 
 FairAnswer now tries the usual other ways of writing products, places and numbers on its own, reads
 numbers written in words, and checks when a payments app, exchange or investment firm is called a bank.
-A product the brand does not offer, and a wrong or old price, fee, rate or limit, are now must-fix
-rather than should-fix. A clean answer no longer gets a green tick: it says "nothing flagged against
+A product the brand does not offer, and a wrong or old price, fee, rate or limit, are must-fix when
+the read is sure, and "To check" when it rests on a looser read, such as a fact name guessed from the
+page's layout. A clean answer no longer gets a green tick: it says "nothing flagged against
 your facts", because a miss would look the same.
 
-These cases are now tests. After the changes the four regression sets still score 100% with no false
+These cases are now tests. After the changes the four regression sets still pass with no false
 alarms, and the 29 real answers give no new false alarms.
 
 ## Six pasted pages, read the way a buyer would
@@ -238,7 +223,7 @@ as general rules, and every case is now a test in `tests/fable-fa.test.ts`:
 5. **One note per stretch.** Two findings on the very same words are shown as one.
 
 The rules still read wording, not meaning: the same mistake said in words no rule expects can pass,
-which is what the optional AI read is for.
+which is what the full check, with your own key, is for.
 
 ## What these numbers do not show
 
@@ -249,4 +234,4 @@ which is what the optional AI read is for.
 - **Tables.** A figure in a table cell, with the brand named only in a heading, is not read yet.
 - **Meaning.** The checks read wording, not meaning. An answer that implies something wrong without
   saying it will pass.
-- **Size.** 160 answers in total is small. Treat the percentages as a direction, not a guarantee.
+- **Size.** 160 answers in total is small. Treat the results as a direction, not a guarantee.

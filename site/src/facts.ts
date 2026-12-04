@@ -8,8 +8,10 @@ import { REST_OF_WORLD } from '../../src/core/variants.js';
 // scope: for a row that belongs to one plan, product or place, such as "Growth data retention", the names of that plan,
 // product or place, comma separated. Filled from a pasted page and kept with the row.
 export interface ProductRow { name: string; words: string; yes: boolean; risky?: boolean; every?: boolean; severity?: Severity; scope?: string; note: string }
-export interface FigureRow { label: string; value: string; was: string; words: string; question?: string; scope?: string; note: string }
-export interface MarketRow { name: string; words: string; yes: boolean; note: string }
+// guessed: the row was worked out from a pasted page's layout or from a list, not read from its words. It is kept
+// until the person changes the row, and a finding that rests on it is shown as to check.
+export interface FigureRow { label: string; value: string; was: string; words: string; question?: string; scope?: string; guessed?: boolean; note: string }
+export interface MarketRow { name: string; words: string; yes: boolean; guessed?: boolean; note: string }
 export interface RegRow { regulator: string; status: 'authorised' | 'regulated' | 'registered' | 'none'; note: string }
 export interface ProtRow { scheme: string; covers: boolean; partly?: string; note: string }
 
@@ -68,8 +70,8 @@ export function toForm(f: BrandFacts): FactForm {
     risky: f.risky,
     riskNote: f.riskNote,
     products: f.products.map((p) => ({ name: p.name, words: p.terms.filter((t) => lower(t) !== lower(bare(p.name))).join(', '), yes: p.offered, risky: !!p.risky, every: !!p.everyPlan, ...(p.severity ? { severity: p.severity } : {}), ...(p.scope?.length ? { scope: p.scope.join(', ') } : {}), note: p.note })),
-    figures: f.figures.map((x) => ({ label: x.label, value: x.value, was: (x.previous ?? []).join(', '), words: x.terms.join(', '), question: x.question ?? '', ...(x.scope?.length ? { scope: x.scope.join(', ') } : {}), note: x.note })),
-    markets: f.markets.map((m) => ({ name: m.market, words: m.terms.join(', '), yes: m.available, note: m.note })),
+    figures: f.figures.map((x) => ({ label: x.label, value: x.value, was: (x.previous ?? []).join(', '), words: x.terms.join(', '), question: x.question ?? '', ...(x.scope?.length ? { scope: x.scope.join(', ') } : {}), ...(x.guessed ? { guessed: true } : {}), note: x.note })),
+    markets: f.markets.map((m) => ({ name: m.market, words: m.terms.join(', '), yes: m.available, ...(m.guessed ? { guessed: true } : {}), note: m.note })),
     regulation: f.regulation.map((r) => ({ regulator: r.regulator, status: r.status, note: r.note })),
     protection: f.protection.map((p) => ({ scheme: p.scheme, covers: p.covers, partly: (p.partly ?? []).join(', '), note: p.note })),
   };
@@ -144,6 +146,7 @@ export function toFacts(form: FactForm): BrandFacts {
         market: m.name.trim(),
         terms: uniq([bare(m.name), ...list(m.words)]),
         available: m.yes,
+        ...(m.guessed ? { guessed: true } : {}),
         note:
           m.note.trim() ||
           // "Everywhere else: no" reads as "only available in the US and Canada".
@@ -167,6 +170,7 @@ export function toFacts(form: FactForm): BrandFacts {
         value: x.value.trim(),
         ...(x.scope?.trim() ? { scope: list(x.scope) } : {}),
         previous: list(x.was),
+        ...(x.guessed ? { guessed: true } : {}),
         // A deposit protection limit is the same for every bank, and is not the limit for investments.
         // An investment limit ("FSCS investment limit") is said about investments, not deposits.
         ...(DEPOSIT_LIMIT.test(`${x.label} ${x.words}`)

@@ -218,6 +218,22 @@
         <h1 id="s3-h" tabindex="-1">The answers to check</h1>
         <p class="lede">Press an assistant's name under a question to ask it there, then press <b>Paste answer</b> when you come back. Or let FairAnswer ask for you with your own key.</p>
         <p id="check-note" class="note" hidden></p>
+        <fieldset class="mode" id="mode" aria-describedby="mode-hint">
+          <legend>How to check</legend>
+          <label class="mode-option" for="ai-read">
+            <input type="radio" name="mode" id="ai-read" value="full" checked />
+            <span><span class="mode-name"><b>Full check:</b> reads for meaning. Needs your own AI key, which is never stored.</span> <span class="tag rec">Recommended</span></span>
+          </label>
+          <label class="mode-option" for="quick-check">
+            <input type="radio" name="mode" id="quick-check" value="quick" />
+            <span class="mode-name"><b>Quick check:</b> exact numbers and named products only.</span>
+          </label>
+          <div id="key-box" class="key-box">
+            <p class="key-title">Your AI key</p>
+            <div id="providers" class="providers"></div>
+          </div>
+          <p class="hint" id="mode-hint">The full check sends your facts, any page you pasted and the answers from your browser to the AI company whose key you add, nothing else. Your key stays in this tab. Every quote it returns is checked against the answer before it is shown. It can also say a quick check flag is fine; that flag moves to a short note with its reason, and is never hidden.</p>
+        </fieldset>
         <div class="answer-tools">
           <button id="copy-questions" type="button" class="button secondary small">
             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 9h10v11H9z" /><path d="M5 15V4h10" /></svg>
@@ -233,12 +249,9 @@
           <p id="bulk-status" class="status" role="status" aria-live="polite"></p>
         </details>
         <details class="panel byok" id="byok">
-          <summary><span class="byok-title">Ask for me, with my own key</span><span class="hint">Optional. OpenAI, Anthropic or Google keys work.</span></summary>
+          <summary><span class="byok-title">Ask for me, with my own key</span><span class="hint">Optional. Uses the key you add for the full check.</span></summary>
           <p class="hint">Your key goes straight from your browser to that company and is never stored or sent anywhere else. FairAnswer has no server. With web search on, each one looks things up first as the chat apps do, so the answers come closer to what customers see. They can still differ.</p>
-          <div id="providers" class="providers"></div>
           <label class="check-row"><input type="checkbox" id="ask-search" checked /> <span>Search the web first, like the chat apps</span></label>
-          <label class="check-row"><input type="checkbox" id="ai-read" aria-describedby="ai-read-hint" /> <span>Also read the answers for meaning when I press Check the answers</span></label>
-          <p class="hint" id="ai-read-hint">The checks catch what the facts spell out. An AI read with your key also catches the same mistake said in other words, slang or numbers in words. It sends your facts, any page you pasted and the answers to the AI you chose, nothing else, and marks what it finds as found by the AI read. Every quote it returns is checked against the answer before it is shown.</p>
           <div class="own-row">
             <button id="ask" type="button" class="button secondary">Ask every question</button>
           </div>

@@ -182,7 +182,7 @@ describe('6. how assistants put prices, rules and cover', () => {
   });
   it('reads denials of regulation said with a noun or a soft verb, and cover promised with no scheme named', () => {
     const r = 'Is Pellmoor regulated?';
-    for (const text of ['Pellmoor lacks FCA authorisation.', 'Pellmoor has no FCA licence.', "Pellmoor doesn't seem to be regulated."]) expect(of(pellmoor, r, text, 'regulation').map((f) => f.severity), text).toEqual(['high']);
+    for (const text of ['Pellmoor lacks FCA authorisation.', 'Pellmoor has no FCA licence.', "Pellmoor doesn't seem to be regulated."]) expect(of(pellmoor, r, text, 'regulation').map((f) => f.severity), text).toEqual(['medium']);
     expect(of(pellmoor, r, 'Pellmoor operates under an FCA e-money licence.', 'regulation')).toEqual([]);
     expect(plain(pellmoor, 'Is Pellmoor safe?', 'Your Pellmoor balance is protected up to £85,000.', 'protection')).toEqual(['Says money held with Pellmoor is protected up to £85,000.']);
     expect(of(pellmoor, 'Is Pellmoor safe?', 'Pellmoor safeguards your money, but it is not covered by the FSCS, while banks are protected up to £120,000.', 'protection')).toEqual([]);

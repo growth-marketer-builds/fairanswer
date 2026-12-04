@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { check } from '../src/core/engine.js';
-import { aiReadPrompt, factLines, parseAiRead, withAiRead } from '../src/ai-read.js';
+import { AI_READ_SCHEMA, aiReadPrompt, factLines, parseAiRead, reviewable, withAiRead } from '../src/ai-read.js';
 import type { BrandFacts } from '../src/core/types.js';
 
 const FACTS: BrandFacts = {
@@ -34,7 +34,10 @@ describe('the AI read', () => {
   });
 
   it('reads JSON inside a code fence, and refuses a reply with no list', () => {
-    expect(parseAiRead('```json\n{"problems":[{"answer":1,"quote":"x y z","kind":"wrong-fact","severity":"high","problem":"Wrong.","fact":""}]}\n```')).toHaveLength(1);
+    // A reply from before the review was added has no "wrong_flags": it still reads, and clears nothing.
+    const old = parseAiRead('```json\n{"problems":[{"answer":1,"quote":"x y z","kind":"wrong-fact","severity":"high","problem":"Wrong.","fact":""}]}\n```');
+    expect(old.problems).toHaveLength(1);
+    expect(old.wrongFlags).toEqual([]);
     expect(() => parseAiRead('Sorry, I cannot help.')).toThrow('could not be read');
   });
 
@@ -61,5 +64,101 @@ describe('the AI read', () => {
     const found = r.results[0]!.findings.length;
     const { added } = withAiRead(r, [{ answer: 1, quote: "Power's rate is 23.9p", kind: 'out-of-date', severity: 'high', problem: 'Old rate.', fact: '' }], 'OpenAI');
     expect(added).toBe(found ? 0 : 1);
+  });
+});
+
+// A brand whose rule finding is easy to get wrong: the facts say pre-ground coffee is not on the Classic box, and the
+// answer names it.
+const ROAST: BrandFacts = {
+  name: 'Ambercliff Roasters',
+  aliases: ['Ambercliff'],
+  domain: '',
+  category: 'consumer',
+  risky: false,
+  riskNote: '',
+  regulation: [],
+  protection: [],
+  products: [{ name: 'decaf beans', terms: ['decaf beans', 'decaf'], offered: false, note: 'Ambercliff Roasters does not sell decaf beans.' }],
+  markets: [],
+  figures: [{ label: 'Classic box price', terms: ['classic box price', 'classic box'], value: '£18 per month', note: 'The Classic box is £18 per month.' }],
+  competitors: [],
+  asOf: '2026-12-01',
+};
+const ROAST_TEXT = 'Ambercliff Roasters sells decaf beans in its Classic box. The Classic box costs £24 per month. It ships every Friday, roasted that week.';
+
+describe('the AI read reviews what the checks found', () => {
+  const base = () => check(ROAST, [{ id: 'a', assistant: 'ChatGPT', question: 'What does Ambercliff sell?', text: ROAST_TEXT }]);
+
+  it('lists each finding with an id, and asks for wrong_flags in the prompt and the schema', () => {
+    const r = base();
+    const { system, user } = aiReadPrompt(ROAST, r);
+    const ids = reviewable(r).map((x) => x.finding.id);
+    expect(ids.length).toBe(2);
+    for (const id of ids) expect(user).toContain(`id ${id}:`);
+    expect(system).toContain('wrong_flags');
+    expect(user).toContain('"wrong_flags"');
+    expect(AI_READ_SCHEMA.required).toContain('wrong_flags');
+    expect(Object.keys(AI_READ_SCHEMA.properties)).toContain('wrong_flags');
+  });
+
+  it('reads wrong_flags from a reply, and drops entries with no id', () => {
+    const reply = parseAiRead('{"problems":[],"wrong_flags":[{"id":"f1","reason":"The page sells decaf on request."},{"reason":"no id"},{"id":"f2","reason":""}]}');
+    expect(reply.wrongFlags).toEqual([
+      { id: 'f1', reason: 'The page sells decaf on request.' },
+      { id: 'f2', reason: 'The AI read gave no reason.' },
+    ]);
+  });
+
+  it('moves a finding the AI says is wrong into a quiet note, and the counts drop', () => {
+    const r = base();
+    const product = r.results[0]!.findings.find((f) => f.check === 'product')!;
+    const before = r.totals.findings;
+    const sev = product.severity;
+    const { report, cleared } = withAiRead(r, { problems: [], wrongFlags: [{ id: product.id, reason: 'The facts say decaf is sold on request.' }] }, 'Anthropic');
+    expect(cleared).toBe(1);
+    const res = report.results[0]!;
+    // Not deleted: it sits in the cleared list, marked low, with the reason and who said so.
+    expect(res.findings.some((f) => f.id === product.id)).toBe(false);
+    expect(res.cleared).toEqual([expect.objectContaining({ id: product.id, severity: 'low', was: sev, reason: 'The facts say decaf is sold on request.', by: 'Anthropic' })]);
+    expect(report.totals.findings).toBe(before - 1);
+    expect(report.totals.bySeverity[sev]).toBe(r.totals.bySeverity[sev] - 1);
+    // The FAQ entry written only for it goes too.
+    expect(report.faq.some((e) => e.findings.includes(product.id))).toBe(false);
+    // The original report is left as it was.
+    expect(r.results[0]!.findings.some((f) => f.id === product.id)).toBe(true);
+  });
+
+  it('ignores an id that does not exist, or one the AI was not asked about', () => {
+    const r = base();
+    const { report, cleared } = withAiRead(r, { problems: [], wrongFlags: [{ id: 'f999', reason: 'Made up.' }, { id: 'ai1', reason: 'Not a rule finding.' }, { id: '', reason: 'Empty.' }] }, 'OpenAI');
+    expect(cleared).toBe(0);
+    expect(report.totals).toEqual(r.totals);
+    expect(report.results[0]!.cleared).toBeUndefined();
+  });
+
+  it('still checks every quote, and adds an AI problem where a cleared finding was', () => {
+    const r = base();
+    const price = r.results[0]!.findings.find((f) => f.check === 'figure')!;
+    const { report, added, cleared } = withAiRead(
+      r,
+      {
+        problems: [
+          { answer: 1, quote: 'not in the answer at all', kind: 'wrong-fact', severity: 'high', problem: 'Invented.', fact: '' },
+          { answer: 1, quote: 'costs £24 per month', kind: 'wrong-fact', severity: 'high', problem: 'Gives the Classic box as £24.', fact: 'The Classic box is £18 per month.' },
+        ],
+        wrongFlags: [{ id: price.id, reason: 'Wrong row.' }],
+      },
+      'Google',
+    );
+    expect(cleared).toBe(1);
+    expect(added).toBe(1);
+    expect(report.results[0]!.findings.filter((f) => f.check === 'ai-read').map((f) => f.quote)).toEqual(['costs £24 per month']);
+  });
+
+  it('takes a list of problems alone, as before', () => {
+    const r = base();
+    const { added, cleared } = withAiRead(r, [{ answer: 1, quote: 'ships every Friday', kind: 'wrong-fact', severity: 'medium', problem: 'Says it ships on Fridays.', fact: '' }], 'Anthropic');
+    expect(cleared).toBe(0);
+    expect(added).toBe(1);
   });
 });

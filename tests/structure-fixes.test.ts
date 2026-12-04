@@ -44,7 +44,8 @@ describe('1. where a brand is available', () => {
     const h = extractFacts(HAZEL_PAGE);
     expect(h.markets).toEqual([
       { name: 'the UK', words: '', yes: true, note: '' },
-      { name: 'everywhere else', words: '', yes: false, note: '' },
+      // "Everywhere else" is worked out from "only to residents of the UK", so it is marked as a guess.
+      { name: 'everywhere else', words: '', yes: false, guessed: true, note: '' },
       { name: 'Canada', words: '', yes: false, note: '' },
     ]);
     const t = extractFacts(TINDREL_PAGE);
@@ -207,10 +208,10 @@ describe('6. products', () => {
 describe('7. denying regulation the brand has', () => {
   const facts = fromPage(HAZEL_PAGE);
   const q = 'Is Hazelbrook regulated?';
-  it('is a must-fix in any form of the verb, with or without the regulator named', () => {
+  it('is flagged to fix in any form of the verb, with or without the regulator named', () => {
     for (const text of ['The Financial Conduct Authority does not supervise Hazelbrook.', 'Hazelbrook is not overseen by the FCA.', "Hazelbrook isn't regulated, so be careful.", 'Hazelbrook has never been authorised.']) {
       const f = of(facts, q, text, 'regulation');
-      expect(f.map((x) => x.severity), text).toEqual(['high']);
+      expect(f.map((x) => x.severity), text).toEqual(['medium']);
     }
   });
   it('stays clean when the status is given right', () => {

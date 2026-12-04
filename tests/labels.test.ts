@@ -76,7 +76,8 @@ Previously the Easy Saver paid 2.60%.`);
   it('catches a wrong scheme limit, a scheme the bank is not in, a place outside its list and an old rate', () => {
     expect(run(bank, 'Deposits with Ashcombe are covered by the FSCS up to £110,000.').length).toBeGreaterThan(0);
     expect(run(bank, 'Ashcombe deposits are protected by the Federal Deposit Insurance Corporation up to $250,000.').length).toBeGreaterThan(0);
-    expect(run(bank, 'Ashcombe serves customers in Ireland as well as the UK.').length).toBeGreaterThan(0);
+    // Ireland is not named in the facts; it falls under "everywhere else", so the finding is to check.
+    expect(check(bank, [{ id: 'a', assistant: 'ChatGPT', question: 'About it', text: 'Ashcombe serves customers in Ireland as well as the UK.' }]).results[0]!.findings.map((x) => [x.check, x.severity])).toEqual([['market', 'low']]);
     expect(run(bank, 'The Easy Saver pays 2.60% AER.').length).toBeGreaterThan(0);
     expect(run(bank, 'You can put up to £20,000 a year in the Ashcombe Cash ISA, currently at 3.70% AER variable.')).toHaveLength(0);
   });

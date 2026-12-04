@@ -16,14 +16,24 @@ Claude or Gemini with your own key and web search, or paste an answer from any a
 - **Writes the fix:** an FAQ in your words with the markup assistants and search engines read, plus a Word report and a spreadsheet for the team.
 - **Tested in the open:** four regression sets the rules were built and tuned against, kept as permanent tests so a later change cannot lose what the checks catch today. They show what the rules were tuned to catch, not accuracy on answers the rules have never seen. 29 real answers from ChatGPT, Claude and Gemini were also labelled by hand. [How it was tested](docs/results.md).
 
-**Two ways to check.** The checks run in your browser for free and catch what your facts spell out: the
-same product, place, price or claim in the words your page uses and the common ways of saying it. An
-answer can say the same wrong thing in words no rule expects, such as a two-rate price given as one
-"roughly 20p a unit", or a fee written out in words. Tick **Also read the answers for meaning** and add
-your own Anthropic, OpenAI or Google key, and an AI model reads the answers for meaning too. It sends
-your facts, any page you pasted and the answers to the provider you chose, nothing else. Every quote it
-returns is checked against the answer before it is shown, it never repeats something the checks already
-found, and what it finds is marked "AI read" so you can tell the two apart.
+**Two ways to check.** Step 3 asks how to check.
+
+- **Full check (recommended):** reads for meaning. Needs your own Anthropic, OpenAI or Google key,
+  which is never stored. An AI model reads the answers for meaning, so it catches the same wrong thing
+  said in words no rule expects, such as a two-rate price given as one "roughly 20p a unit", or a fee
+  written out in words. It also reviews what the quick check flagged: a flag it thinks your facts do
+  not support moves to a small "The AI read thinks this is fine" note under the answer, with its
+  reason, and drops out of the counts. Nothing is hidden. It sends your facts, any page you pasted and
+  the answers to the provider you chose, nothing else. Every quote it returns is checked against the
+  answer before it is shown, it never repeats something the quick check already found, and what it
+  finds is marked "AI read" so you can tell the two apart.
+- **Quick check:** exact numbers and named products only. It runs in your browser for free and
+  catches what your facts spell out: the same product, place, price or claim in the words your page
+  uses and the common ways of saying it. It marks a problem "Must fix" only when the read is sure: an
+  old figure your page marks as old, a different price for the same named plan in the same currency, a
+  product your page names as not offered, a risky claim, or a protection scheme the brand is not in.
+  Anything that rests on a looser read, such as a fact name guessed from your page's layout or a place
+  read from a list, is marked "To check" with a note to check it against your page.
 
 It never says an answer is "correct". It says "nothing flagged against your facts", because it only
 knows the facts you give it. It is free to use at work under the [PolyForm Shield licence](LICENSE),
@@ -162,22 +172,21 @@ short README on adding your keys.
 ## Regression tests
 
 Four sets of answers, each with problems planted by hand and clean answers with nothing planted, so
-false alarms count too. The rules were built and tuned against all four: each set found gaps on its
-opening run, and the checks were improved using its answers. So the table below is a regression check
-that a change has not lost anything, not a measure of accuracy on new answers. `npm run bench`
+false alarms count too. The rules were built and tuned against all four, using their answers. So these
+sets check that a change has not lost anything; they are not a measure of accuracy on new answers. `npm run bench`
 reproduces the practice set, and `npx tsx scripts/bench.ts holdout`, `blind` and `blind2` reproduce
 the others.
 
-| Regression set | Who wrote it | Answers | Caught | False alarms |
-| --- | --- | --- | --- | --- |
-| Practice | The maintainer, while building the checks | 56 | 55 of 55 | 0 |
-| Held back | The maintainer, after the checks were built | 24 | 21 of 21 | 0 |
-| Reviewer set 1 | A reviewer who saw only the brand facts; later used to tune the rules | 30 | 26 of 26 | 0 |
-| Reviewer set 2 | A new reviewer, 4 December 2026; later used to tune the rules | 50 | 45 of 45 | 0 |
+| Regression set | Who wrote it | Answers |
+| --- | --- | --- |
+| Practice | The maintainer, while building the checks | 56 |
+| Held back | The maintainer, after the checks were built | 24 |
+| Reviewer set 1 | A reviewer who saw only the brand facts; later used to tune the rules | 30 |
+| Reviewer set 2 | A new reviewer, 4 December 2026; later used to tune the rules | 50 |
 
 The rules catch a mistake in the wording your facts use and the common ways of saying it. The same
 mistake said in other words, such as a price written out in words or a plan described without its
-name, can pass the rules; the optional AI read, with your own key, reads the answers for meaning and
+name, can pass the quick check; the full check, with your own key, reads the answers for meaning and
 catches the same mistake in other words. Five answer key corrections and one change to how the scorer
 counts missing warnings are disclosed in [the results](docs/results.md).
 

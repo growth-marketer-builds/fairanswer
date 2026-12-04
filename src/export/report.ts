@@ -48,7 +48,21 @@ export function toCsv(r: Report): string {
       f.why,
       f.fix,
       f.source ? `${f.source.citation} ${f.source.url}` : '',
-    ]),
+    ]).concat(
+      // Findings the AI read thinks are fine are listed last for each answer, with its reason, so none is lost.
+      (res.cleared ?? []).map((f) => [
+        res.answer.assistant,
+        res.answer.question,
+        'AI read thinks this is fine',
+        KIND_LABELS[f.kind],
+        f.plain,
+        plainQuote(f.quote),
+        f.fact ?? '',
+        `The AI read (${f.by}): ${f.reason}`,
+        'Check it against your page.',
+        '',
+      ]),
+    ),
   );
   return [head, ...rows].map((row) => row.map((v) => cell(safeCell(v))).join(',')).join('\r\n') + '\r\n';
 }
@@ -151,6 +165,11 @@ export function reportDocument(r: Report, since?: SinceLast): Document {
       children.push(p(`Why it matters: ${f.why}`));
       children.push(p(`What to do: ${f.fix}`));
       if (f.source) children.push(p(`Source: ${f.source.citation}, ${f.source.url}`));
+    }
+    for (const f of res.cleared ?? []) {
+      children.push(new Paragraph({ children: [new TextRun({ text: 'The AI read thinks this is fine: ', bold: true }), new TextRun(f.plain)], spacing: { before: 120, after: 60 } }));
+      children.push(p(`The words: "${plainQuote(f.quote)}"`));
+      children.push(p(`Why (the AI read, ${f.by}): ${f.reason}`));
     }
   }
   if (answered(r).length) {

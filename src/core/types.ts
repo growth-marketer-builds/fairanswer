@@ -84,6 +84,11 @@ export interface MarketAvailability {
   market: string;
   terms: string[];
   available: boolean;
+  /**
+   * The row was worked out rather than stated: read from a list on a pasted page, or filled in for a place the facts
+   * do not name, such as "Everywhere else". A finding that rests on it is marked to check, never must fix.
+   */
+  guessed?: boolean;
   note: string;
 }
 
@@ -111,6 +116,11 @@ export interface Figure {
   scope?: string[];
   /** How a customer would ask about it, for the FAQ. */
   question?: string;
+  /**
+   * The name was worked out from the page's layout rather than read from its words, such as a heading above the
+   * number or "fee" for a percentage with no name. A finding that rests on it is marked to check, never must fix.
+   */
+  guessed?: boolean;
   note: string;
 }
 
@@ -175,6 +185,22 @@ export interface Finding {
   check: string;
   /** When two checks found a problem in the very same words, they are shown as one finding, and this lists both. */
   checks?: string[];
+  /**
+   * How sure the read behind a finding is. High: the words and the fact match cleanly. Low: the finding rests on a
+   * loose read, such as a fact name guessed from the page, a place read from a list, or a sentence that also names
+   * another company. A low read is never must fix: it is shown as to check.
+   */
+  confidence?: 'high' | 'low';
+}
+
+/** A finding from the checks that the AI read says the brand's facts do not support. It is shown apart, never dropped. */
+export interface ClearedFinding extends Finding {
+  /** The AI read's reason, in its own words. */
+  reason: string;
+  /** How serious the checks said it was before the AI read. */
+  was: Severity;
+  /** Which AI company did the read. */
+  by: string;
 }
 
 export interface AnswerResult {
@@ -187,6 +213,8 @@ export interface AnswerResult {
   competitorsNamed: string[];
   citations: string[];
   citesBrand: boolean;
+  /** Findings from the checks that the AI read thinks are fine, taken out of the problems and the counts. */
+  cleared?: ClearedFinding[];
 }
 
 export interface FaqEntry {

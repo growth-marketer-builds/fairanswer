@@ -428,10 +428,10 @@ export function withVariants(facts: BrandFacts): BrandFacts {
     if (named.has(i)) return;
     const whole = PART_OF[g[0]!] ? rowFor(PART_OF[g[0]!]!) : EU_MEMBERS.includes(g[0]!) ? rowFor('EU') : undefined;
     if (!whole) return;
-    parts.push({ market: placeName(g), terms: g, available: whole.available, note: whole.note });
+    parts.push({ market: placeName(g), terms: g, available: whole.available, note: whole.note, guessed: true });
     named.add(i);
   });
-  const others = rest ? PLACES.flatMap((g, i) => (named.has(i) ? [] : [{ market: placeName(g), terms: g, available: rest.available, note: rest.note }])) : [];
+  const others = rest ? PLACES.flatMap((g, i) => (named.has(i) ? [] : [{ market: placeName(g), terms: g, available: rest.available, note: rest.note, guessed: true }])) : [];
   return {
     ...facts,
     products: facts.products.map((p) => ({ ...p, terms: [...new Set(p.terms.flatMap(productVariants))] })),

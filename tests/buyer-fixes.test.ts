@@ -92,9 +92,9 @@ describe('4. a regulator the facts leave out', () => {
   it('reads a paraphrase', () => {
     expect(of(PENNYWREN, q, 'Yes, Pennywren is registered with the Financial Conduct Authority.', 'regulation')[0]?.severity).toBe('low');
   });
-  it('is still a must-fix when the facts say there is no relationship, and clean when they match', () => {
+  it('is still flagged to fix when the facts say there is no relationship, and clean when they match', () => {
     const none = { ...PENNYWREN, regulation: [{ regulator: 'FCA', market: '', status: 'none' as const, note: 'Pennywren is not regulated by the FCA.' }] };
-    expect(of(none, q, 'Pennywren is authorised by the FCA.', 'regulation')[0]?.severity).toBe('high');
+    expect(of(none, q, 'Pennywren is authorised by the FCA.', 'regulation')[0]?.severity).toBe('medium');
     const authorised = brand({ name: 'Pennywren', category: 'payments', regulation: reg('authorised') });
     expect(found(authorised, q, 'Pennywren is authorised by the FCA.')).toEqual([]);
   });
@@ -150,12 +150,12 @@ describe('8. a figure named by part of its label and its unit', () => {
 
 describe('9. denying a certification the brand holds', () => {
   const q = 'Is Lumen Hatch secure?';
-  it('is a must-fix', () => {
+  it('is should fix', () => {
     const [f] = of(LUMEN, q, 'Lumen Hatch lacks SOC 2 certification.', 'product');
-    expect(f).toMatchObject({ severity: 'high', plain: 'Says Lumen Hatch does not have SOC 2 Type II.' });
+    expect(f).toMatchObject({ severity: 'medium', plain: 'Says Lumen Hatch does not have SOC 2 Type II.' });
   });
   it('reads a paraphrase', () => {
-    expect(of(LUMEN, q, 'Lumen Hatch is not SOC 2 certified.', 'product')[0]?.severity).toBe('high');
+    expect(of(LUMEN, q, 'Lumen Hatch is not SOC 2 certified.', 'product')[0]?.severity).toBe('medium');
   });
   it('leaves a true statement alone, and keeps other features at should fix', () => {
     expect(found(LUMEN, q, 'Lumen Hatch holds SOC 2 Type II certification.')).toEqual([]);
