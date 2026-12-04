@@ -1031,7 +1031,8 @@ function renderResults() {
   const toCheck = t.bySeverity.low ? `${serious ? ' and ' : ''}${plural(t.bySeverity.low, 'thing', 'things')} to check` : '';
   $('s4-h').textContent = serious || toCheck ? `${serious ? plural(serious, 'problem', 'problems') : ''}${toCheck} in what assistants say about ${n}` : `Nothing flagged in what assistants say about ${n}`;
   const demo = DEMOS.find((d) => d.facts.name === n && state.demo === d.id);
-  $('result-sub').textContent = `${plural(t.answers, 'answer', 'answers')} checked against your facts${demo ? '. Sample answers written for this demo' : ''}.`;
+  const clean = r.results.filter((x) => !x.findings.some((f) => f.severity !== 'low')).length;
+  $('result-sub').textContent = `${clean} of ${plural(t.answers, 'answer', 'answers')} with nothing to fix, checked against your facts${demo ? '. Sample answers written for this demo' : ''}.`;
   $('tiles').replaceChildren(
     tile(`${t.mentionedIn} of ${t.answers}`, `answers name ${n}`),
     tile(`${t.citedIn} of ${t.answers}`, 'cite your website'),
@@ -1160,6 +1161,14 @@ function setupExports() {
     if (!report) return;
     const { faqJsonLd } = await import('../../src/export/report.js');
     await copyText(`<script type="application/ld+json">\n${faqJsonLd(report)}\n</script>`, $('faq-status'), 'Copied. Paste it into the page that holds these questions and answers.');
+  });
+  $('export-png').addEventListener('click', async () => {
+    if (!report) return;
+    const { scorecardPng } = await import('./scorecard.js');
+    const b = brand();
+    const runs = b && !state.demo ? b.runs : [];
+    const points = trend(runs).map((x) => ({ date: x.date, high: x.high, medium: x.medium }));
+    download(`${fileBase()}.scorecard.png`, await scorecardPng(report, points, longDate(today())), 'image/png');
   });
   $('download-faq').addEventListener('click', async () => {
     if (!report) return;

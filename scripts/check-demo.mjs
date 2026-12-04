@@ -94,7 +94,7 @@ for (const [name, viewport] of SIZES) {
       if ((await page.locator('#faq li').count()) === 0) problems.push(`${where}: sample ${id} wrote no FAQ fixes`);
       if (await wide(page)) problems.push(`${where}: sample ${id} scrolls sideways`);
     }
-    for (const button of ['#export-docx', '#export-csv', '#download-faq']) {
+    for (const button of ['#export-docx', '#export-csv', '#download-faq', '#export-png']) {
       const [d] = await Promise.all([page.waitForEvent('download'), page.click(button)]);
       if (!d.suggestedFilename()) problems.push(`${where}: ${button} gave no file`);
     }
