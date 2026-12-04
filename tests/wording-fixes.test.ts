@@ -169,8 +169,8 @@ describe('6. how assistants put prices, rules and cover', () => {
   it('reads a hedged price by how far it may sit from the published one', () => {
     for (const text of ['Wrenhollow Practice runs about $40 per clinician.', 'Practice will set you back roughly $39 a clinician.', 'Wrenhollow Practice is a little under $40 per clinician.', 'Wrenhollow Practice is in the ballpark of $40 per clinician.', 'Wrenhollow Practice is $40-ish per clinician.', 'Wrenhollow plans range from $22 to $210 a month.', 'Wrenhollow costs between $22 and $210 a month.', 'Wrenhollow Starter is under $25 a month.'])
       expect(of(wrenhollow, q, text, 'figure'), text).toEqual([]);
-    expect(plain(wrenhollow, q, 'Wrenhollow Practice runs about $55 per clinician.', 'figure')).toEqual(['Gives the Practice price as $55.']);
-    expect(plain(wrenhollow, q, 'Wrenhollow Practice is just under $50 per clinician.', 'figure')).toEqual(['Gives the Practice price as $50.']);
+    expect(plain(wrenhollow, q, 'Wrenhollow Practice runs about $55 per clinician.', 'figure')).toEqual(['Gives the Practice price as about $55.']);
+    expect(plain(wrenhollow, q, 'Wrenhollow Practice is just under $50 per clinician.', 'figure')).toEqual(['Gives the Practice price as just under $50.']);
     expect(plain(wrenhollow, q, 'Wrenhollow Network costs $250 to $300 a month.', 'figure')).toEqual(['Gives the Network price as $250 to $300.']);
     expect(of(pellmoor, 'How much is Pellmoor Premium?', 'Pellmoor Premium is around £3.99 a month.', 'figure').map((f) => f.kind)).toEqual(['out-of-date']);
   });

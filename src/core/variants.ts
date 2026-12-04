@@ -8,7 +8,7 @@ import { amounts, anyWord, nameAtStart } from './text.js';
 /** Places people name in many ways. A market whose name or words hit one group gets the whole group. */
 const PLACES: string[][] = [
   ['US', 'USA', 'U.S.', 'U.S.A.', 'United States', 'United States of America', 'America', 'American', 'Americans', 'US residents', 'US customers'],
-  ['UK', 'U.K.', 'United Kingdom', 'Britain', 'Great Britain', 'British', 'England', 'Scotland', 'Wales', 'Northern Ireland'],
+  ['UK', 'U.K.', 'United Kingdom', 'Britain', 'Great Britain', 'British'],
   ['EU', 'European Union', 'EEA', 'European Economic Area', 'Europe', 'European'],
   ['Canada', 'Canadian', 'Canadians'],
   ['Australia', 'Australian', 'Australians'],
@@ -25,7 +25,60 @@ const PLACES: string[][] = [
   ['Japan', 'Japanese'],
   ['New Zealand', 'NZ'],
   ['South Africa', 'South African'],
+  // Parts of the UK, and islands near it, are their own places: a brand can serve Great Britain but not Northern
+  // Ireland. When the facts do not name one, it takes the UK's answer.
+  ['England'],
+  ['Scotland'],
+  ['Wales'],
+  ['Northern Ireland'],
+  ['Scottish Islands', 'Scottish Isles', 'Scottish islands'],
+  ['Channel Islands', 'Jersey', 'Guernsey'],
+  ['Isle of Man', 'Manx'],
+  // More EU members. When the facts do not name one, it takes the EU's answer.
+  ['Belgium', 'Belgian'],
+  ['Austria', 'Austrian'],
+  ['Portugal', 'Portuguese'],
+  ['Poland', 'Polish'],
+  ['Sweden', 'Swedish'],
+  ['Denmark', 'Danish'],
+  ['Finland', 'Finnish'],
+  ['Greece', 'Greek'],
 ];
+/** The place a part belongs to when the facts leave it out: England and Northern Ireland take the UK's answer. */
+const PART_OF: Record<string, string> = { England: 'UK', Scotland: 'UK', Wales: 'UK', 'Northern Ireland': 'UK', 'Scottish Islands': 'UK', 'Channel Islands': 'UK', 'Isle of Man': 'UK' };
+/** EU members, which take the EU's answer when the facts do not name them. */
+const EU_MEMBERS = ['Ireland', 'Germany', 'France', 'Spain', 'Italy', 'Netherlands', 'Belgium', 'Austria', 'Portugal', 'Poland', 'Sweden', 'Denmark', 'Finland', 'Greece'];
+const ALL_PLACE_NAMES = PLACES.flat();
+
+const globalCache = new Map<string, RegExp>();
+/** A whole-word pattern for the words with the "g" flag, built once. matchAll copies it, so it keeps no state. */
+function globalOf(words: string[]): RegExp {
+  const key = words.join('\u0001');
+  let re = globalCache.get(key);
+  if (!re) {
+    re = new RegExp(anyWord(words).source, 'g');
+    if (globalCache.size > 2000) globalCache.clear();
+    globalCache.set(key, re);
+  }
+  // "test" on a "g" pattern moves lastIndex, so it is reset before each use.
+  re.lastIndex = 0;
+  return re;
+}
+
+/**
+ * Where a place is named in a text, leaving out a name inside a longer place name: "Ireland" in "Northern
+ * Ireland" is not Ireland. Returns the match, or null.
+ */
+export function placeMatch(text: string, terms: string[], others: string[] = ALL_PLACE_NAMES): RegExpExecArray | null {
+  if (!terms.length) return null;
+  if (!anyWord(terms).test(text)) return null;
+  const longer = [...text.matchAll(globalOf(others))];
+  for (const m of text.matchAll(globalOf(terms))) {
+    const inside = longer.some((l) => l[0].length > m[0].length && l.index! <= m.index! && m.index! + m[0].length <= l.index! + l[0].length && !terms.some((t) => t.toLowerCase() === l[0].toLowerCase()));
+    if (!inside) return Object.assign(m, { input: text }) as RegExpExecArray;
+  }
+  return null;
+}
 
 /** Words that mean the same thing in product and number names. Each group is tried in place of the others. */
 const SAME: string[][] = [
@@ -103,6 +156,8 @@ const FIGURE_FILLER = /\b(?:price|cost|fee|amount|value|limit|rate|figure|free|a
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 function plurals(t: string): string[] {
+  // "boxes" is "box" and "watches" is "watch", not "boxe" and "watche".
+  if (/(?:x|ch|sh|ss|zz)es$/i.test(t)) return [t, t.slice(0, -2)];
   if (/[^s]s$/i.test(t) && !/(?:ss|us|is)$/i.test(t)) return [t, t.slice(0, -1)];
   if (/(?:s|x|ch|sh)$/i.test(t)) return [t, `${t}es`];
   return [t, `${t}s`];
@@ -195,8 +250,19 @@ export function productVariants(term: string): string[] {
 }
 
 /** The places named in a piece of text, one entry per group of names, so "the US" and "America" are one place. */
+/** Each place named in a text, with where it sits, its name as a finding says it, and the place it is part of. */
+export function namedPlaces(text: string): { index: number; at: number; text: string; name: string; partOf?: number }[] {
+  return PLACES.flatMap((g, i) => {
+    const m = placeMatch(text, g);
+    if (!m) return [];
+    const whole = PART_OF[g[0]!] ?? (EU_MEMBERS.includes(g[0]!) ? 'EU' : undefined);
+    const partOf = whole ? PLACES.findIndex((x) => x[0] === whole) : undefined;
+    return [{ index: i, at: m.index, text: m[0], name: placeName(g), ...(partOf !== undefined ? { partOf } : {}) }];
+  });
+}
+
 export function placesIn(text: string): number[] {
-  return PLACES.flatMap((g, i) => (anyWord(g).test(text) ? [i] : []));
+  return PLACES.flatMap((g, i) => (placeMatch(text, g) ? [i] : []));
 }
 
 /** Every way of naming a place. Unknown places keep only what the brand wrote. */
@@ -308,7 +374,7 @@ export const REST_OF_WORLD = /^(?:everywhere|anywhere)\s+else$|^(?:all\s+)?other
 /** How a group of place names is written in a sentence: "the US", "Canada". */
 function placeName(group: string[]): string {
   const first = group[0]!;
-  return /^(?:US|UK|EU|UAE|Netherlands)$/.test(first) ? `the ${first}` : first;
+  return /^(?:US|UK|EU|UAE|Netherlands|Scottish Islands|Channel Islands|Isle of Man)$/.test(first) ? `the ${first}` : first;
 }
 
 // Words for a limit on something free, when the brand has only one such limit: "at no charge", "for free".
@@ -332,11 +398,21 @@ export function withVariants(facts: BrandFacts): BrandFacts {
   const markets = facts.markets.map((m) => ({ ...m, terms: placeVariants(m.terms) }));
   const rest = markets.find((m) => REST_OF_WORLD.test(m.market.trim()));
   const named = new Set(markets.filter((m) => m !== rest).flatMap((m) => placesIn(m.terms.join(' | '))));
+  // A part of the UK, or an EU member, that the facts leave out takes the answer of the whole it belongs to.
+  const rowFor = (place: string) => markets.find((m) => m !== rest && placesIn(m.terms.join(' | ')).includes(PLACES.findIndex((g) => g[0] === place)));
+  const parts: typeof markets = [];
+  PLACES.forEach((g, i) => {
+    if (named.has(i)) return;
+    const whole = PART_OF[g[0]!] ? rowFor(PART_OF[g[0]!]!) : EU_MEMBERS.includes(g[0]!) ? rowFor('EU') : undefined;
+    if (!whole) return;
+    parts.push({ market: placeName(g), terms: g, available: whole.available, note: whole.note });
+    named.add(i);
+  });
   const others = rest ? PLACES.flatMap((g, i) => (named.has(i) ? [] : [{ market: placeName(g), terms: g, available: rest.available, note: rest.note }])) : [];
   return {
     ...facts,
     products: facts.products.map((p) => ({ ...p, terms: [...new Set(p.terms.flatMap(productVariants))] })),
-    markets: [...markets.filter((m) => m !== rest), ...others],
+    markets: [...markets.filter((m) => m !== rest), ...parts, ...others],
     figures: facts.figures.map((f) => {
       if (f.needs?.length) return f;
       const extra = [

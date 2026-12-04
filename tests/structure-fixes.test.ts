@@ -95,7 +95,7 @@ describe('2. numbers written in words', () => {
     expect(of(facts, q, 'Tindrel gives you a three-week trial.', 'figure').map((f) => f.plain)).toEqual(['Gives the free trial as three weeks.']);
     expect(of(facts, q, 'Tindrel gives you a one-month trial.', 'figure')).toEqual([]);
     expect(of(facts, q, 'Tindrel gives you a 30 day trial on Starter.', 'figure')).toEqual([]);
-    expect(of(facts, 'What does Tindrel Growth cost?', 'Growth runs about forty dollars a month.', 'figure').map((f) => f.plain)).toEqual(['Gives the Growth price as forty dollars.']);
+    expect(of(facts, 'What does Tindrel Growth cost?', 'Growth runs about forty dollars a month.', 'figure').map((f) => f.plain)).toEqual(['Gives the Growth price as about forty dollars.']);
     expect(of(facts, 'What does Tindrel Growth cost?', 'Growth is twenty-nine dollars per editor each month.', 'figure')).toEqual([]);
   });
 });
@@ -131,7 +131,7 @@ describe('3. plan prices', () => {
 describe('4. old values', () => {
   it('records "down from", "increased from" and "until <date>" as old values, never as a new fact', () => {
     const h = extractFacts(HAZEL_PAGE);
-    expect(h.figures[0]).toMatchObject({ label: 'Rainy Day pot interest rate', value: '3.6% AER', was: '4.1%' });
+    expect(h.figures[0]).toMatchObject({ label: 'Rainy Day pot interest rate', value: '3.6% AER (variable)', was: '4.1%' });
     expect(extractFacts(TINDREL_PAGE).figures.some((f) => /increased|raised/i.test(f.label))).toBe(false);
     const x = extractFacts('Studio plan: £20 a month. It was £16 until April 2026.');
     expect(x.figures).toEqual([expect.objectContaining({ label: 'Studio plan price', value: '£20 per month', was: '£16' })]);

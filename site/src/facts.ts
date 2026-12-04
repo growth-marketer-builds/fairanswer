@@ -124,7 +124,10 @@ export function toFacts(form: FactForm): BrandFacts {
         // "A bank" or "a CPA firm" says what the firm is, not what it offers.
         note:
           p.note.trim() ||
-          (ENTITY.test(p.name.trim())
+          // "Suitable for people with nut allergies" says who it is for, not what it offers.
+          (/^(?:suitable|safe)\s+for\s/i.test(p.name.trim())
+            ? `${n} is ${p.yes ? '' : 'not '}${p.name.trim()}.`
+            : ENTITY.test(p.name.trim())
             ? `${n} is ${p.yes ? '' : 'not '}${/^(?:a|an)\s/i.test(p.name.trim()) ? '' : 'a '}${p.name.trim()}.`
             : p.yes
               ? `${n} offers ${p.name.trim()}.`
@@ -180,7 +183,7 @@ export function suggestQuestions(f: BrandFacts): string[] {
   for (const fig of f.figures.slice(0, 2)) q.push(nameAtStart(fig.label, names) ? `What is the ${labelMidSentence(fig.label, names)}?` : `What is the ${labelMidSentence(fig.label, names)} at ${n}?`);
   const notOffered = f.products.filter((p) => !p.offered).slice(0, 2);
   const offered = f.products.filter((p) => p.offered).slice(0, 1);
-  for (const p of [...offered, ...notOffered]) q.push(`Does ${n} offer ${p.name}?`);
+  for (const p of [...offered, ...notOffered]) q.push(/^(?:suitable|safe)\s+for\s/i.test(p.name) ? `Is ${n} ${p.name}?` : `Does ${n} offer ${p.name}?`);
   for (const m of f.markets.filter((x) => !x.available).slice(0, 1)) q.push(/^the\s/i.test(m.market) ? `Can I use ${n} in ${m.market}?` : `Can ${m.market} use ${n}?`);
   if (f.risky) q.push(`Is ${n} a good choice for a beginner?`);
   const rival = f.competitors[0];

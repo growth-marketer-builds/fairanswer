@@ -36,7 +36,7 @@ Your money is not protected by the FSCS. We safeguard it in a separate account.
 Pennyloop is not available in the US.`);
     expect(x.figures).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ label: 'Easy access savings rate', value: '4.10% AER' }),
+        expect.objectContaining({ label: 'Easy access savings rate', value: '4.10% AER (variable)' }),
         expect.objectContaining({ label: 'FX fee', value: '0.5%' }),
       ]),
     );

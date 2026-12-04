@@ -89,8 +89,22 @@ export function escapeRe(s: string): string {
 // Short capitalised words such as US, ISA or FCA match only in capitals, so "tell us" is not the US.
 const ACRONYM = /^[A-Z][A-Z0-9]{1,4}$/;
 
+const wordCache = new Map<string, RegExp>();
+
 /** A whole-word match for any of the words: any case, except short capitalised words. */
 export function anyWord(words: string[]): RegExp {
+  // The same lists are matched many times per answer, so each pattern is built once. It has no "g" flag, so it
+  // keeps no state between uses.
+  const key = words.join('\u0001');
+  const hit = wordCache.get(key);
+  if (hit) return hit;
+  const re = buildAnyWord(words);
+  if (wordCache.size > 5000) wordCache.clear();
+  wordCache.set(key, re);
+  return re;
+}
+
+function buildAnyWord(words: string[]): RegExp {
   const parts = words.filter(Boolean).map((w) => {
     if (ACRONYM.test(w)) return escapeRe(w);
     return [...w]

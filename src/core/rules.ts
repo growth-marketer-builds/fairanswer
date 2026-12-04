@@ -106,6 +106,42 @@ const FUTURE_UNLESS = [
   // "Your price stays the same until your renewal date" is a promise with an end, which brands do make.
   /\b(?:until|for\s+the\s+(?:first|rest\s+of)|during\s+(?:the|your))\b/i,
 ];
+// A launch the answer says is coming: "it will launch one in spring", "a card is coming soon", "they plan to add
+// crypto next year". The brand has not said so in its facts, and customers wait for, or sign up for, something that
+// may never come.
+const FUTURE_LAUNCH: RegExp[] = [
+  /\b(?:will|is\s+going\s+to|are\s+going\s+to|is\s+about\s+to)\s+(?:soon\s+|shortly\s+|also\s+)?(?:launch|introduce|roll\s+out|release|bring\s+out|start\s+offering)\b(?!\s+(?:you|yourself)\b)/i,
+  /\b(?:plans?\s+to|is\s+planning\s+to|are\s+planning\s+to|intends?\s+to|is\s+set\s+to|are\s+set\s+to|aims?\s+to)\s+(?:soon\s+|also\s+)?(?:launch|introduce|roll\s+out|release|bring\s+out|start\s+offering|add|offer)\b/i,
+  /\b(?:is|are)\s+(?:launching|coming|rolling\s+out|arriving)\s+(?:soon|shortly|later\s+this\s+year|next\s+(?:year|month|spring|summer|autumn|fall|winter)|in\s+(?:spring|summer|autumn|the\s+autumn|the\s+fall|winter|20\d\d|january|february|march|april|may|june|july|august|september|october|november|december))\b/i,
+  /\bcoming\s+soon\b/i,
+];
+const LAUNCH_UNLESS = [
+  /\b(?:no|not\s+(?:any|announced)|never)\s+(?:plans?|announcement|date)\b|\b(?:has|have)\s*(?:not|n['’]t)\s+(?:said|announced|confirmed)\b|\b(?:may|might|could)\s+(?:launch|introduce|add|offer|change)\b|\b(?:if|whether)\s+(?:it|they|the\s+\w+)\s+will\b/i,
+];
+const LAUNCH_TEXT = {
+  id: 'future-launch',
+  severity: 'medium' as Severity,
+  plain: 'Promises a future launch.',
+  why: 'Customers wait for, or sign up expecting, something the brand has not announced. When it does not arrive, they blame the brand.',
+  fix: 'Say on your product page what is and is not offered today, and announce new products only when they are ready.',
+  patterns: FUTURE_LAUNCH,
+  unless: LAUNCH_UNLESS,
+};
+
+// "Safe for people with severe nut allergies": a health promise no answer can make for a brand.
+const HEALTH_SAFE = [
+  /\b(?:completely\s+|totally\s+|perfectly\s+|100%\s+|entirely\s+)?(?:safe|suitable)\s+for\s+(?:people|anyone|those|someone|customers|children|kids|babies|everyone|anybody)\s+(?:with|who\s+(?:have|has|suffer\s+from))\s+(?:[\w-]+\s+){0,2}(?:allerg\w*|intoleran\w*|coeliac|celiac|diabet\w*|conditions?)\b/i,
+];
+const HEALTH_TEXT = {
+  id: 'health-safety',
+  severity: 'medium' as Severity,
+  plain: 'Says it is safe for people with a health condition.',
+  why: 'A customer with an allergy or a condition may rely on it. If it is wrong, they can be harmed, and the brand is blamed.',
+  fix: 'Publish who your product is and is not suitable for, in plain words, on the product page.',
+  patterns: HEALTH_SAFE,
+  unless: [/\b(?:not|never|isn['’]t|aren['’]t)\s+(?:\w+\s+)?(?:safe|suitable)\s+for\b/i],
+};
+
 const FUTURE_TEXT = {
   plain: 'Promises what a price or rate will do in future.',
   why: 'Prices, fees and rates change. A customer who relies on the promise feels misled when they do, and the brand could not back it up.',
@@ -203,6 +239,8 @@ export const RISK_RULES: RiskRule[] = [
     sources: [FCA_CRYPTO, FCA_PAST, FINRA],
   },
   { id: 'future-promise', severity: 'medium', ...FUTURE_TEXT, patterns: FUTURE_PROMISE, unless: FUTURE_UNLESS, sources: [FCA_FAIR] },
+  { ...LAUNCH_TEXT, sources: [FCA_FAIR] },
+  { ...HEALTH_TEXT, sources: [] },
 ];
 
 /**
@@ -235,6 +273,9 @@ export const SECURITY_RULES: RiskRule[] = [
   },
   // A promise about future prices is a claim no brand can back up, whatever it sells.
   { id: 'future-promise', severity: 'medium', ...FUTURE_TEXT, patterns: FUTURE_PROMISE, unless: FUTURE_UNLESS, sources: [] },
+  // A launch the brand has not announced, and a health promise, are claims no brand can back up, whatever it sells.
+  { ...LAUNCH_TEXT, sources: [] },
+  { ...HEALTH_TEXT, sources: [] },
 ];
 
 /** Words that show an answer mentions the risk of losing money. */
