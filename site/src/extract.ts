@@ -514,11 +514,13 @@ export function extractFacts(text: string): Extracted {
         lab ||= `${`${each[1] ?? ''}${each[2]}`.replace(/^\w/, (c) => c.toUpperCase())} price`;
         value = `${a[0].trim()} per ${each[2]}`;
       }
-      // "$15 per user / month billed annually ($19 billed monthly)": the monthly-billing price is a row of its own.
+      // "$15 per user / month billed annually ($19 billed monthly)": both prices are right, so both go in one row,
+      // and an answer quoting either one is not marked wrong.
       const billedAlt = !isPct ? /^[^()]{0,60}\(\s*([£$€]\s?\d[\d,]*(?:\.\d+)?)\s+(?:if\s+|when\s+)?(?:billed|paid)\s+(monthly|annually|yearly)\s*\)/i.exec(after) : null;
       if (billedAlt && lab) {
         const unit = value.slice(a[0].trim().length).replace(/\s*billed\s+\w+$/i, '').trim();
-        addFigure(`${lab} billed ${billedAlt[2]!.toLowerCase()}`, `${billedAlt[1]}${unit ? ` ${unit}` : ''}`);
+        const mainBilled = /\bbilled\s+(annually|monthly|yearly)\b/i.exec(after.slice(0, after.indexOf('(')))?.[1]?.toLowerCase();
+        value = `${value.replace(/\s*billed\s+\w+$/i, '')}${mainBilled ? ` billed ${mainBilled}` : ''}, or ${billedAlt[1]}${unit ? ` ${unit}` : ''} billed ${billedAlt[2]!.toLowerCase()}`;
         const altAt = at + a[0].length + billedAlt[0].indexOf(billedAlt[1]!);
         for (const b of amounts) if (b.index === altAt) taken.add(altAt);
       }
@@ -708,6 +710,9 @@ export function brandName(text: string, domain?: string): string | undefined {
   const cands = [...text.matchAll(/(?<![\w@./-])([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*){0,2})/g)]
     .map((m) => ({ name: trim(m[1]!), index: m.index! }))
     .filter((x) => !NOT_A_NAME.has(x.name.split(/\s+/)[0]!.toLowerCase()) && !REGULATORS.includes(x.name) && !SCHEMES.includes(x.name));
+  // "Tindrel pricing" or "Loomwell plans" as the first line names the brand.
+  const head = /^\s*([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*)?)\s+(?:pricing|plans?|prices|fees|rates|plans\s+and\s+pricing)\b/.exec(text);
+  if (head && !NOT_A_NAME.has(head[1]!.split(/\s+/)[0]!.toLowerCase()) && !GENERIC_WORD.test(head[1]!.split(/\s+/)[0]!)) return trim(head[1]!);
   const stem = domain?.split('.')[0]?.toLowerCase();
   if (stem) {
     const flat = (n: string) => n.toLowerCase().replace(/[^a-z0-9]/g, '');

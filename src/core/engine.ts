@@ -1831,7 +1831,10 @@ export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[]
         // A figure is found by its label in the finding, or by its note, as in "Says text reminders are free".
         const fig = facts.figures.find((x) => f.plain.toLowerCase().includes(x.label.toLowerCase())) ?? facts.figures.find((x) => !!f.fact && (f.fact === x.note || f.fact.endsWith(` ${x.note}`)));
         const counted = /number of (\w+)/.exec(f.plain)?.[1];
-        if (fig) put(`figure:${fig.label}`, fig.question ?? `What is the ${brandLabel(n, fig.label, facts.aliases)}?`, fig.note, f.id);
+        // Asked the way customers ask: "How long is the free trial at X?", "How much does X Pro cost?".
+        const plan = fig && /^([A-Z][\w-]*(?:\s+[A-Z][\w-]*)*)\s+(?:plan\s+)?price$/.exec(fig.label)?.[1];
+        const ask = fig && (fig.question ?? (/\btrial\b/i.test(fig.label) ? `How long is the free trial at ${n}?` : plan ? `How much does ${plan.startsWith(n) ? plan : `${n} ${plan}`} cost?` : `What is the ${brandLabel(n, fig.label, facts.aliases)}?`));
+        if (fig && ask) put(`figure:${fig.label}`, ask, fig.note, f.id);
         else if (counted && f.fact) put(`count:${counted}`, `How many ${counted} does ${n} support?`, f.fact, f.id);
       } else if (f.check === 'unknown-brand' || f.check === 'mix-up' || f.check === 'identity') {
         put('about', `What is ${n}?`, aboutText(facts), f.id);

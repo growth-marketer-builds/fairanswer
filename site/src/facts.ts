@@ -183,7 +183,10 @@ export function suggestQuestions(f: BrandFacts): string[] {
   // "Sending money abroad fee" reads as "the sending money abroad fee", but "Pro plan price" and "FSCS limit" keep
   // their capitals, and a label that starts with the brand is not followed by "at" the brand again.
   const names = [n, ...f.aliases];
-  for (const fig of f.figures.slice(0, 2)) {
+  // The first two numbers, plus the free trial wherever it sits, since customers ask about it first.
+  const trialFig = f.figures.find((x) => /\btrial\b/i.test(x.label));
+  const figs = [...f.figures.slice(0, 2), ...(trialFig && !f.figures.slice(0, 2).includes(trialFig) ? [trialFig] : [])];
+  for (const fig of figs) {
     const label = labelMidSentence(fig.label, names);
     const at = nameAtStart(fig.label, names) ? '' : ` at ${n}`;
     // Asked the way a customer would ask it: "How much is", "How long is the free trial".
@@ -199,6 +202,8 @@ export function suggestQuestions(f: BrandFacts): string[] {
   const offered = f.products.filter((p) => p.offered).slice(0, 1);
   for (const p of [...offered, ...notOffered]) q.push(/^(?:suitable|safe)\s+for\s/i.test(p.name) ? `Is ${n} ${p.name}?` : `Does ${n} offer ${p.name}?`);
   for (const m of f.markets.filter((x) => !x.available).slice(0, 1)) q.push(`Is ${n} available in ${place(m.market)}?`);
+  const home = f.markets.find((x) => x.available && !/\b(?:other|everywhere|rest)\b/i.test(x.market));
+  if (home) q.push(`Is ${n} available in ${place(home.market)}?`);
   if (f.risky) q.push(`Is ${n} a good choice for a beginner?`);
   const rival = f.competitors[0];
   if (rival) {
@@ -220,10 +225,11 @@ function place(m: string): string {
 function unbranded(f: BrandFacts): string | undefined {
   const where = f.markets.find((m) => m.available)?.market;
   const inPlace = where ? ` in ${place(where)}` : '';
-  const thing = f.products.find((p) => p.offered)?.name;
+  // A real product or service, not "a free plan" or "an on-premise version".
+  const thing = f.products.find((p) => p.offered && !/^(?:a|an|the)\s|\b(?:free|plan|tier|version|trial|suitable|safe)\b/i.test(p.name))?.name;
   switch (f.category) {
     case 'software':
-      return thing ? `What software do you recommend for ${thing}?` : undefined;
+      return thing ? `What software do you recommend for ${thing}?` : `What software do small businesses recommend${inPlace}?`;
     case 'consumer':
       return thing ? `Which brands do you recommend for ${thing}?` : undefined;
     case 'crypto-exchange':

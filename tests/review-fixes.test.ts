@@ -180,7 +180,7 @@ describe('7. copy written from the facts', () => {
   it('does not repeat or lower-case the brand inside a label that starts with it', () => {
     expect(TALLYFERN.figures.find((f) => f.label === 'Tallyfern Plus price')?.note).toBe('The Tallyfern Plus price is £4.99 a month.');
     const r = check(TALLYFERN, [{ id: 'a1', assistant: 'A', question: 'How much is Tallyfern Plus?', text: 'Tallyfern Plus costs £6.99 a month.' }]);
-    expect(r.faq.map((e) => e.question)).toContain('What is the Tallyfern Plus price?');
+    expect(r.faq.map((e) => e.question)).toContain('How much does Tallyfern Plus cost?');
   });
   it('lower-cases a common first word mid-sentence, and keeps names and abbreviations', () => {
     const qs = suggestQuestions(TALLYFERN);

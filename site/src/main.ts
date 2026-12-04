@@ -108,6 +108,8 @@ interface Draft {
   question: string;
   assistant: string;
   text: string;
+  /** A suggested question nobody has changed yet, so it can follow the facts when they change. */
+  auto?: boolean;
 }
 const STEPS: [string, string][] = [
   ['Start', 'Start'],
@@ -734,7 +736,8 @@ function setupFacts() {
       x.markets.length && plural(x.markets.length, 'place', 'places'),
     ].filter(Boolean) as string[];
     const guess = guessedCategory ? ` Guessed the company type: ${CATEGORY_LABELS[guessedCategory].toLowerCase()}. Please confirm it in question 2.` : '';
-    status.textContent = `Filled in ${found.length ? found.join(', ') : 'your website'}. Check each one below, and add anything people often get wrong.${guess}`;
+    const noName = state.form.name.trim() ? '' : ' FairAnswer could not tell the brand name, so please add it in question 1.';
+    status.textContent = `Filled in ${found.length ? found.join(', ') : 'your website'}. Check each one below, and add anything people often get wrong.${guess}${noName}`;
   });
   const starter = $<HTMLSelectElement>('starter');
   starter.replaceChildren(
@@ -765,9 +768,13 @@ function setupFacts() {
 // ---------- Answers ----------
 
 function ensureDrafts() {
-  if (state.drafts.some((d) => d.question.trim() || d.text.trim())) return;
+  // Suggestions follow the facts (a rival added later brings its questions) until a question is changed or answered.
+  const untouched = state.drafts.every((d) => !d.text.trim() && (d.auto || !d.question.trim()));
+  if (!untouched) return;
   const facts = toFacts(state.form);
-  state.drafts = suggestQuestions(facts).map((q) => newDraft(q));
+  const next = suggestQuestions(facts);
+  if (next.join('\n') === state.drafts.map((d) => d.question).join('\n')) return;
+  state.drafts = next.map((q) => ({ ...newDraft(q), auto: true }));
   persist();
 }
 
@@ -794,6 +801,7 @@ function renderDrafts() {
       const q = h('input', { id: qId, value: d.question });
       q.addEventListener('input', () => {
         d.question = q.value;
+        d.auto = false;
         persist();
       });
       const who = h('input', { id: aId, value: d.assistant, list: 'assistant-names', placeholder: 'Such as: ChatGPT' });
@@ -860,6 +868,8 @@ function renderDrafts() {
               class: 'button link small remove',
               onclick: () => {
                 state.drafts.splice(i, 1);
+                // The list is now the user's own, so it no longer follows the facts.
+                for (const x of state.drafts) x.auto = false;
                 persist();
                 renderDrafts();
                 $('add-answer').focus();
@@ -877,6 +887,7 @@ function renderDrafts() {
 function setupAnswers() {
   document.body.append(h('datalist', { id: 'assistant-names' }, ...['ChatGPT', 'Gemini', 'Claude', 'Perplexity', 'Copilot', 'Google AI Overview', 'Meta AI', 'Grok'].map((n) => h('option', { value: n }))));
   $('add-answer').addEventListener('click', () => {
+    for (const x of state.drafts) x.auto = false;
     state.drafts.push(newDraft());
     persist();
     renderDrafts();
@@ -980,8 +991,12 @@ function setupAnswers() {
             done += questions.length - questions.indexOf(q) - 1;
             break;
           }
-          if (/\b429\b|rate.?limit|quota|credit|billing|insufficient/i.test(message)) failed.push(`${p.name} said the account has hit its usage limit or has no credit left.`);
-          else if (/failed to fetch|network|load failed/i.test(message)) failed.push(`Could not reach ${p.name}. Check your connection and try again.`);
+          if (/\b429\b|rate.?limit|quota|credit|billing|insufficient/i.test(message)) {
+            // Out of credit or over the limit: the next questions would fail the same way.
+            failed.push(`${p.name} said the account has hit its usage limit or has no credit left.`);
+            done += questions.length - questions.indexOf(q) - 1;
+            break;
+          } else if (/failed to fetch|network|load failed/i.test(message)) failed.push(`Could not reach ${p.name}. Check your connection and try again.`);
           else failed.push(`${p.name}: ${message}`);
         }
       }
@@ -1174,11 +1189,13 @@ function fileBase() {
 
 function setupExports() {
   $('export-csv').addEventListener('click', async () => {
+    $('kit-status').textContent = '';
     if (!report) return;
     const { toCsv } = await import('../../src/export/report.js');
     download(`${fileBase()}.fairanswer.csv`, `﻿${toCsv(report)}`, 'text/csv;charset=utf-8');
   });
   $('export-docx').addEventListener('click', async () => {
+    $('kit-status').textContent = '';
     if (!report) return;
     const btn = $<HTMLButtonElement>('export-docx');
     btn.disabled = true;
@@ -1195,6 +1212,7 @@ function setupExports() {
     await copyText(`<script type="application/ld+json">\n${faqJsonLd(report)}\n</script>`, $('faq-status'), 'Copied. Paste it into the page that holds these questions and answers.');
   });
   $('export-png').addEventListener('click', async () => {
+    $('kit-status').textContent = '';
     if (!report) return;
     const { scorecardPng } = await import('./scorecard.js');
     const b = brand();
@@ -1442,6 +1460,7 @@ function renderHistory() {
           h('span', { class: 'hint change-count' }, `${c.before === null ? plural(c.after, 'problem', 'problems') : `${plural(c.before, 'problem', 'problems')} before, ${c.after} now`}${c.answers > 1 ? `, across ${c.answers} answers` : ''}`),
           c.added.length ? h('ul', { class: 'change-list' }, ...c.added.map((x) => h('li', {}, `New: ${x}`))) : null,
           c.gone.length && c.change !== 'new-question' ? h('ul', { class: 'change-list' }, ...c.gone.map((x) => h('li', {}, `Gone: ${x}`))) : null,
+          c.fewer.length ? h('ul', { class: 'change-list' }, ...c.fewer.map((x) => h('li', {}, `Still in ${x.now} of ${plural(c.answers, 'answer', 'answers')}: ${x.problem}`))) : null,
         ),
       ),
     ),

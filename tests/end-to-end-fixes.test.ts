@@ -19,9 +19,15 @@ No phone support. Email support 24/7.
 describe('page import', () => {
   const x = extractFacts(PAGE);
   const figs = x.figures.map((f) => `${f.label}=${f.value}`);
-  it('keeps the monthly-billing price as a row of its own, and names the plan in normal capitals', () => {
-    expect(figs).toContain('Pro price=$15 per user per month');
-    expect(figs).toContain('Pro price billed monthly=$19 per user per month');
+  it('keeps the monthly-billing price in the same row, and names the plan in normal capitals', () => {
+    expect(figs).toContain('Pro price=$15 per user per month billed annually, or $19 per user per month billed monthly');
+  });
+  it('accepts either price in an answer', () => {
+    const facts = toFacts({ ...emptyForm(), name: 'Loomwell', category: 'software', figures: x.figures });
+    for (const text of ['Loomwell Pro is $19 per user per month when billed monthly.', 'Loomwell Pro costs $15 per user per month billed annually.']) {
+      expect(checkAnswer(facts, { id: 'a', assistant: 'T', question: 'How much does Loomwell Pro cost?', text }).findings.filter((f) => f.check === 'figure')).toEqual([]);
+    }
+    expect(checkAnswer(facts, { id: 'a', assistant: 'T', question: 'How much does Loomwell Pro cost?', text: 'Loomwell Pro costs $25 per user per month.' }).findings.filter((f) => f.check === 'figure').length).toBe(1);
   });
   it('reads an uptime promise and a money-back guarantee, and never calls uptime a fee', () => {
     expect(figs).toContain('Uptime guarantee=99.9%');
@@ -106,5 +112,14 @@ describe('compare with last time', () => {
       }) as unknown as SavedRun;
     const [c] = compareRuns(run('2026-11-04', [['Old price', 'Wrong trial'], ['Old price', 'Wrong trial']]), run('2026-12-04', [[], []]));
     expect(c).toMatchObject({ change: 'fixed', before: 4, after: 0, gone: ['Old price', 'Wrong trial'], answers: 2 });
+  });
+  it('says a mistake fewer answers make is still there, not gone', () => {
+    const run = (date: string, problems: string[][]): SavedRun =>
+      ({
+        date,
+        answers: problems.map((p, i) => ({ assistant: `A${i}`, question: 'Can I use Loomwell in China?', findings: p.map((plain) => ({ plain, severity: 'high' })) })),
+      }) as unknown as SavedRun;
+    const [c] = compareRuns(run('2026-11-04', [['Says Loomwell serves China.'], ['Says Loomwell serves China.']]), run('2026-12-04', [['Says Loomwell serves China.'], []]));
+    expect(c).toMatchObject({ change: 'better', gone: [], fewer: [{ problem: 'Says Loomwell serves China.', now: 1 }] });
   });
 });

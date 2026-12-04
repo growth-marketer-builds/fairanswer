@@ -32,6 +32,8 @@ export interface QuestionChange {
   gone: string[];
   /** How many answers to this question this check holds, one per assistant asked. */
   answers: number;
+  /** Problems still there, but in fewer answers than last time, with how many answers still have them. */
+  fewer: { problem: string; now: number }[];
 }
 
 export const CHANGE_LABELS: Record<Change, string> = {
@@ -100,7 +102,7 @@ export function compareRuns(prev: SavedRun, cur: SavedRun): QuestionChange[] {
     const was = before.get(k);
     const after = now.problems.length;
     if (!was) {
-      out.push({ question: now.question, change: 'new-question', before: null, after, added: uniq(now.problems), gone: [], answers: now.answers });
+      out.push({ question: now.question, change: 'new-question', before: null, after, added: uniq(now.problems), gone: [], answers: now.answers, fewer: [] });
       continue;
     }
     const left = [...was.problems];
@@ -112,8 +114,12 @@ export function compareRuns(prev: SavedRun, cur: SavedRun): QuestionChange[] {
     }
     const b = was.problems.length;
     const change: Change = !b && !after ? 'still-fine' : !after ? 'fixed' : !b ? 'new-problem' : after < b ? 'better' : after > b ? 'worse' : 'same';
-    // Two assistants making the same mistake count as two problems, but the mistake is listed once.
-    out.push({ question: now.question, change, before: b, after, added: uniq(added), gone: uniq(left), answers: now.answers });
+    // Two assistants making the same mistake count as two problems, but the mistake is listed once. A mistake
+    // fewer answers make is "still there", not gone.
+    const times = (xs: string[], p: string) => xs.filter((x) => x === p).length;
+    const gone = uniq(left).filter((p) => !now.problems.includes(p));
+    const fewer = uniq(left).filter((p) => now.problems.includes(p)).map((p) => ({ problem: p, now: times(now.problems, p) }));
+    out.push({ question: now.question, change, before: b, after, added: uniq(added), gone, answers: now.answers, fewer });
   }
   // What needs work first: new and worse, then still wrong, then better, then fixed, then fine.
   const order: Change[] = ['new-problem', 'worse', 'same', 'new-question', 'better', 'fixed', 'still-fine'];
