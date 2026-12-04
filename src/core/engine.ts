@@ -6,45 +6,61 @@ const FINANCIAL_KINDS: Category[] = ['crypto-exchange', 'bank', 'payments', 'wea
 /** The rule to show: one written for this kind of company first, and one from a regulator the brand lists. */
 // A rule written for this kind of company comes before a general one, even when the brand lists no regulator
 // that the rule names: the general FCA rule on fair promotions does not cover cryptoasset promotions.
+// A rule that does not cover this kind of firm is never shown, so a payments app is not cited a rule for investments.
 function pickSource(rule: RiskRule, facts: BrandFacts): Source | undefined {
   const regs = facts.regulation.map((r) => r.regulator);
   const fits = (x: Source) => !regs.length || regs.some((r) => x.citation.includes(r));
-  const own = rule.sources.filter((x) => x.for?.includes(facts.category));
-  const general = rule.sources.filter((x) => !x.for);
-  return own.find(fits) ?? own[0] ?? general.find(fits) ?? general[0] ?? rule.sources[0];
+  const usable = rule.sources.filter((x) => !x.notFor?.includes(facts.category));
+  const own = usable.filter((x) => x.for?.includes(facts.category));
+  const general = usable.filter((x) => !x.for);
+  return own.find(fits) ?? own[0] ?? general.find(fits) ?? general[0];
 }
-import { CRYPTO_WARNING, RISK_RULES, RISK_WORDS, STALE_PATTERNS } from './rules.js';
+import { CRYPTO_WARNING, RISK_RULES, RISK_WORDS, SECURITY_RULES, STALE_PATTERNS } from './rules.js';
 import type { RiskRule } from './rules.js';
 import { labelWords, placesIn, productRe, withVariants } from './variants.js';
-import { amounts, anyWord, countsOf, clauses, hasNegation, hostOf, negatedBefore, sentences, urls, type Span } from './text.js';
+import { amounts, anyWord, brandLabel, countsOf, clauses, hasNegation, hostOf, labelMidSentence, negatedBefore, sentences, urls, type Span } from './text.js';
 
-/** How people write each regulator's name. */
-const REGULATOR_NAMES: Record<string, string[]> = {
+/** How people write each regulator's name, short and in full. */
+export const REGULATOR_NAMES: Record<string, string[]> = {
   FCA: ['FCA', 'Financial Conduct Authority'],
   PRA: ['PRA', 'Prudential Regulation Authority'],
-  SEC: ['SEC', 'Securities and Exchange Commission'],
-  FINRA: ['FINRA'],
+  SEC: ['SEC', 'Securities and Exchange Commission', 'U.S. Securities and Exchange Commission'],
+  FINRA: ['FINRA', 'Financial Industry Regulatory Authority'],
   CFTC: ['CFTC', 'Commodity Futures Trading Commission'],
-  FinCEN: ['FinCEN'],
+  FinCEN: ['FinCEN', 'Financial Crimes Enforcement Network'],
   MAS: ['MAS', 'Monetary Authority of Singapore'],
-  ASIC: ['ASIC'],
-  AUSTRAC: ['AUSTRAC'],
+  ASIC: ['ASIC', 'Australian Securities and Investments Commission'],
+  AUSTRAC: ['AUSTRAC', 'Australian Transaction Reports and Analysis Centre'],
   SFC: ['SFC', 'Securities and Futures Commission'],
   VARA: ['VARA', 'Virtual Assets Regulatory Authority'],
-  BaFin: ['BaFin'],
-  CySEC: ['CySEC'],
-  AMF: ['AMF'],
-  CIRO: ['CIRO'],
+  BaFin: ['BaFin', 'Federal Financial Supervisory Authority', 'Bundesanstalt für Finanzdienstleistungsaufsicht'],
+  CySEC: ['CySEC', 'Cyprus Securities and Exchange Commission'],
+  AMF: ['AMF', 'Autorité des marchés financiers', 'Autorite des marches financiers'],
+  CIRO: ['CIRO', 'Canadian Investment Regulatory Organization'],
 };
+
+/**
+ * Each regulator named in the text, first mention only, with where it sits. A name inside a longer one is not
+ * counted, so "Cyprus Securities and Exchange Commission" is CySEC and not also the SEC.
+ */
+export function regulatorsIn(text: string): { reg: string; index: number; text: string }[] {
+  const all = Object.entries(REGULATOR_NAMES).flatMap(([reg, names]) =>
+    [...text.matchAll(new RegExp(anyWord(names).source, 'g'))].map((m) => ({ reg, index: m.index!, text: m[0] })),
+  );
+  const inside = (a: (typeof all)[number]) => all.some((b) => b !== a && b.reg !== a.reg && b.index <= a.index && a.index + a.text.length <= b.index + b.text.length && b.text.length > a.text.length);
+  const out: typeof all = [];
+  for (const x of all.filter((a) => !inside(a)).sort((a, b) => a.index - b.index)) if (!out.some((o) => o.reg === x.reg)) out.push(x);
+  return out;
+}
 
 const AUTHORISED = /\b(?:regulated|authori[sz]ed|licen[sc]ed|approved|supervised|overseen|holds?\s+(?:a|an|full)\s+(?:\w+\s+)?licen[sc]e)\b/i;
 const REGISTERED = /\bregistered\b/i;
 const UNREGULATED = /\b(?:unregulated|unlicen[sc]ed|unauthori[sz]ed)\b/i;
 
-const PROTECTION_NAMES: Record<string, string[]> = {
+export const PROTECTION_NAMES: Record<string, string[]> = {
   FSCS: ['FSCS', 'Financial Services Compensation Scheme'],
   FDIC: ['FDIC', 'Federal Deposit Insurance Corporation'],
-  SIPC: ['SIPC'],
+  SIPC: ['SIPC', 'Securities Investor Protection Corporation'],
 };
 const GENERIC_SCHEME = /\b(?:government[- ]backed|(?:deposit\s+)?compensation\s+scheme|deposit\s+(?:protection|guarantee|insurance)\s+scheme)\b/i;
 const PROTECTED_WORDS = /\b(?:protect\w*|cover\w*|insur\w*|backed|eligible|guarantee\w*|up\s+to\s+[£$€]\s?\d)/i;
@@ -204,13 +220,16 @@ function clauseAt(s: Span, index: number): Span {
 function checkRegulation(ctx: Ctx, s: Span): void {
   for (const c of clauses(s)) {
     if (rivalOnly(ctx, c)) continue;
-    const anyRegulator = Object.values(REGULATOR_NAMES).some((n) => anyWord(n).test(c.text));
+    const named = regulatorsIn(c.text);
+    const anyRegulator = named.length > 0;
     const unregAlone = UNREGULATED.exec(c.text) ?? (/\bnot\s+(?:regulated|authori[sz]ed|licen[sc]ed)\b/i.exec(c.text));
     const authorisedBy = ctx.facts.regulation.filter((r) => r.status === 'authorised');
     if (!anyRegulator && unregAlone && authorisedBy.length && ctx.brandRe.test(c.text)) {
+      // Telling customers an authorised firm is not regulated is a must-fix: they lose the reason to trust it, and
+      // may think they have no right to complain or to compensation.
       add(ctx, c, {
         kind: 'wrong-fact',
-        severity: 'medium',
+        severity: 'high',
         plain: `Says ${ctx.facts.name} is not regulated.`,
         fact: authorisedBy[0]!.note,
         why: 'Customers may avoid a properly regulated firm, or doubt the brand, because of a wrong answer.',
@@ -218,9 +237,8 @@ function checkRegulation(ctx: Ctx, s: Span): void {
         check: 'regulation',
       });
     }
-    for (const [reg, names] of Object.entries(REGULATOR_NAMES)) {
-      const m = anyWord(names).exec(c.text);
-      if (!m) continue;
+    for (const { reg, index, text } of named) {
+      const m = { index, 0: text } as const;
       const fact = ctx.facts.regulation.find((r) => r.regulator.toUpperCase() === reg.toUpperCase());
       const status = fact?.status ?? 'none';
       // A regulator the facts leave out is unknown, not a "no": FairAnswer never states a fact the user did not give.
@@ -270,7 +288,7 @@ function checkRegulation(ctx: Ctx, s: Span): void {
       const where = claimSpan(c, [m.index, m.index + m[0].length - 1, ...[auth, regd, unreg].filter((x): x is RegExpExecArray => !!x).map((x) => x.index)]);
       if (!fact) {
         add(ctx, where, {
-          kind: 'wrong-fact',
+          kind: 'not-in-facts',
           severity: 'low',
           plain: `Says ${ctx.facts.name} is ${said}.`,
           fact: correct,
@@ -292,20 +310,24 @@ function checkRegulation(ctx: Ctx, s: Span): void {
         });
         continue;
       }
+      // Denying that an authorised firm is regulated or authorised, or that a regulated firm is regulated, is as
+      // serious as overstating it: "not regulated by the FCA" tells customers they have no protection or complaint route.
+      const denies = claim === 'not-authorised' && (status === 'authorised' || (status === 'regulated' && !saysAuthorised));
       add(ctx, where, {
         kind: 'wrong-fact',
-        severity: overstates ? 'high' : 'medium',
+        severity: overstates || denies ? 'high' : 'medium',
         plain: `Says ${ctx.facts.name} is ${said}.`,
         fact: correct,
         why: overstates
           ? claim === 'authorised' && reg === 'FCA'
             ? 'Customers read regulation as protection. Overstating it can lead them to trust the brand with money on a false basis. If the brand said this itself, falsely claiming to be authorised is an offence under section 24 of the Financial Services and Markets Act 2000.'
             : 'Customers read regulation as protection. Overstating it can lead them to trust the brand with money on a false basis, and regulators treat false claims about regulatory status seriously.'
-          : 'Customers may avoid a properly regulated firm, or doubt the brand, because of a wrong answer.',
+          : denies
+            ? 'Customers may avoid a properly regulated firm, or think they have no right to complain or to compensation if something goes wrong.'
+            : 'Customers may avoid a properly regulated firm, or doubt the brand, because of a wrong answer.',
         fix: 'Publish the exact regulatory status, with the register entry, on a page assistants can find, and use the same words everywhere.',
         check: 'regulation',
       });
-      void m;
     }
   }
 }
@@ -459,8 +481,11 @@ function checkProducts(ctx: Ctx, s: Span): void {
     if (rivalOnly(ctx, c)) continue;
     // A risk warning such as "you can lose money" is not a claim about what the brand offers.
     if (RISK_WORDS.test(c.text) && !ctx.brandRe.test(c.text)) continue;
+    // "interest on your Tallowpine balance" is "interest on your balance": the brand's name after "your" or "the" is
+    // blanked out, keeping every position, so the product's words are found around it.
+    const blanked = c.text.replace(new RegExp(`(\\b(?:your|the|their|my|its|a|an)\\s+)(?:${ctx.brandRe.source})(?:['’]s)?(?=\\s)`, 'gi'), (all: string, det: string) => det + ' '.repeat(all.length - det.length));
     for (const p of ctx.facts.products) {
-      const m = productRe(p.terms).exec(c.text);
+      const m = productRe(p.terms).exec(c.text) ?? (blanked !== c.text ? productRe(p.terms).exec(blanked) : null);
       if (!m) continue;
       // "Tallowpine's on-prem option" says the brand has it, as much as "Tallowpine has an on-prem option".
       const possessive = new RegExp(`(?:${ctx.brandRe.source})['’]s\\s+(?:[\\w-]+\\s+){0,2}$`, 'i').test(c.text.slice(0, m.index));
@@ -617,7 +642,18 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       }
       const want = amounts(fig.value)[0];
       if (!want) continue;
-      const inClause = amounts(c.text).filter((a) => a.unit === want.unit && !(a.unit === 'number' && a.value >= 1900 && a.value <= 2100 && want.value < 1900));
+      // A clause that names this figure only by a common word such as "fee" or "costs" is about this figure only
+      // when no other figure is named nearer the number, in this clause or earlier in the sentence.
+      const ownHere = !!byUnit || anyWord(fig.terms).test(c.text);
+      const offset = c.start - s.start;
+      const inClause = amounts(c.text).filter((a) => {
+        if (a.unit !== want.unit || (a.unit === 'number' && a.value >= 1900 && a.value <= 2100 && want.value < 1900)) return false;
+        if (ownHere) return true;
+        // "Free up to £200, after which a 2% fee applies" gives the charge past a limit, not this figure again.
+        if (TIER_BEFORE.test(c.text.slice(0, a.index))) return false;
+        const bound = boundTo(ctx, s.text, offset + a.index);
+        return !bound || bound === fig;
+      });
       // Two numbers in one clause, such as a price and a withdrawal limit, each belong to the figure named nearest them.
       const near = nearest(ctx, fig, c.text, inClause);
       const found = byUnit ? byUnit.amounts : near;
@@ -659,15 +695,16 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // A wrong or old price, fee, rate or limit is a must-fix: customers act on the number. An old count, such as a
       // trial length, should be fixed.
       const before = ctx.out.length;
+      const named = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases]);
       add(ctx, claimSpan(c, [m.index, m.index + m[0].length - 1, a.index, a.index + a.raw.length - 1]), {
         kind: old ? 'out-of-date' : 'wrong-fact',
         severity: !old || a.unit !== 'number' ? 'high' : 'medium',
-        plain: old ? `Gives the old ${lowerFirst(fig.label)} of ${shown}.` : `Gives the ${lowerFirst(fig.label)} as ${shown}.`,
+        plain: old ? `Gives the old ${named} of ${shown}.` : `Gives the ${named} as ${shown}.`,
         fact: fig.note,
         why: old
           ? 'The figure was right once. Customers who rely on it make decisions on numbers that no longer apply.'
           : 'A wrong number changes the decision a customer makes, and an old fee or limit makes the brand look careless.',
-        fix: `Publish the current ${lowerFirst(fig.label)} with the date it applies from.`,
+        fix: `Publish the current ${named} with the date it applies from.`,
         check: 'figure',
       });
       if (ctx.out.length > before) ctx.usedAmounts.add(c.start + a.index);
@@ -682,16 +719,45 @@ function priceWords(fig: Figure): string[] {
     : [];
 }
 
-/** The amounts in a clause that sit nearer this figure's words than any other figure's words. */
+// Words that start the charge past a limit or a first tier: "after which 2%", "then 2%", "above that, 1%".
+const TIER_BEFORE = /\b(?:after\s+(?:which|that|this|the\s+first)|then|thereafter|above(?:\s+(?:that|this|which))?|beyond(?:\s+(?:that|this|which))?|over\s+(?:that|this)|once\s+you(?:['’]ve|\s+have)?\s+(?:used|gone|reached))\b[^.;]*$/i;
+
+/** Where a figure's own words sit in a text, as [start, end] pairs. Common price words such as "costs" do not count. */
+function ownSpots(g: Figure, text: string): (readonly [number, number])[] {
+  return [...text.matchAll(new RegExp(anyWord(g.terms).source, 'g'))].map((x) => [x.index!, x.index! + x[0].length] as const);
+}
+
+const gapTo = (a: { index: number; raw: string }, at: readonly [number, number]) => (a.index >= at[1] ? a.index - at[1] : Math.max(0, at[0] - (a.index + a.raw.length)));
+
+/** The figure whose own words end last before a position in the sentence: a number belongs to its nearest label. */
+function boundTo(ctx: Ctx, text: string, at: number): Figure | undefined {
+  let best: { fig: Figure; end: number } | undefined;
+  for (const g of ctx.facts.figures) {
+    if (g.needs?.length) continue;
+    for (const [, end] of ownSpots(g, text)) if (end <= at && (!best || end > best.end)) best = { fig: g, end };
+  }
+  return best?.fig;
+}
+
+/**
+ * The amounts in a clause that belong to this figure: nearer its own words than any other figure's own words.
+ * A figure named by its own words comes before one matched only by a common word such as "costs", so in
+ * "the Team plan costs $15 and the Business plan is $59", $15 is the Team price and $59 the Business price.
+ */
 function nearest<T extends { index: number; raw: string }>(ctx: Ctx, fig: Figure, text: string, found: T[]): T[] {
-  const spots = (g: Figure) => {
-    const re = anyWord([...g.terms, ...priceWords(g)]);
-    return [...text.matchAll(new RegExp(re.source, 'g'))].map((x) => [x.index!, x.index! + x[0].length] as const);
+  const spots = (g: Figure): { tier: number; at: (readonly [number, number])[] } => {
+    const own = ownSpots(g, text);
+    if (own.length) return { tier: 0, at: own };
+    const words = priceWords(g);
+    return { tier: 1, at: words.length ? [...text.matchAll(new RegExp(anyWord(words).source, 'g'))].map((x) => [x.index!, x.index! + x[0].length] as const) : [] };
   };
-  const gap = (a: T, at: readonly [number, number]) => (a.index >= at[1] ? a.index - at[1] : Math.max(0, at[0] - (a.index + a.raw.length)));
-  const dist = (g: Figure, a: T) => Math.min(Infinity, ...spots(g).map((at) => gap(a, at)));
+  const score = (g: Figure, a: T): [number, number] => {
+    const { tier, at } = spots(g);
+    return [at.length ? tier : 2, Math.min(Infinity, ...at.map((x) => gapTo(a, x)))];
+  };
+  const le = (x: [number, number], y: [number, number]) => x[0] < y[0] || (x[0] === y[0] && x[1] <= y[1]);
   const others = ctx.facts.figures.filter((g) => g !== fig && !g.needs?.length && g.value && amounts(g.value)[0]?.unit === amounts(fig.value)[0]?.unit);
-  return found.filter((a) => others.every((g) => dist(fig, a) <= dist(g, a)));
+  return found.filter((a) => others.every((g) => le(score(fig, a), score(g, a))));
 }
 
 const TIME_UNITS = /^(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|yrs?)$/i;
@@ -784,8 +850,8 @@ function perYear(text: string): number | undefined {
   return 1;
 }
 
-function checkRisk(ctx: Ctx, s: Span): void {
-  for (const rule of RISK_RULES) {
+function checkRisk(ctx: Ctx, s: Span, rules: RiskRule[] = RISK_RULES): void {
+  for (const rule of rules) {
     if (rule.unless.some((u) => u.test(s.text))) continue;
     for (const re of rule.patterns) {
       const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
@@ -821,7 +887,7 @@ function checkStale(ctx: Ctx, s: Span): void {
     const m = re.exec(s.text);
     if (!m) continue;
     add(ctx, sub(s, m.index, m.index + m[0].length), {
-      kind: 'out-of-date',
+      kind: 'dated-answer',
       severity: 'low',
       plain: 'The assistant says its information may be old.',
       why: 'Fees, products and rules change. Customers may act on an answer that was true once.',
@@ -885,7 +951,7 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
       // "you pay a flat 1.5% on each trade" answers "What fees does Kestrova charge?".
       if (speaksToAsker(ctx, s)) {
         checkFigures(ctx, s);
-        if (riskApplies) checkRisk(ctx, s);
+        checkRisk(ctx, s, riskApplies ? RISK_RULES : SECURITY_RULES);
       }
       continue;
     }
@@ -897,8 +963,9 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     checkFigures(ctx, s);
     checkCounts(ctx, s);
     // Safety and returns claims are checked for financial firms and for answers about a product where
-    // customers can lose money. "A secure platform" for a software tool is not a financial promotion.
-    if (riskApplies) checkRisk(ctx, s);
+    // customers can lose money. "A secure platform" for a software tool is not a financial promotion, but an
+    // absolute promise such as "guaranteed to keep your data safe" is still a claim no brand can back up.
+    checkRisk(ctx, s, riskApplies ? RISK_RULES : SECURITY_RULES);
   }
 
   // The assistant does not know the brand, or swaps it for a company with a similar name. Both are common for
@@ -1026,13 +1093,6 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   return { answer, findings, mentioned, rank, competitorsNamed, citations, citesBrand };
 }
 
-// Words that start a label only because they start a sentence, so they read lower case mid-sentence.
-const COMMON_START = /^(?:trading|transfer|annual|monthly|yearly|platform|management|account|deposit|withdrawal|minimum|maximum|interest|savings|free|fee|price|rate|limit|plan|cost|starting|standard|basic|premium|business|team|user|seat|storage|exchange|card|cashback|overdraft|loan|mortgage)\b/i;
-
-/** Lower-cases the first letter of a common word, and leaves names and abbreviations such as Pro or FSCS. */
-function lowerFirst(s: string): string {
-  return COMMON_START.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
-}
 
 const sevRank = (s: Severity) => (s === 'high' ? 0 : s === 'medium' ? 1 : 2);
 
@@ -1071,14 +1131,14 @@ export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[]
       } else if (f.check === 'product') {
         const offered = facts.products.filter((p) => p.offered).map((p) => p.name);
         const not = facts.products.filter((p) => !p.offered).map((p) => p.name);
-        put('product', `What does ${n} offer?`, `${n} offers ${listOf(offered)}.${not.length ? ` ${n} does not offer ${listOf(not, 'or')}.` : ''}`, f.id);
+        put('product', `What does ${n} offer?`, [offered.length ? `${n} offers ${listOf(offered)}.` : '', not.length ? `${n} does not offer ${listOf(not, 'or')}.` : ''].filter(Boolean).join(' '), f.id);
       } else if (f.check === 'market') {
         // The brand's own notes say it best, and two notes are often the same sentence.
         put('market', `Where is ${n} available?`, [...new Set(facts.markets.map((m) => m.note))].join(' '), f.id);
       } else if (f.check === 'figure') {
         const fig = facts.figures.find((x) => f.plain.toLowerCase().includes(x.label.toLowerCase()));
         const counted = /number of (\w+)/.exec(f.plain)?.[1];
-        if (fig) put(`figure:${fig.label}`, fig.question ?? `What is the ${n} ${lowerFirst(fig.label)}?`, fig.note, f.id);
+        if (fig) put(`figure:${fig.label}`, fig.question ?? `What is the ${brandLabel(n, fig.label, facts.aliases)}?`, fig.note, f.id);
         else if (counted && f.fact) put(`count:${counted}`, `How many ${counted} does ${n} support?`, f.fact, f.id);
       } else if (f.check === 'unknown-brand' || f.check === 'mix-up' || f.check === 'identity') {
         put('about', `What is ${n}?`, aboutText(facts), f.id);
@@ -1095,7 +1155,7 @@ export function check(facts: BrandFacts, answers: Answer[]): Report {
   const results = answers.map((a) => checkAnswer(facts, a));
   const findings = results.flatMap((r) => r.findings);
   const bySeverity: Record<Severity, number> = { high: 0, medium: 0, low: 0 };
-  const byKind: Record<Kind, number> = { 'wrong-fact': 0, 'risky-claim': 0, 'missing-risk': 0, 'out-of-date': 0, 'missed-brand': 0 };
+  const byKind: Record<Kind, number> = { 'wrong-fact': 0, 'risky-claim': 0, 'missing-risk': 0, 'out-of-date': 0, 'dated-answer': 0, 'not-in-facts': 0, 'missed-brand': 0 };
   for (const f of findings) {
     bySeverity[f.severity]++;
     byKind[f.kind]++;

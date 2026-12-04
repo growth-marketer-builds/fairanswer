@@ -96,7 +96,7 @@ export function reportDocument(r: Report): Document {
   for (const res of ordered) {
     children.push(new Paragraph({ text: res.answer.question, heading: HeadingLevel.HEADING_2 }));
     children.push(new Paragraph({ children: [new TextRun({ text: `${res.answer.assistant}: `, bold: true }), new TextRun(res.answer.text.replace(/\*\*/g, ''))], spacing: { after: 160 } }));
-    if (!res.findings.length) children.push(p('Nothing flagged against your facts. FairAnswer can miss things, so read it once yourself.'));
+    if (!res.findings.length) children.push(p('Nothing flagged against your facts. Read it once yourself before you rely on it.'));
     for (const f of [...res.findings].sort((a, b) => rank[a.severity] - rank[b.severity])) {
       children.push(new Paragraph({ children: [new TextRun({ text: `${SEVERITY_LABELS[f.severity]}: `, bold: true }), new TextRun(f.plain)], spacing: { before: 120, after: 60 } }));
       if (f.check !== 'missing-risk' && f.check !== 'missed-brand') children.push(p(`The words: "${plainQuote(f.quote)}"`));

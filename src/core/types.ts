@@ -1,13 +1,17 @@
 export type Severity = 'high' | 'medium' | 'low';
 
 /** What kind of problem an answer has. */
-export type Kind = 'wrong-fact' | 'risky-claim' | 'missing-risk' | 'out-of-date' | 'missed-brand';
+// out-of-date: an old price, fee or limit the brand used to publish. dated-answer: the assistant says its own
+// information may be old. not-in-facts: a claim about something the facts leave out, so it cannot be checked.
+export type Kind = 'wrong-fact' | 'risky-claim' | 'missing-risk' | 'out-of-date' | 'dated-answer' | 'not-in-facts' | 'missed-brand';
 
 export const KIND_LABELS: Record<Kind, string> = {
   'wrong-fact': 'Wrong fact',
   'risky-claim': 'Risky claim',
   'missing-risk': 'No risk mentioned',
-  'out-of-date': 'May be out of date',
+  'out-of-date': 'Old figure',
+  'dated-answer': 'May be out of date',
+  'not-in-facts': 'Not in your facts',
   'missed-brand': 'Brand not named',
 };
 
@@ -129,6 +133,8 @@ export interface Source {
   checked: string;
   /** Shown first for brands of these kinds. */
   for?: Category[];
+  /** Never shown for brands of these kinds, because the rule does not cover them. */
+  notFor?: Category[];
 }
 
 export interface Finding {

@@ -204,3 +204,34 @@ export function urls(text: string): string[] {
 export function hostOf(u: string): string {
   return u.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0]!.toLowerCase();
 }
+
+// Plan names that read as names, and places, keep their capital mid-sentence: "the Pro plan price".
+const KEEP_CAPITAL = /^(?:pro|plus|max|ultra|metal|lite|gold|silver|platinum|elite|prime|europe|european|america|american|britain|british|england|scotland|wales|ireland|irish)$/i;
+
+/** The brand name or alias a label starts with, as the brand writes it, or nothing. */
+export function nameAtStart(label: string, names: string[]): string | undefined {
+  const t = label.trim();
+  return names.filter(Boolean).sort((a, b) => b.length - a.length).find((n) => new RegExp(`^${escapeRe(n.trim()).replace(/\s+/g, '\\s+')}(?![A-Za-z0-9])`, 'i').test(t));
+}
+
+/**
+ * A label as it reads inside a sentence. "Sending money abroad fee" becomes "sending money abroad fee", but a label
+ * that starts with the brand, an abbreviation such as FSCS, a plan name such as Pro, or two capitalised words such
+ * as "Visa Debit fee" keeps its capitals.
+ */
+export function labelMidSentence(label: string, names: string[] = []): string {
+  const t = label.trim();
+  const name = nameAtStart(t, names);
+  if (name) return `${name.trim()}${t.slice(t.match(new RegExp(`^${escapeRe(name.trim()).replace(/\s+/g, '\\s+')}`, 'i'))![0].length)}`;
+  const first = /^[A-Za-z][\w'’-]*/.exec(t)?.[0];
+  if (!first || /[A-Z]/.test(first.slice(1)) || /\d/.test(first) || KEEP_CAPITAL.test(first)) return t;
+  const second = t.slice(first.length).trim().split(/\s+/)[0] ?? '';
+  if (/^[A-Z][a-z]/.test(first) && /^[A-Z][a-z]/.test(second)) return t;
+  return first.charAt(0).toLowerCase() + t.slice(1);
+}
+
+/** "the Pennywick Plus price" for a label that already names the brand, "the Pennywick sending money abroad fee" for one that does not. */
+export function brandLabel(brand: string, label: string, aliases: string[] = []): string {
+  const names = [brand, ...aliases];
+  return nameAtStart(label, names) ? labelMidSentence(label, names) : `${brand} ${labelMidSentence(label, names)}`;
+}

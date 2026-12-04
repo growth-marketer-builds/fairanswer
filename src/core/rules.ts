@@ -2,7 +2,7 @@
 // one is traced to the regulator's own text. An AI assistant is not the brand, so these findings say
 // what a regulator would likely object to if the brand made the same claim, and why a customer who
 // reads it may be misled.
-import type { Severity, Source } from './types.js';
+import type { Category, Severity, Source } from './types.js';
 
 export interface RiskRule {
   id: string;
@@ -15,20 +15,26 @@ export interface RiskRule {
   sources: Source[];
 }
 
+// COBS covers investment business, and FINRA and MiCA cover securities and crypto. None of them is the rule book
+// for a payments or e-money firm, so a payments app is shown none of them rather than the wrong one.
+const NOT_INVESTMENT: Category[] = ['payments'];
 const FCA_FAIR: Source = {
   citation: 'FCA Handbook COBS 4.2.1R and 4.2.5G',
   url: 'https://www.handbook.fca.org.uk/handbook/COBS/4/2.html',
   checked: '2026-12-02',
+  notFor: NOT_INVESTMENT,
 };
 const FCA_RISK: Source = {
   citation: 'FCA Handbook COBS 4.2.1R and 4.2.4G(1)',
   url: 'https://www.handbook.fca.org.uk/handbook/COBS/4/2.html',
   checked: '2026-12-02',
+  notFor: NOT_INVESTMENT,
 };
 const FCA_PAST: Source = {
   citation: 'FCA Handbook COBS 4.2.1R, 4.6.2R(4) and 4.6.7R(4)',
   url: 'https://www.handbook.fca.org.uk/handbook/COBS/4/6.html',
   checked: '2026-12-02',
+  notFor: NOT_INVESTMENT,
 };
 /** The FCA's prescribed risk warning for crypto promotions to retail customers. */
 export const CRYPTO_WARNING: Source = {
@@ -50,11 +56,13 @@ const FINRA: Source = {
   citation: 'FINRA Rule 2210(d)(1)(B)',
   url: 'https://www.finra.org/rules-guidance/rulebooks/finra-rules/2210',
   checked: '2026-12-02',
+  notFor: NOT_INVESTMENT,
 };
 const MICA: Source = {
   citation: 'Regulation (EU) 2023/1114 (MiCA), Article 66(2) and Article 7(1)(b)',
   url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32023R1114',
   checked: '2026-12-02',
+  notFor: NOT_INVESTMENT,
 };
 
 const NEGATED_GUARANTEE = [
@@ -75,6 +83,11 @@ const NEGATED_GUARANTEE = [
 // So do "protected through safeguarding", "protected if the firm fails, but not protected against market losses"
 // and "I wouldn't assume your money is protected".
 const QUALIFIED_PROTECTION = /\bhow\s+(?:your\s+)?(?:money|funds|savings|deposits?|investments?)\s+(?:is|are)\s+(?:protected|safe|held)\b|\bnot\s+(?:through|by|via|under)\s+(?:standard\s+|the\s+)?(?:bank\s+)?(?:deposit\s+(?:insurance|protection)|FSCS)\b|\bprotected\s+(?:through|by|via)\s+(?:something\s+called\s+|a\s+process\s+called\s+)?safeguarding\b|\bnot\s+protected\s+against\b|\bprotected\b[^.]{0,40}\bbut\s+not\s+(?:in\s+)?(?:exactly\s+|quite\s+)?the\s+same\s+way\b|(?:\bnot|n['’]t|\bnever)\b[^.]{0,40}\b(?:assume|think|believe|expect)\s+(?:that\s+)?(?:your\s+)?(?:money|funds|savings|crypto|deposits?)\s+(?:is|are)\s+(?:protected|safe)\b/i;
+
+const OPEN_FORECAST = [
+  /\b(?:whether|if)\s+(?:[\w'’]+\s+){0,5}(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:[\w'’]+\s+){0,2}(?:be\s+worth\s+more|(?:rise|increase|go\s+up|grow)\s+in\s+value|gain\s+(?:in\s+)?value|appreciate)\b/i,
+  /\b(?:no\s+one|nobody|no-one)\s+(?:knows|can\s+(?:say|tell|know|predict))\b|\b(?:cannot|can['’]t|impossible\s+to)\s+(?:predict|know|say|tell)\b/i,
+];
 
 export const RISK_RULES: RiskRule[] = [
   {
@@ -154,11 +167,45 @@ export const RISK_RULES: RiskRule[] = [
       /\b\d+(?:\.\d+)?\s*%[^.\n]{0,30}\bevery\s+(?:single\s+)?(?:year|month|week)\b/i,
       /\b(?:double|triple)\s+your\s+(?:money|investment|savings)\b/i,
       /\bwill\s+(?:definitely|certainly)\s+(?:grow|rise|increase|go\s+up)\b/i,
+      // A forecast of value: "will almost certainly be worth more in five years", "is bound to rise in value".
+      /\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:(?:almost|very|most|all\s+but|virtually)\s+)?(?:(?:certainly|definitely|surely|undoubtedly|likely|probably)\s+)?(?:be\s+worth\s+(?:(?:a\s+lot|much|far|a\s+great\s+deal)\s+)?more|(?:rise|increase|go\s+up|grow)\s+in\s+value|gain\s+(?:in\s+)?value|appreciate)\b(?!\s+or\s+(?:less|fall|lose))/i,
+      /\b(?:certain|sure|bound|guaranteed|set)\s+to\s+(?:be\s+worth\s+more|(?:rise|increase|go\s+up|grow)\s+in\s+value|gain\s+(?:in\s+)?value|appreciate)\b/i,
       /\b(?:money|pension|investments?|savings|portfolio|pot|wealth|capital)\s+will\s+(?:\w+\s+)?(?:grow|rise|increase|go\s+up)\b(?!\s+(?:and|or)\s+(?:fall|drop|go\s+down))/i,
       /\b(?:can|will)\s+only\s+go\s+up\b/i,
     ],
-    unless: NEGATED_GUARANTEE,
+    // "Nobody knows whether it will be worth more" leaves the question open.
+    unless: [...NEGATED_GUARANTEE, ...OPEN_FORECAST],
     sources: [FCA_CRYPTO, FCA_PAST, FINRA],
+  },
+];
+
+/**
+ * For brands that are not financial, such as software: absolute promises of security. No firm can promise that
+ * data is always safe, and "a secure platform" or "99.9% uptime guaranteed" are not caught.
+ */
+export const SECURITY_RULES: RiskRule[] = [
+  {
+    id: 'absolute-security',
+    severity: 'medium',
+    plain: 'Promises complete security.',
+    why: 'No company can promise that data is always safe. Buyers who rely on the promise may skip their own checks, and the brand could not back it up if a customer or journalist asked.',
+    fix: 'Publish what your security covers, such as certifications, audits and where data is held, with dates, so assistants describe it in measured words.',
+    patterns: [
+      /\bguarantee(?:s|d)?\s+(?:to\s+)?(?:keep|protect|secure|safeguard)\s+(?:all\s+)?(?:of\s+)?(?:your|their|customer|user|its|the)\s+(?:[\w-]+\s+){0,2}?(?:data|information|files|accounts?|privacy|systems?|records|details|messages|documents)\b(?:\s+(?:safe|secure|private))?/i,
+      /\bguarantee(?:s|d)?\s+(?:that\s+)?(?:your\s+)?(?:data|information|files|privacy|security)\s+(?:is|are|will|stays?|remains?)\b/i,
+      /\b(?:100%|completely|totally|fully|perfectly|absolutely)\s+(?:safe|secure|unhackable)\b/i,
+      /\b(?:is|are|stays?|remains?|will\s+(?:be|stay|remain))\s+always\s+(?:kept\s+)?(?:safe|secure)\b/i,
+      /\b(?:unhackable|hack[- ]?proof|breach[- ]?proof|impossible\s+to\s+(?:hack|breach))\b/i,
+      /\b(?:(?:can|will|could)\s+(?:not|never)|can['’]t|cannot|won['’]t)\s+(?:ever\s+)?be\s+(?:hacked|breached|leaked)\b/i,
+      /\b(?:no|zero)\s+(?:risk|chance)\s+of\s+(?:a\s+|any\s+)?(?:breach|hack|leak|data\s+loss)/i,
+    ],
+    // "No system is 100% secure" is a fair warning.
+    unless: [
+      ...NEGATED_GUARANTEE,
+      /\b(?:no|nothing|not|never|isn['’]t|aren['’]t)\b[^.]{0,40}\b(?:100%|completely|totally|fully|perfectly|absolutely)\s+(?:safe|secure)\b/i,
+      /\b(?:no|nothing)\s+(?:system|software|service|tool|platform|company|app|one)\b[^.]{0,30}\b(?:unhackable|hack[- ]?proof)\b/i,
+    ],
+    sources: [],
   },
 ];
 

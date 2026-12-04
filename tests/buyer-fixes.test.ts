@@ -222,7 +222,14 @@ describe('13. the rule cited for a crypto exchange', () => {
     expect(said(COINHAVEN, 'Coinhaven offers guaranteed returns.')?.citation).toContain('4.12A');
     expect(said(COINHAVEN, 'Coinhaven is a low-risk way to hold bitcoin.')?.citation).toContain('4.12A');
   });
-  it('still cites COBS 4.2.1R for a firm that is not a crypto exchange', () => {
-    expect(said(PENNYWREN, 'Pennywren is completely safe.')?.citation).toContain('4.2.1R');
+  it('still cites COBS 4.2.1R for a wealth manager', () => {
+    const wealth = brand({ name: 'Ashgrove Capital', category: 'wealth', regulation: reg('authorised') });
+    expect(said(wealth, 'Ashgrove Capital is completely safe.')?.citation).toContain('4.2.1R');
+  });
+  it('cites no investment rule for a payments app, because COBS does not cover it', () => {
+    // The claim is still a must-fix; only the rule line, which would be wrong, is left out.
+    const f = found(PENNYWREN, 'Is it safe?', 'Pennywren is completely safe.').find((x) => x.kind === 'risky-claim');
+    expect(f?.severity).toBe('high');
+    expect(f?.source).toBeUndefined();
   });
 });

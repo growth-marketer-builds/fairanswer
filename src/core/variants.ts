@@ -110,6 +110,17 @@ export function productVariants(term: string): string[] {
     const two = /^(\S+)\s+(interest|cashback|rewards|insurance|fees)$/.exec(t);
     if (two) out.add(`${two[2]} on ${two[1]}`).add(`${two[1]} with ${two[2]}`);
   }
+  // "interest on balances" is often written "interest on your balance": a word such as "your" or "the" may sit
+  // before what the product applies to.
+  for (const t of [...out]) {
+    const linked = /^(\S+(?:\s+\S+)?)\s+(on|for|in|with|of|from)\s+(\S+(?:\s+\S+)?)$/.exec(t);
+    if (!linked || /^(?:your|the|their|my|its|our|a|an)\b/.test(linked[3]!)) continue;
+    for (const d of ['your', 'the', 'their', 'my']) out.add(`${linked[1]} ${linked[2]} ${d} ${linked[3]}`);
+    // "Your balance earns interest" says the same as "interest on balances".
+    if (linked[2] === 'on' && /^(?:interest|cashback|rewards?)$/.test(linked[1]!)) {
+      for (const what of new Set([linked[3]!, linked[3]!.replace(/(?<!s)s$/, '')])) for (const v of ['earns', 'earn', 'earning', 'pays', 'gets']) out.add(`${what} ${v} ${linked[1]}`);
+    }
+  }
   // Swap each known word for the others in its group, once.
   for (const t of [...out]) {
     for (const group of SAME) {
@@ -155,15 +166,28 @@ export function figureVariants(terms: string[], names: string[] = []): string[] 
     const core = clean(t.replace(FIGURE_FILLER, ' ').replace(/\bfor\b\s*$/i, '').replace(/^\s*(?:the|for|of)\s+/i, ''));
     // A label cut down to one word, such as "fee" or "spending", would match far too much.
     if (core && core !== t && core.includes(' ')) out.add(core);
-    // "Plus plan price" is said as "Pennywren Plus is £7.99 a month".
+    // "Plus plan price" is said as "Pennywren Plus is £7.99 a month", and "Team price" as "Larkfield Team costs".
     const plan = clean(core.replace(PLAN_WORDS, ' '));
-    if (plan && !plan.includes(' ') && plan !== core.trim() && TOO_VAGUE.test(plan)) for (const n of names) if (n.trim()) out.add(clean(`${n.toLowerCase()} ${plan}`));
+    if (plan && !plan.includes(' ') && TOO_VAGUE.test(plan)) for (const n of names) if (n.trim()) out.add(clean(`${n.toLowerCase()} ${plan}`));
+    // "Team price", "Team plan" and "the Team plan costs" name the same price: a plan's price is named by its plan.
+    const priced = /^(.+?)\s+(?:price|pricing|cost|subscription\s+price)$/.exec(t);
+    if (priced && !ONE_PLAN_WORD.test(priced[1]!) && priced[1]!.split(' ').length <= 2) out.add(`${priced[1]} plan`);
+    // "Free cash withdrawals limit" is said as "withdraw £400 a month for free".
+    for (const [noun, verb] of NOUN_VERB) if (new RegExp(`(?:^|\\s)${noun}$`).test(core)) out.add(verb).add(`${verb}s`).add(`${verb}ing`);
   }
   for (const t of [...out]) for (const v of productVariants(t)) out.add(v);
   return [...out];
 }
 
 const PLAN_WORDS = /\b(?:plan|tier|subscription|package|membership)\b/gi;
+const ONE_PLAN_WORD = /\b(?:plan|tier|subscription|package|membership)\b/i;
+/** Things customers do, named as nouns in a label and as verbs in answers. Only words specific enough to stand alone. */
+const NOUN_VERB: [string, string][] = [
+  ['withdrawals', 'withdraw'],
+  ['withdrawal', 'withdraw'],
+  ['top-ups', 'top up'],
+  ['top ups', 'top up'],
+];
 
 /** The words of a number's label that say which number it is, such as "api" in "API rate limit". */
 export function labelWords(label: string): string[] {

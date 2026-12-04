@@ -20,14 +20,14 @@ useful, because they measure false alarms. Never edit a blind set to fit the che
 1. Write a test in `tests/` that shows the problem, and one that shows the same words used correctly
    ("does not offer", "is not protected").
 2. Make the change as a general rule, not a fix for one sentence.
-3. Run `npm test`, `npm run lint` and all three benchmark sets. A change that adds a false alarm
+3. Run `npm test`, `npm run lint` and all four benchmark sets. A change that adds a false alarm
    anywhere does not ship.
 4. Run `npm run check:demo` if you changed the demo page. It needs Playwright with Chromium.
 
 ## House style
 
 Plain, warm and specific. No em dashes, no hype words, and never say an answer is "correct" or
-"compliant": FairAnswer says "no problems found by FairAnswer". `npm run lint` checks this.
+"compliant": FairAnswer says "Nothing flagged by FairAnswer". `npm run lint` checks this.
 
 ## Before you push
 

@@ -43,7 +43,8 @@ Pennyloop is not available in the US.`);
     expect(x.regulation).toEqual([{ regulator: 'FCA', status: 'authorised', note: '' }]);
     expect(x.protection).toEqual([{ scheme: 'FSCS', covers: false, note: '' }]);
     expect(x.markets).toEqual([{ name: 'the US', words: '', yes: false, note: '' }]);
-    expect(x.category).toBe('bank');
+    // Authorised under the Electronic Money Regulations and not FSCS-protected: an e-money firm, not a bank.
+    expect(x.category).toBe('payments');
   });
 
   it('reads a crypto firm registered, not authorised', () => {

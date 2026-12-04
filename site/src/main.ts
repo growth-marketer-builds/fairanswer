@@ -710,7 +710,7 @@ function setupFacts() {
       return;
     }
     const x = extractFacts(text);
-    const { form, added } = mergeFacts(state.form, x);
+    const { form, added, guessedCategory } = mergeFacts(state.form, x);
     if (!added && form.domain === state.form.domain) {
       status.textContent = 'FairAnswer found no prices, rates, regulators or places in that text. Fill in the questions below instead.';
       return;
@@ -721,12 +721,14 @@ function setupFacts() {
     syncForm();
     const found = [
       x.figures.length && plural(x.figures.length, 'number', 'numbers'),
-      x.products.length && plural(x.products.length, 'plan', 'plans'),
+      x.products.filter((p) => p.yes).length && plural(x.products.filter((p) => p.yes).length, 'plan or product', 'plans or products'),
+      x.products.filter((p) => !p.yes).length && plural(x.products.filter((p) => !p.yes).length, 'thing you do not offer', 'things you do not offer'),
       x.regulation.length && plural(x.regulation.length, 'regulator', 'regulators'),
       x.protection.length && plural(x.protection.length, 'protection scheme', 'protection schemes'),
       x.markets.length && plural(x.markets.length, 'place', 'places'),
     ].filter(Boolean) as string[];
-    status.textContent = `Filled in ${found.length ? found.join(', ') : 'your website'}. Check each one below, and add anything people often get wrong.`;
+    const guess = guessedCategory ? ` Guessed the company type: ${CATEGORY_LABELS[guessedCategory].toLowerCase()}. Please confirm it in question 2.` : '';
+    status.textContent = `Filled in ${found.length ? found.join(', ') : 'your website'}. Check each one below, and add anything people often get wrong.${guess}`;
   });
   const starter = $<HTMLSelectElement>('starter');
   starter.replaceChildren(
@@ -999,6 +1001,8 @@ function runCheck(keep = false): boolean {
   // Every check of a real brand is kept, one per day, so the next one can be compared with it.
   const b = brand();
   if (keep && b && !state.demo) {
+    // A second check on the same day replaces that day's check, and the heading says so.
+    updatedToday = b.runs.some((x) => x.date === today());
     b.runs = addRun(b.runs, toRun(report, today()));
     persist();
   }
@@ -1065,7 +1069,7 @@ function resultCard(res: AnswerResult): HTMLLIElement {
     h('p', { class: 'ask' }, h('span', { class: 'who' }, 'Question'), res.answer.question),
     h('div', { class: 'reply' }, h('p', { class: 'who' }, res.answer.assistant), h('ol', { class: 'preview-doc answer-doc' }, ...answerDoc(res, mk))),
     // No tick and no green: FairAnswer only knows the facts it was given, so nothing flagged is not the same as correct.
-    h('p', { class: 'review-sum' }, ok ? h('span', { class: 'all-clear' }, 'Nothing flagged against your facts. Read it once yourself, as FairAnswer can miss things.') : summary(res.findings)),
+    h('p', { class: 'review-sum' }, ok ? h('span', { class: 'all-clear' }, 'Nothing flagged against your facts. Read it once yourself before you rely on it.') : summary(res.findings)),
     ok
       ? null
       : h(
@@ -1141,7 +1145,7 @@ function renderVisibility(r: Report) {
       h(
         'ul',
         { class: 'tiles split' },
-        tile(`${m.open.mentioned} of ${m.open.answers}`, `answers to questions that don't name ${n} still name it`),
+        tile(`${m.open.mentioned} of ${m.open.answers}`, `open questions that still name ${n}`),
         tile(String(m.named.answers), `answers to questions that name ${n}`),
       ),
     );
@@ -1314,7 +1318,7 @@ async function openBrandFile(file: File, status: HTMLElement) {
     renderBrandBar();
     status.textContent = `Opened ${form.name.trim()} with ${plural(brand()!.runs.length, 'check', 'checks')}.`;
   } catch {
-    status.textContent = 'That file is not an FairAnswer brand file. Save one from FairAnswer first.';
+    status.textContent = 'That file is not a FairAnswer brand file. Save one from FairAnswer first.';
   }
 }
 
@@ -1379,6 +1383,8 @@ function setupBrands() {
   });
 }
 
+let updatedToday = false;
+
 function renderHistory() {
   const b = brand();
   const box = $('history');
@@ -1391,7 +1397,7 @@ function renderHistory() {
   $<HTMLSelectElement>('history-every').value = b.every;
   $('history-due').textContent = `Next check due ${longDate(nextDue(cur.date, b.every))}.`;
   if (!prev) {
-    $('history-h').textContent = `Saved in this browser as the first check for ${n}`;
+    $('history-h').textContent = updatedToday ? `Updated today's check for ${n}, saved in this browser` : `Saved in this browser as the first check for ${n}`;
     $('history-body').replaceChildren(
       h('p', {}, `Next time, open FairAnswer and press Start this check next to ${n}. ${savedQuestions(runs).length === 1 ? 'The same question comes' : `The same ${savedQuestions(runs).length} questions come`} back ready to ask again, you can add new ones, and this page shows what got fixed since ${longDate(cur.date)}.`),
     );

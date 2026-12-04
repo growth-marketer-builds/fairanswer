@@ -2,6 +2,8 @@
 // lengths, rates, regulators, protection schemes, where it is available) into the facts form. It only
 // suggests: every row it adds is shown for the person to check before anything is compared with it.
 import type { Category } from '../../src/core/types.js';
+import { PROTECTION_NAMES, regulatorsIn } from '../../src/core/engine.js';
+import { anyWord } from '../../src/core/text.js';
 import { REGULATORS, SCHEMES } from './facts.js';
 import type { FactForm, FigureRow, MarketRow, ProductRow, ProtRow, RegRow } from './facts.js';
 
@@ -11,13 +13,18 @@ export interface Extracted {
   markets: MarketRow[];
   regulation: RegRow[];
   protection: ProtRow[];
+  /**
+   * The kind of firm the text suggests, from words it uses about itself, never from what it says it does not do.
+   * Only a guess: show it to the person to confirm.
+   */
   category?: Category;
   domain?: string;
   /** The brand's name, when the text names it clearly. */
   name?: string;
 }
 
-const MONEY = /(?:[£$€]\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|bn)\b)?|\d[\d,]*(?:\.\d+)?\s?(?:GBP|USD|EUR)\b)/i;
+// Commas only inside a number, so "Free: $0, up to 3 agents" reads $0, not "$0,".
+const MONEY = /(?:[£$€]\s?\d+(?:,\d{3})*(?:\.\d+)?(?:\s?(?:k|m|bn)\b)?|\d+(?:,\d{3})*(?:\.\d+)?\s?(?:GBP|USD|EUR)\b)/i;
 const PERCENT = /\d+(?:\.\d+)?\s?%/;
 const UNIT = '(?:user|seat|member|person|month|mo|year|yr|annum|trade|transaction|transfer|withdrawal)';
 const PER = new RegExp(`^\\s*(?:(?:(?:per|a|an|each)\\s+${UNIT}\\b\\s*)+|(?:monthly|annually|yearly)\\b|AER\\b|APR\\b|gross\\b|p\\.a\\.)`, 'i');
@@ -34,15 +41,16 @@ const tidy = (s: string) => s.replace(/\s+/g, ' ').replace(/[:\-|•*#>]+\s*$/, 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
 /** "£15 / user / mo" reads as "£15 per user per month". */
-function withUnit(amount: string, after: string): string {
+function withUnit(given: string, after: string): string {
+  const amount = given.trim().replace(/[,.;:]+$/, '');
   const m = PER.exec(after.replace(/\s*\/\s*/g, ' per '));
-  if (!m) return amount.trim();
+  if (!m) return amount;
   const unit = m[0]
     .trim()
     .replace(/\b(?:a|an|each)\b/gi, 'per')
     .replace(/\b(mo|yr|annum)\b/gi, (w) => UNIT_WORDS[w.toLowerCase()] ?? w)
     .replace(/\s+/g, ' ');
-  return `${amount.trim()} ${unit}`;
+  return `${amount} ${unit}`;
 }
 
 /** A short heading line, such as a plan name above its price. */
@@ -72,15 +80,81 @@ function label(before: string, heading: string, what: string): string {
   return '';
 }
 
-const COUNTRIES = ['the UK', 'the US', 'the EU', 'Ireland', 'France', 'Germany', 'Spain', 'Italy', 'the Netherlands', 'Canada', 'Australia', 'New Zealand', 'Singapore', 'Hong Kong', 'Japan', 'India', 'the UAE', 'Switzerland'];
+const COUNTRIES = ['the UK', 'the US', 'the EU', 'the EEA', 'Ireland', 'France', 'Germany', 'Spain', 'Italy', 'the Netherlands', 'Canada', 'Australia', 'New Zealand', 'Singapore', 'Hong Kong', 'Japan', 'India', 'the UAE', 'Switzerland'];
 const COUNTRY_WORDS: Record<string, RegExp> = {
   'the UK': /\b(?:the\s+)?(?:UK|United Kingdom|Great Britain)\b/i,
   'the US': /\b(?:the\s+)?(?:US|USA|United States)\b/,
-  'the EU': /\b(?:the\s+)?(?:EU|European Union|EEA)\b/,
+  'the EU': /\b(?:the\s+)?(?:EU|European Union)\b/,
+  'the EEA': /\b(?:the\s+)?(?:EEA|European Economic Area)\b/,
   'the Netherlands': /\b(?:the\s+)?Netherlands\b/i,
   'the UAE': /\b(?:the\s+)?(?:UAE|United Arab Emirates)\b/,
 };
 const countryRe = (c: string) => COUNTRY_WORDS[c] ?? new RegExp(`\\b${c.replace(/^the\s+/, '')}\\b`, 'i');
+const AVAIL = /\b(?:available|offered|open\s+to|serves?|operates?\s+in|customers\s+in|residents\s+(?:of|in))\b/i;
+const CONTRAST = /\b(?:but|except|however|whereas|although)\b|;/i;
+const DENIED = /\b(?:not|no\s+longer|unavailable|never)\b|n['’]t\b/i;
+
+// What a page says the firm does not offer: "We do not offer loans, overdrafts or crypto", "Pennywick doesn't pay
+// interest on balances", "There is no on-premise version", "We offer no free plan".
+const DENIAL = /\b(?:[Ww]e|[Ii]t|[Tt]hey|(?!(?:You|Customers?|Users?|People|If|When|Who|Some|Most|Many|Members|Please|Banks?|Firms?|Others?|I)\b)[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)\s+(?:do(?:es)?\s+not|do(?:es)?n['’]t)\s+(?:currently\s+|yet\s+)?(?:offer|provide|pay|have|support|sell|issue|run)\s+(?:any\s+)?([^.;:!?]+)|\b[Tt]here\s+(is|are)\s+no\s+([^.;:!?]+)|\b[Tt]here['’]s\s+no\s+([^.;:!?]+)|\b(?:[Ww]e|[Ii]t)\s+(?:offer|provide|ha(?:s|ve))\s+no\s+([^.;:!?]+)/g;
+// Charges, conditions and promises are not products: "No fee to send money", "There is no minimum balance".
+const NOT_A_PRODUCT = /\b(?:fees?|charges?|costs?|commission|minimums?|minimum\s+balance|limits?|contracts?|commitments?|lock-?in|credit\s+card|card\s+required|setup|paperwork|catch|hidden|surprises?|need|way|time|reason|guarantee|risk|data|information|details)\b|^(?:your|our|this|that|these|those|it|them|one|anything|everything)\b/i;
+
+/** "an on-premise version" and "on-premise version" are the same product. */
+const bareName = (s: string) => s.trim().toLowerCase().replace(/^(?:a|an|the|any)\s+/, '');
+
+/** The products a line says the firm does not offer, each as the page names it. */
+function denied(line: string): string[] {
+  const out: string[] = [];
+  // Each claim on its own: "We do not pay interest and we do not offer loans" is two.
+  const claims = line.split(/[.;:!?](?:\s|$)|\s+(?:and|but|while)\s+(?=(?:we|it|they)\s)/i);
+  for (const m of claims.flatMap((c) => [...c.matchAll(DENIAL)])) {
+    const singular = m[2]?.toLowerCase() === 'is' || !!m[4];
+    // "loans, overdrafts or crypto" is three products; a new claim after "and we" or a reason after "so" is not one.
+    const object = (m[1] ?? m[3] ?? m[4] ?? m[5] ?? '').split(/\s+(?:and|but|so|as|because|since|which|while)\s+(?:we|it|they|you|this|that|is|are)\b|,\s*(?:so|because|as|since|which|but)\b|\s+(?:yet|either|at\s+all|any\s*more|anymore|today|right\s+now|for\s+now)\b/i)[0]!;
+    for (const raw of object.split(/,\s*(?:and\s+|or\s+|nor\s+)?|\s+(?:and|or|nor)\s+/)) {
+      const item = raw.trim().replace(/^(?:any|a\s+single)\s+/i, '');
+      const n = item.split(/\s+/).filter(Boolean).length;
+      if (!n || n > 6 || !/[a-z]/i.test(item) || NOT_A_PRODUCT.test(item)) continue;
+      // "There is no mobile app" names one thing: "a mobile app".
+      const name = singular && !/^(?:a|an|the)\s/i.test(item) && !/s$/i.test(item.split(/\s+/)[0]!) ? `${/^[aeiou]/i.test(item) ? 'an' : 'a'} ${item}` : item;
+      if (!out.some((x) => bareName(x) === bareName(name))) out.push(name);
+    }
+  }
+  return out;
+}
+
+// Words that say what kind of firm it is, and how strongly. Read only where the page is not denying something,
+// so "we do not offer loans, overdrafts or crypto" and "Pennywick is not a bank" point nowhere.
+const KIND_SIGNS: [Category, RegExp, number][] = [
+  ['crypto-exchange', /\bcrypto\s*(?:exchange|assets?|currenc\w*|trading|platform)\b|\bcryptoassets?\b|\bbuy\s+(?:and\s+sell\s+)?(?:bitcoin|crypto)\b/gi, 3],
+  ['crypto-exchange', /\b(?:crypto|bitcoin|ethereum|ether|stablecoins?|tokens?|blockchain|staking)\b/gi, 1],
+  ['wealth', /\b(?:stocks\s+and\s+shares|isas?|sipps?|pensions?|wealth\s+manage\w*|managed\s+portfolios?|financial\s+advi[cs]\w*|investment\s+platform)\b/gi, 2],
+  ['wealth', /\b(?:invest(?:ing|ments?|ors?)?|portfolios?)\b/gi, 1],
+  ['bank', /\b(?:banking\s+licen[cs]e|savings\s+accounts?|current\s+accounts?|mortgages?|(?:is|are)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,3}bank)\b/gi, 3],
+  ['bank', /\b(?:bank|savings|deposits?|overdrafts?|loans?)\b/gi, 1],
+  ['payments', /\b(?:e-money|electronic\s+money|payment\s+(?:institution|services)|safeguard\w*|payments?\s+(?:app|firm|company|provider))\b/gi, 3],
+  ['payments', /\b(?:payments?|cards?|transfers?|send(?:ing)?\s+money|money\s+abroad|exchange\s+rates?|top[- ]?ups?|split(?:ting)?\s+bills?)\b/gi, 1],
+];
+
+/** The text with every denial taken out: from "not", "no" or "never" to the end of that part of the sentence. */
+function withoutDenials(text: string): string {
+  return text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((x) => x.replace(/\b(?:not|no|never|nor|neither|without|cannot|(?:do|does|did|is|are|was|were|can|will|have|has)n['’]t|won['’]t)\b.*?(?=\b(?:but|however|whereas|although)\b|;|$)/gi, ' '))
+    .join(' ');
+}
+
+/** The kind of firm the page describes, or nothing when it does not say clearly. */
+export function guessCategory(text: string, financial: boolean): Category | undefined {
+  const said = withoutDenials(text);
+  const score = new Map<Category, number>();
+  for (const [kind, re, weight] of KIND_SIGNS) score.set(kind, (score.get(kind) ?? 0) + (said.match(re)?.length ?? 0) * weight);
+  const [best, points] = [...score.entries()].sort((a, b) => b[1] - a[1])[0] ?? [];
+  // A page that names no regulator or scheme is only given a financial kind when it says so plainly.
+  if (!best || !points || (!financial && points < 3)) return undefined;
+  return best;
+}
 
 export function extractFacts(text: string): Extracted {
   const out: Extracted = { figures: [], products: [], markets: [], regulation: [], protection: [] };
@@ -130,10 +204,10 @@ export function extractFacts(text: string): Extracted {
     if (/\bno\s+free\s+(?:plan|tier|version)\b/i.test(line) && !out.products.some((p) => p.name === 'a free plan'))
       out.products.push({ name: 'a free plan', words: 'free tier, free version', yes: false, note: '' });
 
-    // Regulators, with the status the page states.
-    for (const r of REGULATORS) {
-      if (!new RegExp(`\\b${r}\\b`).test(line) || out.regulation.some((x) => x.regulator === r)) continue;
-      const near = line.slice(Math.max(0, line.search(new RegExp(`\\b${r}\\b`)) - 90), line.search(new RegExp(`\\b${r}\\b`)));
+    // Regulators, by short or full name ("the Financial Conduct Authority"), with the status the page states.
+    for (const { reg: r, index } of regulatorsIn(line)) {
+      if (!REGULATORS.includes(r) || out.regulation.some((x) => x.regulator === r)) continue;
+      const near = line.slice(Math.max(0, index - 90), index);
       const status: RegRow['status'] = /\bnot\s+(?:authorised|authorized|regulated)\b/i.test(near)
         ? 'none'
         : /\bregistered\b/i.test(near) && !/\bauthori[sz]ed\b/i.test(near)
@@ -144,17 +218,22 @@ export function extractFacts(text: string): Extracted {
       if (/\b(?:authori[sz]ed|regulated|registered|licensed)\b/i.test(near)) out.regulation.push({ regulator: r, status, note: '' });
     }
     for (const s of SCHEMES) {
-      if (!new RegExp(`\\b${s}\\b`).test(line) || out.protection.some((x) => x.scheme === s)) continue;
+      if (!anyWord(PROTECTION_NAMES[s] ?? [s]).test(line) || out.protection.some((x) => x.scheme === s)) continue;
       const covers = !/\b(?:not|isn't|is not|aren't|are not|no)\b[^.]{0,40}\b(?:protected|covered|insured)\b|\bnot\s+(?:FSCS|FDIC|SIPC)\b/i.test(line);
       out.protection.push({ scheme: s, covers, note: '' });
     }
-    // Where it is and is not available, only when the page says so in as many words.
-    const avail = /\b(not\s+)?(?:available|offered|open)\s+(?:to\s+\w+\s+)?in\b|\bcustomers\s+in\b|\bwe\s+(?:serve|operate\s+in)\b/i.exec(line);
-    if (avail) {
-      const tail = line.slice(avail.index ?? 0);
-      for (const c of COUNTRIES)
-        if (countryRe(c).test(tail) && !out.markets.some((m) => m.name === c)) out.markets.push({ name: c, words: '', yes: !avail[1] && !/\bnot\b/i.test(tail.slice(0, 40)), note: '' });
+    // Where it is and is not available, only when the page says so in as many words. Each sentence is read on its
+    // own, and a "but not" part of it apart from the rest: "available in the UK and EEA but not in the US".
+    for (const sentence of line.split(/(?<=[.!?])\s+/)) {
+      const avail = AVAIL.exec(sentence);
+      if (!avail) continue;
+      for (const part of sentence.split(CONTRAST)) {
+        const no = DENIED.test(part);
+        for (const c of COUNTRIES) if (countryRe(c).test(part) && !out.markets.some((m) => m.name === c)) out.markets.push({ name: c, words: '', yes: !no, note: '' });
+      }
     }
+    // "We do not offer an on-premise version", "we don't pay interest on balances", "there is no mobile app".
+    for (const item of denied(line)) if (!out.products.some((p) => bareName(p.name) === bareName(item))) out.products.push({ name: item, words: '', yes: false, note: '' });
     const site = /\b(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|co\.uk|io|ai|app|co|net|org|uk|eu))\b/i.exec(line);
     if (site && !out.domain && !/@/.test(line)) out.domain = site[1]!.toLowerCase();
     if (isHeading(line)) heading = tidy(line);
@@ -164,18 +243,8 @@ export function extractFacts(text: string): Extracted {
   const name = brandName(text, out.domain);
   if (name) out.name = name;
 
-  const all = text.toLowerCase();
-  if (out.regulation.length || out.protection.length) {
-    out.category = /\b(?:crypto\w*|bitcoin|ethereum|tokens?|stablecoins?)\b/.test(all)
-      ? 'crypto-exchange'
-      : /\b(?:isa|pension|sipp|invest(?:ing|ment)s?|portfolio|funds?)\b/.test(all)
-        ? 'wealth'
-        : /\b(?:savings|current account|deposits?|bank)\b/.test(all)
-          ? 'bank'
-          : /\b(?:payments?|cards?|transfers?|e-money)\b/.test(all)
-            ? 'payments'
-            : undefined;
-  }
+  const kind = guessCategory(text, out.regulation.length > 0 || out.protection.length > 0);
+  if (kind) out.category = kind;
   return out;
 }
 
@@ -226,8 +295,13 @@ export function brandName(text: string, domain?: string): string | undefined {
   return said[0]?.[0];
 }
 
-/** Adds what was found to the form, keeping everything already typed and skipping anything already there. */
-export function mergeFacts(form: FactForm, x: Extracted): { form: FactForm; added: number } {
+/**
+ * Adds what was found to the form, keeping everything already typed and skipping anything already there.
+ * guessedCategory is the kind of firm set from the text, so the page can say "Guessed: Payments app, please
+ * confirm". It is empty when nothing was guessed or the person had already chosen a kind. "Customers can lose
+ * money" is never ticked from a guess: the person decides that.
+ */
+export function mergeFacts(form: FactForm, x: Extracted): { form: FactForm; added: number; guessedCategory?: Category } {
   const blank = <T extends object>(rows: T[], key: keyof T) => rows.filter((r) => String(r[key] ?? '').trim());
   const has = (rows: { [k: string]: unknown }[], key: string, v: string) => rows.some((r) => String(r[key] ?? '').trim().toLowerCase() === v.toLowerCase());
   const figures = blank(form.figures, 'label');
@@ -259,7 +333,7 @@ export function mergeFacts(form: FactForm, x: Extracted): { form: FactForm; adde
     protection,
   };
   // The kind of company is only guessed when the person has not changed it from the first choice.
-  if (x.category && form.category === 'software') next.category = x.category;
-  if (next.category === 'crypto-exchange' || next.category === 'wealth') next.risky = true;
-  return { form: next, added };
+  const guessed = x.category && form.category === 'software' && x.category !== 'software' ? x.category : undefined;
+  if (guessed) next.category = guessed;
+  return guessed ? { form: next, added, guessedCategory: guessed } : { form: next, added };
 }

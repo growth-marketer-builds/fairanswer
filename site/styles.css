@@ -3191,7 +3191,7 @@ section.step.dropping {
 }
 
 .result-card .all-clear {
-  display: inline;
+  display: block;
   color: var(--ink-2);
   font-weight: 400;
 }

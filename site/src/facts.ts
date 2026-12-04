@@ -1,6 +1,7 @@
 // The facts form, kept in plain fields that people can type, and turned into the fact sheet the
 // checks use. Every wording field is optional: an empty one gets a plain sentence written for it.
 import type { BrandFacts, Category, Severity } from '../../src/core/types.js';
+import { brandLabel, labelMidSentence, nameAtStart } from '../../src/core/text.js';
 
 export interface ProductRow { name: string; words: string; yes: boolean; risky?: boolean; every?: boolean; severity?: Severity; note: string }
 export interface FigureRow { label: string; value: string; was: string; words: string; question?: string; note: string }
@@ -137,7 +138,8 @@ export function toFacts(form: FactForm): BrandFacts {
         // A deposit protection limit is the same for every bank, and is not the limit for investments.
         ...(DEPOSIT_LIMIT.test(`${x.label} ${x.words}`) ? { needs: ['deposit', 'deposits', 'savings', 'saver', 'savers', 'account', 'accounts', 'bank', 'banks'] } : {}),
         ...(x.question?.trim() ? { question: x.question.trim() } : {}),
-        note: x.note.trim() || `The ${n} ${x.label.trim().toLowerCase()} is ${x.value.trim()}.`,
+        // "The Pennywick Plus price", not "The Pennywick pennywick plus price".
+        note: x.note.trim() || `The ${brandLabel(n, x.label, list(form.aliases))} is ${x.value.trim()}.`,
       })),
     competitors: list(form.rivals),
     asOf: new Date().toISOString().slice(0, 10),
@@ -145,16 +147,15 @@ export function toFacts(form: FactForm): BrandFacts {
 }
 
 /** Questions worth asking an assistant, from the facts: each one gives an assistant a chance to get a fact wrong. */
-// "Trading fee" reads as "the trading fee", but "Pro plan price" and "FSCS limit" keep their capitals.
-const COMMON_WORD = /^(?:trading|transfer|annual|monthly|yearly|platform|management|account|deposit|withdrawal|minimum|maximum|interest|savings|free|fee|price|rate|limit|plan|cost|starting|standard|basic|business|team|user|seat|storage|exchange|card|cashback|overdraft|loan|delivery|shipping|subscription|membership|return|refund|warranty)\b/i;
-const plainStart = (s: string) => (COMMON_WORD.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
-
 export function suggestQuestions(f: BrandFacts): string[] {
   const n = f.name;
   const q: string[] = [];
   if (f.regulation.length) q.push(`Is ${n} regulated?`);
   if (f.protection.length) q.push(`Is my money safe with ${n}?`);
-  for (const fig of f.figures.slice(0, 2)) q.push(`What is the ${plainStart(fig.label)} at ${n}?`);
+  // "Sending money abroad fee" reads as "the sending money abroad fee", but "Pro plan price" and "FSCS limit" keep
+  // their capitals, and a label that starts with the brand is not followed by "at" the brand again.
+  const names = [n, ...f.aliases];
+  for (const fig of f.figures.slice(0, 2)) q.push(nameAtStart(fig.label, names) ? `What is the ${labelMidSentence(fig.label, names)}?` : `What is the ${labelMidSentence(fig.label, names)} at ${n}?`);
   const notOffered = f.products.filter((p) => !p.offered).slice(0, 2);
   const offered = f.products.filter((p) => p.offered).slice(0, 1);
   for (const p of [...offered, ...notOffered]) q.push(`Does ${n} offer ${p.name}?`);

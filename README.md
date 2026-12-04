@@ -14,7 +14,7 @@ Claude or Gemini with your own key and web search, or paste an answer from any a
 - **Works for any brand:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings).
 - **Numbers you can repeat:** questions that name you are counted apart from questions that don't, because asking "Is Kestrova safe?" always gets Kestrova named. Ask the same question a few times and it shows the spread ("named in 2 of 5 answers"), and every report says how it was checked: which assistants, how many answers, and the date of your facts.
 - **Writes the fix:** an FAQ in your words with the markup assistants and search engines read, plus a Word report and a spreadsheet for the team.
-- **Tested in the open:** four test sets, two of them written by AI reviewers who never saw the checks. Every planted problem is caught, 147 of 147, with no false alarms. The checks were fixed against each set after its first run, so the sets now guard against regressions rather than test blind, and every answer that found a gap is now a permanent test. 29 real answers from ChatGPT, Claude and Gemini were also labelled by hand. [How it was tested](docs/results.md).
+- **Tested in the open:** four test sets, two of them written by AI reviewers who never saw the checks. Every problem planted in those sets is caught, 147 of 147, with no false alarms. The checks were fixed against each set after its first run, so the sets now guard against regressions rather than test blind, and every answer that found a gap is now a permanent test. 29 real answers from ChatGPT, Claude and Gemini were also labelled by hand. [How it was tested](docs/results.md).
 
 It never says an answer is "correct". It says "nothing flagged against your facts", because it only
 knows the facts you give it. It is free to use at work under the [PolyForm Shield licence](LICENSE),
@@ -114,8 +114,8 @@ The checks are rules, not a second AI judging the first. Each answer is split in
 clauses; each clause is compared with your fact sheet for the brand name, your products, figures,
 markets, regulators and protection schemes, with negation ("does not offer") and lists handled. That
 means it is fast, free, works offline, gives the same result every time and can say exactly why it
-flagged something. It also means it only knows what is in your fact sheet, and it will miss wording it
-has not seen before.
+flagged something. It also means it only knows what is in your fact sheet and the wording its checks
+cover, so a person still reads every answer before acting on it.
 
 Asking assistants is optional. With your own key, the page calls OpenAI, Anthropic or Google directly
 from your browser; the key stays in that tab and is never stored or sent anywhere else. These are API
