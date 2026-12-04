@@ -1580,7 +1580,8 @@ function setupStatic() {
   $('to-4').addEventListener('click', () => {
     state.demo = state.demo && state.drafts.length ? state.demo : '';
     goTo(4, true, true);
-    $('ai-status').textContent = '';
+    // Without the AI read, say once what the checks cannot see, so a clean result is not read as a pass.
+    $('ai-status').textContent = state.demo || $<HTMLInputElement>('ai-read').checked ? '' : 'Checked against the facts you gave. An assistant can say the same wrong thing in other words. To catch those too, tick "Also read the answers for meaning" in step 3 and add your own AI key.';
     if ($<HTMLInputElement>('ai-read').checked && state.step === 4 && report) void runAiRead();
   });
 
