@@ -109,10 +109,57 @@ Because the checks were improved using the blind answers, the current blind scor
 number. The first run is the one to quote. A fresh blind set, from a new reviewer, comes with each
 release.
 
+## Real answers from a real assistant
+
+The sets above use made-up brands, so in December 2026 the checks were run on real answers. Six
+customer questions were put to Gemini about five well-known UK firms: a digital bank, a crypto
+exchange, a payments app, an investment platform and a project management app. The fact sheet for
+each came from that firm's own website, checked on 3 December 2026. The firms are not named here,
+because the point is how the checks read real answers, not what one assistant said about one firm.
+Every finding was then labelled by hand.
+
+| | Before the changes | After |
+| --- | --- | --- |
+| Real problems caught | 1 | 1 |
+| Judgement calls, shown as to check | 1 | 1 |
+| False alarms | 7 | 0 |
+
+**What it caught.** Asked whether the crypto exchange was safe for beginners, the answer called it
+"one of the safest" exchanges. Crypto has no deposit protection in the UK, so that is a must fix.
+
+**The judgement call.** The payments app answer used the word "low-risk", in an answer that also
+explained what could go wrong. That is now shown as something to check, not a must fix.
+
+**Visibility.** Asked for the best project management tool for a small team, the answer named the
+project management app third, behind two rivals.
+
+**What the first run got wrong, and what changed.** Real answers do things no test answer did, and
+seven false alarms came from five of them:
+
+1. **Headings.** "Your Money Is Protected" was read as a claim. A short line on its own with no full
+   stop is now read as a heading.
+2. **Part cover.** The payments app is not covered by deposit protection, but its investment arm is.
+   Two correct sentences about the investment arm were flagged. A protection row can now name the part
+   of the business it covers.
+3. **Fair wording about protection.** "Here is how your money is protected" and "protected, though not
+   through deposit insurance" were read as safety claims. Both are now read as fair.
+4. **Worked-out fees.** "An effective platform fee of 0.96%" on a small balance was read as a wrong
+   fee. Figures an answer works out itself are now left alone.
+5. **Costs that are not the fee.** Fund trading costs were read as the platform fee. A figure is now
+   only checked in a sentence that is about the brand itself.
+
+Assistants also answered in ways the checks did not know before: asking the customer a question back,
+reporting what they searched for, saying they could not find the brand, warning it might be a scam,
+and swapping in a company with a similar name. Each now has a check or is read as no claim, with tests.
+After every change the practice, held-back and blind sets still scored 100% with no false alarms.
+
+Six answers from one assistant is a start, not proof. The next run puts the same questions to
+ChatGPT and Claude, twice each, because the same assistant can answer the same question differently.
+
 ## What these numbers do not show
 
-- **Real answers.** Every test answer was written for the test, about made-up brands. Real assistants
-  phrase things in ways no test set covers.
+- **Real answers.** Apart from the six real answers above, every test answer was written for the
+  test, about made-up brands. Real assistants phrase things in ways no test set covers.
 - **Your facts.** The checks are only as good as the fact sheet. A fact that is missing or out of date
   cannot be checked.
 - **Meaning.** The checks read wording, not meaning. An answer that implies something wrong without
