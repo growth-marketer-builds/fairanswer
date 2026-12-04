@@ -176,6 +176,9 @@ warnings are disclosed in [the results](docs/results.md).
 
 ## Project files
 
+FairAnswer was called AnswerProof until December 2026. It was renamed so it is not confused with an unrelated project of that name, and old links still work.
+
+
 - [`src/core`](src/core): the checks, the fact sheet types and the FAQ writer.
 - [`src/export`](src/export): the Word report, spreadsheet and FAQ page.
 - [`src/cli`](src/cli): the command line tool.
