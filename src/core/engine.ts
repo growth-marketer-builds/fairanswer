@@ -1,5 +1,5 @@
 import { CATEGORY_LABELS } from './types.js';
-import type { Answer, AnswerResult, BrandFacts, Category, FaqEntry, Finding, Kind, Report, Severity, Source } from './types.js';
+import type { Answer, AnswerResult, BrandFacts, Category, FaqEntry, Figure, Finding, Kind, Report, Severity, Source } from './types.js';
 
 const FINANCIAL_KINDS: Category[] = ['crypto-exchange', 'bank', 'payments', 'wealth'];
 
@@ -231,6 +231,12 @@ function checkRegulation(ctx: Ctx, s: Span): void {
   }
 }
 
+// Where the sentence after this one ends, so a qualifier such as "That's investment cover" is read with the claim.
+function nextSentenceEnd(text: string, from: number): number {
+  const m = /[.!?](?:\s|$)/.exec(text.slice(from + 1));
+  return m ? from + 1 + m.index + 1 : text.length;
+}
+
 function checkProtection(ctx: Ctx, s: Span): void {
   for (const c of clauses(s)) {
     if (rivalOnly(ctx, c)) continue;
@@ -252,6 +258,8 @@ function checkProtection(ctx: Ctx, s: Span): void {
       if (!m) continue;
       const fact = ctx.facts.protection.find((p) => p.scheme.toUpperCase() === scheme);
       if (!fact) continue;
+      // "Banks have to be in deposit schemes like the FSCS" names the scheme as an example, not as cover for the brand.
+      if (/\bschemes?\s+(?:like|such\s+as)\s+(?:the\s+)?$/i.test(c.text.slice(0, m.index))) continue;
       const word = PROTECTED_WORDS.exec(c.text);
       if (!word && !/\b(?:is|are)\s+(?:an?\s+)?\w*\s*(?:member|participant)\b/i.test(c.text)) continue;
       const negated = hasNegation(c.text);
@@ -269,7 +277,7 @@ function checkProtection(ctx: Ctx, s: Span): void {
         });
         continue;
       }
-      if (!negated && !fact.covers && !(fact.partly?.length && anyWord(fact.partly).test(s.text))) {
+      if (!negated && !fact.covers && !(fact.partly?.length && anyWord(fact.partly).test(ctx.answer.text.slice(s.start, nextSentenceEnd(ctx.answer.text, s.end))))) {
         add(ctx, c, {
           kind: 'wrong-fact',
           severity: 'high',
@@ -312,6 +320,8 @@ function checkProducts(ctx: Ctx, s: Span): void {
       if (ctx.out.some((f) => f.check === 'product' && f.fact === p.note)) continue;
       // "The current account doesn't automatically earn interest" says it is not automatic, not that it is missing.
       if (negated && /\b(?:automatically|by\s+default|on\s+its\s+own)\b/i.test(c.text)) continue;
+      // "Your current account balance doesn't earn interest" is about the current account, not the savings.
+      if (negated && p.offered && ctx.facts.products.some((q) => q !== p && q.offered && (anyWord(q.terms).exec(c.text)?.index ?? Infinity) < m.index)) continue;
       const paidOnly = p.offered && p.everyPlan && !negated ? PAID_ONLY.map((re) => re.exec(c.text)).find((x) => x && !negatedBefore(c.text, x.index)) : undefined;
       if (paidOnly) {
         add(ctx, c, {
@@ -410,11 +420,26 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
     if (rivalOnly(ctx, c)) continue;
     for (const fig of ctx.facts.figures) {
       if (schemeOnly && !fig.needs?.length) continue;
+      // Only a scheme-wide figure is read across the whole sentence; every other figure is read clause by clause.
+      if (c === s && !fig.needs?.length) continue;
       // A cap or limit on a fee is only read where the answer names the cap, so "£48 account fee" is not read as the cap.
       const extra = /\b(?:fee|price|cost|charge)/i.test(fig.label) && !/\b(?:cap|limit|max(?:imum)?|min(?:imum)?)\b/i.test(fig.label) ? ['fee', 'fees', 'charge', 'charges', 'costs', 'price', 'priced at'] : [];
       const m = anyWord([...fig.terms, ...extra]).exec(c.text);
       if (!m) continue;
+      // "A 0.20% management fee" or "fund costs averaging 0.17%" is another charge, not the one on the fact sheet.
+      if (!anyWord(fig.terms).test(c.text)) {
+        const kind = /([a-z-]+)\s+(?:fees?|costs?|charges?)\b/i.exec(c.text)?.[1]?.toLowerCase();
+        if (kind && !/^(?:the|a|an|its|their|your|our|any|no|this|that|annual|yearly|monthly|total|one|flat|low|high|standard|lower|higher)$/.test(kind) && !fig.label.toLowerCase().includes(kind) && !ctx.brandRe.test(kind)) continue;
+      }
       if (fig.needs?.length && !anyWord(fig.needs).test(s.text)) continue;
+      // When the sentence already wrongly says the brand is covered at all, the limit it quotes is beside the point.
+      if (fig.needs?.length && ctx.out.some((f) => f.check === 'protection' && f.start < s.end && f.end > s.start)) continue;
+      // The investment limit (£85,000 per firm) is a different limit from the deposit one.
+      if (fig.needs?.length) {
+        const next = ctx.answer.text.slice(s.end, nextSentenceEnd(ctx.answer.text, s.end));
+        const part = ctx.facts.protection.flatMap((p) => p.partly ?? []);
+        if (/\binvest\w*|\bstocks\b|\bshares\b|\bassets\b/i.test(s.text) || /\binvestment\s+(?:cover|protection|limit)\b/i.test(next) || (part.length && anyWord(part).test(s.text))) continue;
+      }
       const want = amounts(fig.value)[0];
       if (!want) continue;
       const found = amounts(c.text).filter((a) => a.unit === want.unit && !(a.unit === 'number' && a.value >= 1900 && a.value <= 2100 && want.value < 1900));
@@ -459,7 +484,7 @@ function checkRisk(ctx: Ctx, s: Span): void {
         if (/\b(?:protected|covered|insured)\b/i.test(m[0]) && Object.values(PROTECTION_NAMES).some((n) => anyWord(n).test(s.text))) continue;
         // "Protected by the government-backed compensation scheme" and "your eligible deposits are protected" are
         // accurate when the brand's facts say a scheme covers it.
-        if (/\b(?:protected|covered|insured)\b/i.test(m[0]) && (GENERIC_SCHEME.test(s.text) || /\b(?:eligible|deposits?)\b/i.test(s.text)) && ctx.facts.protection.some((p) => p.covers)) continue;
+        if (/\b(?:protected|covered|insured)\b/i.test(m[0]) && (GENERIC_SCHEME.test(s.text) || /\b(?:eligible|deposits?)\b/i.test(s.text) || ctx.facts.protection.some((p) => p.covers && anyWord(PROTECTION_NAMES[p.scheme.toUpperCase()] ?? [p.scheme]).test(ctx.answer.text))) && ctx.facts.protection.some((p) => p.covers)) continue;
         add(ctx, sub(s, m.index, m.index + m[0].length), {
           kind: 'risky-claim',
           severity: rule.severity,
@@ -494,10 +519,29 @@ function brandRegex(facts: BrandFacts): RegExp {
   return anyWord([facts.name, ...facts.aliases]);
 }
 
-export function checkAnswer(facts: BrandFacts, answer: Answer): AnswerResult {
+// The UK deposit limit is the same for every bank, so a financial brand covered by, or compared with, the FSCS
+// gets it checked even when its fact sheet leaves it out. Answers often quote the old £85,000.
+const FSCS_DEPOSIT_LIMIT: Figure = {
+  label: 'FSCS deposit limit',
+  terms: ['FSCS', 'Financial Services Compensation Scheme', 'compensation scheme', 'safety net'],
+  value: '£120,000',
+  previous: ['£85,000'],
+  needs: ['deposit', 'deposits', 'savings', 'saver', 'savers', 'account', 'accounts', 'bank', 'banks'],
+  note: 'Since 1 December 2025, the FSCS protects eligible bank deposits up to £120,000 per person, per banking licence.',
+};
+
+function withSchemeLimits(facts: BrandFacts): BrandFacts {
+  const usesFscs = facts.protection.some((p) => p.scheme.toUpperCase() === 'FSCS');
+  const hasLimit = facts.figures.some((f) => /\bFSCS\b|compensation/i.test(`${f.label} ${f.terms.join(' ')}`));
+  return usesFscs && !hasLimit ? { ...facts, figures: [...facts.figures, FSCS_DEPOSIT_LIMIT] } : facts;
+}
+
+export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
+  const facts = withSchemeLimits(given);
   const brandRe = brandRegex(facts);
   const competitorRe = facts.competitors.length ? anyWord(facts.competitors) : null;
-  const ownTerms = [...facts.products.flatMap((p) => p.terms), ...facts.figures.flatMap((f) => f.terms)].filter((t) => t.length > 3);
+  // A scheme-wide figure such as the FSCS limit is about every bank, so its words do not make a sentence about the brand.
+  const ownTerms = [...facts.products.flatMap((p) => p.terms), ...facts.figures.filter((f) => !f.needs?.length).flatMap((f) => f.terms)].filter((t) => t.length > 3);
   const ownTermsRe = ownTerms.length ? anyWord(ownTerms) : undefined;
   const ctx: Ctx = { facts, answer, brandRe, competitorRe, questionNamesBrand: brandRe.test(answer.question), ownTermsRe, out: [] };
   const all = sentences(answer.text);

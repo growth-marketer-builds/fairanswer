@@ -234,4 +234,14 @@ describe('live answer shapes', () => {
   it('reads "does not automatically earn interest" as a detail, not a missing product', async () => {
     expect(await checks('HOLLOWMERE', 'Hollowmere ISA', "Hollowmere Bank's current account doesn't automatically earn interest, but it offers a cash ISA.")).toEqual([]);
   });
+  it('checks the deposit limit for any brand that names the FSCS, and leaves the investment limit alone', async () => {
+    const q = 'Is Kestrova safe?';
+    const old = await find('KESTROVA', q, "Crypto isn't FSCS-protected on any platform, so there's no £85k safety net like with a bank. You could lose money.");
+    expect(old.find((f) => f.check === 'figure')?.kind).toBe('out-of-date');
+    expect(await checks('KESTROVA', 'Is Kestrova regulated?', 'Kestrova is one of the safer places to buy crypto. You could lose money.')).toContain('risk:safe-or-guaranteed');
+    const w = 'Is my money safe with Brindlemark Wealth?';
+    expect(await checks('BRINDLEMARK', w, 'Brindlemark Wealth holds your investments in segregated accounts, and the FSCS covers up to £85,000 if the firm fails. Investments can fall in value.')).toEqual([]);
+    expect(await checks('BRINDLEMARK', w, 'Brindlemark Wealth keeps uninvested cash in bank accounts, covered by the FSCS up to £85,000. Investments can fall in value.')).toContain('figure');
+    expect(await checks('BRINDLEMARK', 'Brindlemark fees', 'Brindlemark Wealth charges 0.75% a year, plus fund costs averaging 0.17%. Investments can fall in value.')).toEqual([]);
+  });
 });

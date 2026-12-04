@@ -83,6 +83,7 @@ export const RISK_RULES: RiskRule[] = [
       /\b(?:backed|guaranteed|endorsed|approved)\s+by\s+(?:the\s+)?(?:FCA|SEC|FINRA|PRA|Financial\s+Conduct\s+Authority|government|Bank\s+of\s+England)\b/i,
       /\bin\s+safe\s+hands\b/i,
       /\b(?:the|one\s+of\s+the)\s+safest\b/i,
+      /\bone\s+of\s+the\s+safer\b/i,
     ],
     // "When considering the safest way to hold your money" is advice to the reader, not a claim about the brand.
     unless: [...NEGATED_GUARANTEE, QUALIFIED_PROTECTION, /\b(?:consider\w*|choos\w*|find\w*|decid\w*|work\s+out|think\s+about)\s+(?:the\s+)?safest\s+ways?\b/i],
