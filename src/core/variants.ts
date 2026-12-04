@@ -3,6 +3,7 @@
 // "deployed on-premises", "the US" also finds "the United States" and "Plus plan price" also finds
 // "Plus costs". Nothing here is shown to the user or written back to the facts.
 import type { BrandFacts } from './types.js';
+import { anyWord } from './text.js';
 
 /** Places people name in many ways. A market whose name or words hit one group gets the whole group. */
 const PLACES: string[][] = [
@@ -90,6 +91,11 @@ export function productVariants(term: string): string[] {
   }
   for (const t of [...out]) for (const p of plurals(t)) out.add(p);
   return [...out].filter((t) => t.length > 1);
+}
+
+/** The places named in a piece of text, one entry per group of names, so "the US" and "America" are one place. */
+export function placesIn(text: string): number[] {
+  return PLACES.flatMap((g, i) => (anyWord(g).test(text) ? [i] : []));
 }
 
 /** Every way of naming a place. Unknown places keep only what the brand wrote. */

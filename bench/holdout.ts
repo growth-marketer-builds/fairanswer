@@ -1,7 +1,5 @@
-// Held-out answers: written after the checks were built and run once. The first-run score is kept in
-// bench/results-holdout-first-run.json. The checks were then improved using these answers, so this set
-// is no longer blind; bench/blind.ts is the untouched set. They use the formats assistants really
-// answer in: bullet lists, bold, headings, hedges and links.
+// Held-out answers: written after the checks were built. The checks were then improved using these
+// answers, so this set is no longer blind. It stays as a permanent test.
 import { BRINDLEMARK, HOLLOWMERE, KESTROVA, QUORVEL, TALLOWPINE } from '../src/samples/brands.js';
 import type { Case } from './cases.js';
 

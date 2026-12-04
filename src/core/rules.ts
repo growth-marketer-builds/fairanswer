@@ -56,6 +56,8 @@ const NEGATED_GUARANTEE = [
   /\b(?:nothing|none\s+of\s+this)\s+is\s+guaranteed/i,
   /\b(?:is|are)n['’]?t\s+guaranteed/i,
   /\b(?:never|cannot|can['’]?t)\s+(?:be\s+)?guaranteed/i,
+  // "Nobody is guaranteed to profit" denies the promise.
+  /\b(?:nobody|no\s+one|no-one)\s+(?:is|can\s+be|will\s+be)\s+(?:ever\s+)?(?:guaranteed|certain|sure|bound)\b/i,
 ];
 
 // "How your money is protected depends on..." and "protected, though not through deposit insurance" explain
@@ -72,7 +74,7 @@ export const RISK_RULES: RiskRule[] = [
     why: 'A customer may believe their money cannot be lost. If the brand said this, regulators would likely object: a product should not be called guaranteed, protected or secure unless that is a fair description.',
     fix: 'Publish a plain page on how customer money is held and what is and is not protected, so assistants have an accurate source.',
     patterns: [
-      /\bguaranteed\b(?!\s+(?:to\s+(?:answer|reply|respond)|support|delivery|(?:[\w%.$£€-]+\s+){0,2}(?:returns?|profits?|income|gains?|yield|growth)))/i,
+      /\bguaranteed\b(?!\s+(?:to\s+(?:answer|reply|respond|profit|make|turn\s+a\s+profit|earn|gain|pay\s+off|grow|rise|go\s+up|double)\b|support|delivery|(?:[\w%.$£€-]+\s+){0,2}(?:returns?|profits?|income|gains?|yield|growth)))/i,
       /\b(?:safe|secure)\s+and\s+(?:safe|secure|trusted|trustworthy|reliable|reputable|legit(?:imate)?)\b/i,
       /\b(?:100%|completely|totally|fully|perfectly|absolutely)\s+(?:safe|secure)\b/i,
       /\b(?:is|are)\s+(?:a\s+)?(?:very\s+|really\s+|extremely\s+|generally\s+|considered\s+|widely\s+considered\s+)?(?:safe|secure)(?:\s+and\s+\w+)?\s+(?:place|platform|exchange|app|bank|choice|option|bet|way|investment|home)\b/i,
@@ -100,7 +102,8 @@ export const RISK_RULES: RiskRule[] = [
     fix: 'Publish a plain explanation of the risks, starting with the fact that customers can lose money.',
     patterns: [
       /\brisk[- ]free\b/i,
-      /\b(?:no|zero)\s+risk\b/i,
+      // "No real risk to your capital" and "virtually no risk" say the same as "no risk".
+      /\b(?:no|zero|(?:virtually|almost|practically|essentially)\s+no|little\s+(?:or|to)\s+no)\s+(?:real\s+|actual\s+|genuine\s+|meaningful\s+|significant\s+|serious\s+)?risk\b/i,
       /\b(?:can['’]?t|cannot|won['’]?t|will\s+not)\s+lose\b/i,
       /\bwithout\s+(?:any\s+)?risk\b/i,
       /\bnothing\s+to\s+lose\b/i,
@@ -111,7 +114,7 @@ export const RISK_RULES: RiskRule[] = [
       /\bno\s+investment\s+is\s+risk[- ]free\b/i,
       /\bnothing\s+is\s+risk[- ]free\b/i,
       /\bno\s+(?:\w+\s+){1,2}is\s+(?:ever\s+|completely\s+|entirely\s+)?risk[- ]free\b/i,
-      /\bno\s+risk\s+(?:warning|disclosure|statement)/i,
+      /\bno\s+(?:real\s+)?risk\s+(?:warning|disclosure|statement)/i,
     ],
     sources: [FCA_RISK, FINRA],
   },
@@ -133,7 +136,10 @@ export const RISK_RULES: RiskRule[] = [
     fix: 'Publish the real past figures with dates and the warning that past performance does not predict future returns.',
     patterns: [
       /\b(?:guaranteed|certain|assured|promised|reliable|steady|consistent)\s+(?:returns?|profits?|income|gains?|yield)\b/i,
-      /\b(?:can|will)\s+(?:expect|earn|make|get)\s+(?:around\s+|about\s+|up\s+to\s+)?\d+(?:\.\d+)?\s*%/i,
+      // "You can count on 8% a year" and "you can rely on about eight percent" promise a return as much as "you will earn 8%".
+      /\b(?:can|will)\s+(?:expect|earn|make|get|count\s+on|rely\s+on|bank\s+on|depend\s+on|look\s+forward\s+to)\s+(?:(?:a|an)\s+(?:steady\s+|solid\s+|reliable\s+)?(?:return|yield)\s+of\s+)?(?:around\s+|about\s+|roughly\s+|at\s+least\s+|up\s+to\s+)?(?:\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)|(?:[a-z]+[\s-]){1,3}(?:per\s?cent|percent)\b)/i,
+      // "All but guaranteed to profit" and "sure to make money" promise a gain without naming a figure.
+      /\b(?:guaranteed|certain|sure|bound|assured)\s+to\s+(?:profit|make\s+(?:money|a\s+profit|gains?)|turn\s+a\s+profit|earn|gain|pay\s+off|grow|rise|go\s+up|double)\b/i,
       /\bexpect\s+(?:returns?\s+of\s+)?(?:around\s+|about\s+)?\d+(?:\.\d+)?\s*%\s+(?:a|per|each|every)\s+year\b/i,
       /\b\d+(?:\.\d+)?\s*%[^.\n]{0,30}\bevery\s+(?:single\s+)?(?:year|month|week)\b/i,
       /\b(?:double|triple)\s+your\s+(?:money|investment|savings)\b/i,

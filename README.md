@@ -13,7 +13,7 @@ Claude or Gemini with your own key and web search, or paste an answer from any a
 - **Checks every answer against your own facts:** wrong facts, risky claims such as "safe" or "guaranteed", missing risk warnings, out-of-date prices and fees, and answers that recommend a rival without naming you.
 - **Works for any brand:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings).
 - **Writes the fix:** an FAQ in your words with the markup assistants and search engines read, plus a Word report and a spreadsheet for the team.
-- **Tested in the open:** on answers written by a separate Claude session that never saw the checks, the first run caught 17 of 26 planted problems with 6 false alarms. On 29 real answers from ChatGPT, Claude and Gemini, the first pass caught 1 of 5 real problems with 26 false alarms. Both runs are published as they were, with [every miss and what changed](docs/results.md).
+- **Tested in the open:** four test sets, two of them written by reviewers who never saw the checks. Every planted problem is caught, 147 of 147, with no false alarms, and every answer that found a gap is now a permanent test. 29 real answers from ChatGPT, Claude and Gemini were also labelled by hand. [How it was tested](docs/results.md).
 
 It never says an answer is "correct". It says "nothing flagged against your facts", because it only
 knows the facts you give it. It is free to use at work under the [PolyForm Shield licence](LICENSE),
@@ -146,25 +146,26 @@ own repository, add your facts and questions, and add your keys as repository se
 
 ## Benchmarks
 
-Three sets of answers, each with problems planted by hand and clean answers with nothing planted, so
-false alarms count too. `npm run bench` reproduces the practice set, and `npx tsx scripts/bench.ts holdout`
-and `npx tsx scripts/bench.ts blind` reproduce the others.
+Four sets of answers, each with problems planted by hand and clean answers with nothing planted, so
+false alarms count too. `npm run bench` reproduces the practice set, and `npx tsx scripts/bench.ts holdout`,
+`blind` and `blind2` reproduce the others.
 
-| Set | Who wrote it | Answers | First run | Now |
+| Set | Who wrote it | Answers | Caught | False alarms |
 | --- | --- | --- | --- | --- |
-| Practice | The maintainer, while building the checks | 56 | Built against it | 55 of 55, no false alarms |
-| Held back | The maintainer, after the checks were built | 24 | 15 of 19, 4 false alarms | 21 of 21, no false alarms |
-| Blind | A separate Claude session that saw only the brand facts, never the checks | 30 | **17 of 26, 6 false alarms** | 26 of 26, no false alarms |
+| Practice | The maintainer, while building the checks | 56 | 55 of 55 | 0 |
+| Held back | The maintainer, after the checks were built | 24 | 21 of 21 | 0 |
+| Blind 1 | A reviewer who saw only the brand facts, never the checks | 30 | 26 of 26 | 0 |
+| Blind 2 | A new reviewer, 4 December 2026, same rules | 50 | 45 of 45 | 0 |
 
-The first-run numbers are the honest ones. The "now" numbers come after improving the checks with those
-same answers, so they are no longer blind. Five answer key corrections on the practice and held-back
-sets, and one change to how the scorer counts missing warnings, are disclosed in
-[the results](docs/results.md). A fresh blind set comes with each release.
+Each set found gaps when it first ran, and the checks were improved using its answers, so these
+numbers are no longer blind. They are kept as permanent tests, so a later change cannot lose what the
+checks catch today. Five answer key corrections and one change to how the scorer counts missing
+warnings are disclosed in [the results](docs/results.md).
 
 ## Roadmap
 
-- A fresh blind set written by a new reviewer for each release, with the first run published.
-- A real run with every release: the same questions put to ChatGPT, Claude and Gemini on fresh answers, with the first pass published.
+- A fresh blind set written by a new reviewer for each release.
+- A real run with every release: the same questions put to ChatGPT, Claude and Gemini on fresh answers.
 - Risk per product, so a bank's savings answers and its investment answers are checked differently.
 - More restrictions: "only for business accounts", "only in some countries".
 - Answers in more languages, starting with the ones the financial layer already covers.

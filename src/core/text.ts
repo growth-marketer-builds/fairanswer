@@ -166,6 +166,34 @@ function wordAmounts(text: string): Amount[] {
   return out;
 }
 
+export interface Count {
+  value: number;
+  /** How the count is hedged: "over 30" is more, "under 30" is less, "up to 30" is at most, "about 30" is about. */
+  qualifier: 'exact' | 'more' | 'less' | 'atMost' | 'about';
+  raw: string;
+  index: number;
+}
+
+const COUNT_NUMBER = `(\\d[\\d,]*|(?:${Object.keys(TENS).join('|')}|${Object.keys(ONES).join('|')})(?:[\\s-]+${NUM_WORD})*)`;
+const COUNT_HEDGE = '(more\\s+than|over|at\\s+least|upwards\\s+of|fewer\\s+than|less\\s+than|under|up\\s+to|as\\s+many\\s+as|around|about|roughly|nearly|almost|approximately|some)';
+
+/** Counts of a thing, in figures or words: "12 currencies", "over forty currencies", "about 1,000 supported currencies". */
+export function countsOf(text: string, nouns: string[]): Count[] {
+  if (!nouns.length) return [];
+  const noun = anyWord(nouns).source;
+  const re = new RegExp(`(?:\\b${COUNT_HEDGE}\\s+)?(?<![\\w.,])${COUNT_NUMBER}\\s+(?:(?:different|supported|major|main|other|global|world|foreign|local)\\s+){0,2}${noun}`, 'gi');
+  const out: Count[] = [];
+  for (const m of text.matchAll(re)) {
+    const value = /^\d/.test(m[2]!) ? Number(m[2]!.replace(/,/g, '')) : wordsToNumber(m[2]!);
+    if (value === undefined || !Number.isFinite(value)) continue;
+    const h = (m[1] ?? '').toLowerCase().replace(/\s+/g, ' ');
+    const qualifier =
+      !h ? 'exact' : /^(?:more than|over|at least|upwards of)$/.test(h) ? 'more' : /^(?:fewer than|less than|under)$/.test(h) ? 'less' : /^(?:up to|as many as)$/.test(h) ? 'atMost' : 'about';
+    out.push({ value, qualifier, raw: m[0].trim(), index: m.index! });
+  }
+  return out;
+}
+
 const URL_RE = /\bhttps?:\/\/[^\s)\]>"']+|\b(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|co\.uk|org|io|net|gov\.uk|gov|uk|eu|ai|app|finance)(?:\/[^\s)\]>"']*)?/gi;
 
 /** Web addresses in the answer, without trailing punctuation. */

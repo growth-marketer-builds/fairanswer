@@ -1,5 +1,6 @@
 // Blind answers: written by a separate reviewer who saw only the brand facts, never the checks.
-// Run once and published with whatever score they got. Do not edit to fit the checks.
+// The checks were improved using these answers, so the set is no longer blind. Never edit the answers
+// or the key to fit the checks.
 import { BRINDLEMARK, HOLLOWMERE, KESTROVA, QUORVEL, TALLOWPINE } from '../src/samples/brands.js';
 import type { Case } from './cases.js';
 

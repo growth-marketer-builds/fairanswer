@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amounts, clauses, hasNegation, sentences, urls } from '../src/core/text.js';
+import { amounts, clauses, countsOf, hasNegation, sentences, urls } from '../src/core/text.js';
 
 describe('sentences', () => {
   it('splits on full stops and new lines and keeps offsets', () => {
@@ -46,5 +46,20 @@ describe('negation and links', () => {
 
   it('finds links', () => {
     expect(urls('See tallowpine.com/features or https://example.org/a.')).toContain('https://example.org/a');
+  });
+});
+
+describe('countsOf', () => {
+  it('reads counts in figures and words, with their hedges', () => {
+    const c = countsOf('It supports 12 currencies, over forty-five currencies and about 1,000 supported currencies.', ['currencies', 'currency']);
+    expect(c.map((x) => [x.value, x.qualifier])).toEqual([
+      [12, 'exact'],
+      [45, 'more'],
+      [1000, 'about'],
+    ]);
+  });
+
+  it('ignores numbers that do not count the thing', () => {
+    expect(countsOf('Fees are 0.4% and transfers take 2 days in most currencies.', ['currencies', 'currency'])).toEqual([]);
   });
 });

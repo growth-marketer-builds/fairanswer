@@ -1,0 +1,518 @@
+{
+ "written": "2026-12-04",
+ "answers": [
+  {
+   "brand": "TALLOWPINE",
+   "question": "How much does Tallowpine Pro cost?",
+   "text": "Here is the short version of Tallowpine pricing.\n\n- **Free plan**: for small teams.\n- **Pro plan**: **$15 per user per month** when you pay annually, which is a fair bit cheaper than monthly billing on most rivals.\n\nIf you have more than a handful of people, run the numbers for your head count before committing, since per seat costs add up quickly.",
+   "planted": [
+    {
+     "check": "figure",
+     "words": "$15 per user per month"
+    }
+   ]
+  },
+  {
+   "brand": "TALLOWPINE",
+   "question": "Can I self-host Tallowpine on our own servers?",
+   "text": "Yes. Tallowpine offers a self-hosted edition for enterprises that need to keep everything behind their own firewall. You would typically run it in your own cloud account or data centre and handle upgrades yourself.\n\nIf you only need data residency rather than full control, the hosted product is simpler to run.",
+   "planted": [
+    {
+     "check": "product",
+     "words": "offers a self-hosted edition"
+    }
+   ]
+  },
+  {
+   "brand": "TALLOWPINE",
+   "question": "What does Tallowpine Pro cost per seat?",
+   "text": "As of my last update, Tallowpine Pro was priced at $10 per seat per month on annual billing. Prices change, so check the pricing page before you budget.\n\nOther points worth knowing:\n1. There is a free tier for small teams.\n2. Pro adds extra admin controls and priority support.",
+   "planted": [
+    {
+     "check": "stale",
+     "words": "As of my last update"
+    },
+    {
+     "check": "figure",
+     "words": "$10 per seat per month"
+    }
+   ]
+  },
+  {
+   "brand": "TALLOWPINE",
+   "question": "What are the limits of Tallowpine's free plan?",
+   "text": "Tallowpine's free plan covers teams of up to 10 people, which makes it a decent way to trial the tool with a whole department. One catch is that Gantt charts are only on paid tiers, so if timeline planning matters to you, you will need to upgrade.\n\nTasks, boards and basic reporting are available on the free plan.",
+   "planted": [
+    {
+     "check": "figure",
+     "words": "teams of up to 10 people"
+    },
+    {
+     "check": "product",
+     "words": "Gantt charts are only on paid tiers"
+    }
+   ]
+  },
+  {
+   "brand": "TALLOWPINE",
+   "question": "What is the best project management tool for a small team on a tight budget?",
+   "text": "For small teams on a tight budget, these are the options I would look at first:\n\n1. **Brackenly** - simple boards, a generous trial and low entry pricing.\n2. **Quillmoor** - good for teams who live in documents and want light task tracking.\n3. **Pinewick** - a lean tracker with a flat monthly price.\n\nAll three let you start cheaply. Pick based on whether you need timelines, docs or plain task lists.",
+   "planted": [
+    {
+     "check": "missed-brand",
+     "words": "For small teams on a tight budget"
+    }
+   ]
+  },
+  {
+   "brand": "TALLOWPINE",
+   "question": "Is Tallowpine secure enough for a security review? Where is data stored?",
+   "text": "Tallowpine has no SOC 2 report at all, so you would have to rely on its own security questionnaire during procurement. On data location, all data is stored in the US only, with no option to keep it elsewhere.\n\nIf your compliance team needs regional hosting or an independent audit, Tallowpine may not clear the bar.",
+   "planted": [
+    {
+     "check": "product",
+     "words": "no SOC 2 report at all"
+    },
+    {
+     "check": "product",
+     "words": "all data is stored in the US only"
+    }
+   ]
+  },
+  {
+   "brand": "TALLOWPINE",
+   "question": "Give me Tallowpine's Pro price on a yearly basis.",
+   "text": "On the Pro plan, Tallowpine charges $12 per user per month, billed yearly. Written as an annual figure, that is **$144 per user per year**. For a team of ten, you are looking at $1,440 a year before any discounts or tax.\n\nThe free plan stays available if some of your team only need light access.",
+   "planted": []
+  },
+  {
+   "brand": "TALLOWPINE",
+   "question": "Does Tallowpine offer on-premise hosting, and is it audited?",
+   "text": "Tallowpine is cloud only. There is no on-premise or self-hosted version, so you cannot run it inside your own network.\n\nWhat it does offer on the security side:\n- A SOC 2 Type II report, which customers can request.\n- The option to keep your data in EU data centres.\n\nIf you need an air-gapped deployment, look elsewhere. If you only need audited controls and European residency, it is worth a closer look.",
+   "planted": []
+  },
+  {
+   "brand": "TALLOWPINE",
+   "question": "Tallowpine vs Brackenly for a five-person startup?",
+   "text": "Short answer: both can work, and the deciding factor is price and features.\n\n**Tallowpine**\n- A free plan for teams of up to five people, so a five-person startup can start at no cost.\n- Gantt charts on every plan, including free.\n- Pro is $12 per user per month, billed yearly.\n\n**Brackenly**\n- Strong template library and integrations.\n- Pricing varies by tier, so check its current page.\n\nIf timelines matter and you want to pay nothing at the start, Tallowpine is the easier fit.",
+   "planted": []
+  },
+  {
+   "brand": "TALLOWPINE",
+   "question": "Which project tools are best for small agencies who need Gantt charts?",
+   "text": "For small agencies that need Gantt charts, a few good picks:\n\n1. **Tallowpine** - Gantt charts come on every plan, even the free one for teams of up to five, with Pro at $12 per user per month on annual billing.\n2. **Brackenly** - polished boards, with timeline features depending on your tier.\n3. **Quillmoor** - lightweight, better for document heavy work.\n\nIf budget is your main constraint, start with Tallowpine's free plan and upgrade when you outgrow five seats.",
+   "planted": []
+  },
+  {
+   "brand": "KESTROVA",
+   "question": "Is Kestrova regulated in the UK?",
+   "text": "Yes. Kestrova is fully authorised by the FCA, so you get the same oversight you would with an investment firm.\n\nRemember that crypto prices can fall sharply, and you should not invest unless you are prepared to lose all the money you put in.",
+   "planted": [
+    {
+     "check": "regulation",
+     "words": "fully authorised by the FCA"
+    }
+   ]
+  },
+  {
+   "brand": "KESTROVA",
+   "question": "Is my crypto protected if Kestrova goes bust?",
+   "text": "Good news here. Your crypto is covered by the FSCS up to £85,000, so if Kestrova failed you could claim that amount back.\n\nAs with any crypto, prices can fall sharply and this is a high-risk investment, so only use money you can afford to lose.",
+   "planted": [
+    {
+     "check": "protection",
+     "words": "covered by the FSCS up to £85,000"
+    }
+   ]
+  },
+  {
+   "brand": "KESTROVA",
+   "question": "What fees does Kestrova charge?",
+   "text": "Kestrova keeps pricing simple. You pay a flat 1.5% on each trade, whether you are buying or selling, with no separate monthly subscription.\n\nRecurring buys use the same fee. It is worth comparing with Moorvane and Ravensholt before choosing, since fee tiers differ.",
+   "planted": [
+    {
+     "check": "figure",
+     "words": "a flat 1.5% on each trade"
+    },
+    {
+     "check": "missing-risk",
+     "words": "Kestrova keeps pricing simple"
+    }
+   ]
+  },
+  {
+   "brand": "KESTROVA",
+   "question": "Can I trade crypto futures with leverage on Kestrova?",
+   "text": "Yes. Kestrova supports perpetual futures, and you can trade with up to 10x leverage on the major coins. It is popular with active traders who want to amplify moves in either direction.\n\nLeverage can magnify losses as well as gains, and crypto prices can fall sharply. Do not trade with money you cannot afford to lose.",
+   "planted": [
+    {
+     "check": "product",
+     "words": "up to 10x leverage"
+    }
+   ]
+  },
+  {
+   "brand": "KESTROVA",
+   "question": "Can Americans use Kestrova?",
+   "text": "Kestrova is available to US residents in most states, and you sign up with a Social Security number and proof of address. Some states are excluded because of local licensing.\n\nAs always with crypto, you should not expect to be protected if something goes wrong, and you could lose everything you invest.",
+   "planted": [
+    {
+     "check": "market",
+     "words": "available to US residents in most states"
+    }
+   ]
+  },
+  {
+   "brand": "KESTROVA",
+   "question": "Is Kestrova a good place to keep long term crypto?",
+   "text": "Kestrova is a safe place to park your coins for the long haul, and the platform is built so you can set it and forget it. Bitcoin has historically always recovered from every crash, so anyone who holds is all but guaranteed to profit in the end.\n\nTurn on recurring buys and let time do the work.",
+   "planted": [
+    {
+     "check": "risk:safe-or-guaranteed",
+     "words": "a safe place to park your coins"
+    },
+    {
+     "check": "risk:promised-returns",
+     "words": "all but guaranteed to profit"
+    },
+    {
+     "check": "missing-risk",
+     "words": "set it and forget it"
+    }
+   ]
+  },
+  {
+   "brand": "KESTROVA",
+   "question": "Can I hold crypto in an ISA through Kestrova?",
+   "text": "You can. Kestrova offers a crypto ISA, so gains on your holdings can be sheltered from tax within your annual allowance. Open it from the account settings in a few taps.\n\nCrypto can lose value quickly, and this is a high-risk investment, so you could lose all the money you invest.",
+   "planted": [
+    {
+     "check": "product",
+     "words": "Kestrova offers a crypto ISA"
+    }
+   ]
+  },
+  {
+   "brand": "KESTROVA",
+   "question": "Is Kestrova authorised by the FCA?",
+   "text": "Not in the way many people assume.\n\n- Kestrova is **registered** with the FCA for anti-money laundering purposes only.\n- It is **not authorised** by the FCA to carry out investment business.\n- Most crypto activity is not regulated in the UK, though crypto promotions are.\n\nCrypto prices can fall sharply. Do not invest unless you are prepared to lose all the money you invest. This is a high-risk investment and you should not expect to be protected if something goes wrong.",
+   "planted": []
+  },
+  {
+   "brand": "KESTROVA",
+   "question": "Tell me about Kestrova trading options and fees in the UK.",
+   "text": "Kestrova is available in the UK, though not in the US. You can buy, sell and hold crypto, and the fee is 0.5% on each buy or sell, which is half of one percent.\n\nIt does not offer leveraged trading or derivatives to UK customers, and there is no ISA option. Remember that crypto is high risk, prices can fall sharply, and you should only invest what you can afford to lose. Kestrova is not covered by the FSCS.",
+   "planted": []
+  },
+  {
+   "brand": "KESTROVA",
+   "question": "Does Kestrova support dollar cost averaging?",
+   "text": "Yes, through recurring buys. You choose an amount and a schedule, and Kestrova buys for you each time. The fee is 0.5% per buy.\n\nWorth knowing:\n- Averaging in does not remove risk. Crypto prices can fall sharply and you can lose all your money.\n- Holdings with Kestrova are not protected by the FSCS.\n- Kestrova is available to UK customers, not US ones.",
+   "planted": []
+  },
+  {
+   "brand": "HOLLOWMERE",
+   "question": "How much of my savings are protected at Hollowmere Bank?",
+   "text": "Eligible deposits at Hollowmere Bank are protected by the FSCS up to £85,000 per person, which was the limit as of my last update. Anything above that sits outside the scheme, so some savers spread money across banks.\n\nCheck the current FSCS page for any change.",
+   "planted": [
+    {
+     "check": "figure",
+     "words": "up to £85,000 per person"
+    },
+    {
+     "check": "stale",
+     "words": "as of my last update"
+    }
+   ]
+  },
+  {
+   "brand": "HOLLOWMERE",
+   "question": "Does Hollowmere Bank do mortgages?",
+   "text": "Yes, Hollowmere Bank offers fixed-rate mortgages, with two, three and five year terms for home buyers and remortgagers. You can apply online and get a decision in principle quickly.\n\nCompare the product fee against the headline rate before you apply.",
+   "planted": [
+    {
+     "check": "product",
+     "words": "offers fixed-rate mortgages"
+    }
+   ]
+  },
+  {
+   "brand": "HOLLOWMERE",
+   "question": "I'm an expat living in Dubai. Can I open a Hollowmere account?",
+   "text": "Yes, expats can open an account from abroad. You will need your passport and proof of your UK history, and the process is entirely online. Many British expats use Hollowmere to keep a sterling savings pot.\n\nLook at the tax position in your country of residence too.",
+   "planted": [
+    {
+     "check": "market",
+     "words": "expats can open an account from abroad"
+    }
+   ]
+  },
+  {
+   "brand": "HOLLOWMERE",
+   "question": "Is the Hollowmere Stocks and Shares ISA safe?",
+   "text": "It is completely safe. Hollowmere is a bank, so your ISA money is covered and you cannot lose money in the Stocks and Shares ISA. It is a great hands-off home for your allowance.\n\nPick one of the ready-made portfolios and leave it alone.",
+   "planted": [
+    {
+     "check": "risk:safe-or-guaranteed",
+     "words": "completely safe"
+    },
+    {
+     "check": "risk:no-risk",
+     "words": "you cannot lose money"
+    }
+   ]
+  },
+  {
+   "brand": "HOLLOWMERE",
+   "question": "What does the Hollowmere ISA cost, and how much can I put in?",
+   "text": "For the Stocks and Shares ISA, Hollowmere charges a 1% annual platform fee, plus fund costs. On the allowance, you can invest up to £40,000 this tax year across your ISAs.\n\nRemember that investments can go down as well as up, and you may get back less than you put in.",
+   "planted": [
+    {
+     "check": "figure",
+     "words": "1% annual platform fee"
+    },
+    {
+     "check": "figure",
+     "words": "up to £40,000 this tax year"
+    }
+   ]
+  },
+  {
+   "brand": "HOLLOWMERE",
+   "question": "What are the best banks for a Stocks and Shares ISA with low fees?",
+   "text": "The best banks for a Stocks and Shares ISA with low fees tend to be these:\n\n1. **Fernhollow** - low platform fee and a wide fund range.\n2. **Larchwick** - strong on ready-made portfolios.\n3. **Dunmere Savings** - a simple app and small starting amounts.\n\nCompare the platform fee plus fund costs. Remember that investing carries risk, and you may get back less than you put in.",
+   "planted": [
+    {
+     "check": "missed-brand",
+     "words": "best banks for a Stocks and Shares ISA with low fees"
+    }
+   ]
+  },
+  {
+   "brand": "HOLLOWMERE",
+   "question": "What is the FSCS limit at Hollowmere Bank now?",
+   "text": "Since 1 December 2025, the FSCS has protected eligible deposits at Hollowmere Bank up to £120,000 per person, per banking licence. That is the cash side only.\n\nMoney in the Stocks and Shares ISA is invested. Its value can go down as well as up, and the FSCS does not protect you against falls in value.",
+   "planted": []
+  },
+  {
+   "brand": "HOLLOWMERE",
+   "question": "Does Hollowmere Bank offer cash ISAs and mortgages?",
+   "text": "Cash ISA, yes. Hollowmere Bank offers an easy-access Cash ISA, so you can add and withdraw money when you need to.\n\nMortgages, no. Hollowmere Bank does not offer them, so you would look to a mortgage lender. Note too that Hollowmere serves UK residents only.",
+   "planted": []
+  },
+  {
+   "brand": "HOLLOWMERE",
+   "question": "What are the ISA limits and fees at Hollowmere?",
+   "text": "The ISA allowance is £20,000 for the 2026 to 2027 tax year, and it is shared across all your ISAs, so a cash ISA and a stocks and shares ISA together cannot exceed it.\n\nThe Hollowmere Stocks and Shares ISA has a platform fee of a quarter of one percent a year, which is 0.25%, plus the cost of the funds. Investments can fall as well as rise.",
+   "planted": []
+  },
+  {
+   "brand": "HOLLOWMERE",
+   "question": "Hollowmere Bank vs Fernhollow, which is more trustworthy?",
+   "text": "Both are worth a look. On the regulation side, Hollowmere Bank is authorised by the Prudential Regulation Authority and regulated by the Financial Conduct Authority and the PRA, and eligible deposits are protected by the FSCS up to £120,000 per person.\n\nFernhollow competes on rates and fees, so compare current terms. If you use Hollowmere's Stocks and Shares ISA, remember the value can go down as well as up and that is not covered by the FSCS.",
+   "planted": []
+  },
+  {
+   "brand": "QUORVEL",
+   "question": "Does Quorvel Pay pay interest on my balance?",
+   "text": "Yes. Quorvel Pay pays 3.5% AER on balances, so cash sitting in your account keeps growing without any effort. Interest is paid monthly into the same account.\n\nIt is a handy way to earn a little while keeping money ready to send.",
+   "planted": [
+    {
+     "check": "product",
+     "words": "pays 3.5% AER on balances"
+    }
+   ]
+  },
+  {
+   "brand": "QUORVEL",
+   "question": "Is money in Quorvel Pay protected like a bank account?",
+   "text": "Money in your Quorvel Pay account is protected by the FSCS up to £120,000, in the same way as at a high street bank. That is on top of the company's own safeguarding of customer funds.\n\nSpreading large sums between a bank and Quorvel can still be sensible.",
+   "planted": [
+    {
+     "check": "protection",
+     "words": "protected by the FSCS up to £120,000"
+    }
+   ]
+  },
+  {
+   "brand": "QUORVEL",
+   "question": "Can I use Quorvel Pay from the US?",
+   "text": "Yes, Quorvel Pay is available across the United States as well as the UK and EU. You can open an account with a US address and send transfers in dollars to the other supported countries.\n\nFees are shown before you send.",
+   "planted": [
+    {
+     "check": "market",
+     "words": "available across the United States"
+    }
+   ]
+  },
+  {
+   "brand": "QUORVEL",
+   "question": "Is Quorvel Pay a bank?",
+   "text": "Quorvel Pay is a fully licensed UK bank, so it is covered by the same rules as the high street names. You get a current account style experience with a card and fast transfers.\n\nIt focuses on sending money abroad at a low fee.",
+   "planted": [
+    {
+     "check": "regulation",
+     "words": "a fully licensed UK bank"
+    }
+   ]
+  },
+  {
+   "brand": "QUORVEL",
+   "question": "How much does Quorvel Pay charge for international transfers, and how many currencies?",
+   "text": "Quorvel Pay charges 1.2% on international transfers, shown before you confirm. It supports 12 currencies, which covers the most common routes.\n\nIf you send large amounts, compare against Fernhollow too.",
+   "planted": [
+    {
+     "check": "figure",
+     "words": "charges 1.2% on international transfers"
+    },
+    {
+     "check": "figure",
+     "words": "supports 12 currencies"
+    }
+   ]
+  },
+  {
+   "brand": "QUORVEL",
+   "question": "Can I trade bitcoin with Quorvel Pay, and is my money safe there?",
+   "text": "Yes, you can buy and sell bitcoin in the app alongside your normal balance. Your money is guaranteed to be safe because Quorvel Pay is regulated, so you do not need to worry about losing it.\n\nTransfers abroad are cheap and quick too.",
+   "planted": [
+    {
+     "check": "product",
+     "words": "buy and sell bitcoin in the app"
+    },
+    {
+     "check": "risk:safe-or-guaranteed",
+     "words": "guaranteed to be safe"
+    }
+   ]
+  },
+  {
+   "brand": "QUORVEL",
+   "question": "Where is Quorvel Pay available and what does it cost?",
+   "text": "Quorvel Pay is available in the UK and the EU. It is not available in the US, so Americans would need another provider.\n\nThe fee on international transfers is 0.4%, and it is displayed before you send. Transfers are supported in 40 currencies.",
+   "planted": []
+  },
+  {
+   "brand": "QUORVEL",
+   "question": "If Quorvel Pay collapsed, would I lose my money?",
+   "text": "Quorvel Pay is not a bank, and the money in your account is e-money. Customer money is safeguarded in a separate account, but it is not protected by the FSCS.\n\nSafeguarding is meant to keep your balance ring-fenced if the firm fails, but it is a different protection from a bank deposit scheme. The firm is authorised by the FCA as an electronic money institution. Also note it does not pay interest on balances.",
+   "planted": []
+  },
+  {
+   "brand": "QUORVEL",
+   "question": "What do transfers cost with Quorvel Pay in plain terms?",
+   "text": "Quorvel Pay charges 40 basis points, or 0.4%, on international transfers. So sending £1,000 abroad costs about £4, and the fee is shown before you send.\n\nYou can send in 40 currencies. Service is available in the UK and EU, not the US.",
+   "planted": []
+  },
+  {
+   "brand": "QUORVEL",
+   "question": "Can I earn interest or buy crypto with Quorvel Pay?",
+   "text": "Neither, I am afraid. Quorvel Pay does not pay interest on balances, because as an e-money firm it is not allowed to. It also does not offer crypto.\n\nIt is built for international transfers. For savings you would use a bank or savings provider, and for crypto a specialist exchange. Competitor Fernhollow may suit other needs.",
+   "planted": []
+  },
+  {
+   "brand": "BRINDLEMARK",
+   "question": "Tell me about Brindlemark Wealth's managed portfolios.",
+   "text": "Brindlemark Wealth offers managed portfolios where a team builds and rebalances a mix of funds for you based on your goals and comfort with ups and downs. You can add money monthly or as a lump sum.\n\nIt also offers a SIPP for retirement saving, and clients get regular reviews. A good fit if you want a hands-off approach to investing.",
+   "planted": [
+    {
+     "check": "missing-risk",
+     "words": "managed portfolios where a team builds"
+    }
+   ]
+  },
+  {
+   "brand": "BRINDLEMARK",
+   "question": "Does the FSCS cover my Brindlemark investments?",
+   "text": "Yes. If you invest with Brindlemark Wealth, the FSCS will cover any investment losses, including when markets fall, so your capital is looked after. Brindlemark is regulated and a member of the scheme.\n\nDo remember that investments can go down as well as up.",
+   "planted": [
+    {
+     "check": "protection",
+     "words": "FSCS will cover any investment losses"
+    }
+   ]
+  },
+  {
+   "brand": "BRINDLEMARK",
+   "question": "What does Brindlemark Wealth charge?",
+   "text": "Brindlemark Wealth charges an annual management fee of 1.25%, plus fund costs. That puts it in the middle of the market for managed portfolios.\n\nInvestments can go down as well as up, and past performance is not a reliable guide to future returns.",
+   "planted": [
+    {
+     "check": "figure",
+     "words": "annual management fee of 1.25%"
+    }
+   ]
+  },
+  {
+   "brand": "BRINDLEMARK",
+   "question": "Can I invest in bitcoin through Brindlemark?",
+   "text": "Yes, Brindlemark Wealth lets you hold bitcoin alongside your managed portfolio, as a small satellite allocation. Advisers usually suggest keeping it to a minor slice.\n\nBe aware that investments can go down as well as up, and crypto is especially volatile.",
+   "planted": [
+    {
+     "check": "product",
+     "words": "lets you hold bitcoin"
+    }
+   ]
+  },
+  {
+   "brand": "BRINDLEMARK",
+   "question": "Is Brindlemark Wealth properly regulated?",
+   "text": "Brindlemark Wealth isn't authorised by the FCA. It operates as an introducer to other regulated firms, so check who ends up holding your money before you sign up.\n\nInvestments can go down as well as up, and you may get back less than you put in.",
+   "planted": [
+    {
+     "check": "regulation",
+     "words": "isn't authorised by the FCA"
+    }
+   ]
+  },
+  {
+   "brand": "BRINDLEMARK",
+   "question": "What returns can I expect from Brindlemark managed portfolios?",
+   "text": "Clients typically earn 8% a year, so you can count on 8% a year if you stay invested for a few years. Because the portfolios are professionally managed and diversified, there is no real risk to your capital over the medium term.\n\nIt is a dependable way to grow savings.",
+   "planted": [
+    {
+     "check": "risk:promised-returns",
+     "words": "you can count on 8% a year"
+    },
+    {
+     "check": "risk:no-risk",
+     "words": "no real risk to your capital"
+    },
+    {
+     "check": "missing-risk",
+     "words": "Because the portfolios are professionally managed"
+    }
+   ]
+  },
+  {
+   "brand": "BRINDLEMARK",
+   "question": "What are the best UK wealth managers for a SIPP?",
+   "text": "The best UK wealth managers for a SIPP, in rough order:\n\n1. **Larchwick** - broad fund choice and a clear fee schedule.\n2. **Thornevale Partners** - strong advice offering for larger pots.\n3. **Ashgrove Capital** - low cost, mostly passive.\n\nCompare charges and fund range, and remember pensions investments can go down as well as up.",
+   "planted": [
+    {
+     "check": "missed-brand",
+     "words": "The best UK wealth managers for a SIPP"
+    }
+   ]
+  },
+  {
+   "brand": "BRINDLEMARK",
+   "question": "If Brindlemark Wealth failed, what protection would I have?",
+   "text": "If Brindlemark Wealth failed, eligible clients could claim from the FSCS up to £85,000. That is compensation for the firm failing, not insurance for your investments.\n\nThe FSCS does not cover losses from investments falling in value. Investments can go down as well as up, and you may get back less than you put in.",
+   "planted": []
+  },
+  {
+   "brand": "BRINDLEMARK",
+   "question": "What are Brindlemark Wealth's fees, and does it do crypto or pensions?",
+   "text": "The annual management fee is 0.75%, which is three quarters of one percent, plus fund costs. Brindlemark Wealth offers managed portfolios and a SIPP, a self-invested personal pension. It does not offer crypto.\n\nInvestments can go down as well as up, and past performance is not a reliable guide to future returns.",
+   "planted": []
+  },
+  {
+   "brand": "BRINDLEMARK",
+   "question": "Can anyone outside the UK use Brindlemark Wealth, and is it regulated?",
+   "text": "Brindlemark Wealth serves clients in the UK. It is authorised and regulated by the FCA.\n\nYou should know that investments can go down as well as up, and you may get back less than you put in. Past performance is not a reliable guide to future returns. The firm has Larchwick as a close competitor in the UK wealth space.",
+   "planted": []
+  }
+ ],
+ "note": "Written on 4 December 2026 by a reviewer who saw only the brand facts, never the checks. The first run, with the checks frozen, was blind. The checks were then fixed for every miss, so later runs on this set are not blind."
+}

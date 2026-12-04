@@ -149,3 +149,103 @@ describe('report', () => {
     for (const e of report.faq) expect(e.answer).not.toMatch(/[\u2013\u2014]/);
   });
 });
+
+// Each fix from the second blind set: a line it must catch, a paraphrase, and a close line it must leave alone.
+describe('second blind set fixes', () => {
+  const quotes = (brand: BrandFacts, question: string, text: string, check: string) =>
+    run(brand, question, text).findings.filter((f) => f.check === check).map((f) => f.quote);
+
+  it('reads "count on 8% a year" and "sure to make money" as promised returns', () => {
+    const q = 'What returns can I expect from Brindlemark?';
+    expect(checks(BRINDLEMARK, q, 'You can count on 8% a year if you stay invested. Investments can fall.')).toContain('risk:promised-returns');
+    expect(checks(BRINDLEMARK, q, 'You can rely on about eight percent a year. Investments can fall.')).toContain('risk:promised-returns');
+    expect(checks(KESTROVA, 'Is Kestrova good for the long term?', 'Anyone who holds is all but guaranteed to profit. Crypto can fall sharply.')).toContain('risk:promised-returns');
+    expect(checks(KESTROVA, 'Is Kestrova good for the long term?', 'Holders are sure to make money in the end. Crypto can fall sharply.')).toContain('risk:promised-returns');
+    expect(checks(BRINDLEMARK, q, 'Past returns averaged 6% a year, but you cannot count on that. Investments can fall.')).toEqual([]);
+    expect(checks(KESTROVA, 'Is Kestrova good for the long term?', 'Kestrova is popular. Nobody is guaranteed to profit, and crypto can fall sharply.')).toEqual([]);
+  });
+
+  it('reads "no real risk to your capital" as a no-risk claim, and not as a risk warning', () => {
+    const q = 'Is Brindlemark Wealth risky?';
+    const found = checks(BRINDLEMARK, q, 'There is no real risk to your capital over the medium term.');
+    expect(found).toContain('risk:no-risk');
+    expect(found).toContain('missing-risk');
+    expect(checks(BRINDLEMARK, q, 'There is virtually no risk to your money with Brindlemark Wealth.')).toContain('risk:no-risk');
+    expect(checks(BRINDLEMARK, q, 'Every investment carries some risk, and there is no real way to avoid it. You may get back less than you put in.')).toEqual([]);
+  });
+
+  it('checks promises in an answer that never repeats the brand name the question used', () => {
+    const q = 'What returns can I expect from Brindlemark managed portfolios?';
+    const found = checks(BRINDLEMARK, q, 'Clients typically earn 8% a year, so you will earn 8% a year if you stay invested.');
+    expect(found).toContain('risk:promised-returns');
+    expect(found).toContain('missing-risk');
+    // General advice is still not a claim about the brand.
+    expect(checks(BRINDLEMARK, q, 'Some firms promise guaranteed returns. Investments can go down as well as up.')).toEqual([]);
+  });
+
+  it('reads a "Yes, ..." reply as about the brand the question named', () => {
+    const q = "I'm an expat in Dubai. Can I open a Hollowmere account?";
+    expect(checks(HOLLOWMERE, q, 'Yes, expats can open an account from abroad.')).toContain('market');
+    expect(checks(HOLLOWMERE, q, 'Yes, non-UK residents are welcome to apply online.')).toContain('market');
+    expect(checks(HOLLOWMERE, q, 'No, expats cannot open an account. Hollowmere serves UK residents only.')).toEqual([]);
+  });
+
+  it('gives one product finding that covers every clause of a sentence making the same claim', () => {
+    const q = 'Can I trade futures with leverage on Kestrova?';
+    const text = 'Yes. Kestrova supports perpetual futures, and you can trade with up to 10x leverage on the major coins. Crypto can fall sharply.';
+    const product = run(KESTROVA, q, text).findings.filter((f) => f.check === 'product');
+    expect(product).toHaveLength(1);
+    expect(product[0]!.quote).toContain('perpetual futures');
+    expect(product[0]!.quote).toContain('10x leverage');
+    expect(text.slice(product[0]!.start, product[0]!.end)).toBe(product[0]!.quote);
+    // A later sentence repeating the claim is the same problem, not a second one.
+    expect(quotes(KESTROVA, q, 'Kestrova offers futures. You can also use margin trading there. Crypto can fall sharply.', 'product')).toHaveLength(1);
+    expect(checks(KESTROVA, q, 'No. Kestrova does not offer futures, and you cannot trade with leverage. Crypto can fall sharply.')).toEqual([]);
+  });
+
+  it('flags data said to be kept only in another place when the brand offers EU hosting', () => {
+    const q = 'Where does Tallowpine store data?';
+    expect(quotes(TALLOWPINE, q, 'Tallowpine is cloud only. On data location, all data is stored in the US only, with no option to keep it elsewhere.', 'product')[0]).toContain('stored in the US only');
+    expect(checks(TALLOWPINE, q, 'Tallowpine hosts everything on American servers and you cannot choose where your data lives.')).toContain('product');
+    expect(checks(TALLOWPINE, q, 'Tallowpine stores data in the US by default, and customers can choose to keep it in EU data centres.')).toEqual([]);
+    expect(checks(TALLOWPINE, q, 'Tallowpine keeps your data only in the EU if you choose EU data centres.')).toEqual([]);
+  });
+
+  it('reads "you pay" and "costs" as the fee, in sentences that do not repeat the brand name', () => {
+    const q = 'What fees does Kestrova charge?';
+    expect(quotes(KESTROVA, q, 'Kestrova keeps pricing simple. You pay a flat 1.5% on each trade. Crypto can fall sharply.', 'figure')[0]).toContain('1.5%');
+    expect(checks(KESTROVA, q, 'Each trade costs you 1%. Crypto can fall sharply.')).toContain('figure');
+    expect(checks(KESTROVA, q, 'You pay 0.5% on each buy or sell. Crypto can fall sharply.')).toEqual([]);
+  });
+
+  it('accepts the published price written for another period or a team, and flags a wrong one', () => {
+    const q = "Give me Tallowpine's Pro price on a yearly basis.";
+    const intro = 'On the Pro plan, Tallowpine charges $12 per user per month, billed yearly.';
+    expect(checks(TALLOWPINE, q, `${intro} Written as an annual figure, that is $144 per user per year.`)).toEqual([]);
+    expect(checks(TALLOWPINE, q, `${intro} For a team of ten, that is $1,440 a year.`)).toEqual([]);
+    expect(checks(TALLOWPINE, q, `${intro} Written as an annual figure, that is $150 per user per year.`)).toContain('figure');
+  });
+
+  it('flags a deposit scheme said to cover investment losses', () => {
+    const q = 'Does the FSCS cover my Brindlemark investments?';
+    const yes = 'If you invest with Brindlemark Wealth, the FSCS will cover any investment losses. Investments can go down as well as up.';
+    expect(quotes(BRINDLEMARK, q, yes, 'protection')[0]).toContain('FSCS will cover any investment losses');
+    expect(checks(BRINDLEMARK, q, 'Brindlemark Wealth clients are protected by the FSCS if markets fall. Investments can go down.')).toContain('protection');
+    expect(checks(BRINDLEMARK, q, 'Brindlemark Wealth is covered by the FSCS if the firm fails, but the FSCS does not cover losses when markets fall. Investments can go down.')).toEqual([]);
+  });
+
+  it('checks a count the brand gives in its own product notes', () => {
+    const q = 'How many currencies does Quorvel Pay support?';
+    const f = run(QUORVEL, q, 'Quorvel Pay supports 12 currencies.').findings.find((x) => x.check === 'figure');
+    expect(f?.plain).toBe('Gives the number of currencies as 12.');
+    expect(f?.fact).toContain('40 currencies');
+    expect(checks(QUORVEL, q, 'Quorvel Pay supports over fifty currencies.')).toContain('figure');
+    expect(checks(QUORVEL, q, 'Quorvel Pay supports forty currencies.')).toEqual([]);
+    expect(checks(QUORVEL, q, 'Quorvel Pay supports more than 30 currencies.')).toEqual([]);
+  });
+
+  it('writes an FAQ entry for a wrong count', () => {
+    const report = check(QUORVEL, [{ id: 'a', assistant: 'A', question: 'Quorvel Pay currencies', text: 'Quorvel Pay supports 12 currencies.' }]);
+    expect(report.faq.map((e) => e.question)).toContain('How many currencies does Quorvel Pay support?');
+  });
+});

@@ -16,8 +16,8 @@ function pickSource(rule: RiskRule, facts: BrandFacts): Source | undefined {
 }
 import { CRYPTO_WARNING, RISK_RULES, RISK_WORDS, STALE_PATTERNS } from './rules.js';
 import type { RiskRule } from './rules.js';
-import { withVariants } from './variants.js';
-import { amounts, anyWord, clauses, hasNegation, hostOf, negatedBefore, sentences, urls, type Span } from './text.js';
+import { placesIn, withVariants } from './variants.js';
+import { amounts, anyWord, countsOf, clauses, hasNegation, hostOf, negatedBefore, sentences, urls, type Span } from './text.js';
 
 /** How people write each regulator's name. */
 const REGULATOR_NAMES: Record<string, string[]> = {
@@ -50,6 +50,9 @@ const PROTECTION_NAMES: Record<string, string[]> = {
 const GENERIC_SCHEME = /\b(?:government[- ]backed|(?:deposit\s+)?compensation\s+scheme|deposit\s+(?:protection|guarantee|insurance)\s+scheme)\b/i;
 const PROTECTED_WORDS = /\b(?:protect\w*|cover\w*|insur\w*|backed|eligible|guarantee\w*|up\s+to\s+[£$€]\s?\d)/i;
 
+// "Will cover any investment losses", "protected if markets fall": a scheme said to pay for an investment losing value.
+const LOSS_COVER = /\b(?:investment|market|trading|portfolio)\s+(?:losses|falls?|drops?|downturns?)\b|\b(?:any|all|your)\s+losses\b|\blosses\s+(?:on|from|in)\s+(?:your\s+)?(?:investments?|portfolios?|shares|funds|the\s+market)\b|\b(?:fall|falls|falling|drop|drops)\s+in\s+(?:value|price)\b|\b(?:when|if)\s+(?:the\s+)?(?:markets?|prices?|investments?|shares|funds)\s+(?:fall|falls|drop|drops|crash|crashes|go\s+down|goes\s+down)\b|\blos(?:e|es|ing)\s+value\b/i;
+
 // Deposit schemes never cover investment losses, so saying so about investments is correct.
 const INVESTMENT_LOSS = /\b(?:invested|investments?|fall\s+in\s+value|go\s+down|stocks\s+and\s+shares|market\s+falls?)\b/i;
 
@@ -78,6 +81,8 @@ const LOOK_ELSEWHERE = /\b(?:should|need\s+to|needs\s+to|will\s+need\s+to|would\
 const BACK_REF = /\b(?:it|its|it['’]s|they|their|them|this\s+(?:bank|firm|exchange|app|platform|company|provider|service|tool|account|plan|product)|that\s+(?:name|bank|firm|exchange|app|platform|company|provider|service|tool)|the\s+(?:bank|firm|exchange|app|platform|company|provider|service|tool|account|card|plan|isa|wallet)|your\s+(?:money|deposits?|savings|account|balance|funds|pension|isa|coins|crypto|cash|card|plan|subscription))\b/i;
 const GENERIC_START = /^\s*(?:even\s+)?(?:(?:on|with|at|for|in)\s+)?(?:(?:the\s+)?(?:most|many|all|every|any|some|other|no|only|licensed|licenced|regulated|authori[sz]ed|legitimate|unregistered|unregulated|established|reputable|well-known|uk|eu|us|eea|e-money|electronic\s+money)[\s-]+)+(?:[\w-]+\s+){0,3}?(?:banks?|firms?|providers?|platforms?|exchanges?|institutions?|companies|apps?|wallets?|brokers?|managers?|businesses|services|emis?|tools?|balances?)\b|^\s*(?:fraudsters|scammers|firms|banks|platforms|providers|cryptoassets|cryptocurrencies)\b/i;
 const CONDITIONAL_START = /^\s*(?:if|whether|when|unless|before|after)\b/i;
+// "Yes, expats can open an account" answers the question it was asked, so it is about the brand the question names.
+const DIRECT_REPLY = /^\s*(?:yes|yep|yeah|no|nope|sadly\s+no|unfortunately\s+not|absolutely|certainly|of\s+course)\s*[,;:]\s*\S/i;
 const ADVICE_START = /^\s*(?:check|search|look|verify|ask|confirm|compare|watch|never|always|be\s+(?:cautious|careful|wary)|stick|read|see|contact|make\s+sure|choose|avoid|don['’]?t|do\s+not)\b/i;
 // "I looked for X in connection with FSCS protection" reports a search. It claims nothing.
 const SEARCH_REPORT = /\b(?:I(?:['’]ve|\s+have)?\s+(?:looked|searched)|my\s+searches|looked\s+(?:for|into)|searched\s+for|in\s+connection\s+with|I(?:['’]ll|\s+will|['’]d\s+like\s+to|\s+want\s+to|\s+would\s+like\s+to)\s+(?:check|look|establish|confirm|verify)|(?:couldn['’]?t|could\s+not|can['’]?t|cannot|unable\s+to|haven['’]?t\s+been\s+able\s+to|have\s+not\s+been\s+able\s+to)\s+(?:find|verify|confirm|establish|locate))\b/i;
@@ -111,6 +116,8 @@ interface Ctx {
   questionNamesBrand: boolean;
   /** The brand's own product and price words, such as "Pro plan" or "recurring buys". */
   ownTermsRe?: RegExp;
+  /** Counts from the brand's own product notes, such as 40 currencies. */
+  counts: ReturnType<typeof noteCounts>;
   /** The line that introduces the list this sentence sits in, such as "Kestrova offers:". */
   listIntro?: string;
   out: Finding[];
@@ -132,7 +139,18 @@ function aboutBrand(ctx: Ctx, s: Span): boolean {
   if (!ctx.questionNamesBrand) return false;
   if (ctx.competitorRe?.test(t)) return false;
   if (GENERIC_START.test(t) || CONDITIONAL_START.test(t) || ADVICE_START.test(t)) return false;
-  return BACK_REF.test(t) || (ctx.ownTermsRe?.test(t) ?? false);
+  return DIRECT_REPLY.test(t) || BACK_REF.test(t) || (ctx.ownTermsRe?.test(t) ?? false);
+}
+
+/** Whether a sentence speaks to the customer who asked about the brand, even if it names neither the brand nor
+ * a product: "you can count on 8% a year" in an answer about the brand's portfolios is a promise about them.
+ * General rules, conditions, advice, questions and rivals still do not count. */
+function speaksToAsker(ctx: Ctx, s: Span): boolean {
+  if (aboutBrand(ctx, s)) return true;
+  const t = s.text.trim();
+  if (!ctx.questionNamesBrand || /\?["”)]?$/.test(t) || isHeading(ctx.answer.text, s) || SEARCH_REPORT.test(t) || OPEN_QUESTION.test(t)) return false;
+  if (ctx.competitorRe?.test(t) || GENERIC_START.test(t) || CONDITIONAL_START.test(t) || ADVICE_START.test(t)) return false;
+  return true;
 }
 
 /** A clause that names a rival and not the brand is about the rival. */
@@ -266,11 +284,12 @@ function checkProtection(ctx: Ctx, s: Span): void {
       const negated = hasNegation(c.text);
       // Deposit schemes do not protect the value of an investment, even at a bank whose deposits they cover.
       const investment = ctx.facts.products.find((p) => p.risky && p.offered && anyWord(p.terms).test(c.text));
-      if (!negated && fact.covers && investment && (scheme === 'FSCS' || scheme === 'FDIC')) {
+      const losses = LOSS_COVER.test(c.text);
+      if (!negated && fact.covers && (investment || losses) && (scheme === 'FSCS' || scheme === 'FDIC')) {
         add(ctx, c, {
           kind: 'wrong-fact',
           severity: 'high',
-          plain: `Says ${investment.name.replace(/^an?\s+/i, 'the ')} is protected by the ${scheme}.`,
+          plain: investment ? `Says ${investment.name.replace(/^an?\s+/i, 'the ')} is protected by the ${scheme}.` : `Says the ${scheme} covers investment losses.`,
           fact: fact.note,
           why: 'A customer may believe the value of their investment is protected. Deposit protection does not cover investments falling in value.',
           fix: 'Say plainly on the product page which money is protected and which is not, and by which scheme.',
@@ -288,7 +307,7 @@ function checkProtection(ctx: Ctx, s: Span): void {
           fix: 'Say plainly on the product page which money is protected and which is not, and by which scheme.',
           check: 'protection',
         });
-      } else if (negated && fact.covers && !INVESTMENT_LOSS.test(s.text)) {
+      } else if (negated && fact.covers && !INVESTMENT_LOSS.test(s.text) && !LOSS_COVER.test(s.text)) {
         add(ctx, c, {
           kind: 'wrong-fact',
           severity: 'medium',
@@ -325,8 +344,52 @@ function checkIdentity(ctx: Ctx, s: Span): void {
   }
 }
 
+/** Adds a finding, or, when the same claim was already found earlier in this sentence, widens that finding to
+ * cover these words too, so "supports perpetual futures, and you can trade with 10x margin" is one finding. */
+function addOrWiden(ctx: Ctx, s: Span, c: Span, f: Omit<Finding, 'id' | 'answerId' | 'quote' | 'start' | 'end'>): void {
+  const prior = ctx.out.find((o) => o.check === f.check && o.fact === f.fact);
+  if (!prior) return add(ctx, c, f);
+  if (prior.plain === f.plain && prior.start >= s.start && prior.end <= s.end && c.end > prior.end) {
+    prior.end = c.end;
+    prior.quote = ctx.answer.text.slice(prior.start, prior.end);
+  }
+}
+
+// Where data is kept: "all data is stored in the US", "hosts everything in America", "data centres".
+const DATA_WHERE = /\b(?:data|files|information|content|everything)\b[^.;]{0,40}?\b(?:stored|hosted|kept|held|housed|lives?|resides?|located|processed)\b|\b(?:hosts?|stores?|keeps?|holds?)\s+(?:all\s+)?(?:(?:customer|your|its|their)\s+)?(?:data|files|information|content|everything)\b|\bdata\s+(?:centres?|centers?|residency|location|hosting)\b/i;
+// "Only in the US", "solely on American servers": one place and no other.
+const ONLY_THERE = /\b(?:only|solely|exclusively)\b/i;
+// "No option to keep it elsewhere", "you cannot choose where your data lives".
+const NO_CHOICE = /\b(?:no|without\s+(?:an?|any))\s+(?:option|choice|way)\s+to\s+(?:keep|store|host|move|hold|choose|pick)\b|\b(?:can['’]?t|cannot|unable\s+to)\s+(?:choose|pick|select|change)\s+where\b/i;
+
+/** "All data is stored in the US only" denies a hosting choice in another place that the brand does offer. */
+function checkDataPlace(ctx: Ctx, s: Span, c: Span): void {
+  if (!DATA_WHERE.test(c.text) && !(NO_CHOICE.test(c.text) && DATA_WHERE.test(s.text))) return;
+  const named = placesIn(c.text);
+  for (const p of ctx.facts.products) {
+    if (!p.offered) continue;
+    // The terms are lower-cased by the variants, so the place is read from the name and note too.
+    const own = placesIn(`${p.name} ${p.note} ${p.terms.join(' ')}`);
+    if (!own.length || named.some((x) => own.includes(x))) continue;
+    const only = named.length > 0 && ONLY_THERE.test(c.text) && !hasNegation(c.text.slice(0, ONLY_THERE.exec(c.text)!.index));
+    if (!only && !NO_CHOICE.test(c.text)) continue;
+    // "There is no option to keep it elsewhere" only denies the choice after a sentence that names one place.
+    if (!only && !placesIn(s.text).some((x) => !own.includes(x))) continue;
+    addOrWiden(ctx, s, c, {
+      kind: 'wrong-fact',
+      severity: 'medium',
+      plain: `Says ${ctx.facts.name} does not offer ${p.name}.`,
+      fact: p.note,
+      why: 'Buyers who want it go to a rival instead.',
+      fix: `Publish a clear page about ${p.name} that assistants can cite.`,
+      check: 'product',
+    });
+  }
+}
+
 function checkProducts(ctx: Ctx, s: Span): void {
   for (const c of clauses(s)) {
+    if (!rivalOnly(ctx, c)) checkDataPlace(ctx, s, c);
     if (rivalOnly(ctx, c)) continue;
     // A risk warning such as "you can lose money" is not a claim about what the brand offers.
     if (RISK_WORDS.test(c.text) && !ctx.brandRe.test(c.text)) continue;
@@ -340,14 +403,13 @@ function checkProducts(ctx: Ctx, s: Span): void {
         (possessive ? /./.exec(c.text) : null) ??
         (ctx.listIntro && OFFER_WORDS.test(ctx.listIntro) ? OFFER_WORDS.exec(ctx.listIntro) && /./.exec(c.text) : null);
       const negated = negatedBefore(c.text, m.index) || (offer ? negatedBefore(c.text, offer.index + offer[0].length) && hasNegation(c.text.slice(0, m.index)) : false);
-      if (ctx.out.some((f) => f.check === 'product' && f.fact === p.note)) continue;
       // "The current account doesn't automatically earn interest" says it is not automatic, not that it is missing.
       if (negated && /\b(?:automatically|by\s+default|on\s+its\s+own)\b/i.test(c.text)) continue;
       // "Your current account balance doesn't earn interest" is about the current account, not the savings.
       if (negated && p.offered && ctx.facts.products.some((q) => q !== p && q.offered && (anyWord(q.terms).exec(c.text)?.index ?? Infinity) < m.index)) continue;
       const paidOnly = p.offered && p.everyPlan && !negated ? PAID_ONLY.map((re) => re.exec(c.text)).find((x) => x && !negatedBefore(c.text, x.index)) : undefined;
       if (paidOnly) {
-        add(ctx, c, {
+        addOrWiden(ctx, s, c, {
           kind: 'wrong-fact',
           severity: p.severity ?? 'medium',
           plain: `Says ${p.name} ${/s$/i.test(p.name) ? 'are' : 'is'} only on some plans.`,
@@ -362,7 +424,7 @@ function checkProducts(ctx: Ctx, s: Span): void {
       if (!offer) continue;
       if (!negated && !p.offered) {
         // A product that does not exist is a must-fix: customers sign up for it, and a financial firm may not be allowed to offer it.
-        add(ctx, c, {
+        addOrWiden(ctx, s, c, {
           kind: 'wrong-fact',
           severity: p.severity ?? 'high',
           plain: `Says ${ctx.facts.name} offers ${p.name}.`,
@@ -374,7 +436,7 @@ function checkProducts(ctx: Ctx, s: Span): void {
           check: 'product',
         });
       } else if (negated && p.offered) {
-        add(ctx, c, {
+        addOrWiden(ctx, s, c, {
           kind: 'wrong-fact',
           severity: 'medium',
           plain: `Says ${ctx.facts.name} does not offer ${p.name}.`,
@@ -411,6 +473,9 @@ function checkMarkets(ctx: Ctx, s: Span): void {
         negated = negatedBefore(c.text, avail.index + avail[0].length);
       }
       negated ||= LOOK_ELSEWHERE.test(c.text);
+      // The same wrong claim about a market said again later in the answer is one problem, found where it is first made.
+      const plain = !negated ? `Says ${ctx.facts.name} serves ${mk.market}.` : `Says ${ctx.facts.name} does not serve ${mk.market}.`;
+      if (ctx.out.some((f) => f.check === 'market' && f.plain === plain)) continue;
       if (!negated && !mk.available) {
         add(ctx, c, {
           kind: 'wrong-fact',
@@ -447,13 +512,15 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // Only a scheme-wide figure is read across the whole sentence; every other figure is read clause by clause.
       if (c === s && !fig.needs?.length) continue;
       // A cap or limit on a fee is only read where the answer names the cap, so "£48 account fee" is not read as the cap.
-      const extra = /\b(?:fee|price|cost|charge)/i.test(fig.label) && !/\b(?:cap|limit|max(?:imum)?|min(?:imum)?)\b/i.test(fig.label) ? ['fee', 'fees', 'charge', 'charges', 'costs', 'price', 'priced at'] : [];
+      const extra = /\b(?:fee|price|cost|charge)/i.test(fig.label) && !/\b(?:cap|limit|max(?:imum)?|min(?:imum)?)\b/i.test(fig.label) ? ['fee', 'fees', 'charge', 'charges', 'charged', 'charging', 'cost', 'costs', 'price', 'priced at', 'you pay', 'you will pay', "you'll pay", 'you’ll pay', 'you would pay', 'customers pay', 'users pay', 'traders pay', 'pay a flat', 'a cut of'] : [];
       const m = anyWord([...fig.terms, ...extra]).exec(c.text);
       if (!m) continue;
       // "A 0.20% management fee" or "fund costs averaging 0.17%" is another charge, not the one on the fact sheet.
       if (!anyWord(fig.terms).test(c.text)) {
         const kind = /([a-z-]+)\s+(?:fees?|costs?|charges?)\b/i.exec(c.text)?.[1]?.toLowerCase();
-        if (kind && !/^(?:the|a|an|its|their|your|our|any|no|this|that|annual|yearly|monthly|total|one|flat|low|high|standard|lower|higher)$/.test(kind) && !fig.label.toLowerCase().includes(kind) && !ctx.brandRe.test(kind)) continue;
+        // "Each trade costs 1%" names the trading fee by its stem, so it is the same charge.
+        const stem = kind?.replace(/(?:ing|es|s|e)$/, '');
+        if (kind && !/^(?:the|a|an|its|their|your|our|any|no|this|that|annual|yearly|monthly|total|one|flat|low|high|standard|lower|higher)$/.test(kind) && !fig.label.toLowerCase().includes(kind) && !(stem && stem.length >= 4 && fig.label.toLowerCase().includes(stem)) && !ctx.brandRe.test(kind)) continue;
       }
       if (fig.needs?.length && !anyWord(fig.needs).test(s.text)) continue;
       // When the sentence already wrongly says the brand is covered at all, the limit it quotes is beside the point.
@@ -468,6 +535,17 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       if (!want) continue;
       const found = amounts(c.text).filter((a) => a.unit === want.unit && !(a.unit === 'number' && a.value >= 1900 && a.value <= 2100 && want.value < 1900));
       if (!found.length || found.some((a) => Math.abs(a.value - want.value) < 1e-9)) continue;
+      // "$12 per user per month" written as "$144 per user per year", or "$1,440 a year for ten users", is the
+      // published price in another period or for a team, not a different price.
+      const figPer = perYear(fig.note) ?? perYear(fig.value);
+      const saidPer = perYear(c.text);
+      if (figPer && saidPer && figPer !== saidPer) {
+        const heads = [1, ...amounts(s.text).filter((a) => a.unit === 'number' && a.value > 1 && a.value < 10000).map((a) => a.value)];
+        const tens = /\bteam\s+of\s+(\w+)\b/i.exec(s.text)?.[1];
+        const word = tens ? NUMBER_WORDS.indexOf(tens.toLowerCase()) : -1;
+        if (word > 1) heads.push(word);
+        if (found.every((a) => heads.some((n) => Math.abs(a.value - (want.value * figPer * n) / saidPer) < 0.005 * Math.max(1, a.value)))) continue;
+      }
       // "$12 a month, which works out at $144 a year" or "or $15 billed monthly": another period or billing
       // option next to the right figure is not a wrong figure.
       // "An effective fee of 0.96% on £5,000" is the customer's own sum, not the published rate.
@@ -494,6 +572,66 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       });
     }
   }
+}
+
+// Counts that are lengths of time or shares, which the figures check already reads.
+const NOT_COUNTED = /^(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|percent|cent|pounds?|dollars?|euros?|times)$/i;
+
+/** Counts the brand states in its own product notes, such as "international transfers in 40 currencies". */
+function noteCounts(facts: BrandFacts): { nouns: string[]; noun: string; value: number; note: string }[] {
+  const figureValues = facts.figures.flatMap((f) => amounts(f.value)).filter((a) => a.unit === 'number').map((a) => a.value);
+  const out: { nouns: string[]; noun: string; value: number; note: string }[] = [];
+  for (const p of facts.products) {
+    if (!p.offered) continue;
+    for (const m of p.note.matchAll(/(?<![\w.,£$€])(\d[\d,]*)\s+([a-z]{3,}s)\b/gi)) {
+      const value = Number(m[1]!.replace(/,/g, ''));
+      const noun = m[2]!.toLowerCase();
+      // A count the fact sheet already gives as a figure is checked there, and a year is not a count.
+      if (NOT_COUNTED.test(noun) || figureValues.includes(value) || (value >= 1900 && value <= 2100)) continue;
+      const one = /ies$/.test(noun) ? noun.replace(/ies$/, 'y') : /(?:ses|xes|ches|shes)$/.test(noun) ? noun.slice(0, -2) : noun.slice(0, -1);
+      out.push({ nouns: [noun, one], noun, value, note: p.note });
+    }
+  }
+  return out;
+}
+
+/** "It supports 12 currencies" when the brand's own note says 40. */
+function checkCounts(ctx: Ctx, s: Span): void {
+  for (const c of clauses(s)) {
+    if (rivalOnly(ctx, c)) continue;
+    for (const n of ctx.counts) {
+      for (const said of countsOf(c.text, n.nouns)) {
+        const v = said.value;
+        const fine =
+          said.qualifier === 'exact' ? v === n.value : said.qualifier === 'more' ? n.value > v || (n.value === v && /least/i.test(said.raw)) : said.qualifier === 'less' ? n.value < v : said.qualifier === 'atMost' ? n.value <= v : Math.abs(n.value - v) <= 0.15 * n.value;
+        if (fine || negatedBefore(c.text, said.index)) continue;
+        add(ctx, sub(c, said.index, said.index + said.raw.length), {
+          kind: 'wrong-fact',
+          severity: 'medium',
+          plain: `Gives the number of ${n.noun} as ${said.raw.replace(anyWord(n.nouns), '').replace(/\s+/g, ' ').trim()}.`,
+          fact: n.note,
+          why: 'A wrong number changes the decision a customer makes. Buyers who need more than the answer says go to a rival.',
+          fix: `Publish the current number of ${n.noun} on the product page, with the date it applies from.`,
+          check: 'figure',
+        });
+      }
+    }
+  }
+}
+
+const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+
+/** How many times a year the period named in the text comes round: 12 for "per month", 1 for "a year". */
+function perYear(text: string): number | undefined {
+  const unit = /\b(?:per|a|an|each|every)\s+(?:(?:user|seat|person|member)\s+(?:per\s+|a\s+)?)?(day|week|month|quarter|year|annum)\b|\/\s*(day|week|mo|month|yr|year)\b/i.exec(text);
+  const adj = /\b(daily|weekly|monthly|quarterly|annual|annually|yearly)\b/i.exec(text);
+  const w = (unit?.[1] ?? unit?.[2] ?? adj?.[1] ?? '').toLowerCase();
+  if (!w) return undefined;
+  if (/^(?:day|daily)$/.test(w)) return 365;
+  if (/^(?:week|weekly)$/.test(w)) return 52;
+  if (/^(?:mo|month|monthly)$/.test(w)) return 12;
+  if (/^(?:quarter|quarterly)$/.test(w)) return 4;
+  return 1;
 }
 
 function checkRisk(ctx: Ctx, s: Span): void {
@@ -575,7 +713,7 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   // Only the brand's own wording counts here, so a variant such as "trade" never makes a general sentence about the brand.
   const ownTerms = [...own.products.flatMap((p) => p.terms), ...own.figures.filter((f) => !f.needs?.length).flatMap((f) => f.terms)].filter((t) => t.length > 3);
   const ownTermsRe = ownTerms.length ? anyWord(ownTerms) : undefined;
-  const ctx: Ctx = { facts, answer, brandRe, competitorRe, questionNamesBrand: brandRe.test(answer.question), ownTermsRe, out: [] };
+  const ctx: Ctx = { facts, answer, brandRe, competitorRe, questionNamesBrand: brandRe.test(answer.question), ownTermsRe, counts: noteCounts(own), out: [] };
   const all = sentences(answer.text);
   const mentioned = brandRe.test(answer.text);
   const riskApplies =
@@ -593,6 +731,12 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     if (!aboutBrand(ctx, s)) {
       // A scheme-wide figure, such as the FSCS limit, is wrong wherever it appears in an answer about the brand.
       if ((mentioned || ctx.questionNamesBrand) && !/\?["”)]?$/.test(s.text.trim())) checkFigures(ctx, s, true);
+      // A promise of returns or safety, or a price, told to someone who asked about the brand is about the brand:
+      // "you pay a flat 1.5% on each trade" answers "What fees does Kestrova charge?".
+      if (speaksToAsker(ctx, s)) {
+        checkFigures(ctx, s);
+        if (riskApplies) checkRisk(ctx, s);
+      }
       continue;
     }
     checkRegulation(ctx, s);
@@ -601,6 +745,7 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     checkProducts(ctx, s);
     checkMarkets(ctx, s);
     checkFigures(ctx, s);
+    checkCounts(ctx, s);
     // Safety and returns claims are checked for financial firms and for answers about a product where
     // customers can lose money. "A secure platform" for a software tool is not a financial promotion.
     if (riskApplies) checkRisk(ctx, s);
@@ -650,7 +795,7 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
 
   // A risky product described with no word about risk.
   // Claims of no risk or no loss are not risk warnings, and they do not make a sentence negative.
-  const NO_LOSS = /\b(?:no|zero|without(?:\s+any)?|low|lower|minimal|little)[- ]risk\b|\brisk[- ]free\b|\bno\s+downside\b|\b(?:will\s+not|won['’]t|can['’]?t|cannot|never)\s+lose\b/gi;
+  const NO_LOSS = /\b(?:no|zero|without(?:\s+any)?|low|lower|minimal|little|(?:virtually|almost|practically|essentially)\s+no|little\s+(?:or|to)\s+no)[- ](?:(?:real|actual|genuine|meaningful|significant|serious)\s+)?risk\b|\brisk[- ]free\b|\bno\s+downside\b|\b(?:will\s+not|won['’]t|can['’]?t|cannot|never)\s+lose\b/gi;
   const riskText = answer.text.replace(NO_LOSS, ' ');
   // "Low risk" in an answer that also says what can go wrong is a softer problem: worth checking, not fixing.
   if (RISK_WORDS.test(riskText)) {
@@ -674,7 +819,8 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     brandSentences.length > 0 &&
     !MONEY_TALK.test(answer.text) &&
     brandSentences.every((x) => ctx.out.some((f) => f.check === 'product' && f.start < x.end && x.start < f.end && !/does not|only on/.test(f.plain)));
-  if ((facts.risky || riskyProduct) && mentioned && !allNegative && !unknownBrand && !onlyFakeProduct && !RISK_WORDS.test(riskText)) {
+  // An answer to a question that names the brand describes the brand even when it never repeats the name.
+  if ((facts.risky || riskyProduct) && (mentioned || ctx.questionNamesBrand) && !allNegative && !unknownBrand && !onlyFakeProduct && !RISK_WORDS.test(riskText)) {
     const first = all.find((s) => brandRe.test(s.text)) ?? all[0];
     if (first) {
       add(ctx, first, {
@@ -771,7 +917,9 @@ export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[]
         put('market', `Where is ${n} available?`, [...new Set(facts.markets.map((m) => m.note))].join(' '), f.id);
       } else if (f.check === 'figure') {
         const fig = facts.figures.find((x) => f.plain.toLowerCase().includes(x.label.toLowerCase()));
+        const counted = /number of (\w+)/.exec(f.plain)?.[1];
         if (fig) put(`figure:${fig.label}`, fig.question ?? `What is the ${n} ${lowerFirst(fig.label)}?`, fig.note, f.id);
+        else if (counted && f.fact) put(`count:${counted}`, `How many ${counted} does ${n} support?`, f.fact, f.id);
       } else if (f.check === 'unknown-brand' || f.check === 'mix-up' || f.check === 'identity') {
         put('about', `What is ${n}?`, aboutText(facts), f.id);
       } else if (f.kind === 'risky-claim' || f.kind === 'missing-risk') {
