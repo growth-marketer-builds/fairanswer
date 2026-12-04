@@ -1201,7 +1201,11 @@ function setupExports() {
     btn.disabled = true;
     try {
       const [{ reportDocument }, { Packer }] = await Promise.all([import('../../src/export/report.js'), import('docx')]);
-      download(`${fileBase()}.fairanswer.docx`, await Packer.toBlob(reportDocument(report)), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      // A second check of a saved brand carries the comparison with the check before into the report.
+      const b = brand();
+      const runs = b && !state.demo ? b.runs : [];
+      const since = runs.length >= 2 ? { date: runs[runs.length - 2]!.date, changes: compareRuns(runs[runs.length - 2]!, runs[runs.length - 1]!) } : undefined;
+      download(`${fileBase()}.fairanswer.docx`, await Packer.toBlob(reportDocument(report, since)), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     } finally {
       btn.disabled = false;
     }
@@ -1461,6 +1465,7 @@ function renderHistory() {
           c.added.length ? h('ul', { class: 'change-list' }, ...c.added.map((x) => h('li', {}, `New: ${x}`))) : null,
           c.gone.length && c.change !== 'new-question' ? h('ul', { class: 'change-list' }, ...c.gone.map((x) => h('li', {}, `Gone: ${x}`))) : null,
           c.fewer.length ? h('ul', { class: 'change-list' }, ...c.fewer.map((x) => h('li', {}, `Still in ${x.now} of ${plural(c.answers, 'answer', 'answers')}: ${x.problem}`))) : null,
+          c.more.length ? h('ul', { class: 'change-list' }, ...c.more.map((x) => h('li', {}, `Now in ${x.now} of ${plural(c.answers, 'answer', 'answers')}: ${x.problem}`))) : null,
         ),
       ),
     ),

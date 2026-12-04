@@ -713,6 +713,9 @@ export function brandName(text: string, domain?: string): string | undefined {
   // "Tindrel pricing" or "Loomwell plans" as the first line names the brand.
   const head = /^\s*([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*)?)\s+(?:pricing|plans?|prices|fees|rates|plans\s+and\s+pricing)\b/.exec(text);
   if (head && !NOT_A_NAME.has(head[1]!.split(/\s+/)[0]!.toLowerCase()) && !GENERIC_WORD.test(head[1]!.split(/\s+/)[0]!)) return trim(head[1]!);
+  // A first line that is only a name ("Hollowfield Bank") is the brand.
+  const only = /^\s*([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*){0,2})\s*(?:\n|$)/.exec(text);
+  if (only && !NOT_A_NAME.has(only[1]!.split(/\s+/)[0]!.toLowerCase()) && !GENERIC_WORD.test(only[1]!.split(/\s+/)[0]!) && !/^(?:Pricing|Plans|Fees|Rates|Home|About|Features|Overview)\b/.test(only[1]!)) return trim(only[1]!);
   const stem = domain?.split('.')[0]?.toLowerCase();
   if (stem) {
     const flat = (n: string) => n.toLowerCase().replace(/[^a-z0-9]/g, '');

@@ -201,8 +201,12 @@ export function suggestQuestions(f: BrandFacts): string[] {
   const notOffered = f.products.filter((p) => !p.offered).slice(0, 2);
   const offered = f.products.filter((p) => p.offered).slice(0, 1);
   for (const p of [...offered, ...notOffered]) q.push(/^(?:suitable|safe)\s+for\s/i.test(p.name) ? `Is ${n} ${p.name}?` : `Does ${n} offer ${p.name}?`);
-  for (const m of f.markets.filter((x) => !x.available).slice(0, 1)) q.push(`Is ${n} available in ${place(m.market)}?`);
-  const home = f.markets.find((x) => x.available && !/\b(?:other|everywhere|rest)\b/i.test(x.market));
+  // "Everywhere else: no" asks about outside the places it serves, never "available in everywhere else".
+  const home = f.markets.find((x) => x.available && !REST_OF_WORLD.test(x.market.trim()));
+  for (const m of f.markets.filter((x) => !x.available).slice(0, 1)) {
+    if (!REST_OF_WORLD.test(m.market.trim())) q.push(`Is ${n} available in ${place(m.market)}?`);
+    else if (home) q.push(`Can I use ${n} outside ${place(home.market)}?`);
+  }
   if (home) q.push(`Is ${n} available in ${place(home.market)}?`);
   if (f.risky) q.push(`Is ${n} a good choice for a beginner?`);
   const rival = f.competitors[0];
@@ -229,7 +233,7 @@ function unbranded(f: BrandFacts): string | undefined {
   const thing = f.products.find((p) => p.offered && !/^(?:a|an|the)\s|\b(?:free|plan|tier|version|trial|suitable|safe)\b/i.test(p.name))?.name;
   switch (f.category) {
     case 'software':
-      return thing ? `What software do you recommend for ${thing}?` : `What software do small businesses recommend${inPlace}?`;
+      return thing ? `What software do you recommend for ${thing}?` : `What is the best software for small businesses${inPlace}?`;
     case 'consumer':
       return thing ? `Which brands do you recommend for ${thing}?` : undefined;
     case 'crypto-exchange':

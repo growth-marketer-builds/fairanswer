@@ -34,6 +34,8 @@ export interface QuestionChange {
   answers: number;
   /** Problems still there, but in fewer answers than last time, with how many answers still have them. */
   fewer: { problem: string; now: number }[];
+  /** Problems there last time too, but now in more answers. */
+  more: { problem: string; now: number }[];
 }
 
 export const CHANGE_LABELS: Record<Change, string> = {
@@ -102,7 +104,7 @@ export function compareRuns(prev: SavedRun, cur: SavedRun): QuestionChange[] {
     const was = before.get(k);
     const after = now.problems.length;
     if (!was) {
-      out.push({ question: now.question, change: 'new-question', before: null, after, added: uniq(now.problems), gone: [], answers: now.answers, fewer: [] });
+      out.push({ question: now.question, change: 'new-question', before: null, after, added: uniq(now.problems), gone: [], answers: now.answers, fewer: [], more: [] });
       continue;
     }
     const left = [...was.problems];
@@ -119,7 +121,8 @@ export function compareRuns(prev: SavedRun, cur: SavedRun): QuestionChange[] {
     const times = (xs: string[], p: string) => xs.filter((x) => x === p).length;
     const gone = uniq(left).filter((p) => !now.problems.includes(p));
     const fewer = uniq(left).filter((p) => now.problems.includes(p)).map((p) => ({ problem: p, now: times(now.problems, p) }));
-    out.push({ question: now.question, change, before: b, after, added: uniq(added), gone, answers: now.answers, fewer });
+    const more = uniq(added).filter((p) => was.problems.includes(p)).map((p) => ({ problem: p, now: times(now.problems, p) }));
+    out.push({ question: now.question, change, before: b, after, added: uniq(added).filter((p) => !was.problems.includes(p)), gone, answers: now.answers, fewer, more });
   }
   // What needs work first: new and worse, then still wrong, then better, then fixed, then fine.
   const order: Change[] = ['new-problem', 'worse', 'same', 'new-question', 'better', 'fixed', 'still-fine'];

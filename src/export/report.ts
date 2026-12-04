@@ -5,6 +5,8 @@ import { DISCLAIMER, KIND_LABELS, SEVERITY_LABELS } from '../core/types.js';
 import type { Report } from '../core/types.js';
 import { methodLines, methodOf } from '../core/method.js';
 import { longDate } from '../core/dates.js';
+import { CHANGE_LABELS } from '../core/history.js';
+import type { QuestionChange } from '../core/history.js';
 
 const cell = (v: string | number | undefined) => {
   const s = String(v ?? '');
@@ -84,7 +86,13 @@ ${answered(r).map((e) => `<h2>${esc(e.question)}</h2>\n<p>${esc(e.answer)}</p>`)
 `;
 }
 
-export function reportDocument(r: Report): Document {
+/** The comparison with the check before, when there is one, so the report says what got fixed. */
+export interface SinceLast {
+  date: string;
+  changes: QuestionChange[];
+}
+
+export function reportDocument(r: Report, since?: SinceLast): Document {
   const t = r.totals;
   const p = (text: string, bold = false) => new Paragraph({ children: [new TextRun({ text, bold })], spacing: { after: 120 } });
   const children: Paragraph[] = [
@@ -92,6 +100,18 @@ export function reportDocument(r: Report): Document {
     p(`Checked ${t.answers} ${t.answers === 1 ? 'answer' : 'answers'} against the facts entered on ${longDate(r.brand.asOf)}. ${countLine(t.bySeverity)}`),
     p(`${r.brand.name} was named in ${t.mentionedIn} of ${t.answers} answers, and its website was cited in ${t.citedIn}.`),
   ];
+  if (since?.changes.length) {
+    const word = (k: number) => `${k} ${k === 1 ? 'problem' : 'problems'}`;
+    children.push(new Paragraph({ text: `Since the last check on ${longDate(since.date)}`, heading: HeadingLevel.HEADING_1 }));
+    for (const c of since.changes) {
+      const counts = c.before === null ? word(c.after) : `${word(c.before)} before, ${c.after} now`;
+      children.push(new Paragraph({ children: [new TextRun({ text: `${CHANGE_LABELS[c.change]}: `, bold: true }), new TextRun(`${c.question} (${counts}${c.answers > 1 ? `, across ${c.answers} answers` : ''})`)], spacing: { before: 80, after: 40 } }));
+      for (const x of c.added) children.push(p(`New: ${x}`));
+      if (c.change !== 'new-question') for (const x of c.gone) children.push(p(`Gone: ${x}`));
+      for (const x of c.fewer) children.push(p(`Still in ${x.now} of ${c.answers} answers: ${x.problem}`));
+      for (const x of c.more) children.push(p(`Now in ${x.now} of ${c.answers} answers: ${x.problem}`));
+    }
+  }
   // Most serious first: answers by the weight of their problems, and problems by severity.
   const rank = { high: 0, medium: 1, low: 2 } as const;
   const weight = (res: Report['results'][number]) => res.findings.reduce((s, f) => s + 10 ** (2 - rank[f.severity]), 0);

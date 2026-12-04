@@ -121,5 +121,21 @@ describe('compare with last time', () => {
       }) as unknown as SavedRun;
     const [c] = compareRuns(run('2026-11-04', [['Says Loomwell serves China.'], ['Says Loomwell serves China.']]), run('2026-12-04', [['Says Loomwell serves China.'], []]));
     expect(c).toMatchObject({ change: 'better', gone: [], fewer: [{ problem: 'Says Loomwell serves China.', now: 1 }] });
+    const [w] = compareRuns(run('2026-11-04', [['Says Loomwell serves China.']]), run('2026-12-04', [['Says Loomwell serves China.'], ['Says Loomwell serves China.']]));
+    expect(w).toMatchObject({ change: 'worse', added: [], more: [{ problem: 'Says Loomwell serves China.', now: 2 }] });
+  });
+});
+
+describe('Word report on a second check', () => {
+  it('carries what changed since the last check', async () => {
+    const { reportDocument } = await import('../src/export/report.js');
+    const { Packer } = await import('docx');
+    const JSZip = (await import('jszip')).default;
+    const facts = brand({ name: 'Loomwell', category: 'software' });
+    const r = check(facts, [{ id: 'a', assistant: 'T', question: 'Does Loomwell offer phone support?', text: 'Loomwell is a planning app.' }]);
+    const doc = reportDocument(r, { date: '2026-11-04', changes: [{ question: 'Does Loomwell offer phone support?', change: 'fixed', before: 1, after: 0, added: [], gone: ['Says Loomwell offers phone support.'], answers: 1, fewer: [], more: [] }] });
+    const xml = await (await JSZip.loadAsync(await Packer.toBuffer(doc))).file('word/document.xml')!.async('string');
+    expect(xml).toContain('Since the last check on 4 November 2026');
+    expect(xml).toContain('Gone: Says Loomwell offers phone support.');
   });
 });

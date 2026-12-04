@@ -47,7 +47,7 @@ describe('brand history', () => {
   it('counts a problem that got worse', () => {
     const a = run('2026-11-01', [['Q', 'ChatGPT', ['One']]]);
     const b = run('2026-12-01', [['Q', 'ChatGPT', ['One']], ['Q', 'Claude', ['One', 'Two']]]);
-    expect(compareRuns(a, b)[0]).toMatchObject({ change: 'worse', before: 1, after: 3, added: ['One', 'Two'] });
+    expect(compareRuns(a, b)[0]).toMatchObject({ change: 'worse', before: 1, after: 3, added: ['Two'], more: [{ problem: 'One', now: 2 }] });
   });
 
   it('keeps one check per day and lists every question with the day it was added', () => {
