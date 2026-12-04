@@ -61,7 +61,7 @@ for (const [name, viewport] of SIZES) {
     });
     await page.goto(url);
     await page.waitForSelector('.example');
-    if (colorScheme === 'dark') await page.click('#theme');
+    if (colorScheme === 'dark') await page.evaluate(() => document.getElementById('theme').click());
     if (await wide(page)) problems.push(`${where}: step 1 scrolls sideways`);
 
     // The rotating showcase: every tab shows a marked answer with notes, and pause stops the rotation.
@@ -74,9 +74,9 @@ for (const [name, viewport] of SIZES) {
       if (!marks || !notes) problems.push(`${where}: showcase tab ${i + 1} shows no marked problems`);
       if (await wide(page)) problems.push(`${where}: showcase tab ${i + 1} scrolls sideways`);
     }
-    // The examples play on wider screens and wait for a tap on a phone; the button switches between the two.
+    // The examples never move on their own; the button starts and stops them.
     const before = await page.getAttribute('#show-pause', 'aria-pressed');
-    if (before !== (name === 'phone' ? 'true' : 'false')) problems.push(`${where}: the examples started in the wrong play state (${before})`);
+    if (before !== 'true') problems.push(`${where}: the examples started moving on their own`);
     await page.click('#show-pause');
     if ((await page.getAttribute('#show-pause', 'aria-pressed')) === before) problems.push(`${where}: the play button did not change state`);
     await page.click('#show-pause');
@@ -143,11 +143,11 @@ for (const [name, viewport] of SIZES) {
     await axePage.goto(url);
     await axePage.waitForSelector('.example');
     if (colorScheme === 'dark') {
-      await axePage.click('#theme');
+      await axePage.evaluate(() => document.getElementById('theme').click());
       await axePage.waitForTimeout(300); // let the colour change finish before measuring contrast
     }
     await axePage.addScriptTag({ path: axePath });
-    const openAll = () => axePage.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+    const openAll = () => axePage.evaluate(() => document.querySelectorAll('details:not(#reading)').forEach((d) => (d.open = true)));
     const runAxe = async (label) => {
       const violations = await axePage.evaluate(async () =>
         // eslint-disable-next-line no-undef
@@ -175,6 +175,15 @@ for (const [name, viewport] of SIZES) {
     await axePage.click('#stepper li:nth-child(4) button');
     await openAll();
     await runAxe('step 4 larger text');
+    // Reading settings open from their button, and calm colours with the easy-reading font still pass.
+    await axePage.evaluate(() => (document.getElementById('reading').open = false));
+    await axePage.click('#reading > summary');
+    await axePage.check('#calm');
+    await axePage.check('#dys-font');
+    if (await wide(axePage)) problems.push(`${where}: calm colours and the reading font scroll sideways`);
+    await runAxe('step 4 calm colours and reading font');
+    await axePage.keyboard.press('Escape');
+    if (await axePage.evaluate(() => document.getElementById('reading').open)) problems.push(`${where}: Escape did not close the reading settings`);
     await axeCtx.close();
 
     // A brand checked again a month later: last time's questions come back, and the results show what changed.
@@ -183,7 +192,7 @@ for (const [name, viewport] of SIZES) {
     m.on('pageerror', (e) => problems.push(`${where} monthly: page error ${e.message}`));
     await m.goto(url);
     await m.waitForSelector('.example');
-    if (colorScheme === 'dark') await m.click('#theme');
+    if (colorScheme === 'dark') await m.evaluate(() => document.getElementById('theme').click());
     if (await m.isVisible('#my-brands')) problems.push(`${where} monthly: a first visit shows a brand list`);
     await m.click('#start-own');
     await m.fill('#f-name', 'Testbrand');
@@ -205,6 +214,10 @@ for (const [name, viewport] of SIZES) {
     if (await wide(m)) problems.push(`${where} monthly: step 1 with a brand list scrolls sideways`);
     await m.click('#brand-list .button.primary');
     if ((await step(m)) !== '3') problems.push(`${where} monthly: Start this check did not open the answers`);
+    await m.goBack();
+    if ((await step(m)) !== '1') problems.push(`${where} monthly: the browser's Back button did not go back a step`);
+    await m.goForward();
+    if ((await step(m)) !== '3') problems.push(`${where} monthly: the browser's Forward button did not go forward a step`);
     if (!(await m.isVisible('#check-note'))) problems.push(`${where} monthly: no note about last time's questions`);
     const again = await m.$$eval('#answers input[id^="q-"]', (q) => q.map((x) => x.value));
     if (again[0] !== asked[0]) problems.push(`${where} monthly: last time's first question did not come back`);

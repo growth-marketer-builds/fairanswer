@@ -45,10 +45,18 @@
             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 18 9 5l5 13M6 13h6M15 18l3-8 3 8M16 16h4" /></svg>
             <span>Larger text</span>
           </button>
-          <button id="theme" class="comfort theme" type="button" aria-pressed="false" title="Switch to a dark background">
-            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" /></svg>
-            <span>Dark mode</span>
-          </button>
+          <details class="reading" id="reading">
+            <summary class="comfort">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+              <span>Reading settings</span>
+            </summary>
+            <div class="reading-panel">
+              <label class="switch"><input type="checkbox" id="theme" /> <span>Dark background</span></label>
+              <label class="switch"><input type="checkbox" id="dys-font" /> <span>Easy-reading font</span></label>
+              <label class="switch"><input type="checkbox" id="calm" /> <span>Calm colours</span></label>
+              <p class="hint">Use Larger text for bigger words and more space. Your choices are remembered on this device.</p>
+            </div>
+          </details>
         </div>
       </div>
     </header>
@@ -121,6 +129,7 @@
 
       <!-- Step 2 -->
       <section class="step" data-step="2" aria-labelledby="s2-h" hidden>
+        <p class="step-of">Step 2 of 4</p>
         <h1 id="s2-h" tabindex="-1">Your facts</h1>
         <p class="lede">AnswerProof compares every answer with these facts, so they need to be right. Start from a sample if it helps, then change anything.</p>
         <div class="brand-bar" id="brand-bar">
@@ -184,6 +193,7 @@
 
       <!-- Step 3 -->
       <section class="step" data-step="3" aria-labelledby="s3-h" hidden>
+        <p class="step-of">Step 3 of 4</p>
         <h1 id="s3-h" tabindex="-1">The answers to check</h1>
         <p class="lede">Press an assistant's name under a question to ask it there, then press <b>Paste answer</b> when you come back. Or let AnswerProof ask for you with your own key.</p>
         <p id="check-note" class="note" hidden></p>
@@ -228,6 +238,7 @@
       <!-- Step 4 -->
       <section class="step" data-step="4" aria-labelledby="s4-h" hidden>
         <div class="result-head">
+          <p class="step-of">Step 4 of 4</p>
           <h1 id="s4-h" tabindex="-1"></h1>
           <p id="result-sub" class="settings-summary"></p>
         </div>

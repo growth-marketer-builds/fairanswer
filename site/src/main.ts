@@ -269,9 +269,10 @@ const firstSentence = (t: string) => /^.+?[.!?](?=\s|$)/.exec(t)?.[0] ?? t;
 const SHOW_MS = 8000;
 let showAt = 0;
 let showTimer = 0;
-// On a phone the examples sit above the fold and move nothing below them, so they wait for a tap.
+// The examples never move on their own: moving content is hard to ignore for many people, ADHD and autistic
+// readers above all. The play button starts them.
 const narrow = matchMedia('(max-width: 640px)');
-let showPaused = matchMedia('(prefers-reduced-motion: reduce)').matches || narrow.matches;
+let showPaused = true;
 let showHeld = false;
 let fitShow = () => {};
 
@@ -352,7 +353,7 @@ function setupShow() {
   const setPaused = (on: boolean) => {
     showPaused = on;
     pause.setAttribute('aria-pressed', String(on));
-    pause.title = on ? 'Paused. Press to play the examples again' : 'Pause the examples';
+    pause.title = on ? 'Paused. Press to play the examples' : 'Pause the examples';
     armShow();
   };
   pause.addEventListener('click', () => setPaused(!showPaused));
@@ -405,10 +406,12 @@ function canReach(n: number) {
   return n <= state.reached;
 }
 
-function goTo(step: number, focus = true, keep = false) {
+function goTo(step: number, focus = true, keep = false, push = true) {
   if (step === 3 && !validFacts()) return;
   if (step === 4 && !runCheck(keep)) return;
   if (step === 3) renderDrafts();
+  // The browser's own Back button moves between steps instead of leaving the page.
+  if (push && history.state?.step !== step) history.pushState({ step }, '');
   state.step = step;
   state.reached = Math.max(state.reached, step);
   persist();
@@ -1044,9 +1047,15 @@ function resultCard(res: AnswerResult): HTMLLIElement {
                 h('p', { class: 'note-title' }, h('span', { class: 'visually-hidden' }, `${i + 1}. `), f.plain, ' ', h('span', { class: `tag ${cls(f)}` }, sevIcon(f.severity, 'icon'), SEV[f.severity].word)),
                 h('p', { class: 'kind' }, KIND_LABELS[f.kind]),
                 f.fact ? h('p', { class: 'fact' }, h('b', {}, 'Your facts: '), f.fact) : null,
-                h('p', {}, h('b', {}, 'Why it matters: '), f.why),
                 h('p', {}, h('b', {}, 'What to do: '), f.fix),
-                f.source ? h('p', { class: 'source' }, h('b', {}, 'Rule it would break if the brand said it: '), h('a', { href: f.source.url, target: '_blank', rel: 'noopener noreferrer' }, f.source.citation)) : null,
+                // The reason and the rule sit one tap away, so each card leads with what to do.
+                h(
+                  'details',
+                  { class: 'why' },
+                  h('summary', {}, 'Show why'),
+                  h('p', {}, f.why),
+                  f.source ? h('p', { class: 'source' }, h('b', {}, 'Rule it would break if the brand said it: '), h('a', { href: f.source.url, target: '_blank', rel: 'noopener noreferrer' }, f.source.citation)) : null,
+                ),
               ),
             ),
           ),
@@ -1410,14 +1419,29 @@ function setupStatic() {
   };
   setComfort(store('comfort', false));
   comfort.addEventListener('click', () => setComfort(comfort.getAttribute('aria-pressed') !== 'true'));
-  const theme = $('theme');
-  const setDark = (on: boolean) => {
-    document.documentElement.classList.toggle('dark', on);
-    theme.setAttribute('aria-pressed', String(on));
-    save('dark', on);
-  };
-  setDark(store('dark', false));
-  theme.addEventListener('click', () => setDark(theme.getAttribute('aria-pressed') !== 'true'));
+  // Reading settings: a dark background, an easy-reading font and calm colours, each remembered on this device.
+  for (const [id, cls, key] of [['theme', 'dark', 'dark'], ['dys-font', 'dys-font', 'dysFont'], ['calm', 'calm', 'calm']] as const) {
+    const box = $<HTMLInputElement>(id);
+    const set = (on: boolean) => {
+      document.documentElement.classList.toggle(cls, on);
+      box.checked = on;
+      save(key, on);
+      fitShow();
+    };
+    set(store(key, false));
+    box.addEventListener('change', () => set(box.checked));
+  }
+  // The panel closes with Escape or a click elsewhere, and focus goes back to its button.
+  const reading = $<HTMLDetailsElement>('reading');
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && reading.open) {
+      reading.open = false;
+      reading.querySelector('summary')!.focus();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (reading.open && !reading.contains(e.target as Node)) reading.open = false;
+  });
 }
 
 setupStatic();
@@ -1427,4 +1451,9 @@ setupExports();
 syncForm();
 setupBrands();
 // Back where they were after a reload. Results are worked out again from the saved answers, without saving a new check.
-goTo(canReach(state.step) ? state.step : 1, false);
+goTo(canReach(state.step) ? state.step : 1, false, false, false);
+history.replaceState({ step: state.step }, '');
+window.addEventListener('popstate', (e) => {
+  const step = Number((e.state as { step?: number } | null)?.step) || 1;
+  goTo(canReach(step) ? step : 1, true, false, false);
+});

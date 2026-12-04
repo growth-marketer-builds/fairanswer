@@ -15,6 +15,20 @@
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('fonts/atkinson-hyperlegible-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('fonts/atkinson-hyperlegible-700.woff2') format('woff2');
+}
+@font-face {
   font-family: 'Lexend';
   font-style: normal;
   font-weight: 100 900;
@@ -3545,4 +3559,133 @@ section.step.dropping {
   .change .change-list {
     grid-column: 1;
   }
+}
+
+/* ---------- Reading settings ---------- */
+
+.reading {
+  position: relative;
+}
+
+.reading > summary {
+  list-style: none;
+}
+
+.reading > summary::-webkit-details-marker {
+  display: none;
+}
+
+.reading > summary::before,
+.reading > summary::after {
+  content: none;
+  display: none;
+}
+
+.reading[open] > summary {
+  background: var(--shell-ink);
+  color: var(--shell);
+}
+
+.reading-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 20;
+  width: min(300px, calc(100vw - 32px));
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.reading-panel .hint {
+  margin: 6px 0 0;
+  font-size: 0.875rem;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.switch input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+@media (max-width: 420px) {
+  .top-actions .reading {
+    flex: 1;
+    display: flex;
+  }
+  .top-actions .reading > summary {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+/* Easy-reading font: Atkinson Hyperlegible, made for telling similar letters apart, for every word on the page. */
+:root.dys-font {
+  --font: 'Atkinson Hyperlegible', 'Verdana', system-ui, sans-serif;
+  --display: 'Atkinson Hyperlegible', 'Verdana', system-ui, sans-serif;
+}
+
+:root.dys-font h1,
+:root.dys-font h2 {
+  letter-spacing: 0;
+  font-weight: 700;
+}
+
+/* Calm colours: softer paper, softer ink, quieter warning colours and no shadows. Text still passes WCAG AA. */
+:root.calm {
+  --shell: #ece7dc;
+  --ground: #ece7dc;
+  --surface: #f4f0e7;
+  --surface-2: #e4ded1;
+  --paper: #f7f4ec;
+  --ink: #2c3442;
+  --ink-2: #4a5160;
+  --rule: #d8d1c2;
+  --must-bg: #f5e6e1;
+  --should-bg: #f6eddd;
+  --check-bg: #e5ebf1;
+  --go-bg: #e3eee5;
+  --shadow: none;
+}
+
+:root.calm.dark {
+  --shell: #1d1f23;
+  --ground: #1d1f23;
+  --surface: #222428;
+  --surface-2: #292c31;
+  --paper: #24272b;
+  --ink: #dcd7cd;
+  --ink-2: #b3ada2;
+  --rule: #3a3d43;
+  --must-bg: #33201e;
+  --should-bg: #2f2718;
+  --check-bg: #1f2a36;
+  --go-bg: #1c2b22;
+}
+
+/* "Step 2 of 4" above each step's heading, so nobody has to work out where they are. */
+.step-of {
+  margin: 0 0 6px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.result-head .step-of {
+  flex: 1 1 100%;
+  margin-bottom: -2px;
 }
