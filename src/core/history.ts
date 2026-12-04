@@ -30,6 +30,8 @@ export interface QuestionChange {
   added: string[];
   /** Problems last time that are gone now. */
   gone: string[];
+  /** How many answers to this question this check holds, one per assistant asked. */
+  answers: number;
 }
 
 export const CHANGE_LABELS: Record<Change, string> = {
@@ -76,16 +78,19 @@ export function savedQuestions(runs: SavedRun[]): { question: string; added: str
 }
 
 function byQuestion(run: SavedRun) {
-  const m = new Map<string, { question: string; problems: string[] }>();
+  const m = new Map<string, { question: string; problems: string[]; answers: number }>();
   for (const a of run.answers) {
     const k = questionKey(a.question);
-    const e = m.get(k) ?? { question: a.question.trim(), problems: [] };
+    const e = m.get(k) ?? { question: a.question.trim(), problems: [], answers: 0 };
+    e.answers++;
     // The same problem from two assistants counts twice: two answers to fix.
     e.problems.push(...a.findings.filter(serious).map((f) => f.plain));
     m.set(k, e);
   }
   return m;
 }
+
+const uniq = (xs: string[]) => [...new Set(xs)];
 
 /** How each question in this check compares with the check before. */
 export function compareRuns(prev: SavedRun, cur: SavedRun): QuestionChange[] {
@@ -95,7 +100,7 @@ export function compareRuns(prev: SavedRun, cur: SavedRun): QuestionChange[] {
     const was = before.get(k);
     const after = now.problems.length;
     if (!was) {
-      out.push({ question: now.question, change: 'new-question', before: null, after, added: now.problems, gone: [] });
+      out.push({ question: now.question, change: 'new-question', before: null, after, added: uniq(now.problems), gone: [], answers: now.answers });
       continue;
     }
     const left = [...was.problems];
@@ -107,7 +112,8 @@ export function compareRuns(prev: SavedRun, cur: SavedRun): QuestionChange[] {
     }
     const b = was.problems.length;
     const change: Change = !b && !after ? 'still-fine' : !after ? 'fixed' : !b ? 'new-problem' : after < b ? 'better' : after > b ? 'worse' : 'same';
-    out.push({ question: now.question, change, before: b, after, added, gone: left });
+    // Two assistants making the same mistake count as two problems, but the mistake is listed once.
+    out.push({ question: now.question, change, before: b, after, added: uniq(added), gone: uniq(left), answers: now.answers });
   }
   // What needs work first: new and worse, then still wrong, then better, then fixed, then fine.
   const order: Change[] = ['new-problem', 'worse', 'same', 'new-question', 'better', 'fixed', 'still-fine'];

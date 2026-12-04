@@ -111,7 +111,7 @@ describe('3. plan prices', () => {
     ]);
     const facts = fromPage(TINDREL_PAGE);
     expect(facts.figures[0]!.note).toBe('The Tindrel Starter price is $15 per seat per month.');
-    expect(suggestQuestions(facts)[0]).toBe('What is the Starter price at Tindrel?');
+    expect(suggestQuestions(facts)[0]).toBe('How much does Tindrel Starter cost?');
   });
   it('finds a plan price with the plan name on either side of the number', () => {
     const facts = fromPage(TINDREL_PAGE);

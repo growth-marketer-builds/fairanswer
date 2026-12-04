@@ -1,6 +1,7 @@
 // A one-slide scorecard image (1600 by 900, the shape of a slide) for a board or team update: the
 // headline numbers from this check and, when there are earlier checks, problems found in each one.
 import type { Report } from '../../src/core/types.js';
+import { shortDate } from '../../src/core/dates.js';
 
 export interface TrendPoint {
   date: string;
@@ -22,7 +23,6 @@ export function headline(r: Report) {
   return { clean, answers: t.answers, must: t.bySeverity.high, should: t.bySeverity.medium, named: t.mentionedIn, cited: t.citedIn };
 }
 
-const shortDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 export async function scorecardPng(r: Report, trend: TrendPoint[], when: string): Promise<Blob> {
   await document.fonts.ready;

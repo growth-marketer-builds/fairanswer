@@ -4,6 +4,7 @@
 // counted apart, and the same question asked more than once shows its spread instead of one number.
 import { escapeRe } from './text.js';
 import type { Report } from './types.js';
+import { longDate } from './dates.js';
 
 export interface QuestionSpread {
   question: string;
@@ -53,12 +54,13 @@ export function methodOf(r: Report): Method {
   };
 }
 
+const listAnd = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : (xs[0] ?? ''));
 const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
 
 /** The method as plain sentences, the same on the page, in the Word report and in the spreadsheet. */
 export function methodLines(m: Method, brand: string): string[] {
   const lines = [
-    `Checked ${n(m.answers, 'answer', 'answers')} to ${n(m.questions, 'question', 'questions')} from ${m.assistants.join(', ') || 'no assistant'}, against the facts as of ${m.factsAsOf}.`,
+    `Checked ${n(m.answers, 'answer', 'answers')} to ${n(m.questions, 'question', 'questions')} from ${listAnd(m.assistants.filter(Boolean)) || 'no assistant'}. Facts as of ${longDate(m.factsAsOf)}.`,
   ];
   if (m.open.answers)
     lines.push(`Questions that do not name ${brand}: named in ${m.open.mentioned} of ${n(m.open.answers, 'answer', 'answers')}. This is the fair test of whether assistants recommend you.`);

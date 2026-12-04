@@ -67,7 +67,16 @@ export function splitReply(reply: string, questions: string[]): string[] | null 
   const out = questions.map(() => '');
   found.forEach((f, i) => {
     const end = found[i + 1]?.index ?? text.length;
-    out[f.q] = text.slice(f.bodyStart, end).trim();
+    out[f.q] = clean(text.slice(f.bodyStart, end), qs[f.q]!);
   });
   return out;
+}
+
+/** Drops bold and italic markers, and the question itself when the app repeated it at the top of the answer. */
+function clean(body: string, q: string): string {
+  let t = body.replace(/\*\*|__/g, '').trim();
+  const first = t.split('\n')[0]!;
+  const mark = first.indexOf('?');
+  if (q.length > 8 && mark >= 0 && norm(first.slice(0, mark + 1)).endsWith(q)) t = t.slice(mark + 1).trim();
+  return t;
 }

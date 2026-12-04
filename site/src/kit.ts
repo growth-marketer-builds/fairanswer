@@ -77,7 +77,12 @@ export async function kitZip(facts: BrandFacts, questions: string[], every: 'mon
   const zip = new JSZip();
   zip.file('fairanswer/facts.json', `${JSON.stringify(facts, null, 2)}\n`);
   zip.file('fairanswer/questions.txt', `${questions.join('\n')}\n`);
-  zip.file('.github/workflows/fairanswer.yml', workflowFor(every));
+  // The kit already holds the facts and questions, so the workflow's own setup notes say only what is left to do.
+  const setup = workflowFor(every).replace(
+    /# To use it:\n[\s\S]*?# 3\. Add any of ANTHROPIC_API_KEY, OPENAI_API_KEY and GEMINI_API_KEY as repository secrets\.\n/,
+    '# Your facts and questions are in the fairanswer folder next to this kit. Add any of ANTHROPIC_API_KEY,\n# OPENAI_API_KEY and GEMINI_API_KEY as repository secrets, as README.txt explains.\n',
+  );
+  zip.file('.github/workflows/fairanswer.yml', setup);
   zip.file('README.txt', README(facts.name, every));
   return zip.generateAsync({ type: 'blob' });
 }

@@ -178,6 +178,11 @@ function denied(line: string): string[] {
     push(/^[A-Z][a-z]+(?:\s+[a-z]|$)/.test(subject) ? subject.charAt(0).toLowerCase() + subject.slice(1) : subject);
   }
   for (const m of line.matchAll(NOT_A)) if (ENTITY.test(m[2]!.trim())) push(`${m[1]!.toLowerCase()} ${m[2]!.trim()}`);
+  // "No phone support." on its own: a short line or sentence that starts with "No".
+  for (const m of line.matchAll(/(?:^|[.;!?]\s+|[•·|]\s*)No\s+([a-z][a-z\s-]{2,40}?)\s*(?=[.;!?]|$)/g)) {
+    const item = m[1]!.trim();
+    if (item.split(/\s+/).length <= 4 && !NOT_A_PRODUCT.test(item) && !/\b(?:required|needed|problem|worries|questions|surprises|strings)\b/i.test(item)) push(item);
+  }
   // Each claim on its own: "We do not pay interest and we do not offer loans" is two.
   const claims = line.split(/[.;:!?](?:\s|$)|,?\s+(?:and|but|while)\s+(?=(?:we|it|they|there)\s|there['’]s\s)/i);
   for (const m of claims.flatMap((c) => [...c.matchAll(DENIAL)])) {
@@ -400,7 +405,10 @@ export function extractFacts(text: string): Extracted {
   const lines = text.split(/\r?\n/).map((l) => wordsToFigures(l.replace(/\s+/g, ' ').trim()));
   const seen = new Set<string>();
   const addFigure = (lab: string, value: string, note = '', alsoSaid = '') => {
-    const l = tidy(lab).replace(/^\w/, (c) => c.toUpperCase());
+    // A plan name set in capitals on the page ("PRO", "BUSINESS") reads as "Pro"; real initials stay as they are.
+    const l = tidy(lab)
+      .replace(/\b([A-Z]{3,12})\b/g, (w) => (/^(?:FSCS|FDIC|SIPC|NCUA|CDIC|ISA|ISAS|SSO|API|VAT|ATM|APR|AER|APY|SEPA|ACH|SWIFT|USD|GBP|EUR|SLA|SMS|CRM|SEO|ETF|ETFS|IBAN|BACS|CHAPS|NFT|NFTS|AWS|SAML|SCIM|GDPR|HIPAA|SOC|USDC|USDT|BTC|ETH)$/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase()))
+      .replace(/^\w/, (c) => c.toUpperCase());
     const k = l.toLowerCase();
     if (!l || seen.has(k) || words(l) > 7) return;
     seen.add(k);
@@ -471,8 +479,16 @@ export function extractFacts(text: string): Extracted {
           continue;
         }
       }
-      const what = isPct ? (/^\s*off\b/i.test(after) ? 'discount' : /interest|AER|savings/i.test(sentence) ? 'interest rate' : 'fee') : 'price';
-      let lab = label(before, heading, what);
+      // A percentage is a discount, a rate of interest, an uptime promise ("99.9% SLA"), or else a fee.
+      const pctKind = /^\s*off\b/i.test(after)
+        ? 'discount'
+        : /interest|AER|APY|savings|yield/i.test(sentence)
+          ? 'interest rate'
+          : /uptime|availability|\bSLA\b|service\s+level/i.test(sentence)
+            ? 'uptime'
+            : 'fee';
+      const what = isPct ? pctKind : 'price';
+      let lab = pctKind === 'uptime' && isPct ? 'Uptime guarantee' : label(before, heading, what);
       let value = withUnit(a[0], after);
       // "Delivery is tiered by order total: $6 under $50, $3 from $50 to $79.99, and free at $80 or more" is one row
       // with every band.
@@ -498,6 +514,14 @@ export function extractFacts(text: string): Extracted {
         lab ||= `${`${each[1] ?? ''}${each[2]}`.replace(/^\w/, (c) => c.toUpperCase())} price`;
         value = `${a[0].trim()} per ${each[2]}`;
       }
+      // "$15 per user / month billed annually ($19 billed monthly)": the monthly-billing price is a row of its own.
+      const billedAlt = !isPct ? /^[^()]{0,60}\(\s*([£$€]\s?\d[\d,]*(?:\.\d+)?)\s+(?:if\s+|when\s+)?(?:billed|paid)\s+(monthly|annually|yearly)\s*\)/i.exec(after) : null;
+      if (billedAlt && lab) {
+        const unit = value.slice(a[0].trim().length).replace(/\s*billed\s+\w+$/i, '').trim();
+        addFigure(`${lab} billed ${billedAlt[2]!.toLowerCase()}`, `${billedAlt[1]}${unit ? ` ${unit}` : ''}`);
+        const altAt = at + a[0].length + billedAlt[0].indexOf(billedAlt[1]!);
+        for (const b of amounts) if (b.index === altAt) taken.add(altAt);
+      }
       // "£62 (€70 in Ireland)": the same price in a second currency is kept with it, and not read as a price of its own.
       const alt = /^\s*(?:(?:a|an|per|each)\s+[a-z]+\s*)?\(\s*([£$€]\s?\d[\d,]*(?:\.\d+)?)\s+(?:in|for)\s+([A-Z][\w ]{1,30}?)\s*\)/.exec(after);
       if (alt && lab) {
@@ -520,6 +544,8 @@ export function extractFacts(text: string): Extracted {
     // Trials and other day counts that customers ask about.
     const trial = /\b(\d{1,3})[- ]day\s+free\s+trial\b|\bfree\s+(?:for\s+)?(\d{1,3})\s+days\b/i.exec(line);
     if (trial) addFigure('Free trial', `${trial[1] ?? trial[2]} days`);
+    const refund = /\b(\d{1,3})[- ]day\s+(?:money[- ]back|refund)\s+(?:guarantee|policy|promise)\b/i.exec(line);
+    if (refund) addFigure('Money-back guarantee', `${refund[1]} days`);
     // A free plan, read sentence by sentence: "There is no permanent free plan" says there is none, even with words
     // between "no" and "free plan", and is one row with "a free plan" however the page words it.
     for (const sentence of line.split(/(?<=[.!?])\s+/)) {

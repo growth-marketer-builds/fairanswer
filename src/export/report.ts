@@ -4,6 +4,7 @@ import { Document, HeadingLevel, Paragraph, TextRun } from 'docx';
 import { DISCLAIMER, KIND_LABELS, SEVERITY_LABELS } from '../core/types.js';
 import type { Report } from '../core/types.js';
 import { methodLines, methodOf } from '../core/method.js';
+import { longDate } from '../core/dates.js';
 
 const cell = (v: string | number | undefined) => {
   const s = String(v ?? '');
@@ -19,8 +20,11 @@ const safeCell = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
 
 export function toCsv(r: Report): string {
   const head = ['Assistant', 'Question', 'Severity', 'Problem', 'What it says', 'The words', 'Your facts', 'Why it matters', 'What to do', 'Source'];
-  const rows = r.results.flatMap((res) =>
-    res.findings.map((f) => [
+  // The same order as the page: the answers with the most serious problems first, and most serious first in each.
+  const rank = (sv: string) => (sv === 'high' ? 3 : sv === 'medium' ? 2 : 1);
+  const weight = (res: Report['results'][number]) => res.findings.reduce((sum, f) => sum + 10 ** rank(f.severity), 0);
+  const rows = [...r.results].sort((a, b) => weight(b) - weight(a)).flatMap((res) =>
+    [...res.findings].sort((a, b) => rank(b.severity) - rank(a.severity)).map((f) => [
       res.answer.assistant,
       res.answer.question,
       SEVERITY_LABELS[f.severity],
@@ -73,7 +77,7 @@ ${ld}
 <main>
 <h1>${n}: questions and answers</h1>
 ${answered(r).map((e) => `<h2>${esc(e.question)}</h2>\n<p>${esc(e.answer)}</p>`).join('\n')}
-<p><small>Last checked ${esc(r.brand.asOf)}.</small></p>
+<p><small>Last checked ${esc(longDate(r.brand.asOf))}.</small></p>
 </main>
 </body>
 </html>
@@ -85,7 +89,7 @@ export function reportDocument(r: Report): Document {
   const p = (text: string, bold = false) => new Paragraph({ children: [new TextRun({ text, bold })], spacing: { after: 120 } });
   const children: Paragraph[] = [
     new Paragraph({ text: `What AI assistants say about ${r.brand.name}`, heading: HeadingLevel.TITLE }),
-    p(`Checked ${t.answers} ${t.answers === 1 ? 'answer' : 'answers'} against the facts entered on ${r.brand.asOf}. ${countLine(t.bySeverity)}`),
+    p(`Checked ${t.answers} ${t.answers === 1 ? 'answer' : 'answers'} against the facts entered on ${longDate(r.brand.asOf)}. ${countLine(t.bySeverity)}`),
     p(`${r.brand.name} was named in ${t.mentionedIn} of ${t.answers} answers, and its website was cited in ${t.citedIn}.`),
   ];
   // Most serious first: answers by the weight of their problems, and problems by severity.

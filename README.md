@@ -123,7 +123,7 @@ from your browser; the key stays in that tab and is never stored or sent anywher
 answers. With web search on they look things up first, as the apps do, but they still lack the apps' own instructions, so they can differ from what the ChatGPT,
 Claude or Gemini apps say. Pasting answers from the apps is the closest to what customers see.
 
-## Track answers every week
+## Track answers every month or week
 
 The command line tool asks the same questions on a schedule and fails the run when a must-fix answer
 appears, so you hear about it before a customer does.
@@ -145,6 +145,10 @@ holds the same files for a made-up crypto exchange, each with sample answers to 
 [`examples/weekly-check.yml`](examples/weekly-check.yml) is a GitHub Actions workflow that does this
 every Monday and keeps the report as a download on the run. Copy it into `.github/workflows/` in your
 own repository, add your facts and questions, and add your keys as repository secrets.
+
+The page's **Download automatic check kit** button does this for you: the zip holds your facts, your
+questions and the same workflow, set to run every month (or every week, if you chose that), with a
+short README on adding your keys.
 
 ## Benchmarks
 
@@ -193,7 +197,7 @@ FairAnswer was called AnswerProof until December 2026. It was renamed so it is n
 [PolyForm Shield 1.0.0](LICENSE). Free to use, change and share, including at work, as long as you do
 not use it to build a product that competes with it. See [NOTICE](NOTICE).
 
-Designed, written and built with Claude Code by a marketing, growth and go-to-market leader building AI
+Designed, written and built with Claude Code by a growth marketing and go-to-market leader building AI
 products. Every brand, answer and figure in the samples is made up.
 
 This is not legal, financial or regulatory advice, and a clean result does not mean an answer is

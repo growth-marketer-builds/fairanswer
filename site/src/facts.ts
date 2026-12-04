@@ -146,12 +146,12 @@ export function toFacts(form: FactForm): BrandFacts {
             ? m.yes
               ? `${n} is also available in other countries.`
               : (() => {
-                  const here = form.markets.filter((x) => x.yes && x.name.trim() && !REST_OF_WORLD.test(x.name.trim())).map((x) => x.name.trim());
+                  const here = form.markets.filter((x) => x.yes && x.name.trim() && !REST_OF_WORLD.test(x.name.trim())).map((x) => place(x.name));
                   return here.length ? `${n} is only available in ${listOf(here)}.` : `${n} is not available in other countries.`;
                 })()
             : m.yes
-              ? `${n} is available in ${m.name.trim()}.`
-              : `${n} is not available in ${m.name.trim()}.`),
+              ? `${n} is available in ${place(m.name)}.`
+              : `${n} is not available in ${place(m.name)}.`),
       })),
     figures: form.figures
       .filter((x) => x.label.trim() && x.value.trim())
@@ -183,11 +183,22 @@ export function suggestQuestions(f: BrandFacts): string[] {
   // "Sending money abroad fee" reads as "the sending money abroad fee", but "Pro plan price" and "FSCS limit" keep
   // their capitals, and a label that starts with the brand is not followed by "at" the brand again.
   const names = [n, ...f.aliases];
-  for (const fig of f.figures.slice(0, 2)) q.push(nameAtStart(fig.label, names) ? `What is the ${labelMidSentence(fig.label, names)}?` : `What is the ${labelMidSentence(fig.label, names)} at ${n}?`);
+  for (const fig of f.figures.slice(0, 2)) {
+    const label = labelMidSentence(fig.label, names);
+    const at = nameAtStart(fig.label, names) ? '' : ` at ${n}`;
+    // Asked the way a customer would ask it: "How much is", "How long is the free trial".
+    if (/\btrial\b/i.test(fig.label)) q.push(`How long is the free trial${at || ` at ${n}`}?`);
+    else if (/^[A-Z][\w-]*(?:\s+[A-Z][\w-]*)*\s+(?:plan\s+)?price$/.test(label)) {
+      // "Starter price" asks "How much does Tindrel Starter cost?", the way a customer would.
+      const plan = label.replace(/\s+(?:plan\s+)?price$/, '');
+      q.push(at ? `How much does ${n} ${plan} cost?` : `How much does ${plan} cost?`);
+    }
+    else q.push(`What is the ${label}${at}?`);
+  }
   const notOffered = f.products.filter((p) => !p.offered).slice(0, 2);
   const offered = f.products.filter((p) => p.offered).slice(0, 1);
   for (const p of [...offered, ...notOffered]) q.push(/^(?:suitable|safe)\s+for\s/i.test(p.name) ? `Is ${n} ${p.name}?` : `Does ${n} offer ${p.name}?`);
-  for (const m of f.markets.filter((x) => !x.available).slice(0, 1)) q.push(/^the\s/i.test(m.market) ? `Can I use ${n} in ${m.market}?` : `Can ${m.market} use ${n}?`);
+  for (const m of f.markets.filter((x) => !x.available).slice(0, 1)) q.push(`Is ${n} available in ${place(m.market)}?`);
   if (f.risky) q.push(`Is ${n} a good choice for a beginner?`);
   const rival = f.competitors[0];
   if (rival) {
@@ -195,5 +206,35 @@ export function suggestQuestions(f: BrandFacts): string[] {
     q.push(`What are the best alternatives to ${rival}?`);
   }
   if (!q.length) q.push(`What does ${n} do?`, `Is ${n} any good?`);
+  // One question that does not name the brand, the way most customers start, to see if it comes up at all.
+  const open = unbranded(f);
+  if (open && !rival) q.splice(Math.min(2, q.length), 0, open);
   return q.slice(0, 8);
+}
+
+// "UK" reads as "the UK" in a sentence; "France" stays as it is.
+function place(m: string): string {
+  return /^(?:UK|US|USA|EU|UAE|EEA|United\s+(?:Kingdom|States|Arab\s+Emirates)|Netherlands|Philippines)$/i.test(m.trim()) ? `the ${m.trim()}` : m.trim();
+}
+
+function unbranded(f: BrandFacts): string | undefined {
+  const where = f.markets.find((m) => m.available)?.market;
+  const inPlace = where ? ` in ${place(where)}` : '';
+  const thing = f.products.find((p) => p.offered)?.name;
+  switch (f.category) {
+    case 'software':
+      return thing ? `What software do you recommend for ${thing}?` : undefined;
+    case 'consumer':
+      return thing ? `Which brands do you recommend for ${thing}?` : undefined;
+    case 'crypto-exchange':
+      return `What is the best crypto exchange${inPlace}?`;
+    case 'bank':
+      return `What is the best bank account${inPlace}?`;
+    case 'payments':
+      return `What is the best app for sending money${inPlace}?`;
+    case 'wealth':
+      return `What is the best investing app${inPlace}?`;
+    default:
+      return undefined;
+  }
 }

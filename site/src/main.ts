@@ -2,6 +2,7 @@ import { check } from '../../src/core/engine.js';
 import { CATEGORY_LABELS, DISCLAIMER, KIND_LABELS } from '../../src/core/types.js';
 import type { Answer, AnswerResult, BrandFacts, Category, Finding, Report, Severity } from '../../src/core/types.js';
 import { DEMOS } from './demo.js';
+import { longDate } from '../../src/core/dates.js';
 import { emptyForm, FINANCIAL, REGULATORS, SCHEMES, suggestQuestions, toFacts, toForm } from './facts.js';
 import type { FactForm } from './facts.js';
 import { PROVIDERS } from '../../src/ask.js';
@@ -139,6 +140,9 @@ let draftSeq = Date.now();
 const newDraft = (question = '', assistant = '', text = ''): Draft => ({ id: `d${++draftSeq}`, question, assistant, text });
 const brand = () => state.brands.find((b) => b.id === state.current);
 const persist = () => {
+  // A sample given a new name has become someone's own brand.
+  const sample = state.demo ? DEMOS.find((d) => d.id === state.demo) : undefined;
+  if (sample && state.form.name.trim() && state.form.name.trim() !== sample.facts.name) state.demo = '';
   // A brand is kept as soon as it has a name. Sample brands are never kept.
   if (!state.demo && state.form.name.trim()) {
     let b = brand();
@@ -163,7 +167,6 @@ const today = () => {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
-const longDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
 // ---------- Marked answers ----------
 
@@ -194,7 +197,10 @@ function markUp(res: AnswerResult): Marked {
   const marks: Marked['marks'] = [];
   for (const m of inline) {
     const host = marks.find((x) => m.s < x.e && m.e > x.s);
-    if (host) host.extra.push(m.f);
+    if (host) {
+      host.extra.push(m.f);
+      host.e = Math.max(host.e, m.e);
+    }
     else marks.push({ ...m, extra: [] });
   }
   const whole = res.findings.filter(wholeAnswer);
@@ -741,15 +747,17 @@ function setupFacts() {
     if (!v) return;
     const d = DEMOS.find((x) => x.id === v);
     // A brand that already has checks is never overwritten: the sample or blank form becomes a new brand.
-    const kept = brand()?.runs.length ? brand()!.form.name : '';
+    const kept = brand()?.runs.length || d ? brand()?.form.name.trim() ?? '' : '';
     if (kept) state.current = '';
-    state.demo = '';
+    // A sample stays a sample, and is not saved as one of your brands, until you give it your brand's name.
+    state.demo = d ? d.id : '';
+    if (d) state.current = '';
     state.form = d ? toForm(d.facts) : emptyForm();
     state.drafts = [];
     persist();
     syncForm();
     renderBrandBar();
-    $('starter-status').textContent = `${d ? `Filled in the facts for ${d.facts.name}.` : 'Started a blank form.'}${kept ? ` ${kept} and its checks are kept.` : ''}`;
+    $('starter-status').textContent = `${d ? `Filled in the facts for ${d.facts.name}, a made-up sample. Change the brand name to your own and it is saved as your brand.` : 'Started a blank form.'}${kept ? ` ${kept} is kept in Your brands.` : ''}`;
     starter.value = '';
   });
 }
@@ -948,6 +956,7 @@ function setupAnswers() {
     btn.disabled = true;
     const { ask } = await import('../../src/ask.js');
     let done = 0;
+    let got = 0;
     const failed: string[] = [];
     const total = chosen.length * questions.length;
     // Questions with no answer yet are filled in place; the rest get a new card per assistant.
@@ -955,30 +964,35 @@ function setupAnswers() {
       const label = `${p.name} ${models[p.id]!.value.trim()}`;
       for (const q of questions) {
         status.textContent = `Asking ${p.name}: ${done + 1} of ${total}`;
+        done++;
         try {
           const text = await ask(p.id, keys[p.id]!.value.trim(), models[p.id]!.value.trim(), q, $<HTMLInputElement>('ask-search').checked);
           // Asking again replaces this assistant's last answer, so a second run never doubles the cards.
           const target = state.drafts.find((d) => d.question.trim() === q && d.assistant.trim() === label) ?? state.drafts.find((d) => d.question.trim() === q && !d.text.trim());
           if (target) Object.assign(target, { assistant: label, text });
           else state.drafts.push(newDraft(q, label, text));
+          got++;
         } catch (err) {
           const message = (err as Error).message;
-          failed.push(`${p.name}: ${message}`);
           // A wrong key fails every question the same way, so stop asking this assistant.
-          if (/\b(?:401|403)\b|api[\s_-]?key|unauthori[sz]ed|authentication|permission/i.test(message)) {
-            done += questions.length - questions.indexOf(q);
+          if (/\b(?:401|403)\b|api[\s_-]?key|unauthori[sz]ed|authentication|permission|invalid.{0,20}key/i.test(message)) {
+            failed.push(`Your ${p.name} key was not accepted. Check that you copied the whole key.`);
+            done += questions.length - questions.indexOf(q) - 1;
             break;
           }
+          if (/\b429\b|rate.?limit|quota|credit|billing|insufficient/i.test(message)) failed.push(`${p.name} said the account has hit its usage limit or has no credit left.`);
+          else if (/failed to fetch|network|load failed/i.test(message)) failed.push(`Could not reach ${p.name}. Check your connection and try again.`);
+          else failed.push(`${p.name}: ${message}`);
         }
-        done++;
       }
     }
     persist();
     renderDrafts();
     btn.disabled = false;
-    status.textContent = failed.length
-      ? `Got ${total - failed.length} of ${total} answers. ${failed[0]}${failed.length > 1 ? ` (and ${failed.length - 1} more)` : ''}`
-      : `Got all ${total} answers. They are in the list above.`;
+    const problems = [...new Set(failed)];
+    status.textContent = got === total
+      ? `Got all ${total} answers. They are in the list above.`
+      : `Got ${got} of ${total} answers. ${problems.join(' ')}`;
   });
 }
 
@@ -1425,7 +1439,7 @@ function renderHistory() {
           { class: `change ${c.change}` },
           h('span', { class: `tag change-tag ${c.change}` }, CHANGE_LABELS[c.change]),
           h('span', { class: 'change-q' }, c.question),
-          h('span', { class: 'hint change-count' }, c.before === null ? `${plural(c.after, 'problem', 'problems')}` : `${plural(c.before, 'problem', 'problems')} before, ${c.after} now`),
+          h('span', { class: 'hint change-count' }, `${c.before === null ? plural(c.after, 'problem', 'problems') : `${plural(c.before, 'problem', 'problems')} before, ${c.after} now`}${c.answers > 1 ? `, across ${c.answers} answers` : ''}`),
           c.added.length ? h('ul', { class: 'change-list' }, ...c.added.map((x) => h('li', {}, `New: ${x}`))) : null,
           c.gone.length && c.change !== 'new-question' ? h('ul', { class: 'change-list' }, ...c.gone.map((x) => h('li', {}, `Gone: ${x}`))) : null,
         ),
@@ -1522,7 +1536,15 @@ syncForm();
 setupBrands();
 // Back where they were after a reload. Results are worked out again from the saved answers, without saving a new check.
 goTo(canReach(state.step) ? state.step : 1, false, false, false);
-history.replaceState({ step: state.step }, '');
+// Rebuild the steps behind this one, so Back still walks through them after a reload.
+history.replaceState({ step: 1 }, '');
+for (let s = 2; s <= state.step; s++) history.pushState({ step: s }, '');
+// The logo goes to the start of this page instead of reloading back into the same step.
+document.querySelector<HTMLAnchorElement>('.topbar .brand')!.addEventListener('click', (e) => {
+  e.preventDefault();
+  goTo(1);
+});
+$('new-check').addEventListener('click', () => goTo(1));
 window.addEventListener('popstate', (e) => {
   const step = Number((e.state as { step?: number } | null)?.step) || 1;
   goTo(canReach(step) ? step : 1, true, false, false);

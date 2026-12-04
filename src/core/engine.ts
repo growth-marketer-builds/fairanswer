@@ -1816,7 +1816,17 @@ export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[]
         // "Only available in the US and Canada" already says where it is available.
         const rest = facts.markets.find((m) => REST_OF_WORLD.test(m.market.trim()));
         const notes = rest && !rest.available ? [rest.note, ...facts.markets.filter((m) => m !== rest && !m.available).map((m) => m.note)] : facts.markets.map((m) => m.note);
-        put('market', `Where is ${n} available?`, [...new Set(notes)].join(' '), f.id);
+        // Notes written from the form ("X is available in the UK.") are joined into one sentence each way.
+        const yes: string[] = [];
+        const no: string[] = [];
+        const own: string[] = [];
+        for (const note of [...new Set(notes)]) {
+          const m = new RegExp(`^${escapeRe(n)} is (not )?available in (.+)\\.$`).exec(note.trim());
+          if (m && !/\b(?:only|and|or|except|outside)\b/.test(m[2]!)) (m[1] ? no : yes).push(m[2]!);
+          else own.push(note);
+        }
+        const joined = [yes.length ? `${n} is available in ${listOf(yes)}.` : '', no.length ? `${n} is not available in ${listOf(no, 'or')}.` : ''];
+        put('market', `Where is ${n} available?`, [...own, ...joined].filter(Boolean).join(' '), f.id);
       } else if (f.check === 'figure') {
         // A figure is found by its label in the finding, or by its note, as in "Says text reminders are free".
         const fig = facts.figures.find((x) => f.plain.toLowerCase().includes(x.label.toLowerCase())) ?? facts.figures.find((x) => !!f.fact && (f.fact === x.note || f.fact.endsWith(` ${x.note}`)));

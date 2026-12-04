@@ -187,7 +187,7 @@ describe('7. copy written from the facts', () => {
     expect(qs).toContain('What is the international transfer fee at Tallyfern?');
     expect(qs).toContain('What is the free ATM withdrawals limit at Tallyfern?');
     const other = brand({ name: 'Quillmere', figures: [{ label: 'Pro plan price', value: '£9', was: '', words: '', note: '' }, { label: 'FSCS limit', value: '£120,000', was: '', words: '', note: '' }] });
-    expect(suggestQuestions(other).slice(0, 2)).toEqual(['What is the Pro plan price at Quillmere?', 'What is the FSCS limit at Quillmere?']);
+    expect(suggestQuestions(other).slice(0, 2)).toEqual(['How much does Quillmere Pro cost?', 'What is the FSCS limit at Quillmere?']);
     expect(TALLYFERN.figures[0]!.note).toBe('The Tallyfern international transfer fee is 0.5%.');
   });
 });

@@ -29,7 +29,7 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   'crypto-exchange': 'Crypto exchange',
   bank: 'Bank',
   payments: 'Payments app',
-  wealth: 'Wealth or investment platform',
+  wealth: 'Investment platform',
   other: 'Other',
 };
 
