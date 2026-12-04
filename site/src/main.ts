@@ -660,6 +660,8 @@ function syncForm() {
     };
   };
   bind('f-name', 'name');
+  // Filling the form from a pasted page or a brand file also clears an earlier "Enter your brand name".
+  if (f.name.trim()) clearNameError();
   bind('f-aliases', 'aliases');
   bind('f-domain', 'domain');
   bind('f-rivals', 'rivals');

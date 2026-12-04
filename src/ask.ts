@@ -55,7 +55,8 @@ async function askAnthropic(key: string, model: string, question: string, search
     if (stop !== 'pause_turn') break;
     messages.push({ role: 'assistant', content: res.content } as Msg);
   }
-  if (stop === 'pause_turn' || !text.trim()) throw new Error('The search did not finish, so there was no full answer. Try again.');
+  if (stop === 'pause_turn') throw new Error('The search did not finish, so there was no full answer. Try again.');
+  if (!text.trim()) throw new Error(EMPTY);
   return withSources(text, sources);
 }
 
@@ -82,7 +83,8 @@ async function askOpenAI(key: string, model: string, question: string, search: b
     body: JSON.stringify({ model, instructions: SYSTEM, input: question, ...(search ? { tools: [{ type: 'web_search' }] } : {}) }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error?.message ?? `OpenAI returned ${res.status}.`);
+  // The status goes in the message, so a server error with no number in its text still reads as "busy".
+  if (!res.ok) throw new Error(`${data?.error?.message ?? `OpenAI returned an error.`} (OpenAI returned ${res.status}.)`);
   if (data?.status === 'incomplete') throw new Error(data?.incomplete_details?.reason === 'content_filter' ? DECLINED : CUT_OFF);
   const out: { type?: string; content?: { type?: string; text?: string; annotations?: { url?: string }[] }[] }[] = data?.output ?? [];
   const content = out.filter((o) => o.type === 'message').flatMap((o) => o.content ?? []);
@@ -99,7 +101,8 @@ async function askGoogle(key: string, model: string, question: string, search: b
     body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents: [{ role: 'user', parts: [{ text: question }] }], ...(search ? { tools: [{ google_search: {} }] } : {}) }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error?.message ?? `Google returned ${res.status}.`);
+  // The status goes in the message, so a server error with no number in its text still reads as "busy".
+  if (!res.ok) throw new Error(`${data?.error?.message ?? `Google returned an error.`} (Google returned ${res.status}.)`);
   const cand = data?.candidates?.[0];
   if (data?.promptFeedback?.blockReason) throw new Error(DECLINED);
   if (cand?.finishReason === 'MAX_TOKENS') throw new Error(CUT_OFF);
