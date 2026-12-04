@@ -48,7 +48,50 @@ const SAME: string[][] = [
   ['app', 'apps', 'mobile app'],
   ['version', 'edition'],
   ['additional', 'extra'],
+  ['text', 'sms', 'text message', 'texts'],
+  ['sending money abroad', 'send money abroad', 'international transfers', 'international transfer', 'international payments', 'overseas transfers', 'transfers abroad'],
 ];
+
+/**
+ * Apps for a platform, named the ways answers name them: "an Android app" is also "an app for Android", "the
+ * Android version" and "on Android"; a desktop app is also a Mac or Windows app. Each platform covers only the
+ * narrower names under it, so a missing Android app is never read as a missing mobile app.
+ */
+const PLATFORMS: Record<string, string[]> = {
+  android: ['android'],
+  ios: ['ios', 'iphone', 'ipad'],
+  iphone: ['iphone', 'ios'],
+  ipad: ['ipad'],
+  tablet: ['tablet', 'ipad'],
+  mobile: ['mobile', 'android', 'ios', 'iphone', 'ipad', 'smartphone'],
+  desktop: ['desktop', 'mac', 'macos', 'windows', 'pc', 'linux'],
+  mac: ['mac', 'macos', 'macbook'],
+  windows: ['windows', 'pc'],
+  linux: ['linux'],
+  browser: ['browser', 'chrome', 'firefox', 'edge', 'safari'],
+  chrome: ['chrome'],
+};
+const SIBLINGS = ['android', 'ios', 'iphone', 'mac', 'windows', 'linux', 'web'];
+const PLATFORM_THING = /^(?:(?:an?|the)\s+)?(android|ios|iphone|ipad|tablet|mobile|desktop|mac|windows|linux|browser|chrome)\s+(apps?|applications?|versions?|editions?|clients?|extensions?|plug-?ins?|add-?ons?)$/i;
+
+function platformVariants(term: string): string[] {
+  const m = PLATFORM_THING.exec(term.trim());
+  if (!m) return [];
+  const kind = m[2]!.toLowerCase().replace(/s$/, '');
+  const things = /^(?:extension|plug-?in|add-?on)$/.test(kind) ? ['extension', 'plugin', 'plug-in', 'add-on'] : ['app', 'application', 'version', 'edition', 'client'];
+  const platform = m[1]!.toLowerCase();
+  const stores = things[0] !== 'app' ? [] : /^(?:android|mobile)$/.test(platform) ? ['google play', 'play store'] : /^(?:ios|iphone|ipad)$/.test(platform) ? ['app store'] : [];
+  const out = stores.flatMap((x) => [`on ${x}`, `on the ${x}`, `in the ${x}`, `from the ${x}`]);
+  for (const p of PLATFORMS[platform] ?? []) {
+    for (const t of things) out.push(`${p} ${t}`, `${t} for ${p}`, `${t} on ${p}`);
+    if (!/^(?:mobile|desktop|browser|phone|pc)$/.test(p) || things[0] === 'app') out.push(`on ${p}`, `for ${p} phones`, `for ${p} devices`);
+    // "Apps for iOS and Android" names each platform.
+    if (things[0] === 'app' && SIBLINGS.includes(p)) {
+      for (const o of SIBLINGS.filter((x) => x !== p)) out.push(`for ${o} and ${p}`, `for ${p} and ${o}`, `for ${o} or ${p}`, `for ${p} or ${o}`, `${o} and ${p} apps`, `${p} and ${o} apps`, `on ${o} and ${p}`, `on ${p} and ${o}`);
+    }
+  }
+  return out;
+}
 
 /** Trailing words that add nothing to what a product is: "on-premise version" is found as "on-premise". */
 const FILLER_END = /\s+(?:version|versions|edition|editions|option|options|feature|features|service|services|product|products|offering|support|certification|certificate|compliance|report)$/i;
@@ -118,6 +161,11 @@ export function productVariants(term: string): string[] {
     const linked = /^(\S+(?:\s+\S+)?)\s+(on|for|in|with|of|from)\s+(\S+(?:\s+\S+)?)$/.exec(t);
     if (!linked || /^(?:your|the|their|my|its|our|a|an)\b/.test(linked[3]!)) continue;
     for (const d of ['your', 'the', 'their', 'my']) out.add(`${linked[1]} ${linked[2]} ${d} ${linked[3]}`);
+    // "Savings pots with interest" is said as "savings pots pay 3% interest" or "savings pots that earn interest".
+    if (linked[2] === 'with' && /^(?:interest|cashback|rewards?)$/.test(linked[3]!)) {
+      for (const v of ['pay', 'pays', 'paying', 'that pay', 'earn', 'earns', 'earning', 'that earn']) out.add(`${linked[1]} ${v}`);
+      out.add(`${linked[3]} on ${linked[1]}`).add(`${linked[3]} on your ${linked[1]}`);
+    }
     // "Your balance earns interest" says the same as "interest on balances".
     if (linked[2] === 'on' && /^(?:interest|cashback|rewards?)$/.test(linked[1]!)) {
       for (const what of new Set([linked[3]!, linked[3]!.replace(/(?<!s)s$/, '')])) for (const v of ['earns', 'earn', 'earning', 'pays', 'gets']) out.add(`${what} ${v} ${linked[1]}`);
@@ -138,6 +186,8 @@ export function productVariants(term: string): string[] {
     const verbNoun = /^(\S+)\s+(trading|trade)$/.exec(t);
     if (verbNoun) for (const v of ['trade', 'buy', 'buy and sell', 'sell']) out.add(`${v} ${verbNoun[1]}`);
   }
+  // "An Android app" is also "an app for Android" or "on Android".
+  for (const t of [...out]) for (const v of platformVariants(t)) out.add(v);
   // "staking" is also said as "stake your coins", "stakes your crypto" or "staked"; "lending" as "lend your".
   for (const t of [...out]) for (const v of verbForms(t)) out.add(v);
   for (const t of [...out]) for (const p of plurals(t)) out.add(p);
@@ -168,6 +218,9 @@ export function figureVariants(terms: string[], names: string[] = []): string[] 
     const core = clean(t.replace(FIGURE_FILLER, ' ').replace(/\bfor\b\s*$/i, '').replace(/^\s*(?:the|for|of)\s+/i, ''));
     // A label cut down to one word, such as "fee" or "spending", would match far too much.
     if (core && core !== t && core.includes(' ')) out.add(core);
+    // "Sending money abroad fee" is said as "sending money abroad" or, by its other names, "international transfers".
+    const thing = clean(t.replace(/\s+(?:fees?|prices?|costs?|charges?)$/i, ''));
+    if (thing !== t && thing.includes(' ') && !TOO_VAGUE.test(thing)) out.add(thing);
     // "Easy Saver pot interest rate" is said as "the Easy Saver pot pays 3.85%": the product named without "interest".
     const product = clean(core.replace(RATE_WORDS, ' '));
     if (product && product !== core && product.includes(' ')) out.add(product);
@@ -178,7 +231,13 @@ export function figureVariants(terms: string[], names: string[] = []): string[] 
     const priced = /^(.+?)\s+(?:price|pricing|cost|subscription\s+price)$/.exec(t);
     if (priced && !ONE_PLAN_WORD.test(priced[1]!) && priced[1]!.split(' ').length <= 2) out.add(`${priced[1]} plan`);
     // "Free cash withdrawals limit" is said as "withdraw £400 a month for free".
-    for (const [noun, verb] of NOUN_VERB) if (new RegExp(`(?:^|\\s)${noun}$`).test(core)) out.add(verb).add(`${verb}s`).add(`${verb}ing`);
+    for (const [noun, verb] of NOUN_VERB) {
+      if (!new RegExp(`(?:^|\\s)${noun}$`).test(core)) continue;
+      // "take out" is "takes out" and "taking out": the verb changes, not the word after it.
+      const [head, ...tail] = verb.split(' ');
+      const rest = tail.length ? ` ${tail.join(' ')}` : '';
+      out.add(verb).add(`${head}s${rest}`).add(`${head!.replace(/e$/, '')}ing${rest}`);
+    }
   }
   for (const t of [...out]) for (const v of productVariants(t)) out.add(v);
   return [...out];
@@ -191,6 +250,8 @@ const ONE_PLAN_WORD = /\b(?:plan|tier|subscription|package|membership)\b/i;
 const NOUN_VERB: [string, string][] = [
   ['withdrawals', 'withdraw'],
   ['withdrawal', 'withdraw'],
+  ['withdrawals', 'take out'],
+  ['withdrawal', 'take out'],
   ['top-ups', 'top up'],
   ['top ups', 'top up'],
 ];
@@ -251,7 +312,11 @@ function placeName(group: string[]): string {
 }
 
 // Words for a limit on something free, when the brand has only one such limit: "at no charge", "for free".
-const FREE_WORDS = ['for free', 'free of charge', 'at no charge', 'at no cost', 'without charge', 'with no charge', 'no charge', 'no fee', 'fee-free', 'free up to', 'cost nothing', 'costs nothing'];
+const FREE_WORDS = [
+  'for free', 'free of charge', 'at no charge', 'at no cost', 'without charge', 'with no charge', 'no charge', 'no fee', 'fee-free', 'free up to', 'cost nothing', 'costs nothing',
+  'for nothing', 'without paying', 'without a fee', 'without any fee', 'without being charged', 'pay nothing', "don't pay", 'don’t pay', "won't pay", 'won’t pay',
+  "doesn't charge", 'doesn’t charge', 'does not charge', "won't charge", 'won’t charge', 'no fees',
+];
 const FREE_LIMIT = /\bfree\b/i;
 const LIMIT_LABEL = /\b(?:limit|allowance|cap)\b/i;
 // A rate's own name for its unit: "3.85% AER" is the only AER rate a brand gives, so "pays 4.4% AER" names it.

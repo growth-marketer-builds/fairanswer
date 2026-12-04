@@ -26,9 +26,14 @@ export interface Extracted {
 // Commas only inside a number, so "Free: $0, up to 3 agents" reads $0, not "$0,".
 const MONEY = /(?:[£$€]\s?\d+(?:,\d{3})*(?:\.\d+)?(?:\s?(?:k|m|bn)\b)?|\d+(?:,\d{3})*(?:\.\d+)?\s?(?:GBP|USD|EUR)\b)/i;
 const PERCENT = /\d+(?:\.\d+)?\s?%/;
-// What a price is counted by: "per agent per month", "a seat", "each per month".
-const UNIT = '(?:user|seat|member|person|agent|editor|employee|licen[cs]e|host|device|location|contact|admin|account|month|mo|year|yr|annum|week|day|trade|transaction|transfer|withdrawal|payment|order)s?';
-const PER = new RegExp(`^\\s*(?:(?:(?:per|a|an|each)\\s+${UNIT}\\b\\s*|each\\b\\s*)+|(?:monthly|annually|yearly)\\b|AER\\b|APR\\b|gross\\b|p\\.a\\.)`, 'i');
+// What a price is counted by: "per agent per month", "a seat", "each per month". After "per", any noun counts
+// ("per practitioner", "per stylist"); after "a", "an" or "each" only these words do, so "$9 a great deal" keeps no unit.
+const UNIT = '(?:user|seat|member|person|agent|editor|employee|practitioner|clinician|provider|therapist|stylist|teacher|student|driver|vehicle|site|store|shop|location|branch|venue|room|licen[cs]e|host|device|contact|admin|account|month|mo|year|yr|annum|week|day|trade|transaction|transfer|withdrawal|payment|order|message|text|reminder|sms|booking|appointment|invoice|call|minute|hour|session|project|workspace|team)s?';
+const COUNT_STOP = '(?!(?:cent|centum|the|a|an|and|or|which|with|for|of|in|on|to|plan|tier)\\b)';
+const PER = new RegExp(
+  `^\\s*(?:(?:(?:per\\s+(?:active\\s+|additional\\s+|extra\\s+)?(?:${UNIT}|${COUNT_STOP}[a-z]{3,}(?<!ly))|(?:a|an|each)\\s+${UNIT})\\b\\s*|each\\b\\s*)+|(?:monthly|annually|yearly)\\b|AER\\b|APR\\b|gross\\b|p\\.a\\.)`,
+  'i',
+);
 const FILLER = /^(?:from|just|only|starting at|starts at|now|was|then|billed|pay|save|get|for|and|or|plus|with|is|are|costs?|at|our|the|your)\b\s*/i;
 // Verbs and joining words at the end of the words before a number: "Pennywren Plus costs" is "Pennywren Plus".
 const TRAILING = /\s+(?:costs?|is|are|was|will\s+cost|at|from|for|only|just|now|of|to|starts?\s+at|starting\s+at|priced\s+at|set\s+at|charged\s+at|comes?\s+in\s+at)\s*$/i;
@@ -86,6 +91,11 @@ function label(before: string, heading: string, what: string): string {
     }
   }
   b = tidy(b);
+  // "Withdrawals are free up to $500" is the free withdrawals limit.
+  const free = /^(.+?)\s+(?:is|are)\s+free$/i.exec(b);
+  if (free && what === 'limit') b = `Free ${free[1]!.charAt(0).toLowerCase()}${free[1]!.slice(1)}`;
+  // "0.4% over £20,000": a lone "over" or "from" is not the name of anything.
+  if (/^(?:over|above|under|below|beyond|from|to|after|until|past)$/i.test(b)) b = '';
   // "Minimum deposit" and "Free withdrawals limit" already say what the number is.
   const named = /\b(?:price|fee|cost|rate|interest|limit|charge|minimum|maximum|allowance|deposit|balance|cap|threshold)\b/i;
   if (b && words(b) <= 6 && /[a-z]/i.test(b)) return named.test(b) ? b : `${b} ${what}`;
@@ -143,11 +153,11 @@ function denied(line: string): string[] {
   }
   for (const m of line.matchAll(NOT_A)) if (ENTITY.test(m[2]!.trim())) push(`${m[1]!.toLowerCase()} ${m[2]!.trim()}`);
   // Each claim on its own: "We do not pay interest and we do not offer loans" is two.
-  const claims = line.split(/[.;:!?](?:\s|$)|\s+(?:and|but|while)\s+(?=(?:we|it|they)\s)/i);
+  const claims = line.split(/[.;:!?](?:\s|$)|,?\s+(?:and|but|while)\s+(?=(?:we|it|they|there)\s|there['’]s\s)/i);
   for (const m of claims.flatMap((c) => [...c.matchAll(DENIAL)])) {
     const singular = m[2]?.toLowerCase() === 'is' || !!m[4];
     // "loans, overdrafts or crypto" is three products; a new claim after "and we" or a reason after "so" is not one.
-    const object = (m[1] ?? m[3] ?? m[4] ?? m[5] ?? '').split(/\s+(?:and|but|so|as|because|since|which|while)\s+(?:we|it|they|you|this|that|is|are)\b|,\s*(?:so|because|as|since|which|but)\b|\s+(?:yet|either|at\s+all|any\s*more|anymore|today|right\s+now|for\s+now)\b/i)[0]!;
+    const object = (m[1] ?? m[3] ?? m[4] ?? m[5] ?? '').split(/\s+(?:and|but|so|as|because|since|which|while)\s+(?:we|it|they|you|this|that|is|are|there)\b|,\s*(?:so|because|as|since|which|but)\b|\s+(?:yet|either|at\s+all|any\s*more|anymore|today|right\s+now|for\s+now)\b/i)[0]!;
     for (const raw of object.split(/,\s*(?:and\s+|or\s+|nor\s+)?|\s+(?:and|or|nor)\s+/)) {
       const item = raw.trim().replace(/^(?:any|a\s+single)\s+/i, '');
       const n = item.split(/\s+/).filter(Boolean).length;
@@ -205,14 +215,20 @@ export function guessCategory(text: string, financial: boolean): Category | unde
   return best;
 }
 
-// "Free up to £500 a month, then 1%", "free for the first $1,000 each month, after that 2.9%".
-const TIER = new RegExp(
-  `\\bfree\\s+(?:up\\s+to|for\\s+the\\s+first|on\\s+the\\s+first|below|under)\\s+(${MONEY.source})([^,;.]*?)[,;]?\\s*(?:and\\s+)?(?:then|after\\s+(?:that|which)|above\\s+(?:that|this)|beyond\\s+(?:that|this)|thereafter|over\\s+that)\\s*,?\\s*(${PERCENT.source}|${MONEY.source})`,
-  'gi',
-);
+// A tiered fee is read by its parts, in any order: words that say a sum costs nothing ("free", "no fee", "costs
+// nothing"), the sum itself after "up to", "the first" or "below", and the charge past it after or before "then",
+// "after that", "beyond that" or "over that". So "free up to $500 a month, then 3.1%", "no fee on the first £200
+// each month, 2% after that" and "first £400 free, 1.75% above that" are each a free limit and a fee.
+const FREE_SAID = /\b(?:free(?![- ](?:trial|plan|tier|version|account|forever))|fee[- ]free|no\s+(?:extra\s+)?(?:fees?|charges?|cost)|nothing|without\s+(?:a\s+|any\s+)?(?:fee|charge)|at\s+no\s+(?:extra\s+)?(?:cost|charge))\b/i;
+const LIMIT_LEAD = /\b(?:up\s+to|upto|(?:the\s+)?first|below|under|less\s+than)\s+$/i;
+const AFTER_BEFORE =
+  /(?:\bthen|\bthereafter|\bafter\s+(?:that|which|this)|\b(?:above|beyond|over|past)\s+(?:that|this|which|it)|\bon\s+(?:anything|everything|amounts?)\s+(?:above|beyond|over)(?:\s+(?:that|this|it))?)\s*,?\s*(?:(?:we|you|it|they)\s+(?:charge|pay)s?\s+|(?:the\s+)?(?:fee|charge|cost)\s+(?:is|becomes)\s+|(?:it|there)\s+is\s+|it\s+costs\s+|costs?\s+|(?:a|an)\s+)?(?:just\s+|only\s+)?$/i;
+const AFTER_AFTER = /^\s*(?:(?:fee|charge)\s+)?(?:applies\s+)?(?:after\s+(?:that|this)|thereafter|(?:above|beyond|over|past)\s+(?:that|this|it)|on\s+(?:anything|everything|amounts?|the\s+rest)\b(?:\s+(?:above|beyond|over)\b(?:\s+(?:that|this|it)\b)?)?)/i;
+const PERIOD = /\b(?:per|a|an|each|every)\s+(day|week|month|year)\b|\b(daily|weekly|monthly|yearly|annually)\b/i;
+const PERIOD_WORD: Record<string, string> = { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year', annually: 'year' };
 
 /** "Withdrawals" reads "withdrawal" before "fee". */
-const singular = (s: string) => s.replace(/([a-z]{3,}[^s])s$/i, '$1');
+const singular = (s: string) => (/[a-z]{3}$/i.test(s) ? s.replace(/(?<![sui])s$/i, '') : s);
 
 interface Tier {
   limitLabel: string;
@@ -223,27 +239,51 @@ interface Tier {
   at: number[];
 }
 
-/** The free limit and the fee past it, from each tiered line. */
+/** The free limit and the fee past it, from each tiered sentence in a line. */
 function tiers(line: string, heading: string): Tier[] {
   const out: Tier[] = [];
-  for (const m of line.matchAll(TIER)) {
-    // What is free: the words before "free" in this sentence, such as "Withdrawals:" or "Payment processing with Quillfen is".
-    const start = Math.max(line.lastIndexOf('. ', m.index!) + 1, line.lastIndexOf('; ', m.index!) + 1, 0);
-    let what = tidy(line.slice(start, m.index!))
-      .replace(/\s+(?:is|are)$/i, '')
+  const sums = new RegExp(`${MONEY.source}|${PERCENT.source}`, 'gi');
+  let from = 0;
+  const said = line.split(/(?<=[.!?])\s+/);
+  for (let i = 0; i < said.length; i++) {
+    const base = line.indexOf(said[i]!, from);
+    from = base + said[i]!.length;
+    // "Free up to $500 a month. Over that, we charge 2%." reads the charge from the next sentence.
+    const next = said[i + 1];
+    const sentence = next && /^(?:over|above|beyond|after|past|then|thereafter)\b/i.test(next) ? line.slice(base, line.indexOf(next, from) + next.length) : said[i]!;
+    const free = FREE_SAID.exec(sentence);
+    if (!free) continue;
+    const all = [...sentence.matchAll(sums)].map((m) => ({ text: m[0], at: m.index!, end: m.index! + m[0].length, money: MONEY.test(m[0]) && !PERCENT.test(m[0]) }));
+    // The free sum: money after "up to", "the first" or "below", with "free" or "no fee" in the same part of the sentence.
+    const limit = all.find((x) => {
+      if (!x.money || !LIMIT_LEAD.test(sentence.slice(0, x.at))) return false;
+      const part = sentence.slice(0, x.at).split(/[,;]/).pop()! + sentence.slice(x.at).split(/[,;]/)[0]!;
+      return FREE_SAID.test(part);
+    });
+    if (!limit) continue;
+    // The charge past it: a sum with "then" or "after that" before it, or "after that" or "beyond that" after it.
+    const fee = all.find((x) => x !== limit && (AFTER_BEFORE.test(sentence.slice(Math.max(limit.end, x.at - 60), x.at)) || AFTER_AFTER.test(sentence.slice(x.end))));
+    if (!fee) continue;
+    // What is free: the words before the first of the free words, the limit and the fee, such as "Cash withdrawals:".
+    const leadAt = sentence.slice(0, limit.at).search(/\b(?:up\s+to|upto|(?:for|on|of)\s+(?:the\s+)?first|the\s+first|first|below|under|less\s+than)\s+$/i);
+    const lead = Math.min(free.index, leadAt < 0 ? Infinity : leadAt, fee.at);
+    let what = tidy(sentence.slice(0, Math.max(0, lead)))
+      .replace(/\s+(?:is|are|costs?|comes?|come)$/i, '')
       .replace(/\s+(?:with|at|from|on|through|via)\s+[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?$/, '')
       .replace(FILLER, '');
     what = tidy(what) || heading;
     if (!what || words(what) > 5) continue;
     const thing = what.charAt(0).toLowerCase() + what.slice(1);
-    const limitAt = m.index! + m[0].indexOf(m[1]!);
-    const feeAt = m.index! + m[0].lastIndexOf(m[3]!);
+    // "each month" can sit before or after the word "free": "first £400 free each month".
+    const seg = sentence.slice(limit.end, fee.at > limit.end ? fee.at : undefined).split(/[,;]/)[0]!;
+    const per = PERIOD.exec(seg);
+    const period = per ? (per[1] ?? PERIOD_WORD[per[2]!.toLowerCase()])!.toLowerCase() : '';
     out.push({
       limitLabel: `Free ${/^[A-Z]{2,}/.test(what) ? what : thing} limit`,
-      limit: withUnit(m[1]!, m[2]!),
+      limit: `${limit.text.trim()}${period ? ` per ${period}` : ''}`,
       feeLabel: `${singular(what)} fee`,
-      fee: withUnit(m[3]!, line.slice(feeAt + m[3]!.length)),
-      at: [limitAt, feeAt],
+      fee: withUnit(fee.text, sentence.slice(fee.end)),
+      at: [base + limit.at, base + fee.at],
     });
   }
   return out;

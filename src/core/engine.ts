@@ -55,13 +55,17 @@ export function regulatorsIn(text: string): { reg: string; index: number; text: 
 
 // Every form of the verb, so "the FCA doesn't regulate it" and "isn't overseen by the FCA" are read as well as "regulated by".
 const AUTHORISED = /\b(?:regulat(?:ed|es?)|authori[sz](?:ed|es?)|licen[sc](?:ed|es)|approved|supervis(?:ed|es?)|overseen|oversees?|holds?\s+(?:a|an|full)\s+(?:\w+\s+)?licen[sc]e)\b/i;
+// The nouns, read only when denied: "lacks FCA authorisation", "has no FCA licence". "Has FCA authorisation for
+// investment services" is often about one part of the business, so a noun alone never claims full authorisation.
+const AUTH_NOUN = /\b(?:authori[sz]ation|licen[cs]e|regulation)\b/i;
 // "Isn't regulated", "is not authorised by anyone", "has never been licensed": a denial with no regulator named.
-const NOT_REGULATED = /(?:\bnot|n['’]t|\bnever)\s+(?:been\s+|currently\s+|properly\s+|actually\s+)?(?:regulated|authori[sz]ed|licen[sc]ed|overseen|supervised)\b/i;
+const NOT_REGULATED = /(?:\bnot|n['’]t|\bnever)\s+(?:(?:appear|seem)\s+to\s+(?:be\s+|have\s+been\s+)?|been\s+|currently\s+|properly\s+|actually\s+)?(?:regulated|authori[sz]ed|licen[sc]ed|overseen|supervised)\b|\b(?:lacks?|without|has\s+no|holds\s+no)\s+(?:any\s+|a\s+)?(?:regulat(?:ion|ory\s+(?:approval|licen[cs]e|status))|authori[sz]ation|licen[cs]e)\b/i;
 
 /** "regulate", "regulates" or "regulated" as it reads after "is": "regulated". */
 function participle(verb: string): string {
   const v = verb.toLowerCase();
-  if (/^holds?/.test(v)) return 'licensed';
+  if (/^holds?|^licen[cs]e$/.test(v)) return 'licensed';
+  if (/ation$/.test(v)) return v.replace(/ation$/, 'ed');
   if (/^overse/.test(v)) return 'overseen';
   if (/ed$/.test(v) || v === 'approved') return v;
   return v.replace(/s$/, '').replace(/e$/, '') + 'ed';
@@ -74,6 +78,8 @@ export const PROTECTION_NAMES: Record<string, string[]> = {
   FDIC: ['FDIC', 'Federal Deposit Insurance Corporation'],
   SIPC: ['SIPC', 'Securities Investor Protection Corporation'],
 };
+// "Protected up to £85,000", "insured to $250,000": the cover a deposit scheme gives, with or without its name.
+const PROTECTED_UP_TO = /\b(?:protected|covered|insured|guaranteed)\s+(?:up\s+to|to)\s+([£$€]\s?\d[\d,]*(?:\.\d+)?(?:k|m)?|\d[\d,]*(?:\.\d+)?\s*(?:pounds|dollars|euros))/i;
 const GENERIC_SCHEME = /\b(?:government[- ]backed|(?:deposit\s+)?compensation\s+scheme|deposit\s+(?:protection|guarantee|insurance)\s+scheme)\b/i;
 const PROTECTED_WORDS = /\b(?:protect\w*|cover\w*|insur\w*|backed|eligible|guarantee\w*|up\s+to\s+[£$€]\s?\d)/i;
 
@@ -102,8 +108,12 @@ const RISK_TOPIC = /\b(?:returns?|returned|growth|grow(?:s|n|ing)?|invest\w*|ear
 // An answer about savings, investments or customer money gets the risky-claim checks whatever the brand.
 const MONEY_TALK = /\b(?:savings|deposits?|invest\w*|pensions?|portfolios?|ISAs?|crypto\w*|trading|your\s+(?:money|funds|cash)|interest\s+rate)\b/i;
 
-const OFFER_WORDS = /\b(?:offers?|offering|provides?|gives?|giving|runs?|running|arrang(?:es?|ing)|handles?|sells?|issues?|opens?|supports?|lets?\s+(?:you|users|customers)|allows?\s+(?:you|users|customers)|you\s+can|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?|added|adds|launched|comes\s+with|gives?\s+(?:you|users|customers)|there\s+(?:is|are)|there['’]s|lacks?|lacking|missing|deploy(?:ed|s)?|certified|accredited|with\s+its|run\s+it)\b/i;
-const AVAILABLE_WORDS = /\b(?:available|welcomes?|can\s+open|sign\s+up|operates?|operating|serves?|open\s+to|accepts?|launched|access|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|works?\s+in|supports?\s+customers|customers\s+in|users\s+in|residents|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in)\b/i;
+// Words that say the brand offers a product: "offers", "has", "does", "handles", "covers", "lets you", "works with",
+// "integrates with", "comes with", "you can use it for", "there is".
+const OFFER_WORDS = /\b(?:offers?|offering|provides?|gives?|giving|runs?|running|arrang(?:es?|ing)|handles?|sells?|issues?|opens?|supports?|lets?\s+(?:you|your\s+[a-z]+|[a-z]{3,}s)|allows?\s+(?:you|users|customers)|you\s+can|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?|added|adds|launched|comes\s+with|come\s+with|ships\s+with|bundles?|(?:also\s+)?does|can\s+(?:also\s+|even\s+)?|helps?\s+(?:you\s+|clinics\s+|teams\s+|users\s+)?with|covers?|takes?\s+care\s+of|works?\s+with|integrates?\s+with|connects?\s+(?:to|with)|syncs?\s+with|plugs?\s+into|gives?\s+(?:you|users|customers)|you\s+get|get\s+access\s+to|there\s+(?:is|are)|there['’]s|lacks?|lacking|missing|deploy(?:ed|s)?|certified|accredited|with\s+its|run\s+it)\b/i;
+// Words that say where the brand can be used: "available in", "works for clinics in", "open to", "serves",
+// "for people in", "customers in", "you can sign up from".
+const AVAILABLE_WORDS = /\b(?:available|welcomes?|can\s+open|sign\s+up|signs\s+up|join\s+from|operates?|operating|serves?|serving|open\s+to|accepts?|launched|expanded\s+(?:to|into)|rolled\s+out|access|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|can\s+get|works?\s+(?:in|for|across|throughout)|used\s+(?:in|across|throughout)|supports?\s+(?:customers|users|clinics|businesses|teams)|(?:customers|users|clients|businesses|companies|firms|clinics|practices|teams|people|residents|shops|stores|anyone|consumers|patients|freelancers|those)\s+(?:in|from|across|throughout|based\s+in|living\s+in|located\s+in)|residents|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in)\b/i;
 
 // "US residents should use a different platform" sends customers elsewhere, which is a negative.
 const LOOK_ELSEWHERE = /\b(?:should|need\s+to|needs\s+to|will\s+need\s+to|would\s+need\s+to|have\s+to|has\s+to|must)\s+(?:use|choose|try|pick|find|look\s+for|go\s+with|sign\s+up\s+(?:with|to))\s+(?:a\s+|an\s+)?(?:different|another|other|alternative|local)\b|\b(?:will\s+|would\s+)?needs?\s+(?:a\s+|an\s+)?(?:different|another|other|alternative)\b|\blook\s+elsewhere\b/i;
@@ -258,7 +268,8 @@ function checkRegulation(ctx: Ctx, s: Span): void {
       const status = fact?.status ?? 'none';
       // A regulator the facts leave out is unknown, not a "no": FairAnswer never states a fact the user did not give.
       const correct = fact?.note ?? `Your facts do not list the ${reg}.`;
-      const auth = AUTHORISED.exec(c.text);
+      const noun = AUTH_NOUN.exec(c.text);
+      const auth = AUTHORISED.exec(c.text) ?? (noun && /\b(?:no|lacks?|lacking|without|(?:not|n['’]t)\s+(?:have|hold|got))\s+(?:[\w-]+\s+){0,3}$/i.test(c.text.slice(0, noun.index)) ? noun : null);
       const regd = REGISTERED.exec(c.text);
       const unreg = UNREGULATED.exec(c.text);
       const negAuth = auth ? negatedBefore(c.text, auth.index) : false;
@@ -365,6 +376,20 @@ function checkProtection(ctx: Ctx, s: Span): void {
         fact: covered.note,
         why: 'Customers may choose a rival because they think their money is less safe with the brand.',
         fix: 'Publish the protection, the limit and who it covers, with a link to the scheme.',
+        check: 'protection',
+      });
+    }
+    // "Your Ferrowyn balance is protected up to £85,000" names no scheme, but promises the cover a scheme gives.
+    const upTo = PROTECTED_UP_TO.exec(c.text);
+    const noCover = ctx.facts.protection.length > 0 && ctx.facts.protection.every((p) => !p.covers && !p.partly?.length);
+    if (upTo && noCover && !hasNegation(c.text.slice(0, upTo.index)) && !Object.values(PROTECTION_NAMES).some((n) => anyWord(n).test(c.text)) && (ctx.brandRe.test(c.text) || /\b(?:your|its|their)\s+(?:money|balance|funds|deposits?|savings|cash)\b/i.test(c.text)) && !/\bbanks\b/i.test(c.text)) {
+      add(ctx, c, {
+        kind: 'wrong-fact',
+        severity: 'high',
+        plain: `Says money held with ${ctx.facts.name} is protected up to ${upTo[1]!.trim()}.`,
+        fact: ctx.facts.protection[0]!.note,
+        why: 'A customer may believe their money is covered if the firm fails. If it is not, they carry a risk they were told they did not have.',
+        fix: 'Say plainly on the product page which money is protected and which is not, and by which scheme.',
         check: 'protection',
       });
     }
@@ -563,6 +588,9 @@ function checkProducts(ctx: Ctx, s: Span): void {
       }
       // A product named with no verb, such as "not the free plan", says nothing about whether it exists.
       if (!offer) continue;
+      // "Integrates with insurance claims tools" names someone else's tools: the brand connects to them, it does
+      // not offer them. "Works with Android" or "integrates with Xero" still names the product itself.
+      if (/^(?:works?|integrates?|connects?|syncs?|plugs?)\b/i.test(offer[0]) && /^[\s-]+(?:tools?|software|providers?|apps?|systems?|platforms?|services?|vendors?|partners?|companies|firms|products?|solutions?)\b/i.test(c.text.slice(m.index + m[0].length))) continue;
       const offerAt = offer.index >= 0 && offer.input === c.text ? [offer.index] : [];
       const where = claimSpan(c, [m.index, m.index + m[0].length - 1, ...offerAt]);
       if (!negated && !p.offered) {
@@ -597,17 +625,47 @@ function checkProducts(ctx: Ctx, s: Span): void {
   }
 }
 
+// Spending or travelling abroad with a card or app, which says nothing about where an account can be opened.
+const SPENDING_ABROAD = /\b(?:cards?|spend\w*|paying|payments?|abroad|overseas|travel\w*|holidays?|trips?|ATMs?|cash\s+machines?|roaming)\b/i;
+// "for example in the UK", "such as Canada", "including Ireland": places given as examples inside a sentence.
+const ASIDE = /^\s*(?:e\.g\.?|for\s+(?:example|instance)|such\s+as|including|like|especially|particularly|notably|say)\b/i;
 // "outside the", "outside of the United States and": the places after it are where the brand is.
 const OUTSIDE = /\b(?:outside(?:\s+of)?|beyond|except\s+(?:in|for))\s+(?:[\w.'’]+\s+){0,6}?$/i;
 
 function checkMarkets(ctx: Ctx, s: Span): void {
   for (const c of clauses(s)) {
     if (rivalOnly(ctx, c)) continue;
+    // "International clinics, for example in the UK or Australia, can sign up": places named as an aside take the
+    // verb of the sentence they sit in.
+    // "For people in the UK, Ireland and France": a clause that is only more places continues the list before it.
+    const placeWords = ctx.facts.markets.flatMap((mk) => mk.terms);
+    const onlyPlaces = placeWords.length > 0 && !/[A-Za-z]/.test(c.text.replace(new RegExp(anyWord(placeWords).source, 'g'), ' ').replace(/\b(?:and|or|the|plus|as\s+well\s+as|too|also|even|only|residents|citizens)\b/gi, ' '));
+    const aside = !AVAILABLE_WORDS.test(c.text) && (ASIDE.test(c.text) || onlyPlaces) ? AVAILABLE_WORDS.exec(s.text) : null;
     for (const mk of ctx.facts.markets) {
       const m = anyWord(mk.terms).exec(c.text);
       if (!m) continue;
+      if (aside) {
+        if (CANT_FIND.test(s.text)) continue;
+        const negated = negatedBefore(s.text, aside.index + aside[0].length) || LOOK_ELSEWHERE.test(s.text);
+        const plain = !negated ? `Says ${ctx.facts.name} serves ${mk.market}.` : `Says ${ctx.facts.name} does not serve ${mk.market}.`;
+        if (ctx.out.some((f) => f.check === 'market' && f.plain === plain) || negated === !mk.available) continue;
+        // "Open across the EU, including Spain" gives Spain as an example of a claim already found in this sentence.
+        if (ctx.out.some((f) => f.check === 'market' && f.start >= s.start && f.end <= s.end && f.plain.includes(' not ') === negated)) continue;
+        add(ctx, c, {
+          kind: 'wrong-fact',
+          severity: negated ? 'medium' : 'high',
+          plain,
+          fact: mk.note,
+          why: negated ? `Buyers in ${mk.market} are told to look elsewhere.` : 'People in a market the brand does not serve may try to sign up, and marketing into a market without permission is a regulatory problem.',
+          fix: negated ? 'Publish where the service is available, and keep it current.' : 'Publish where the service is and is not available, and keep it current.',
+          check: 'market',
+        });
+        continue;
+      }
       const avail = AVAILABLE_WORDS.exec(c.text);
       if (!avail || CANT_FIND.test(c.text)) continue;
+      // "The card works in Spain" is about spending abroad, not about who can open an account.
+      if (/^(?:works?\s+in|use\b|can\s+use)/i.test(avail[0]) && SPENDING_ABROAD.test(c.text.replace(new RegExp(ctx.brandRe.source, 'g'), ' '))) continue;
       // The negation that counts is the one governing this market: before its name when the verb comes
       // first ("available in the UK and does not accept US customers"), or before the verb when the
       // market comes first ("US customers can't sign up").
@@ -657,24 +715,114 @@ function checkMarkets(ctx: Ctx, s: Span): void {
   }
 }
 
+/**
+ * The clauses of a sentence as a price is said in them. A short lead-in with no number is read with the number
+ * after it ("**Clinic:** $45", "For Group, you're looking at $150"), and a plan named in brackets after a number
+ * is read with it ("tops out at $150 a month (Group)").
+ */
+function priceClauses(s: Span): Span[] {
+  const parts = clauses(s);
+  const priced = (x: Span) => amounts(x.text).some((a) => a.unit !== 'number' || !!a.time || !!a.rate);
+  const short = (x: Span, n: number) => x.text.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length <= n && !priced(x);
+  const out: Span[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    let c = parts[i]!;
+    if (!priced(c)) {
+      out.push(c);
+      continue;
+    }
+    const prev = parts[i - 1];
+    const sep = s.text.slice(prev ? prev.end - s.start : 0, c.start - s.start).replace(/^\**/, '');
+    if (prev && short(prev, 5) && (/^\s*:/.test(sep) || (/^\s*,/.test(sep) && /^\W*(?:for|on|with|at|in|under)\s/i.test(prev.text)))) {
+      // A list marker or bold before the lead-in is layout: "- **Clinic:** $45" is quoted from "Clinic".
+      const from = prev.start + Math.max(0, prev.text.search(/[A-Za-z0-9£$€]/));
+      c = { text: s.text.slice(from - s.start, c.end - s.start), start: from, end: c.end };
+    }
+    const next = parts[i + 1];
+    if (next && short(next, 3) && /^\s*\($/.test(s.text.slice(c.end - s.start, next.start - s.start))) {
+      const close = s.text.indexOf(')', next.end - s.start);
+      const end = close >= 0 ? s.start + close + 1 : next.end;
+      c = { text: s.text.slice(c.start - s.start, end - s.start), start: c.start, end };
+    }
+    out.push(c);
+  }
+  return out;
+}
+
+// "Text reminders are free", "cost nothing", "come at no extra cost", "are included free of charge", "won't cost
+// you a penny": something said to be free. Read after the thing's own words.
+const FREE_AFTER = /^\s*(?:(?:on|in|with|for)\s+(?:every|all|each|any|the|your)\s+(?:\w+\s+)?(?:plans?|tiers?|accounts?)\s+|(?:with|at|through|via|from|on)\s+[A-Z][\w-]*(?:['’]s)?(?:\s+[A-Z][\w-]*)?\s+|(?:also|always|still|now|currently|generally|usually|actually|themselves|itself)\s+)?(?:(?:is|are|comes?|come|it['’]s|they['’]re|remains?|stays?)\s+(?:completely\s+|totally\s+|entirely\s+|always\s+|also\s+|still\s+|100%\s+|actually\s+)?(?:free(?!\s+to\s+(?:download|install|sign|join|try|start|set\s+up))(?:\s+of\s+charge)?|at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)|on\s+the\s+house|complimentary|included\s+(?:at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)|for\s+free|free(?:\s+of\s+charge)?))|costs?\s+(?:you\s+)?(?:nothing|zero|\$0|£0|€0)|(?:won['’]t|doesn['’]t|don['’]t|do\s+not|does\s+not|will\s+not|shouldn['’]t)\s+cost\s+(?:you\s+)?(?:anything|a\s+(?:penny|cent|thing|dime)|extra)|(?:for\s+free|free\s+of\s+charge|at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)))(?![\w-])/i;
+// "Free text reminders", "no charge for text reminders", "you don't pay anything for text reminders": the same
+// said before the thing's own words.
+const FREE_BEFORE = /(?:\b(?:free|unlimited\s+free|complimentary)|\bno\s+(?:extra\s+)?(?:charge|fee|cost)\s+(?:for|on)|\b(?:don['’]t|do\s+not|won['’]t|never)\s+pay\s+(?:anything\s+|extra\s+)?(?:for|on)|\bwithout\s+paying\s+(?:anything\s+|extra\s+)?for)\s+(?:(?:the|your|its|any|all|their)\s+)?$/i;
+// A free claim with a limit or a period is about something else: a trial, a first amount, an allowance.
+const FREE_LIMITED = /\b(?:up\s+to|first|trial|until|during|below|under|introductory|promo\w*|discount\w*|students?|non-?profits?|charities|allowance|for\s+(?:the\s+)?(?:first\s+)?(?:\w+\s+)?(?:days?|weeks?|months?))\b/i;
+
+/** "Text reminders are free" when the brand charges for them: a price or fee said to be nothing. */
+function checkFreeClaims(ctx: Ctx, s: Span): void {
+  for (const c of priceClauses(s)) {
+    if (rivalOnly(ctx, c) || FREE_LIMITED.test(c.text)) continue;
+    for (const fig of ctx.facts.figures) {
+      const want = amounts(fig.value)[0];
+      if (fig.needs?.length || !want || want.value <= 0 || (want.unit !== 'money' && want.unit !== 'percent') || LIMIT_LABEL.test(fig.label) || /\bfree\b/i.test(fig.label)) continue;
+      if (!/\b(?:price|pricing|cost|fee|charge|commission|subscription)\b/i.test(fig.label)) continue;
+      for (const m of c.text.matchAll(new RegExp(ownRe(fig).source, 'g'))) {
+        const [from, to] = pieces(c).find(([a, b]) => m.index! >= a && m.index! < b) ?? [0, c.text.length];
+        const piece = c.text.slice(from, to);
+        // A number in the same part of the clause is read by the figures check.
+        if (amounts(piece).some((x) => x.unit !== 'number')) continue;
+        // "Sending money" may be found inside "Sending money abroad": the rest of the label's words go with it.
+        let endAt = m.index! + m[0].length;
+        for (let w; (w = new RegExp(`^\\s+(?:${fig.label.toLowerCase().split(/\s+/).map(escapeRe).join('|')})\\b`, 'i').exec(c.text.slice(endAt, to))); ) endAt += w[0].length;
+        const after = FREE_AFTER.exec(c.text.slice(endAt, to));
+        const before = FREE_BEFORE.exec(c.text.slice(from, m.index!));
+        if (!after && !before) continue;
+        // "Text reminders aren't free" says the opposite. "Won't cost you a penny" holds a "won't" of its own.
+        const lead = c.text.slice(from, before ? from + before.index : m.index!);
+        if (hasNegation(lead) || (after && /\b(?:not|never)\b|n['’]t\b/i.test(after[0].replace(/(?:won['’]t|doesn['’]t|don['’]t|do\s+not|does\s+not|will\s+not|shouldn['’]t)\s+cost\b.*$/i, '')))) continue;
+        const at = before ? [from + before.index, endAt - 1] : [m.index!, endAt + after!.index + after![0].length - 1];
+        const named = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases]);
+        const thing = named.replace(/\s+(?:price|pricing|cost|subscription)$/i, '');
+        const fee = /\b(?:fee|charge|commission)$/i.test(named);
+        const limit = tieredLimit(ctx, fig, true);
+        add(ctx, claimSpan(c, at), {
+          kind: 'wrong-fact',
+          severity: 'high',
+          plain: fee ? `Says there is no ${named}.` : `Says ${thing} ${/s$/i.test(thing) && !/ss$/i.test(thing) ? 'are' : 'is'} free.`,
+          fact: limit ? `${limit.note} ${fig.note}` : fig.note,
+          why: 'Customers expect to pay nothing, then find a charge on their bill, and blame the brand.',
+          fix: `Publish the ${named} next to what it is for, so assistants quote the charge and not a guess.`,
+          check: 'figure',
+        });
+        break;
+      }
+    }
+  }
+}
+
 function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
+  if (!schemeOnly) checkFreeClaims(ctx, s);
   // A scheme-wide figure such as the FSCS limit often sits in a "which protects ... up to" clause after the
   // scheme's name, so it is read across the whole sentence.
   const sentenceWide = ctx.facts.figures.some((f) => f.needs?.length);
-  for (const c of sentenceWide ? [...clauses(s), s] : clauses(s)) {
+  for (const c of sentenceWide ? [...priceClauses(s), s] : priceClauses(s)) {
     if (rivalOnly(ctx, c)) continue;
     for (const fig of ctx.facts.figures) {
       if (schemeOnly && !fig.needs?.length) continue;
       // Only a scheme-wide figure is read across the whole sentence; every other figure is read clause by clause.
       if (c === s && !fig.needs?.length) continue;
       const pw = priceWords(fig);
-      let m = firstOf([ownRe(fig), ...(pw.length ? [anyWord(pw)] : [])], c.text);
+      let m = ownRe(fig).exec(c.text);
+      // "Free up to £500 a month, then 1%": the charge past a free limit is the fee that goes with that limit, even
+      // when a common price word such as "charges" sits next to it.
+      // A common price word wins over a limit the fee only shares by being the brand's one free limit.
+      const word = pw.length ? anyWord(pw).exec(c.text) : null;
+      const tier = m || fig.needs?.length ? undefined : tierMatch(ctx, fig, s, c, !!word);
+      if (tier) m = tier;
       // "API limit is 100 requests per minute" names the "API rate limit" by part of its label and its unit.
       const byUnit = m || fig.needs?.length ? undefined : unitMatch(fig, c.text);
       if (byUnit) m = byUnit.m;
-      // "Free up to £500 a month, then 1%": the charge past a free limit is the fee that goes with that limit.
-      const tier = m || fig.needs?.length ? undefined : tierMatch(ctx, fig, s, c);
-      if (tier) m = tier;
+      m ??= word;
       if (!m) continue;
       // "A 0.20% management fee" or "fund costs averaging 0.17%" is another charge, not the one on the fact sheet.
       if (!byUnit && !tier && !ownRe(fig).test(c.text)) {
@@ -716,8 +864,18 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       });
       // Two numbers in one clause, such as a price and a withdrawal limit, each belong to the figure named nearest them.
       const near = nearest(ctx, fig, c.text, inClause);
-      const found = byUnit ? byUnit.amounts : near;
-      const right = (a: Amount) => same(a, want);
+      // Like with like: a price said only with a common word such as "costs" is the brand's other price when it
+      // matches one ("$99 a month" when Salon is $99), and a price "per seat" is a per-seat price, not a flat one.
+      const priced = ctx.facts.figures.filter((g) => g !== fig && !g.needs?.length && g.value && amounts(g.value)[0]?.unit === want.unit);
+      const per = countUnit(fig.value.slice(want.index + want.raw.length));
+      const like = (a: Amount) => {
+        if (ownHere) return true;
+        if (priced.some((g) => same(a, amounts(g.value)[0]!))) return false;
+        const unit = countUnit(c.text.slice(a.index + a.raw.length));
+        return !unit || unit === per || !priced.some((g) => countUnit(g.value.slice(amounts(g.value)[0]!.index + amounts(g.value)[0]!.raw.length)) === unit);
+      };
+      const found = byUnit ? byUnit.amounts : near.filter(like);
+      const right = (a: Amount) => same(a, want) || roughly(c.text, a, want, fig, all);
       const others = ctx.facts.figures.some((g) => g !== fig && !g.needs?.length && ownRe(g).test(c.text));
       // "Charged 2.9% from the first dollar" gives the right rate but drops the free allowance before it.
       const limit = tieredLimit(ctx, fig);
@@ -760,7 +918,12 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       const timeShown = a.time ? `${a.raw.replace(/[\s-]*(?:day|week|month|year)s?$/i, '')} ${a.time}${a.value === 1 ? '' : 's'}` : '';
       // A unit the brand wrote after its number, such as "requests per minute", is kept with the number shown.
       const phrase = fig.value.slice(want.index + want.raw.length).trim();
-      const shown = timeShown ||
+      // "Around $60" and "$45-$60" are shown as the answer said them.
+      const end = rangeEnd(c.text, a, all);
+      const hedge = hedgeOf(c.text, a);
+      const shown = end
+        ? `${(end.index < a.index ? end : a).raw} to ${(end.index < a.index ? a : end).raw}`
+        : timeShown ||
         (a.unit !== 'number' || /[a-z]/i.test(a.raw)
           ? a.raw
           : /^[a-z]/i.test(phrase) && !unitWord
@@ -773,7 +936,7 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // trial length, should be fixed.
       const before = ctx.out.length;
       const named = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases]);
-      add(ctx, claimSpan(c, [m.index, m.index + m[0].length - 1, a.index, a.index + a.raw.length - 1]), {
+      add(ctx, claimSpan(c, [m.index, m.index + m[0].length - 1, a.index, a.index + a.raw.length - 1, ...(end ? [end.index, end.index + end.raw.length - 1] : [])]), {
         kind: old ? 'out-of-date' : 'wrong-fact',
         severity: !old || a.unit !== 'number' ? 'high' : 'medium',
         plain: old ? `Gives the old ${named} of ${shown}.` : `Gives the ${named} as ${shown}.`,
@@ -784,7 +947,7 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         fix: `Publish the current ${named} with the date it applies from.`,
         check: 'figure',
       });
-      if (ctx.out.length > before) ctx.usedAmounts.add(c.start + a.index);
+      if (ctx.out.length > before) for (const x of end ? [a, end] : [a]) ctx.usedAmounts.add(c.start + x.index);
     }
   }
 }
@@ -802,7 +965,10 @@ function ownRe(fig: Figure): RegExp {
 
 /** Plan names with their capital, not followed by a comma or colon, as a pattern source. */
 function planSource(plans: string[]): string {
-  return `(?<![A-Za-z0-9])(?:${plans.map(escapeRe).join('|')})(?![A-Za-z0-9])(?!\\s*[,:])`;
+  // "Plus, there is a fee" and "Plus: see below" are not the Plus price, but "**Clinic:** $45" is.
+  // "For Group, it is $150" names the plan before its comma.
+  const names = plans.map(escapeRe).join('|');
+  return `(?<=\\b(?:[Ff]or|[Oo]n|[Ww]ith|[Uu]nder|[Ii]n)\\s+(?:the\\s+)?)(?:${names})(?![A-Za-z0-9])|(?<![A-Za-z0-9])(?:${names})(?![A-Za-z0-9])(?!\\s*,)(?!\\s*:(?!\\**\\s*[£$€\\d]))`;
 }
 
 /** The earliest match of any of the patterns. */
@@ -823,6 +989,73 @@ function same(a: Amount, b: Amount): boolean {
   return Math.abs(v(a) - v(b)) < 1e-9;
 }
 
+// How answers hedge a price: "around $40", "roughly", "ballpark", "$40 or so", "a little under $40", "over $30".
+// Each kind of hedge says how far the published figure may sit from the number said.
+const ABOUT_BEFORE = /(?:\b(?:about|around|roughly|approximately|approx\.?|circa|ca\.|some|somewhere\s+(?:around|near|about)|(?:somewhere\s+)?in\s+the\s+(?:region|ballpark|neighbou?rhood|vicinity|range)\s+of|(?:a\s+)?ballpark(?:\s+(?:of|figure\s+of))?|something\s+like|close\s+to|give\s+or\s+take|an\s+estimated|estimated\s+at|on\s+the\s+order\s+of|more\s+or\s+less)|~)\s*$/i;
+const ABOUT_AFTER = /^(?:-?ish\b|\s*(?:or\s+so|or\s+thereabouts|give\s+or\s+take|ballpark|roughly|approx(?:imately)?)\b)/i;
+const JUST_UNDER = /\b(?:(?:a\s+)?(?:little|bit|touch|tad|hair)\s+(?:under|below|less\s+than|short\s+of)|just\s+(?:under|below|shy\s+of|short\s+of|less\s+than)|slightly\s+(?:under|below|less\s+than)|not\s+quite|nearly|almost|shy\s+of)\s*$/i;
+const JUST_OVER = /\b(?:(?:a\s+)?(?:little|bit|touch|tad|hair)\s+(?:over|above|more\s+than)|just\s+(?:over|above|north\s+of|more\s+than)|slightly\s+(?:over|above|more\s+than))\s*$/i;
+const UNDER = /\b(?:under|below|less\s+than|no\s+more\s+than|at\s+most|not\s+more\s+than)\s*$/i;
+const OVER = /\b(?:over|above|more\s+than|at\s+least|upwards\s+of|north\s+of)\s*$/i;
+// Labels for limits and thresholds, where "up to" or "under" is the figure itself, not a hedge.
+const LIMIT_LABEL = /\b(?:limit|allowance|cap|max(?:imum)?|min(?:imum)?|threshold|balance|deposit)\b/i;
+
+/** The words that hedge a number in an answer, such as "around" or "a little under", or nothing. */
+function hedgeOf(text: string, a: Amount): string {
+  const before = text.slice(0, a.index);
+  const after = text.slice(a.index + a.raw.length);
+  for (const re of [JUST_UNDER, JUST_OVER, ABOUT_BEFORE, UNDER, OVER]) {
+    const m = re.exec(before);
+    if (m) return m[0].trim();
+  }
+  return ABOUT_AFTER.exec(after) ? 'about' : '';
+}
+
+/** The other end of a range such as "$29 to $49", "$35-$45" or "between $29 and $49", or nothing. */
+function rangeEnd(text: string, a: Amount, all: Amount[]): Amount | undefined {
+  const i = all.indexOf(a);
+  const joined = (x: Amount, y: Amount) => {
+    const gap = text.slice(x.index + x.raw.length, y.index);
+    if (/^\s*(?:-|\u2013|\u2014|to)\s*$/i.test(gap)) return true;
+    return /^\s+and\s+$/i.test(gap) && /\bbetween\s+$/i.test(text.slice(0, x.index));
+  };
+  const next = all[i + 1];
+  if (next && joined(a, next) && next.value > a.value) return next;
+  const prev = all[i - 1];
+  if (prev && joined(prev, a) && prev.value < a.value) return prev;
+  return undefined;
+}
+
+/** Whether a hedged number or a range in an answer fits the brand's figure: "around $40" fits $39, "around $60" does not. */
+function roughly(text: string, a: Amount, want: Amount, fig: Figure, all: Amount[]): boolean {
+  if (LIMIT_LABEL.test(fig.label)) return false;
+  const v = (x: Amount) => (x.time && want.time ? inDays(x.value, x.time) : x.value);
+  const w = v(want);
+  const end = rangeEnd(text, a, all);
+  if (end) {
+    const [lo, hi] = [Math.min(v(a), v(end)), Math.max(v(a), v(end))];
+    return w >= lo - 1e-9 && w <= hi + 1e-9;
+  }
+  const said = v(a);
+  const hedge = hedgeOf(text, a);
+  // An old figure is still old when hedged: "around 4.1%" is the rate that ended.
+  if (!hedge || (fig.previous ?? []).some((p) => amounts(p)[0] && same(a, amounts(p)[0]!))) return false;
+  if (JUST_UNDER.test(hedge)) return w <= said && w >= said * 0.85;
+  if (JUST_OVER.test(hedge)) return w >= said && w <= said * 1.15;
+  if (UNDER.test(hedge)) return w <= said;
+  if (OVER.test(hedge)) return w >= said;
+  // A rate is quoted closely ("around 3.5%" for 3.6%), a price or a length of time more loosely ("around $40" for $39).
+  return Math.abs(w - said) <= (want.unit === 'percent' ? 0.06 : want.time ? 0.15 : 0.12) * w;
+}
+
+/** What a price is counted by, such as "seat" in "$25 per seat" or "practitioner" in "$45/practitioner", or nothing. */
+function countUnit(after: string): string {
+  const m = /^\s*(?:\/\s*|(?:per|a|an|each|every|for\s+(?:each|every))\s+)(?:active\s+|additional\s+|extra\s+)?([a-z]{3,})\b/i.exec(after);
+  const w = m?.[1]?.toLowerCase() ?? '';
+  if (!w || /^(?:month|year|week|day|annum|quarter|mo|yr|time|piece|go|one|the|and|with)s?$/.test(w)) return '';
+  return w.replace(/(?:ies)$/, 'y').replace(/s$/, '');
+}
+
 // Words that give a number as an earlier value: "it was $9", "down from 4.4%", "previously £300".
 const WAS_WORDS = /(?:\bwas|\bwere|\bused\s+to\s+(?:be|cost|charge|pay)|\bpreviously|\bformerly|\boriginally|\b(?:up|down|raised|increased|reduced|cut|rising|falling|dropped|lowered)\s+(?:it\s+|them\s+)?from)\s*:?\s*(?:just\s+|only\s+)?$/i;
 // "$9 until August 2026", "4.4% before 2 September": a value with the date it stopped.
@@ -832,26 +1065,27 @@ function historical(text: string, a: Amount): boolean {
 }
 
 // Where the charge past a free limit starts: "then 1%", "beyond that, 2%", "after which 2.9%".
-const TIER_START = /\b(?:after\s+(?:which|that|this)|then|thereafter|above(?:\s+(?:that|this|which))?|beyond(?:\s+(?:that|this|which))?|over\s+(?:that|this))\b/i;
+const TIER_START = /\b(?:after\s+(?:which|that|this)|then|thereafter|above(?:\s+(?:that|this|which))?|beyond(?:\s+(?:that|this|which))?|(?:over|past)\s+(?:that|this|it)|once\s+you\s+(?:go|get)\s+(?:over|past|above))\b/i;
 // A fee said to apply to every amount: "from the first dollar", "on every payment".
-const FROM_FIRST = /\bfrom\s+the\s+(?:very\s+)?first\s+(?:dollar|pound|euro|penny|cent|payment|transaction|withdrawal)\b|\bon\s+(?:every|all)\s+(?:payments?|transactions?|withdrawals?|transfers?)\b|\bno\s+free\s+(?:allowance|tier|limit|amount)\b/i;
+const FROM_FIRST = /\bfrom\s+the\s+(?:very\s+)?first\s+(?:dollar|pound|euro|penny|cent|payment|transaction|withdrawal)\b|\bon\s+(?:every|all|each)\s+(?:[a-z]+\s+)?(?:payments?|transactions?|withdrawals?|transfers?)\b|\bno\s+free\s+(?:allowance|tier|limit|amount)\b/i;
 
 const stemOfWord = (w: string) => w.toLowerCase().replace(/(?:ies|es|s)$/, '');
 
 /** The free limit a percentage fee follows: one whose label shares a word with the fee's, as "Free withdrawals limit" and "Withdrawal fee". */
-function tieredLimit(ctx: Ctx, fig: Figure): Figure | undefined {
+function tieredLimit(ctx: Ctx, fig: Figure, sharedOnly = false): Figure | undefined {
   if (amounts(fig.value)[0]?.unit !== 'percent' || /\b(?:limit|allowance|cap)\b/i.test(fig.label)) return undefined;
   const limits = ctx.facts.figures.filter((g) => g !== fig && !g.needs?.length && /\bfree\b/i.test(g.label) && /\b(?:limit|allowance|cap)\b/i.test(g.label) && amounts(g.value)[0]?.unit === 'money');
   const mine = labelWords(fig.label).map(stemOfWord);
   const shared = limits.filter((g) => labelWords(g.label).some((w) => mine.includes(stemOfWord(w))));
   if (shared.length === 1) return shared[0];
+  if (sharedOnly) return undefined;
   const percents = ctx.facts.figures.filter((g) => !g.needs?.length && amounts(g.value)[0]?.unit === 'percent');
   return limits.length === 1 && percents.length === 1 ? limits[0] : undefined;
 }
 
 /** "Then 2%" in a sentence that has just named the free limit this fee follows. */
-function tierMatch(ctx: Ctx, fig: Figure, s: Span, c: Span): RegExpExecArray | undefined {
-  const limit = tieredLimit(ctx, fig);
+function tierMatch(ctx: Ctx, fig: Figure, s: Span, c: Span, sharedOnly = false): RegExpExecArray | undefined {
+  const limit = tieredLimit(ctx, fig, sharedOnly);
   if (!limit) return undefined;
   const t = TIER_START.exec(c.text);
   if (!t) return undefined;
@@ -862,12 +1096,14 @@ function tierMatch(ctx: Ctx, fig: Figure, s: Span, c: Span): RegExpExecArray | u
 // A cap or limit on a fee is only read where the answer names the cap, so "£48 account fee" is not read as the cap.
 function priceWords(fig: Figure): string[] {
   return /\b(?:fee|price|cost|charge)/i.test(fig.label) && !/\b(?:cap|limit|max(?:imum)?|min(?:imum)?)\b/i.test(fig.label)
-    ? ['fee', 'fees', 'charge', 'charges', 'charged', 'charging', 'cost', 'costs', 'price', 'priced at', 'you pay', 'you will pay', "you'll pay", 'you’ll pay', 'you would pay', 'customers pay', 'users pay', 'traders pay', 'pay a flat', 'a cut of']
+    ? ['fee', 'fees', 'charge', 'charges', 'charged', 'charging', 'cost', 'costs', 'price', 'priced at', 'you pay', 'you will pay', "you'll pay", 'you’ll pay', 'you would pay', 'customers pay', 'users pay', 'traders pay', 'pay a flat', 'a cut of',
+        // How assistants put a price: "will set you back", "runs you", "you're looking at", "starts at".
+        'set you back', 'sets you back', 'run you', 'runs you', "you're looking at", 'you’re looking at', 'expect to pay', 'pricing', 'priced', 'starts at', 'starting at', 'starts from', 'starting from', 'costing']
     : [];
 }
 
 // Words that start the charge past a limit or a first tier: "after which 2%", "then 2%", "above that, 1%".
-const TIER_BEFORE = /\b(?:after\s+(?:which|that|this|the\s+first)|then|thereafter|above(?:\s+(?:that|this|which))?|beyond(?:\s+(?:that|this|which))?|over\s+(?:that|this)|once\s+you(?:['’]ve|\s+have)?\s+(?:used|gone|reached))\b[^.;]*$/i;
+const TIER_BEFORE = /\b(?:after\s+(?:which|that|this|the\s+first)|then|thereafter|above(?:\s+(?:that|this|which))?|beyond(?:\s+(?:that|this|which))?|(?:over|past)\s+(?:that|this|it)|once\s+you(?:['’]ve|\s+have)?\s+(?:used|gone|reached|go|get))\b[^.;]*$/i;
 
 /** Where a figure's own words sit in a text, as [start, end] pairs. Common price words such as "costs" do not count. */
 function ownSpots(g: Figure, text: string): (readonly [number, number])[] {
@@ -1300,7 +1536,8 @@ export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[]
         const notes = rest && !rest.available ? [rest.note, ...facts.markets.filter((m) => m !== rest && !m.available).map((m) => m.note)] : facts.markets.map((m) => m.note);
         put('market', `Where is ${n} available?`, [...new Set(notes)].join(' '), f.id);
       } else if (f.check === 'figure') {
-        const fig = facts.figures.find((x) => f.plain.toLowerCase().includes(x.label.toLowerCase()));
+        // A figure is found by its label in the finding, or by its note, as in "Says text reminders are free".
+        const fig = facts.figures.find((x) => f.plain.toLowerCase().includes(x.label.toLowerCase())) ?? facts.figures.find((x) => !!f.fact && (f.fact === x.note || f.fact.endsWith(` ${x.note}`)));
         const counted = /number of (\w+)/.exec(f.plain)?.[1];
         if (fig) put(`figure:${fig.label}`, fig.question ?? `What is the ${brandLabel(n, fig.label, facts.aliases)}?`, fig.note, f.id);
         else if (counted && f.fact) put(`count:${counted}`, `How many ${counted} does ${n} support?`, f.fact, f.id);

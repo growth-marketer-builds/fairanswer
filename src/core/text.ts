@@ -205,7 +205,7 @@ export function signOfMoneyWord(w: string): string {
 export function amounts(text: string): Amount[] {
   const out: Amount[] = [];
   const re = new RegExp(
-    `([£$€])\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|m|bn|million|billion|thousand)?\\b|(\\d[\\d,]*(?:\\.\\d+)?)\\s*(%|per\\s?cent|percent)|(?<![\\w.])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(${MONEY_WORD})\\b|(?<![\\w.])(\\d[\\d,]*(?:\\.\\d+)?)(?![\\w%])`,
+    `([£$€])\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|m|bn|million|billion|thousand)?(?:\\b|(?=ish\\b))|(\\d[\\d,]*(?:\\.\\d+)?)\\s*(%|per\\s?cent|percent)|(?<![\\w.])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(${MONEY_WORD})\\b|(?<![\\w.])(\\d[\\d,]*(?:\\.\\d+)?)(?![\\w%])`,
     'gi',
   );
   let m: RegExpExecArray | null;
