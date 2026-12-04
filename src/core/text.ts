@@ -234,6 +234,9 @@ export function amounts(text: string): Amount[] {
     else if (m[6]) out.push({ value: num(m[6]) * unitOfWord(m[7]!).scale, unit: 'money', raw: m[0].trim(), index: m.index });
     else if (m[8]) {
       const after = text.slice(m.index + m[0].length);
+      // "Fixed 12 tariff", "Pay in 3", "Pro 2 plan": a number that is part of a name is not an amount.
+      const prevWord = /(?:^|[^.!?:;]\s)([A-Z][A-Za-z-]+)\s$/.exec(text.slice(Math.max(0, m.index - 30), m.index));
+      if (/^\s+(?:tariff|plan|package|bundle|edition|version|series|fix|deal|account|card|saver|bond)s?\b/i.test(after) || (prevWord && !/^(?:The|A|An|It|Its|This|That|And|But|Or|For|From|Up|To|Only|Just|About|Around|Over|Under|With)$/.test(prevWord[1]!))) continue;
       const time = /^[\s-]*(day|week|month|year)s?\b/i.exec(after)?.[1]?.toLowerCase() as Amount['time'] | undefined;
       const rate = new RegExp(`^${RATE_AFTER}`, 'i').test(after);
       out.push({ value: num(m[8]), unit: 'number', raw: m[0].trim(), index: m.index, ...(time ? { time } : {}), ...(rate ? { rate } : {}) });

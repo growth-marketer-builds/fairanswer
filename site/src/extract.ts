@@ -78,7 +78,7 @@ function withUnit(given: string, after: string): string {
 }
 
 /** A short heading line, such as a plan name above its price. */
-const isHeading = (s: string) => !!s && words(s) <= 4 && !MONEY.test(s) && !PERCENT.test(s) && /[a-z]/i.test(s) && !/[.!?]$/.test(s);
+const isHeading = (s: string) => !!s && (words(s) <= 4 || (/^#{1,6}\s/.test(s) && words(s) <= 8)) && !MONEY.test(s) && !PERCENT.test(s) && /[a-z]/i.test(s) && !/[.!?]$/.test(s);
 
 /**
  * Tidies a name taken from the words before a number: "A carry-on bag price" is "Carry-on bag price", "Per kWh with
@@ -132,7 +132,7 @@ function label(before: string, heading: string, what: string): string {
   // "Delivery is tiered by order total: $6" is the delivery price.
   b = b.replace(/\s+(?:is|are)\s+(?:tiered|banded|priced|charged|set)\b.*$/i, '');
   // "Your investments are protected by the FSCS up to £85,000" is the FSCS limit for investments.
-  const scheme = /\b(?:protected|covered|insured)\s+(?:by|under)\s+(?:the\s+)?(FSCS|FDIC|SIPC|NCUA|CDIC|Financial\s+Services\s+Compensation\s+Scheme|Federal\s+Deposit\s+Insurance\s+Corporation|Securities\s+Investor\s+Protection\s+Corporation)\b/i.exec(b);
+  const scheme = /\b(?:(?:protected|covered|insured)\s+(?:by|under)\s+(?:the\s+)?|(?=(?:FSCS|FDIC|SIPC|NCUA|CDIC)[\s-]+(?:insured|protected|covered)\b))(FSCS|FDIC|SIPC|NCUA|CDIC|Financial\s+Services\s+Compensation\s+Scheme|Federal\s+Deposit\s+Insurance\s+Corporation|Securities\s+Investor\s+Protection\s+Corporation)\b/i.exec(b);
   const SCHEME_SHORT: Record<string, string> = { financial: 'FSCS', federal: 'FDIC', securities: 'SIPC' };
   if (scheme && what === 'limit') return `${(SCHEME_SHORT[scheme[1]!.split(/\s+/)[0]!.toLowerCase()] ?? scheme[1]!).toUpperCase()} ${/\binvest/i.test(b) ? 'investment ' : /\b(?:deposit|saving)/i.test(b) ? 'deposit ' : ''}limit`;
   // "Billing monthly adds $3 per seat" is the extra for paying monthly.
@@ -146,6 +146,9 @@ function label(before: string, heading: string, what: string): string {
   // "Minimum deposit" and "Free withdrawals limit" already say what the number is.
   const named = /\b(?:price|fee|cost|rate|interest|limit|charge|minimum|maximum|allowance|deposit|balance|cap|threshold|excess|deductible|payout|APR|AER|APY)\b/i;
   if (b && words(b) <= 6 && /[a-z]/i.test(b)) return named.test(b) ? b : `${b} ${what}`;
+  // "If you miss a payment we charge a late fee of £6": a long lead-in still ends in the name of the charge.
+  const tail = /(?:^|\s)((?:(?!we\b|you\b|they\b|it\b|charge\b|charges\b|pay\b|is\b|are\b|a\b|an\b|the\b)[\w-]+\s+){0,2}(?:fee|charge|price|rate|cost|limit|deposit|excess|premium|APR|AER|APY))\s*$/i.exec(b);
+  if (b && tail) return tail[1]!.trim();
   if (heading) return /\b(?:price|fee|cost|rate|interest|limit|charge)\b/i.test(heading) ? heading : `${heading} ${what}`;
   return '';
 }
@@ -185,7 +188,7 @@ const DENIAL_START = /,\s*(?=(?:and\s+|but\s+)?(?:not|never)\b)|,?\s+and\s+(?=(?
 // interest on balances", "There is no on-premise version", "We offer no free plan".
 const DENIAL = /\b(?:[Ww]e|[Ii]t|[Tt]hey|(?!(?:You|Customers?|Users?|People|If|When|Who|Some|Most|Many|Members|Please|Banks?|Firms?|Others?|I)\b)[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?|and|but|nor)\s+(?:do(?:es)?\s+not|do(?:es)?n['’]t)\s+(?:currently\s+|yet\s+)?(?:offer|provide|pay|have|support|sell|issue|run|give|make|stock|carry)\s+(?:any\s+)?([^.;:!?]+)|\b[Tt]here\s+(is|are)\s+no\s+([^.;:!?]+)|\b[Tt]here['’]s\s+no\s+([^.;:!?]+)|\b(?:[Ww]e|[Ii]t)\s+(?:offer|provide|ha(?:s|ve))\s+no\s+([^.;:!?]+)/g;
 // Charges, conditions and promises are not products: "No fee to send money", "There is no minimum balance".
-const NOT_A_PRODUCT = /\b(?:fees?|charges?|costs?|commission|minimums?|minimum\s+balance|limits?|contracts?|commitments?|lock-?in|credit\s+card|card\s+required|setup|paperwork|catch|hidden|surprises?|need|way|time|reason|guarantee|risk|data|information|details)\b|^(?:your|our|this|that|these|those|it|them|one|anything|everything)\b/i;
+const NOT_A_PRODUCT = /\b(?:fees?|charges?|costs?|interest|commission|minimums?|minimum\s+balance|limits?|contracts?|commitments?|lock-?in|credit\s+card|card\s+required|setup|paperwork|catch|hidden|surprises?|need|way|time|reason|guarantee|risk|data|information|details)\b|^(?:your|our|this|that|these|those|it|them|one|anything|everything)\b/i;
 
 /** "an on-premise version" and "on-premise version" are the same product. */
 const bareName = (s: string) => s.trim().toLowerCase().replace(/^(?:a|an|the|any)\s+/, '');
@@ -467,6 +470,8 @@ export function extractFacts(text: string): Extracted {
   const seen = new Set<string>();
   const rawSeen = new Set<string>();
   const addFigure = (lab: string, value: string, note = '', alsoSaid = '') => {
+    // "Brightwick Fixed 12 tariff price" is the Fixed 12 tariff price: the brand's own name adds nothing.
+    for (const b of early ? [early, early.split(/\s+/)[0]!] : []) if (b.length >= 4 && lab.toLowerCase().startsWith(`${b.toLowerCase()} `) && words(lab) >= words(b) + 3) { lab = lab.slice(b.length).trim(); break; }
     const raw = lab.trim().toLowerCase();
     const firstRaw = !rawSeen.has(raw);
     rawSeen.add(raw);
@@ -495,6 +500,8 @@ export function extractFacts(text: string): Extracted {
   const isBrand = (s: string) => !!early && anyWord([early, early.split(/\s+/)[0]!]).test(s);
 
   let heading = '';
+  // The section a line sits under, kept across bullet lines until the next heading.
+  let section = '';
   // The period of the last plan price, for a sibling plan that leaves it out: "Classic ... a week for £38. Family
   // ... for £62" is £62 a week.
   let planPeriod = '';
@@ -513,12 +520,19 @@ export function extractFacts(text: string): Extracted {
       taken.add(m.index! + m[0].lastIndexOf(m[2]!));
     }
     // "£14.50 a month for contents only, £21 a month for buildings only": the price comes first and what it buys after.
+    // "A standing charge of 52p a day for electricity and 29p a day for gas": each is that thing's standing charge.
+    let namedCharge: { end: number; name: string } | undefined;
     for (const m of line.matchAll(PRICE_FOR)) {
       const at = m.index!;
       if (taken.has(at)) continue;
       const thing = m[3]!.trim().replace(/\s+only$/i, '').replace(/^(?:the|a|an)\s+/i, '');
       if (!thing || words(thing) > 5 || /\b(?:each|every|per|first|up\s+to|over|under|example)\b/i.test(thing) || NOT_A_PRODUCT.test(thing.replace(/\b(?:cover|plan)\b/gi, ''))) continue;
-      addFigure(`${thing} price`, `${m[1]!.trim()}${m[2] ? ` per ${m[2].toLowerCase()}` : ''}`, '', `${thing} only`);
+      const pre = line.slice(Math.max(0, at - 40), at);
+      const own = /\b((?:standing|daily|monthly|annual|exit|late|service|delivery|booking|admin|set-?up|membership|subscription)\s+(?:charge|fee)|deposit|excess)\s+(?:of\s+|is\s+|at\s+)?$/i.exec(pre);
+      const carried = !own && namedCharge && /^\s*(?:,\s*)?(?:and|or|,)\s*$/.test(line.slice(namedCharge.end, at)) ? namedCharge.name : undefined;
+      const charge = own?.[1]?.toLowerCase() ?? carried;
+      namedCharge = charge ? { end: at + m[0].length, name: charge } : undefined;
+      addFigure(charge ? `${thing} ${charge}` : `${thing} price`, `${m[1]!.trim()}${m[2] ? ` per ${m[2].toLowerCase()}` : ''}`, '', `${thing} only`);
       taken.add(at);
     }
     for (const v of volumeTiers(line)) {
@@ -572,7 +586,15 @@ export function extractFacts(text: string): Extracted {
           .sort((x, y) => stem(y.label).length - stem(x.label).length)[0];
         const firstWord = (l: string) => stem(l).split(/\s+/)[0]!;
         const byFirst = named ? [] : out.figures.filter((f) => firstWord(f.label).length >= 4 && new RegExp(`\\b${firstWord(f.label).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(sentLead));
-        const row = named ?? (byFirst.length === 1 ? byFirst[0] : undefined) ?? last;
+        // "It was 27.4p per kWh until March" with no name: the recent row in the same unit whose value is closest.
+        const num = (v: string) => Number((/\d[\d,]*(?:\.\d+)?/.exec(v)?.[0] ?? 'NaN').replace(/,/g, ''));
+        const unitOf = (v: string) => `${/^[£$€]/.exec(v)?.[0] ?? ''}${/^\S*?(p|%)(?=\s|$)/.exec(v)?.[1] ?? ''}|${line.slice(at + a[0].length).match(/^\s*(per\s+\w+)/i)?.[1]?.toLowerCase() ?? ''}`;
+        const wasNum = num(was);
+        const near = out.figures
+          .slice(-4)
+          .filter((f) => !f.was && (f.value.split(' ')[0]!.replace(/[\d.,]/g, '') === was.replace(/[\d.,]/g, '')) && (!/per\s+\w+/i.test(unitOf(was).split('|')[1]!) || f.value.toLowerCase().includes(unitOf(was).split('|')[1]!)))
+          .sort((x, y) => Math.abs(Math.log(num(x.value) / wasNum)) - Math.abs(Math.log(num(y.value) / wasNum)))[0];
+        const row = named ?? (byFirst.length === 1 ? byFirst[0] : undefined) ?? near ?? last;
         if (row && was !== row.value.split(' ')[0] && !row.was.split(/,\s*/).includes(was)) row.was = row.was ? `${row.was}, ${was}` : was;
         from = at + a[0].length;
         continue;
@@ -673,13 +695,14 @@ export function extractFacts(text: string): Extracted {
       }
       // "Maximum payout is £1,000,000 for buildings and £75,000 for contents": each amount names what it is for, and
       // the second takes the name the first was given.
-      const forWhat = !isPct ? /^\s*(?:(?:a|per)\s+(?:month|year|day)\s+)?for\s+((?!each\b|every\b|an?\b|one\b|the\s+first\b|life\b|free\b)[a-z]+(?:\s+[a-z]+)?)\b/i.exec(after) : null;
-      if (forWhat && (sentence.match(/[£$€]\s?\d[\d,.]*\s+(?:(?:a|per)\s+(?:month|year|day)\s+)?for\s+[a-z]/gi)?.length ?? 0) >= 2 && !/^\d|\b(?:months?|years?|days?|weeks?)$/i.test(forWhat[1]!)) {
+      const forWhat = !isPct ? /^\s*(?:(?:a|per)\s+(?:month|year|day|week|kWh|unit|user|seat|person|bag|employee)\s+)?for\s+((?!each\b|every\b|an?\b|one\b|the\s+first\b|life\b|free\b)[a-z]+(?:\s+[a-z]+)?)\b/i.exec(after) : null;
+      if (forWhat && (sentence.match(/(?:[£$€]\s?\d[\d,.]*|\b\d+(?:\.\d+)?p)\s+(?:(?:a|per)\s+(?:month|year|day|week|kWh|unit|user|seat|person|bag|employee)\s+)?for\s+[a-z]/gi)?.length ?? 0) >= 2 && !/^\d|\b(?:months?|years?|days?|weeks?)$/i.test(forWhat[1]!)) {
         const base = forBase && forBase.at === sentAt ? forBase.label : lab;
         if (base) {
           forBase = { at: sentAt, label: base };
           const thing = forWhat[1]!.replace(/\s+(?:and|or|only|cover|with)$/i, '');
-          if (!base.toLowerCase().includes(thing.toLowerCase())) lab = `${thing.charAt(0).toUpperCase()}${thing.slice(1)} ${base.charAt(0).toLowerCase()}${base.slice(1)}`;
+          const named = /^(.*\b(?:tariff|plan|package|account|bundle|deal))\s+(price|rate|fee|cost)$/i.exec(base);
+          if (!base.toLowerCase().includes(thing.toLowerCase())) lab = named ? `${named[1]} ${thing.toLowerCase()} ${named[2]}` : `${thing.charAt(0).toUpperCase()}${thing.slice(1)} ${base.charAt(0).toLowerCase()}${base.slice(1)}`;
         }
       }
       // A price of nothing is a free plan, which customers ask about as a plan, not a price.
@@ -812,6 +835,12 @@ export function extractFacts(text: string): Extracted {
         } else if (!outside) for (const c of here) addMarket(c, !no);
       }
     }
+    // "- No cryptocurrency trading" under "What we don't offer": a bullet that names something the brand does not do.
+    const noBullet = /^\s*(?:#+\s*)?[-*\u2022]\s*(?:no|not)\s+([a-z][\w -]{2,40}?)\s*[.;]?\s*$/i.exec(line);
+    if (noBullet && /\b(?:don['’]?t|do\s+not|not)\s+(?:offer|provide|do|sell|support|include)|\bnot\s+offered\b/i.test(section) && !NOT_A_PRODUCT.test(noBullet[1]!) && !COUNTRIES.some((c) => countryRe(c).test(noBullet[1]!))) {
+      const item = noBullet[1]!.trim();
+      if (!out.products.some((p) => bareName(p.name) === bareName(item))) out.products.push({ name: item, words: alsoCalled(item), yes: false, note: '' });
+    }
     // "We do not offer an on-premise version", "we don't pay interest on balances", "there is no mobile app".
     for (const item of denied(line)) {
       if (/\bfree(?:[\s-]+[\w-]+)?\s+(?:plan|tier|version)$/i.test(item) && out.products.some((p) => p.name === 'a free plan' && !p.yes)) continue;
@@ -819,7 +848,10 @@ export function extractFacts(text: string): Extracted {
     }
     const site = /\b(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|co\.uk|io|ai|app|co|net|org|uk|eu))\b/i.exec(line);
     if (site && !out.domain && !/@/.test(line)) out.domain = site[1]!.toLowerCase();
-    if (isHeading(line)) heading = tidy(line);
+    if (isHeading(line)) {
+      heading = tidy(line);
+      if (!/^\s*[-*\u2022]\s/.test(line)) section = heading;
+    }
     else if (!amounts.length) heading = '';
   }
 

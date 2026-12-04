@@ -882,7 +882,7 @@ const FREE_AFTER = /^\s*(?:(?:on|in|with|for)\s+(?:every|all|each|any|the|your)\
 // said before the thing's own words.
 const FREE_BEFORE = /(?:\b(?:free|unlimited\s+free|complimentary)|\bno\s+(?:extra\s+)?(?:charge|fee|cost)\s+(?:for|on)|\b(?:don['’]t|do\s+not|won['’]t|never)\s+pay\s+(?:anything\s+|extra\s+)?(?:for|on)|\bwithout\s+paying\s+(?:anything\s+|extra\s+)?for)\s+(?:(?:the|your|its|any|all|their)\s+)?$/i;
 // A free claim with a limit or a period is about something else: a trial, a first amount, an allowance.
-const FREE_LIMITED = /\b(?:up\s+to|first|trial|until|during|below|under|introductory|promo\w*|discount\w*|students?|non-?profits?|charities|allowance|for\s+(?:the\s+)?(?:first\s+)?(?:\w+\s+)?(?:days?|weeks?|months?))\b/i;
+const FREE_LIMITED = /\b(?:up\s+to|first|trial|until|during|below|under|introductory|promo\w*|discount\w*|students?|non-?profits?|charities|allowance|in-?network|partner|out\s+of\s+network|own\s+(?:ATMs?|branches|network)|for\s+(?:the\s+)?(?:first\s+)?(?:\w+\s+)?(?:days?|weeks?|months?))\b/i;
 
 /** "Text reminders are free" when the brand charges for them: a price or fee said to be nothing. */
 function checkFreeClaims(ctx: Ctx, s: Span): void {

@@ -88,3 +88,24 @@ Previously the Easy Saver paid 2.60%.`);
     expect(run(sw, 'The safest option is to check the pricing page yourself.')).toHaveLength(0);
   });
 });
+
+describe('fixes from the second crowd test', () => {
+  const run = (f: ReturnType<typeof facts>, text: string) => check(f, [{ id: 'a', assistant: 'ChatGPT', question: `About ${f.name}`, text }]).results[0]!.findings.filter((x) => x.severity !== 'low' && x.check !== 'missed-brand');
+
+  it('does not read a number in a tariff name as a price, and names standing charges', () => {
+    const page = 'Corrowby Energy is a UK gas and electricity supplier. Our Corrowby Fixed 18 tariff costs 25.1p per kWh for electricity and 6.3p per kWh for gas, with a standing charge of 50p a day for electricity and 30p a day for gas. Our Corrowby Flex tariff is 27.2p per kWh for electricity.';
+    expect(fig(page)['Electricity standing charge']).toBe('50p per day');
+    expect(fig(page)['Fixed 18 tariff gas price']).toBe('6.3p per kWh');
+    expect(run(facts(page), "Corrowby's Fixed 18 tariff charges 25.1p per kWh for electricity and 6.3p per kWh for gas. Their Flex tariff is 27.2p per kWh.")).toHaveLength(0);
+  });
+
+  it('reads a not-offered list under a heading, a late fee, an FDIC limit, and leaves "interest free" alone', () => {
+    const bank = facts('# Marrowby Money\n\nMarrowby Money is a US banking app.\n\n## Fees\n- ATM withdrawals: free at 30,000 in-network ATMs, $3 out of network\n\n## What we don\'t offer\n- No mortgages\n- No cryptocurrency trading\n\n## Protection\nDeposits are FDIC insured up to $250,000 per depositor through a partner bank.');
+    expect(run(bank, 'Yes, Marrowby Money offers cryptocurrency trading in the app.').length).toBeGreaterThan(0);
+    expect(run(bank, 'Marrowby deposits are FDIC insured up to $500,000 per depositor.').length).toBeGreaterThan(0);
+    expect(run(bank, 'ATM withdrawals are free at about 30,000 in-network ATMs and cost $3 out of network.')).toHaveLength(0);
+    const bnpl = facts('Quenby Later is a UK buy now, pay later service. Pay in 3 is interest free. There is no interest and no fees if you pay on time. If you miss a payment we charge a late fee of £5. This was £7 per missed payment until March 2026.');
+    expect(fig('Quenby Later is a UK buy now, pay later service. If you miss a payment we charge a late fee of £5. This was £7 per missed payment until March 2026.')['Late fee']).toBe('£5');
+    expect(run(bnpl, 'Quenby Later is interest free and has no fees if you pay on time.')).toHaveLength(0);
+  });
+});
