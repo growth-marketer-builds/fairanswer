@@ -106,7 +106,7 @@ describe('2. offer verbs and apps', () => {
 describe('3. markets', () => {
   const q = 'Can I use Wrenhollow in the US?';
   it('reads each way of saying where the brand can be used', () => {
-    expect(plain(wrenhollow, q, 'Wrenhollow works for practices in the US and Australia.', 'market')).toEqual(['Says Wrenhollow serves the US.', 'Says Wrenhollow serves Australia.']);
+    expect(plain(wrenhollow, q, 'Wrenhollow works for practices in the US and Australia.', 'market')).toEqual(['Says Wrenhollow serves the US and Australia.']);
     for (const [text, place] of [
       ['Wrenhollow serves physios across the UK.', 'the UK'],
       ['It is open to clinics in Ireland.', 'Ireland'],

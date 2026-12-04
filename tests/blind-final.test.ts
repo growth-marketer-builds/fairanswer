@@ -127,7 +127,7 @@ describe('4. families of claims the blind set missed', () => {
     const q = 'Does Wenderby Money work in Northern Ireland?';
     expect(plains(wenderby, q, 'Wenderby Money is available across the UK, including Northern Ireland.')).toContain('Says Wenderby Money serves Northern Ireland.');
     expect(found(wenderby, q, 'Wenderby Money is available in England, Scotland and Wales, but not in Northern Ireland.').filter((f) => f.check === 'market')).toEqual([]);
-    expect(plains(moss, 'Where does Mossgrange deliver?', 'Mossgrange delivers to Wales, Northern Ireland and Belgium.')).toEqual(expect.arrayContaining(['Says Mossgrange Pantry serves Northern Ireland.', 'Says Mossgrange Pantry serves Belgium.']));
+    expect(plains(moss, 'Where does Mossgrange deliver?', 'Mossgrange delivers to Wales, Northern Ireland and Belgium.')).toContain('Says Mossgrange Pantry serves Northern Ireland and Belgium.');
     expect(found(moss, 'Where does Mossgrange deliver?', 'Mossgrange delivers to Wales and the Republic of Ireland, but not to Northern Ireland.').filter((f) => f.check === 'market')).toEqual([]);
   });
   it('reads a product offered only in some places', () => {

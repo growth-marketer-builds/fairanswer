@@ -1,10 +1,14 @@
 // "Paste your pricing page": pulls the facts a pricing, about or legal page states plainly (prices, trial
 // lengths, rates, regulators, protection schemes, where it is available) into the facts form. It only
 // suggests: every row it adds is shown for the person to check before anything is compared with it.
+import { RISKY_CATEGORIES } from '../../src/core/types.js';
 import type { Category } from '../../src/core/types.js';
-import { ENTITY, PROTECTION_NAMES, regulatorsIn } from '../../src/core/engine.js';
+import { CONDITION, ENTITY, PROTECTION_NAMES, regulatorsIn } from '../../src/core/engine.js';
 import { anyWord, wordsToFigures } from '../../src/core/text.js';
-import { REGULATORS, SCHEMES } from './facts.js';
+import { placeVariants } from '../../src/core/variants.js';
+import { junkLabel, REGULATORS, SCHEMES } from './facts.js';
+
+export { junkLabel };
 import type { FactForm, FigureRow, MarketRow, ProductRow, ProtRow, RegRow } from './facts.js';
 
 export interface Extracted {
@@ -21,20 +25,27 @@ export interface Extracted {
   domain?: string;
   /** The brand's name, when the text names it clearly. */
   name?: string;
+  /** The page warns that customers can lose money, or the firm is a kind where they can: tick "Customers can lose money". */
+  risky?: boolean;
+  /** The page's own risk warning, for the risk sentence. */
+  riskNote?: string;
 }
+
+// A risk warning on the page: "you could lose", "capital at risk", "prepared to lose all the money you invest".
+const RISK_WARNING = /\b(?:you\s+(?:could|can|may|might)\s+(?:lose|get\s+back\s+less)|capital\s+(?:is\s+)?at\s+risk|your\s+capital\s+is\s+at\s+risk|prepared\s+to\s+lose|(?:could|can|may)\s+lose\s+(?:some\s+or\s+)?all\s+(?:of\s+)?(?:the|your)\s+money|value\s+of\s+(?:your\s+)?investments?\s+can\s+(?:go\s+down|fall)|high[- ]risk\s+investment)\b/i;
 
 // Commas only inside a number, so "Free: $0, up to 3 agents" reads $0, not "$0,".
 // "24.8p per kWh" and "5c a minute" are prices in pence and cents.
 const MONEY = /(?:[£$€]\s?\d+(?:,\d{3})*(?:\.\d+)?(?:\s?(?:k|m|bn)\b)?|\d+(?:,\d{3})*(?:\.\d+)?\s?(?:GBP|USD|EUR)\b|(?<![\w.£$€])\d{1,3}(?:\.\d+)?p\b(?=\s*(?:per|a|an|each|\/|for|to)\b))/i;
 const PERCENT = /\d+(?:\.\d+)?\s?%/;
 const PRICE_FOR = new RegExp(`(${MONEY.source})\\s+(?:a|an|per)\\s+(month|year|week|day)\\s+for\\s+([a-z][a-z\\s-]{2,50}?)(?=\\s*(?:,|\\band\\b|\\bbased\\b|\\bon\\b|[.;]|$))`, 'gi');
-const CHANGE_ANY = new RegExp(`\\b(?:rose|went\\s+up|increased|fell|dropped|went\\s+down|changed|moved|was\\s+(?:raised|cut|reduced|lowered|increased))\\s+from\\s+(${MONEY.source}|${PERCENT.source})\\s+to\\s+(${MONEY.source}|${PERCENT.source})`, 'gi');
+const CHANGE_ANY = new RegExp(`\\b(?:rose|went(?:\\s+up|\\s+down)?|increased|fell|dropped|changed|moved|jumped|climbed|(?:was|were)\\s+(?:raised|cut|reduced|lowered|increased))\\s+from\\s+(${MONEY.source}|${PERCENT.source})\\s+to\\s+(${MONEY.source}|${PERCENT.source})`, 'gi');
 // What a price is counted by: "per agent per month", "a seat", "each per month". After "per", any noun counts
 // ("per practitioner", "per stylist"); after "a", "an" or "each" only these words do, so "$9 a great deal" keeps no unit.
 const UNIT = '(?:user|seat|member|person|agent|editor|employee|practitioner|clinician|provider|therapist|stylist|teacher|student|driver|vehicle|site|store|shop|location|branch|venue|room|licen[cs]e|host|device|contact|admin|account|month|mo|year|yr|annum|week|day|trade|transaction|transfer|withdrawal|payment|order|message|text|reminder|sms|booking|appointment|invoice|call|minute|hour|session|project|workspace|team)s?';
 const COUNT_STOP = '(?!(?:cent|centum|the|a|an|and|or|which|with|for|of|in|on|to|plan|tier)\\b)';
 const PER = new RegExp(
-  `^\\s*(?:(?:(?:per\\s+(?:active\\s+|additional\\s+|extra\\s+)?(?:${UNIT}|${COUNT_STOP}[a-z]{3,}(?<!ly))|(?:a|an|each)\\s+${UNIT})\\b\\s*|each\\b\\s*)+|(?:monthly|annually|yearly)\\b|AER\\b|APR\\b|gross\\b|p\\.a\\.)`,
+  `^\\s*(?:(?:(?:per\\s+(?:extra\\s+|additional\\s+)?\\d[\\d,]*\\s+(?:extra\\s+|additional\\s+)?[a-z]{3,}|per\\s+(?:active\\s+|additional\\s+|extra\\s+)?(?:${UNIT}|${COUNT_STOP}[a-z]{3,}(?<!ly))|(?:a|an|each)\\s+${UNIT})\\b\\s*|each\\b\\s*)+|(?:monthly|annually|yearly)\\b|AER\\b|APR\\b|gross\\b|p\\.a\\.)`,
   'i',
 );
 // "plus" joins two amounts, but "Plus costs £4.99" names the Plus plan, so only the small word is dropped.
@@ -44,7 +55,7 @@ const TRAILING = /\s+(?:costs?|is|are|was|will\s+cost|at|from|for|only|just|now|
 // Words that make the number a limit: "Free ATM withdrawals up to £400".
 const LIMIT_WORDS = /\s+(?:up\s+to|upto|max(?:imum)?(?:\s+of)?|limit(?:ed)?\s+(?:of|to|at)|capped\s+at|no\s+more\s+than)\s*$/i;
 // Words that make the number an earlier value of the one before it: "(was £3.99)", "previously £300".
-const PREVIOUS = /(?:\bwas|\bwere|\bused\s+to\s+be|\bpreviously|\bformerly|\boriginally|\b(?:up|down|reduced|increased|raised|lowered|dropped|changed|rising|falling|cut)\s+(?:it\s+|them\s+)?from)\s*:?\s*$/i;
+const PREVIOUS = /(?:\bwas|\bwere|\bused\s+to\s+(?:be|charge|cost)|\bpreviously|\bformerly|\boriginally|\b(?:up|down|reduced|increased|raised|lowered|dropped|changed|rising|falling|cut)\s+(?:it\s+|them\s+)?from)\s*:?\s*$/i;
 // "$9 until August 2026", "4.4% AER before 2 September 2026": a value with the date it stopped applying.
 const UNTIL_DATE = /^\s*(?:[\w%/.]+\s+){0,4}?(?:before|until|till|prior\s+to)\s+(?:(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|\d{4}\b|last\s+(?:year|month))/i;
 // A plan named as the subject of its sentence, before its price: "Classic serves two people ... for £38".
@@ -64,7 +75,8 @@ const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 /** "£15 / user / mo" reads as "£15 per user per month". */
 function withUnit(given: string, after: string): string {
   const amount = given.trim().replace(/[,.;:]+$/, '');
-  const m = PER.exec(after.replace(/\s*\/\s*/g, ' per '));
+  // "$12/user/month" is per user per month, but "0.15% / Taker 0.25%" is two cells of a row.
+  const m = PER.exec(after.replace(/\s*\/\s*(?=[a-z])/g, ' per ').replace(/\s*\/.*$/s, ''));
   // "3.8% (variable)": a rate the brand can change is kept as variable, so "guaranteed to pay 3.8%" can be found.
   if (!m) return /^\s*\(?\s*variable\b/i.test(after) ? `${amount} (variable)` : amount;
   const unit = m[0]
@@ -77,8 +89,45 @@ function withUnit(given: string, after: string): string {
   return `${amount} ${unit}${variable}`;
 }
 
+/** The cells of a table row written with pipes or tabs, or undefined when the line is not a row. */
+function cells(line: string): string[] | undefined {
+  if (!/\|/.test(line)) return undefined;
+  const parts = line.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map((c) => c.replace(/[*_`]+/g, '').trim());
+  return parts.length >= 2 ? parts : undefined;
+}
+const RULE_ROW = /^[\s|:-]+$/;
+// A column of prices paid every month, and one of prices billed for the year.
+const MONTHLY_COL = /\b(?:monthly|per\s+month|a\s+month|\/\s*mo(?:nth)?|price|cost|fee)\b/i;
+const ANNUAL_COL = /\b(?:annual(?:ly)?|yearly|per\s+year|billed\s+(?:annually|yearly))\b/i;
+
+interface TableRow {
+  name: string;
+  cells: { header: string; text: string }[];
+}
+
+/**
+ * A table pasted from a page, as markdown pipes, tabs or HTML cells: a header row, then rows that each start with
+ * a name. Read by column header, so "Growth | $49 / month | 500,000 / month" is the Growth price and the Growth
+ * events, and never one long label that runs across the cells.
+ */
+function readTable(lines: string[], at: number): { end: number; rows: TableRow[] } | undefined {
+  const head = cells(lines[at] ?? '');
+  if (!head || head.length < 2 || RULE_ROW.test(lines[at]!)) return undefined;
+  const rows: TableRow[] = [];
+  let end = at + 1;
+  for (; end < lines.length; end++) {
+    const l = lines[end]!;
+    if (RULE_ROW.test(l) && /-/.test(l)) continue;
+    const c = cells(l);
+    if (!c || Math.abs(c.length - head.length) > 1) break;
+    if (c[0]) rows.push({ name: c[0], cells: c.slice(1).map((text, i) => ({ header: head[i + 1] ?? '', text })) });
+  }
+  return rows.length ? { end, rows } : undefined;
+}
+
 /** A short heading line, such as a plan name above its price. */
-const isHeading = (s: string) => !!s && (words(s) <= 4 || (/^#{1,6}\s/.test(s) && words(s) <= 8)) && !MONEY.test(s) && !PERCENT.test(s) && /[a-z]/i.test(s) && !/[.!?]$/.test(s);
+// A bullet, a line with brackets such as "SSO/SAML (Enterprise only)" and a question are never headings for a number.
+const isHeading = (s: string) => !!s && (words(s) <= 4 || (/^#{1,6}\s/.test(s) && words(s) <= 8)) && !MONEY.test(s) && !PERCENT.test(s) && /[a-z]/i.test(s) && !/[.!?]$/.test(s) && !/^\s*[-*\u2022]\s/.test(s) && !/[()?]/.test(s) && !/\|/.test(s);
 
 /**
  * Tidies a name taken from the words before a number: "A carry-on bag price" is "Carry-on bag price", "Per kWh with
@@ -98,6 +147,7 @@ export function tidyLabel(lab: string): string {
   l = l.replace(/^(?:a|an|the|every|each|any|our|your)\s+/i, '');
   l = l.replace(/\s+(?:runs|costs?|is|are|applies|starts)(?=\s+(?:price|fee)$|$)/i, '');
   if (/^(?:it|its|about|on|when|have|has|had|so|which|that|this|there|they|we|then|second|third|fourth|both|also|per)\b/i.test(l)) return '';
+  if (junkLabel(l)) return '';
   return l.replace(/^\w/, (c) => c.toUpperCase());
 }
 
@@ -198,12 +248,69 @@ const NOT_AVAILABLE = /(?:^|[.;:!?]\s+|,\s*)([A-Za-z][\w\s&'’-]{1,60}?)\s+(?:i
 // "Elmsworth is not a bank", "we are not a CPA firm": what the firm is not.
 const NOT_A = /\b(?:[A-Z][\w-]*|[Ii]t|[Ww]e)\s+(?:is|are)(?:\s+not|n['’]t)\s+(a|an)\s+([^.;:!?,()]+?)(?=\s*(?:[.;:!?,()]|$)|\s+(?:and|but|so|because|which|while|or|nor)\b)/g;
 
+// Labels for a limit or an allowance, which belong to the product or plan the heading names.
+const LIMITISH = /\b(?:minimum|maximum|limit|balance|deposit|allowance|included|retention|cap|users?\s+limit)\b/i;
+// Headings that name a section of the page, not a product or plan.
+const SECTION_WORDS = /\b(?:fees?|pricing|prices?|limits?|availability|rates?|charges?|overview|plans?|features?|included|add-ons?|overage|faq|frequently|legal|terms|refunds?|protection|regulation|trading|about|contact|support|what|why|how|savings|accounts?|products?|services?|options?|details|summary|key|important)\b/i;
+
+/** Whether a heading names a product or plan, such as "Easy Saver" or "Starter", and not a section such as "Fees". */
+function productHeading(h: string): boolean {
+  return /^[A-Z0-9]/.test(h) && words(h) <= 4 && !SECTION_WORDS.test(h) && !/[:?]/.test(h);
+}
+
+/** The ways an answer names a product from its heading: "One-Year Fixed Bond" is also "Fixed Bond" and "one-year bond". */
+function scopeNames(heading: string, raw = heading): string {
+  const out = new Set<string>([heading, raw]);
+  for (const h of [heading, raw]) {
+    const ws = h.split(/\s+/);
+    if (ws.length >= 3) out.add(ws.slice(1).join(' '));
+    if (ws.length >= 3) out.add(`${ws[0]} ${ws[ws.length - 1]}`);
+  }
+  return [...out].join(', ');
+}
+
+/** The names of a plan, for a number that belongs to it. "Free" alone opens too many sentences, so it is "free plan". */
+function planScope(plan: string): string {
+  return /^free$/i.test(plan) ? 'free plan, free tier, free version' : plan;
+}
+
+// Names with "and" inside them, which are one thing and are never split: "stocks and shares ISAs".
+const COMPOUNDS = /\b(?:stocks\s+and\s+shares|buy\s+and\s+sell|click\s+and\s+collect|terms\s+and\s+conditions|health\s+and\s+safety|research\s+and\s+development|profit\s+and\s+loss|mergers\s+and\s+acquisitions|bed\s+and\s+breakfast|fish\s+and\s+chips|pick\s+and\s+mix|buildings\s+and\s+contents|fixtures\s+and\s+fittings|life\s+and\s+critical\s+illness|savings\s+and\s+loans?|bricks\s+and\s+mortar|black\s+and\s+white|hot\s+and\s+cold)\b/gi;
+const JOINED = '\u0001';
+const protect = (s: string) => s.replace(COMPOUNDS, (m) => m.replace(/\s+and\s+/i, JOINED));
+const unprotect = (s: string) => s.replace(new RegExp(JOINED, 'g'), ' and ');
+// A rule for a while, not a product: "No withdrawals during the term", "No transfers before the end of the year".
+const TIME_RULE = /\b(?:during|before|until|within|after)\s+(?:the|its|your|a|an|each|every)\b|\bat\s+any\s+time\b/i;
+// A word that describes and needs a noun after it: "self-hosted", "native", "on-premise". Never a product on its own.
+const DESCRIBER = /^(?:(?:a|an|the)\s+)?(?:[\w]+-)?(?:[a-z]+(?:ed|ive|al|ic|ible|able|ful|less|ous)|native|mobile|desktop|online|on-?premises?|on-?prem|cloud|web|local|offline|dedicated|standalone)$/i;
+
+/**
+ * The items of a list, with the noun the last one names given to any before it that only describe: "a self-hosted or
+ * on-premise version" is "a self-hosted version" and "on-premise version", and "data residency in Australia or India"
+ * is "data residency in Australia" and "data residency in India". A describing word with no noun to take is dropped.
+ */
+function withNouns(items: string[]): string[] {
+  const last = items[items.length - 1]?.trim() ?? '';
+  const head = last.split(/\s+/).length >= 2 ? last.split(/\s+/).pop()! : '';
+  const placeHead = /^(.+?\s+in)\s+(?:the\s+)?[A-Z][\w]*(?:\s+[A-Z][\w]*)?$/.exec(items[0]?.trim() ?? '');
+  return items.flatMap((raw) => {
+    const item = raw.trim();
+    // "a self-hosted or on-premise version": the second item takes the article too, "an on-premise version".
+    const article = /^(?:a|an)\s/i.test(items[0]?.trim() ?? '') && !/^(?:a|an|the)\s/i.test(item) ? (/^[aeiou]/i.test(item) ? 'an ' : 'a ') : '';
+    if (DESCRIBER.test(item) && !/^(?:cash|crypto|savings|loans?)$/i.test(item)) return head && !DESCRIBER.test(head) ? [`${article}${item} ${head}`] : [];
+    if (placeHead && raw !== items[0] && COUNTRIES.some((c) => (countryRe(c).exec(item)?.[0].length ?? 0) >= item.replace(/^the\s+/i, '').length - 1)) return [`${placeHead[1]} ${item}`];
+    return [raw !== items[0] && article && !/s$/i.test(item) && !/\bin\s/.test(item) ? `${article}${item}` : item];
+  });
+}
+
 /** The products a line says the firm does not offer, each as the page names it. */
 function denied(line: string): string[] {
   const out: string[] = [];
   const push = (name: string) => {
+    name = unprotect(name);
     if (!out.some((x) => bareName(x) === bareName(name))) out.push(name);
   };
+  line = protect(line);
   for (const m of line.matchAll(NOT_AVAILABLE)) {
     const subject = m[1]!.trim().replace(/^(?:and|but|also|sadly|currently|unfortunately)\s+/i, '');
     const n = subject.split(/\s+/).length;
@@ -216,15 +323,23 @@ function denied(line: string): string[] {
   // "No phone support." on its own: a short line or sentence that starts with "No".
   for (const m of line.matchAll(/(?:^|[.;!?]\s+|[•·|]\s*)No\s+([a-z][a-z\s-]{2,40}?)\s*(?=[.;!?]|$)/g)) {
     const item = m[1]!.trim();
+    // "No minimum term" is a term of the deal an answer can get wrong: "a minimum term".
+    if (CONDITION.test(item) && item.split(/\s+/).length <= 3) {
+      push(`a ${item}`);
+      continue;
+    }
+    if (TIME_RULE.test(item)) continue;
     if (item.split(/\s+/).length <= 4 && !NOT_A_PRODUCT.test(item) && !/\b(?:required|needed|problem|worries|questions|surprises|strings)\b/i.test(item)) push(item);
   }
+  // "We do not pay interest on balances": paying interest is a product, though "interest" alone is a charge.
+  for (const m of line.matchAll(/\b(?:do(?:es)?\s+not|do(?:es)?n['’]t|never)\s+(?:pay|offer|give|earn)\s+(?:any\s+)?(interest\s+on\s+[a-z][a-z\s]{2,30}?)(?=\s*(?:[.;,!?]|$|\s+(?:and|or|but)\b))/gi)) push(m[1]!.trim());
   // Each claim on its own: "We do not pay interest and we do not offer loans" is two.
   const claims = line.split(/[.;:!?](?:\s|$)|,?\s+(?:and|but|while)\s+(?=(?:we|it|they|there)\s|there['’]s\s)/i);
   for (const m of claims.flatMap((c) => [...c.matchAll(DENIAL)])) {
     const singular = m[2]?.toLowerCase() === 'is' || !!m[4];
     // "loans, overdrafts or crypto" is three products; a new claim after "and we" or a reason after "so" is not one.
     const object = (m[1] ?? m[3] ?? m[4] ?? m[5] ?? '').split(/\s+(?:and|but|so|as|because|since|which|while)\s+(?:we|it|they|you|this|that|is|are|there)\b|,\s*(?:so|because|as|since|which|but)\b|\s+(?:yet|either|at\s+all|any\s*more|anymore|today|right\s+now|for\s+now)\b/i)[0]!;
-    for (const raw of object.split(/,\s*(?:and\s+|or\s+|nor\s+)?|\s+(?:and|or|nor)\s+/)) {
+    for (const raw of withNouns(object.split(/,\s*(?:and\s+|or\s+|nor\s+)?|\s+(?:and|or|nor)\s+/))) {
       // "does not sell handsets, does not offer phone finance": the verb repeated inside the list is not the product.
       const item = raw.trim().replace(/^(?:it\s+|we\s+|they\s+)?(?:(?:does|do)\s+not|(?:does|do)n['’]t)\s+(?:currently\s+)?(?:offer|provide|sell|have|support|run|give|make|issue|stock|carry)\s+/i, '').replace(/^(?:any|a\s+single)\s+/i, '');
       const n = item.split(/\s+/).filter(Boolean).length;
@@ -466,10 +581,14 @@ export function extractFacts(text: string): Extracted {
   text = plainText(text);
   const out: Extracted = { figures: [], products: [], markets: [], regulation: [], protection: [] };
   // Numbers in words are read as figures: "free up to a thousand pounds" is "free up to £1,000".
-  const lines = text.split(/\r?\n/).map((l) => wordsToFigures(l.replace(/\s+/g, ' ').trim()));
+  // A row copied from a table keeps its cells apart: tabs become pipes before spaces are tidied.
+  const rawLines = text.split(/\r?\n/).map((l) => (/\S\t+\S/.test(l) ? l.trim().replace(/\t+/g, ' | ') : l).replace(/\s+/g, ' ').trim());
+  const lines = rawLines.map((l) => wordsToFigures(l));
+  // Plan names the page prices, such as "Growth" and "Scale", so "99.99% on Enterprise" is read as one plan's number.
+  const plans = new Set<string>();
   const seen = new Set<string>();
   const rawSeen = new Set<string>();
-  const addFigure = (lab: string, value: string, note = '', alsoSaid = '') => {
+  const addFigure = (lab: string, value: string, note = '', alsoSaid = '', scope = '', merge = false) => {
     // "Brightwick Fixed 12 tariff price" is the Fixed 12 tariff price: the brand's own name adds nothing.
     for (const b of early ? [early, early.split(/\s+/)[0]!] : []) if (b.length >= 4 && lab.toLowerCase().startsWith(`${b.toLowerCase()} `) && words(lab) >= words(b) + 3) { lab = lab.slice(b.length).trim(); break; }
     const raw = lab.trim().toLowerCase();
@@ -484,13 +603,61 @@ export function extractFacts(text: string): Extracted {
     // The same name given twice ("Representative APR is 11.9% on larger loans", "smaller loans have a representative
     // APR of 24.9%") keeps both values in one row, so an answer quoting either is not marked wrong.
     const same = seen.has(k) ? out.figures.find((f) => f.label.toLowerCase() === k) : undefined;
-    if (same && firstRaw && value && !same.value.includes(value.split(' ')[0]!)) same.value = `${same.value}, or ${value}`;
-    if (!l || seen.has(k) || words(l) > 7) return;
+    // The same price in another currency ("Growth €45/month" after "Growth $49 / month") or billed another way
+    // ("$10 per user per month when billed annually") is kept in the same row, so an answer quoting it is right.
+    const sign = (v: string) => /^[£$€]/.exec(v.trim())?.[0] ?? '';
+    const otherCurrency = !!same && !!sign(value) && !same.value.includes(sign(value));
+    if (same && (firstRaw || merge || otherCurrency) && value && !same.value.includes(value.split(' ')[0]!)) same.value = `${same.value}, or ${value}`;
+    if (!l || seen.has(k) || words(l) > 7 || junkLabel(l)) return;
     seen.add(k);
+    const plan = /^([A-Z][\w-]*)(?:\s+plan)?\s+price$/.exec(l);
+    if (plan && !/^(?:Free|Monthly|Annual|Yearly|Minimum|Maximum|Total|Overage|Extra)$/.test(plan[1]!)) plans.add(plan[1]!);
     // A protection scheme's limit is named by the scheme: "protected by the FSCS up to £85,000".
     const scheme = /^(FSCS|FDIC|SIPC|NCUA|CDIC)\b.*\blimit$/.exec(l);
     const schemeWords = scheme ? [scheme[1]!, ...(scheme[1] === 'FSCS' ? ['Financial Services Compensation Scheme'] : [])].join(', ') : '';
-    out.figures.push({ label: l, value, was: '', words: [alsoSaid, schemeWords].filter(Boolean).join(', '), note });
+    out.figures.push({ label: l, value, was: '', words: [alsoSaid, schemeWords].filter(Boolean).join(', '), note, ...(scope ? { scope } : {}) });
+  };
+
+  // One row of a table: "Growth | $49 / month | $39 / month billed annually | 500,000 / month".
+  const tableRow = (row: TableRow): string | undefined => {
+    const name = tidy(row.name);
+    if (!/^[A-Z0-9]/.test(name) || words(name) > 4 || MONEY.test(name)) return undefined;
+    const money = (t: string) => new RegExp(MONEY.source, 'i').exec(t);
+    const monthly = row.cells.find((c) => money(c.text) && MONTHLY_COL.test(c.header) && !ANNUAL_COL.test(c.header)) ?? row.cells.find((c) => money(c.text) && !ANNUAL_COL.test(c.header) && !ANNUAL_COL.test(c.text));
+    const annual = row.cells.find((c) => c !== monthly && money(c.text) && (ANNUAL_COL.test(c.header) || ANNUAL_COL.test(c.text)));
+    // A price cell with no period takes the one its header names: "Monthly | $49" is $49 a month.
+    const period = (c: { header: string; text: string }) => (/\b(?:month|mo|year|yr|annum|week|day)\b/i.test(c.text) ? '' : /\bmonth/i.test(c.header) ? ' per month' : ANNUAL_COL.test(c.header) ? ' per year' : '');
+    const main = monthly ?? annual;
+    let said: string | undefined;
+    if (main) {
+      const m = money(main.text)!;
+      const cell = `${main.text.slice(0, m.index + m[0].length)}${period(main)}${main.text.slice(m.index + m[0].length)}`;
+      const alt = monthly && annual ? ` (${money(annual.text)![0].trim()} billed annually)` : '';
+      said = `${name}: ${cell}${alt}`;
+    }
+    // Every row of a plan table names a plan, even one priced "Talk to us", so "99.99% on Enterprise" is read as Enterprise's.
+    if (!/^free$/i.test(name) && words(name) === 1 && /^[A-Z][a-z]/.test(name)) plans.add(name);
+    const scope = planScope(name);
+    for (const c of row.cells) {
+      if (c === monthly || c === annual || !c.header || !/\d/.test(c.text)) continue;
+      const header = tidy(c.header);
+      // "Events included" is the Growth event allowance; "Setup fee" is the Growth setup fee.
+      const noun = header.replace(/\b(?:included|includes|per\s+month|a\s+month|monthly|limit|allowance|max(?:imum)?)\b/gi, '').replace(/\s+/g, ' ').trim();
+      const allowance = noun !== header;
+      const label = allowance && noun ? `${name} ${singular(noun.split(/\s+/).pop()!).toLowerCase()} allowance` : `${name} ${header.toLowerCase()}`;
+      const amount = new RegExp(`${MONEY.source}|${PERCENT.source}`, 'i').exec(c.text);
+      let value: string;
+      if (amount) value = withUnit(amount[0], c.text.slice(amount.index + amount[0].length));
+      else {
+        const n = /\d[\d,]*(?:\.\d+)?(?:\s+(?:million|billion|thousand))?/i.exec(c.text);
+        if (!n) continue;
+        const rest = c.text.slice(n.index + n[0].length).replace(/^\s*\/\s*/, ' per ').trim();
+        const hasNoun = /^[a-z]/i.test(rest) && !/^per\b/i.test(rest);
+        value = `${n[0]}${!hasNoun && noun ? ` ${noun.toLowerCase()}` : ''}${rest ? ` ${rest}` : ''}`.replace(/\s+/g, ' ').trim();
+      }
+      addFigure(label, value, '', '', scope);
+    }
+    return said;
   };
 
   // The brand, worked out up front so "Ferrowyn is only available to customers in the UK" is read as where the brand
@@ -500,17 +667,32 @@ export function extractFacts(text: string): Extracted {
   const isBrand = (s: string) => !!early && anyWord([early, early.split(/\s+/)[0]!]).test(s);
 
   let heading = '';
+  // The heading as the page wrote it, before numbers in words became figures: "One-Year Fixed Bond".
+  let headingRaw = '';
   // The section a line sits under, kept across bullet lines until the next heading.
   let section = '';
   // The period of the last plan price, for a sibling plan that leaves it out: "Classic ... a week for £38. Family
   // ... for £62" is £62 a week.
   let planPeriod = '';
-  for (const line of lines) {
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li]!;
     if (!line) continue;
+    // A table is read by its column headers, row by row, and its lines are not read again as text.
+    const table = readTable(lines, li);
+    if (table) {
+      // Prices become a line of their own, "Growth: $49 / month ($39 billed annually)", read like any other price line.
+      const said = table.rows.map((row) => tableRow(row)).filter((x): x is string => !!x);
+      lines.splice(li, table.end - li, ...said);
+      rawLines.splice(li, table.end - li, ...said);
+      li--;
+      continue;
+    }
     // "Withdrawals: free up to £500 a month, then 1%" is two rows: the free limit, and the fee past it.
     const taken = new Set<number>();
     // "From 1 September 2026 Growth rose from $25 to $29": the old value of a plan, kept with it once it is found.
-    const changes = [...line.matchAll(new RegExp(`\\b([A-Z][\\w-]*(?:\\s+[A-Z][\\w-]*)?)\\s+(?:rose|went\\s+up|increased|fell|dropped|went\\s+down|changed|moved)\\s+from\\s+(${MONEY.source})\\s+to\\s+(${MONEY.source})`, 'g'))];
+    const changes = [...line.matchAll(new RegExp(`\\b([A-Z][\\w-]*(?:\\s+[A-Z][\\w-]*)?)\\s+(?:rose|went(?:\\s+up|\\s+down)?|increased|fell|dropped|changed|moved|jumped|climbed)\\s+from\\s+(${MONEY.source})\\s+to\\s+(${MONEY.source})`, 'g'))];
+    // "Growth went from $39 to $49 a month and Scale from $149 to $199": the second change leaves out its verb.
+    if (changes.length) changes.push(...line.matchAll(new RegExp(`\\b(?:and|while)\\s+([A-Z][\\w-]*(?:\\s+[A-Z][\\w-]*)?)\\s+from\\s+(${MONEY.source})\\s+to\\s+(${MONEY.source})`, 'g')));
     for (const m of changes) {
       taken.add(m.index! + m[0].indexOf(m[2]!, m[1]!.length));
       taken.add(m.index! + m[0].lastIndexOf(m[3]!));
@@ -562,6 +744,7 @@ export function extractFacts(text: string): Extracted {
     }
     let from = 0;
     let forBase: { at: number; label: string } | undefined;
+    let lastSentAt = -1;
     for (const a of amounts) {
       const at = a.index ?? 0;
       if (taken.has(at)) {
@@ -599,7 +782,18 @@ export function extractFacts(text: string): Extracted {
         from = at + a[0].length;
         continue;
       }
-      const before = line.slice(from, at).split(/[,;.(]|\band\b/).pop() ?? '';
+      // "Rainy Day pot | 3.6% AER": a value in the cell after its name takes the name from the cell before.
+      const parts = line.slice(from, at).split(/[,;.(|\u00b7]|\s\/\s|\band\b/);
+      const tail = parts[parts.length - 1] ?? '';
+      const before = !tail.trim() && /\|\s*$/.test(line.slice(from, at)) && parts.length >= 2 ? parts[parts.length - 2]! : tail;
+      // "In the US it is fifteen dollars a month": the price before it, in another place and currency.
+      const inPlace = /(?:^|[.!?]\s+)In\s+((?:the\s+)?[A-Z][\w]*(?:\s+[A-Z][\w]*)?),?\s+(?:it\s+is|it['’]s|it\s+costs|the\s+price\s+is|they\s+are|they\s+cost|that\s+is|this\s+is|you\s+pay)\s*$/.exec(line.slice(0, at));
+      const lastRow = out.figures[out.figures.length - 1];
+      if (inPlace && lastRow && /^[£$€]/.test(a[0].trim()) && !lastRow.value.includes(a[0].trim()[0]!)) {
+        lastRow.value = `${lastRow.value} (${withUnit(a[0], line.slice(at + a[0].length))} in ${inPlace[1]})`;
+        from = at + a[0].length;
+        continue;
+      }
       const after = line.slice(at + a[0].length);
       const isPct = PERCENT.test(a[0]) && !MONEY.test(a[0]);
       // The sentence the number sits in, from its start to the number.
@@ -623,11 +817,39 @@ export function extractFacts(text: string): Extracted {
         ? 'discount'
         : /interest|AER|APY|APR|EAR|AIR|savings|yield/.test(sentence) || /interest|savings|yield/i.test(sentence)
           ? 'interest rate'
-          : /uptime|availability|\bSLA\b|service\s+level/i.test(sentence)
+          : /uptime|availability|\bSLA\b|service\s+level/i.test(sentence) || (/uptime|\bSLA\b/i.test(line) && !before.trim())
             ? 'uptime'
             : 'fee';
       const what = isPct ? pctKind : 'price';
       let lab = pctKind === 'uptime' && isPct ? 'Uptime guarantee' : label(before, heading, what);
+      let scope = '';
+      // "Startups ... get 50% off Growth", "Non-profits get 30% off": a discount is named by who gets it.
+      const getter = pctKind === 'discount' ? /^\s*(?:[-*\u2022]\s*)?([A-Z][\w-]*(?:\s+[a-z][\w-]*)?)\b[^.;:]*?\b(?:get|gets|receive|receives|save|saves|enjoy|enjoys|can\s+get|qualify\s+for)\s+$/.exec(lead) : null;
+      let discountWords = '';
+      if (getter && !/^(?:You|We|They|It|Everyone|Anyone|Customers?|Users?)$/.test(getter[1]!.split(' ')[0]!)) {
+        const who = getter[1]!.split(/\s+/)[0]!;
+        lab = `${singular(who)} discount`;
+        discountWords = [...new Set([who.toLowerCase(), singular(who).toLowerCase()])].join(', ');
+      }
+      // A label that says nothing ("Charge", "In funding discount") gives way to the heading above it, such as "Overage".
+      if ((!lab || !tidyLabel(lab)) && heading && tidyLabel(label('', heading, what))) lab = label('', heading, what);
+      // "99.9% uptime SLA on Scale; 99.99% on Enterprise", "$2 per extra 10,000 events on Growth": a number for one plan.
+      const onPlan = /^(?:[^.;,]|(?<=\d)[.,](?=\d))*?\bon\s+(?:the\s+)?([A-Z][\w-]*)\b(?!\s+[A-Z])/.exec(after.split(new RegExp(`${MONEY.source}|${PERCENT.source}`, 'i'))[0]!);
+      if (lab && onPlan && plans.has(onPlan[1]!) && !lab.toLowerCase().includes(onPlan[1]!.toLowerCase())) {
+        lab = `${onPlan[1]} ${lab.charAt(0).toLowerCase()}${lab.slice(1)}`;
+        scope = planScope(onPlan[1]!);
+      }
+      // "Minimum deposit £1" under "Easy Saver": a limit for the product the heading names.
+      if (lab && LIMITISH.test(lab) && heading && productHeading(heading) && !lab.toLowerCase().includes(heading.toLowerCase())) {
+        lab = `${heading} ${lab.charAt(0).toLowerCase()}${lab.slice(1)}`;
+        scope = scopeNames(heading, headingRaw);
+      }
+      // "US shipping price": a number for one place is read only where an answer names that place.
+      const placeLead = lab ? /^(the\s+)?(UK|US|USA|EU|EEA|Canada|Australia|Ireland)\s+(.+)$/i.exec(lab) : null;
+      if (placeLead && !scope) {
+        scope = placeVariants([placeLead[2]!]).join(', ');
+        discountWords = placeLead[3]!.replace(/\s+(?:price|fee|cost|charge)$/i, '').toLowerCase();
+      }
       // "- Cash ISA: 3.80% AER variable, up to £20,000 a year": a later amount on a "Name: ..." line belongs to that name.
       const lineName = /^\s*(?:[-*\u2022]\s*)?([A-Z][\w-]*(?:\s+[\w-]+){0,3}):\s/.exec(line);
       if (lineName && heading && lab && !lab.toLowerCase().includes(lineName[1]!.toLowerCase()) && lab.toLowerCase().includes(heading.split(/\s+/).pop()!.toLowerCase()) && !GENERIC_WORD.test(lineName[1]!)) lab = `${lineName[1]} ${/\blimit$/i.test(lab) ? 'limit' : what}`;
@@ -687,7 +909,7 @@ export function extractFacts(text: string): Extracted {
         for (const b of amounts) if (b.index === altAt) taken.add(altAt);
       }
       // "£62 (€70 in Ireland)": the same price in a second currency is kept with it, and not read as a price of its own.
-      const alt = /^\s*(?:(?:a|an|per|each)\s+[a-z]+\s*)?\(\s*([£$€]\s?\d[\d,]*(?:\.\d+)?)\s+(?:in|for)\s+([A-Z][\w ]{1,30}?)\s*\)/.exec(after);
+      const alt = /^[^()£$€\d]{0,40}?\(\s*([£$€]\s?\d[\d,]*(?:\.\d+)?)\s+(?:in|for)\s+((?:the\s+)?[A-Z][\w ]{1,30}?)\s*\)/.exec(after);
       if (alt && lab) {
         value = `${value} (${alt[1]} in ${alt[2]})`;
         const altAt = at + a[0].length + alt[0].indexOf(alt[1]!);
@@ -708,7 +930,14 @@ export function extractFacts(text: string): Extracted {
       // A price of nothing is a free plan, which customers ask about as a plan, not a price.
       if (!isPct && /^[£$€]?\s?0(?:\.0+)?$/.test(a[0].trim())) {
         if (!out.products.some((p) => p.name === 'a free plan')) out.products.push({ name: 'a free plan', words: 'free tier, free version', yes: true, note: '' });
-      } else if (lab) addFigure(lab, value, billNote);
+      } else if (lab) {
+        // "and one dollar fifty on Scale" after "$2 per extra 10,000 events on Growth": the same unit as the one before.
+        const prevRow = out.figures[out.figures.length - 1];
+        const prevUnit = prevRow && sentAt === lastSentAt ? /^\S+\s+(per\s+.+)$/.exec(prevRow.value)?.[1] : undefined;
+        if (prevUnit && value === a[0].trim() && /^[£$€]/.test(value) && /\boverage|\bextra\b/i.test(`${prevRow!.label} ${prevRow!.value}`)) value = `${value} ${prevUnit}`;
+        addFigure(lab, value, billNote, discountWords, scope);
+        lastSentAt = sentAt;
+      }
       from = at + a[0].length;
     }
     for (const m of changes) {
@@ -727,6 +956,13 @@ export function extractFacts(text: string): Extracted {
     // Trials and other day counts that customers ask about.
     const trial = /\b(\d{1,3})[- ]day\s+free\s+trial\b|\bfree\s+(?:for\s+)?(\d{1,3})\s+days\b/i.exec(line);
     if (trial) addFigure('Free trial', `${trial[1] ?? trial[2]} days`);
+    // "Until this spring the trial was 14 days": the old length goes with the trial.
+    const trialWas = /\btrial\s+(?:was|used\s+to\s+be|lasted)\s+(\d{1,3})\s+days\b|\b(\d{1,3})[- ]day\s+trial\s+(?:until|before)\b/i.exec(line);
+    const trialRow = out.figures.find((f) => f.label === 'Free trial');
+    if (trialWas && trialRow) {
+      const was = `${trialWas[1] ?? trialWas[2]} days`;
+      if (was !== trialRow.value && !trialRow.was.split(/,\s*/).includes(was)) trialRow.was = trialRow.was ? `${trialRow.was}, ${was}` : was;
+    }
     const refund = /\b(\d{1,3})[- ]day\s+(?:money[- ]back|refund)\s+(?:guarantee|policy|promise)\b/i.exec(line);
     if (refund) addFigure('Money-back guarantee', `${refund[1]} days`);
     // A free plan, read sentence by sentence: "There is no permanent free plan" says there is none, even with words
@@ -741,6 +977,43 @@ export function extractFacts(text: string): Extracted {
       else if (!row) out.products.push({ name, words: none ? 'free tier, free version, free forever plan, permanent free plan' : '', yes: !none, note: '' });
     }
 
+    // "No withdrawals during the term" under "One-Year Fixed Bond": a rule for that product, read only where it is named.
+    for (const m of line.matchAll(/(?:^|[.;!?]\s+)No\s+([a-z][\w-]*(?:\s+[a-z][\w-]*)?)\s+((?:during|before|until|within)\s+(?:the|its|your)\s+[a-z][\w\s-]{1,30}?)\s*(?=[.;!?]|$)/g)) {
+      if (!heading || !productHeading(heading)) continue;
+      const thing = m[1]!.trim();
+      const name = `${thing} ${m[2]!.trim()}`;
+      const stem = thing.replace(/s$/, '');
+      const verb = /^withdrawals?$/i.test(thing) ? ', withdraw, withdrawing' : '';
+      if (!out.products.some((p) => bareName(p.name) === bareName(name))) out.products.push({ name, words: `${thing}, ${stem}${verb}`, yes: false, note: `No ${name} on the ${heading}.`, scope: scopeNames(heading, headingRaw) });
+    }
+    // "Data retention: 30 days on Free, 13 months on Growth, 25 months on Scale": one number for each plan.
+    const perPlan = [...line.matchAll(/(\d[\d,.]*\s+(?:days?|weeks?|months?|years?|hours?|GB|TB|MB|users?|seats?|projects?|events?|members?|requests?|calls?|contacts?|sites?))\s+(?:on|for|with|in)\s+(?:the\s+)?([A-Z][\w-]*)\b/g)].filter((m) => plans.has(m[2]!) || /^Free$/.test(m[2]!));
+    const perLead = /^\s*(?:[-*\u2022]\s*)?([A-Z][A-Za-z\s-]{2,40}?)\s*(?::|\s(?:is|are|lasts?|runs?)\b)\s*/.exec(line);
+    if (perPlan.length && perLead && perPlan[0]!.index! === perLead[0].length && !isBrand(perLead[1]!)) {
+      const what = perLead[1]!.trim();
+      for (const m of perPlan) addFigure(`${m[2]} ${what.charAt(0).toLowerCase()}${what.slice(1)}`, m[1]!.trim(), '', '', planScope(m[2]!));
+    }
+    // "Session replay (Scale and Enterprise only)", "SSO/SAML (Enterprise only)": a feature kept to some plans.
+    const planOnlyBullet = /^\s*(?:[-*\u2022]\s*)?([A-Za-z][\w\s/&-]{1,40}?)\s*\(\s*((?:[A-Z][\w-]*)(?:(?:,\s*|\s+and\s+|\s+or\s+)[A-Z][\w-]*)*)\s+(?:plans?\s+)?only\s*\)\s*\.?$/.exec(line);
+    if (planOnlyBullet && planOnlyBullet[2]!.split(/,\s*|\s+and\s+|\s+or\s+/).every((p) => plans.has(p)) && !NOT_A_PRODUCT.test(planOnlyBullet[1]!)) {
+      const item = planOnlyBullet[1]!.trim();
+      const name = /^[A-Z][a-z]/.test(item) && !/^[A-Z][a-z]+\s+[A-Z]/.test(item) ? item.charAt(0).toLowerCase() + item.slice(1) : item;
+      const also = item.includes('/') ? item.split('/').map((x) => x.trim()).filter(Boolean) : [];
+      if (/\bSSO\b/.test(item)) also.push('single sign-on');
+      if (!out.products.some((p) => bareName(p.name) === bareName(name))) out.products.push({ name, words: also.join(', '), yes: true, note: `Only on ${planOnlyBullet[2]!.replace(/\s+or\s+/g, ' and ')}.` });
+    }
+    // "Unlimited seats on every plan": the brand does not charge per seat.
+    const unlimited = /\bunlimited\s+(seats|users|members|team\s+members)\b[^.;]*?\b(?:on|with|in)\s+(?:every|all|each|any)\s+(?:of\s+(?:our|the)\s+)?plans?\b/i.exec(line);
+    if (unlimited && !out.products.some((p) => p.name === 'per-seat pricing')) {
+      out.products.push({ name: 'per-seat pricing', words: 'per seat, per user, per-user pricing, per member, per team member, each seat, each user', yes: false, note: `${unlimited[0].replace(/^\w/, (c) => c.toUpperCase())}.` });
+    }
+    // "Free for up to 5 users" under "Starter": how many users a plan allows.
+    const upTo = /\b(?:(free)\s+)?for\s+up\s+to\s+(\d[\d,]*)\s+(users|seats|members|people|editors|agents|projects)\b/i.exec(line);
+    if (upTo && heading && productHeading(heading)) {
+      const noun = singular(upTo[3]!.toLowerCase()).replace(/^people$/, 'person');
+      addFigure(`${heading} ${noun} limit`, `${upTo[2]} ${upTo[3]!.toLowerCase()}`, '', '', [heading, ...(upTo[1] ? ['free plan', 'free tier', 'free version'] : [])].join(', '));
+      if (upTo[1] && !out.products.some((p) => p.name === 'a free plan')) out.products.push({ name: 'a free plan', words: 'free tier, free version', yes: true, note: '' });
+    }
     // Rows read sentence by sentence: things that cost nothing, products only offered in some places, and who the
     // product is not suitable for.
     for (const sentence of line.split(/(?<=[.!?])\s+/)) {
@@ -850,6 +1123,7 @@ export function extractFacts(text: string): Extracted {
     if (site && !out.domain && !/@/.test(line)) out.domain = site[1]!.toLowerCase();
     if (isHeading(line)) {
       heading = tidy(line);
+      headingRaw = tidy(rawLines[li] ?? line);
       if (!/^\s*[-*\u2022]\s/.test(line)) section = heading;
     }
     else if (!amounts.length) heading = '';
@@ -866,6 +1140,16 @@ export function extractFacts(text: string): Extracted {
   if (name) out.name = name;
 
   const kind = guessCategory(text, out.regulation.length > 0 || out.protection.length > 0);
+  // "Quendle Pay is not a bank" on a payments, crypto or investment page: the checks already know such a firm is not
+  // a bank, so the row would only be a product nobody offers.
+  if (kind && ['payments', 'crypto-exchange', 'wealth'].includes(kind)) out.products = out.products.filter((p) => !(/^(?:an?\s+)?bank$/i.test(p.name.trim()) && !p.yes));
+  // A page that warns customers they can lose money, or a crypto or investment firm, puts customers' money at risk.
+  const warning = RISK_WARNING.exec(text);
+  if (warning || kind === 'crypto-exchange' || kind === 'wealth') {
+    out.risky = true;
+    const said = warning ? text.slice(0, warning.index).split(/(?<=[.!?])\s+|\n/).pop()! + text.slice(warning.index).split(/(?<=[.!?])\s|\n/)[0]! : '';
+    if (said.trim() && words(said) <= 40) out.riskNote = said.trim();
+  }
   if (kind) out.category = kind;
   return out;
 }
@@ -901,7 +1185,8 @@ export function brandName(text: string, domain?: string): string | undefined {
   const trim = (n: string) => {
     // "Pennywren Plus" is the brand with a plan word after it, and "Tidewick Digital Ltd" a company name.
     const ws = n.split(/\s+/);
-    const cut = ws.findIndex((w, i) => i > 0 && (PLAN_WORD.test(w) || /^(?:Ltd|Limited|Inc|LLC|LLP|GmbH|Plc|PLC)$/.test(w)));
+    // "Lumbrook Pricing" as a page title is the brand with the page's subject after it.
+    const cut = ws.findIndex((w, i) => i > 0 && (PLAN_WORD.test(w) || /^(?:Ltd|Limited|Inc|LLC|LLP|GmbH|Plc|PLC|Pricing|Prices|Plans|Fees|Rates|FAQs?|Help|Support)$/.test(w)));
     return (cut > 0 ? ws.slice(0, cut) : ws).join(' ');
   };
   // Where each sentence starts, so a common word that only ever opens a sentence ("Delivery is included") is not a name.
@@ -957,8 +1242,9 @@ export function brandName(text: string, domain?: string): string | undefined {
 /**
  * Adds what was found to the form, keeping everything already typed and skipping anything already there.
  * guessedCategory is the kind of firm set from the text, so the page can say "Guessed: Payments app, please
- * confirm". It is empty when nothing was guessed or the person had already chosen a kind. "Customers can lose
- * money" is never ticked from a guess: the person decides that.
+ * confirm". It is empty when nothing was guessed or the person had already chosen a kind. A guessed risky kind of
+ * firm, or a risk warning on the page, ticks "Customers can lose money" the same as clicking that card does; the
+ * person can untick it.
  */
 export function mergeFacts(form: FactForm, x: Extracted): { form: FactForm; added: number; guessedCategory?: Category } {
   const blank = <T extends object>(rows: T[], key: keyof T) => rows.filter((r) => String(r[key] ?? '').trim());
@@ -994,5 +1280,11 @@ export function mergeFacts(form: FactForm, x: Extracted): { form: FactForm; adde
   // The kind of company is only guessed when the person has not changed it from the first choice.
   const guessed = x.category && form.category === 'software' && x.category !== 'software' ? x.category : undefined;
   if (guessed) next.category = guessed;
+  // A risky kind of firm, or a page that warns customers they can lose money, ticks "Customers can lose money", the
+  // same as choosing the crypto or investment card does.
+  if (x.risky || (guessed && RISKY_CATEGORIES.includes(guessed))) {
+    next.risky = true;
+    if (!next.riskNote.trim() && x.riskNote) next.riskNote = x.riskNote;
+  }
   return guessed ? { form: next, added, guessedCategory: guessed } : { form: next, added };
 }

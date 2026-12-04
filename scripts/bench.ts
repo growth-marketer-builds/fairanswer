@@ -72,10 +72,14 @@ CASES.forEach((c, i) => {
     // "No risk mentioned" is about the whole answer, so it counts wherever in the answer it is pinned.
     const answerLevel = p.check === 'missing-risk';
     const onWords = (f: { start: number; end: number }) => f.start < at + p.words.length && at < f.end;
+    // A finding that merged two checks on the same words can stand for one planted problem of each.
+    const checksOf = (f: { check: string; checks?: string[] }) => f.checks ?? [f.check];
+    const free = (f: { id: string }, check: string) => !used.has(`${f.id}:${check}`);
     const hit =
-      result.findings.find((f) => f.check === p.check && !used.has(f.id) && (answerLevel || onWords(f))) ??
-      result.findings.find((f) => covers(p.check, f.check) && !used.has(f.id) && onWords(f));
+      result.findings.find((f) => checksOf(f).includes(p.check) && free(f, p.check) && (answerLevel || onWords(f))) ??
+      result.findings.find((f) => checksOf(f).some((k) => covers(p.check, k)) && free(f, p.check) && onWords(f));
     if (hit) {
+      used.add(`${hit.id}:${p.check}`);
       used.add(hit.id);
       caught++;
       row(p.check).caught++;

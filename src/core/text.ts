@@ -237,21 +237,45 @@ export function amounts(text: string): Amount[] {
       // "Fixed 12 tariff", "Pay in 3", "Pro 2 plan": a number that is part of a name is not an amount.
       const prevWord = /(?:^|[^.!?:;]\s)([A-Z][A-Za-z-]+)\s$/.exec(text.slice(Math.max(0, m.index - 30), m.index));
       if (/^\s+(?:tariff|plan|package|bundle|edition|version|series|fix|deal|account|card|saver|bond)s?\b/i.test(after) || (prevWord && !/^(?:The|A|An|It|Its|This|That|And|But|Or|For|From|Up|To|Only|Just|About|Around|Over|Under|With)$/.test(prevWord[1]!))) continue;
-      const time = /^[\s-]*(day|week|month|year)s?\b/i.exec(after)?.[1]?.toLowerCase() as Amount['time'] | undefined;
-      const rate = new RegExp(`^${RATE_AFTER}`, 'i').test(after);
-      out.push({ value: num(m[8]), unit: 'number', raw: m[0].trim(), index: m.index, ...(time ? { time } : {}), ...(rate ? { rate } : {}) });
+      // "5 million events", "1.2 billion": a scale word after a number is part of it.
+      const big = /^\s+(million|billion|thousand)\b/i.exec(after);
+      const rest = big ? after.slice(big[0].length) : after;
+      const time = /^[\s-]*(day|week|month|year)s?\b/i.exec(rest)?.[1]?.toLowerCase() as Amount['time'] | undefined;
+      const rate = new RegExp(`^${RATE_AFTER}`, 'i').test(rest);
+      out.push({ value: num(m[8]) * scale(big?.[1]), unit: 'number', raw: big ? `${m[0]}${big[0]}`.trim() : m[0].trim(), index: m.index, ...(time ? { time } : {}), ...(rate ? { rate } : {}) });
     }
   }
   out.push(...wordAmounts(text));
   return out.sort((a, b) => a.index - b.index);
 }
 
+// "Half off", "half price", "a quarter off": a share said in words, which is a percentage.
+const SHARE_OFF = /\b(?:(half)|(?:a\s+)?(third|quarter))(?:[\s-]+(?:off|price)\b)/gi;
+// "One dollar fifty", "two pounds and twenty pence", "three euros 50": money said in words with its smaller part.
+const MONEY_AND_CENTS = new RegExp(`(?<![A-Za-z])(${NUMBER_WORDS_RE}|\\d+)[\\s-]+(dollars?|bucks|pounds?|quid|euros?)[\\s-]+(?:and[\\s-]+)?(${NUMBER_WORDS_RE}|\\d{1,2})(?:[\\s-]+(?:cents?|pence|p))?\\b`, 'gi');
+
+/** Money said in words with its smaller part, such as "one dollar fifty", as a value. */
+export function moneyAndCents(text: string): { value: number; raw: string; index: number; unit: string }[] {
+  const out: { value: number; raw: string; index: number; unit: string }[] = [];
+  for (const m of text.matchAll(MONEY_AND_CENTS)) {
+    const whole = /^\d/.test(m[1]!) ? Number(m[1]) : numberFromWords(m[1]!);
+    const part = /^\d/.test(m[3]!) ? Number(m[3]) : numberFromWords(m[3]!);
+    if (whole === undefined || part === undefined || part >= 100 || !Number.isInteger(part)) continue;
+    out.push({ value: whole + part / 100, raw: m[0].trim(), index: m.index!, unit: m[2]! });
+  }
+  return out;
+}
+
 /** Amounts written in words, such as "a thirty-day trial", "two percent", "a thousand pounds" or "fifteen a month". */
 function wordAmounts(text: string): Amount[] {
   const out: Amount[] = [];
+  for (const m of text.matchAll(SHARE_OFF)) out.push({ value: m[1] ? 50 : m[2]!.toLowerCase() === 'third' ? 33.33 : 25, unit: 'percent', raw: m[0].trim(), index: m.index! });
+  const cents = moneyAndCents(text);
+  for (const c of cents) out.push({ value: c.value, unit: 'money', raw: c.raw, index: c.index });
+  const inCents = (i: number) => cents.some((c) => i >= c.index && i < c.index + c.raw.length);
   for (const m of text.matchAll(WORD_AMOUNT)) {
     const value = numberFromWords(m[1]!);
-    if (value === undefined) continue;
+    if (value === undefined || inCents(m.index!)) continue;
     if (!m[2]) {
       out.push({ value, unit: 'number', raw: m[0].trim(), index: m.index!, rate: true });
       continue;
@@ -267,6 +291,9 @@ function wordAmounts(text: string): Amount[] {
  * becomes "£1,000", "two percent" becomes "2%" and "a thirty-day trial" becomes "a 30-day trial".
  */
 export function wordsToFigures(text: string): string {
+  // "one dollar fifty" is "$1.50", and "half off" is "50% off", "a quarter off" is "25% off".
+  for (const c of moneyAndCents(text).reverse()) text = `${text.slice(0, c.index)}${signOfMoneyWord(c.unit)}${c.value.toFixed(2)}${text.slice(c.index + c.raw.length)}`;
+  text = text.replace(/\bhalf[\s-]+off\b/gi, '50% off').replace(/\ba\s+quarter[\s-]+off\b/gi, '25% off').replace(/\ba\s+third[\s-]+off\b/gi, '33% off');
   const digits = text.replace(new RegExp(`(?<![\\w.£$€])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(${MONEY_WORD})\\b`, 'gi'), (all: string, n: string, unit: string) => {
     const u = unitOfWord(unit);
     const v = Number(n.replace(/,/g, '')) * u.scale;
@@ -366,4 +393,24 @@ export function labelMidSentence(label: string, names: string[] = []): string {
 export function brandLabel(brand: string, label: string, aliases: string[] = []): string {
   const names = [brand, ...aliases];
   return nameAtStart(label, names) ? labelMidSentence(label, names) : `${brand} ${labelMidSentence(label, names)}`;
+}
+
+// Short words that turn up in almost any English text, and in few other languages.
+const ENGLISH_WORDS = new Set('the and is are to of a in for you your it with on can per this that be not or as at by from have has we our they their will what which how there no yes'.split(' '));
+
+/**
+ * Whether a text looks like English, which is the only language the checks read. A short text, or one that is mostly
+ * numbers, is given the benefit of the doubt. Text that is mostly in another alphabet, or has almost none of the
+ * small English words, is not.
+ */
+export function looksEnglish(text: string): boolean {
+  // Scripts written without spaces, such as Japanese, are told by their letters, not their words.
+  const letters = text.match(/\p{L}/gu) ?? [];
+  if (letters.length >= 20 && letters.filter((c) => /\p{Script=Latin}/u.test(c)).length < letters.length * 0.6) return false;
+  const all = text.match(/\p{L}+/gu) ?? [];
+  if (all.length < 12) return true;
+  const latin = all.filter((w) => /^[\p{Script=Latin}]+$/u.test(w));
+  if (latin.length < all.length * 0.6) return false;
+  const common = latin.filter((w) => ENGLISH_WORDS.has(w.toLowerCase())).length;
+  return common >= latin.length * 0.08;
 }

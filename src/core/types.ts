@@ -23,6 +23,9 @@ export const SEVERITY_LABELS: Record<Severity, string> = {
 
 export type Category = 'software' | 'consumer' | 'crypto-exchange' | 'bank' | 'payments' | 'wealth' | 'other';
 
+/** Kinds of firm where customers can lose money, so "Customers can lose money" is ticked for them. */
+export const RISKY_CATEGORIES: readonly Category[] = ['crypto-exchange', 'wealth'];
+
 export const CATEGORY_LABELS: Record<Category, string> = {
   software: 'Software company',
   consumer: 'Consumer brand',
@@ -67,6 +70,11 @@ export interface Product {
   risky?: boolean;
   /** Included on every plan, the free one too, so "only on paid plans" is wrong. */
   everyPlan?: boolean;
+  /**
+   * For a rule about one product, such as "no withdrawals during the term" for a fixed bond: the names of that
+   * product. The row is read only in a clause that names one of them, so the rule is never applied to another product.
+   */
+  scope?: string[];
   /** How serious it is when an answer gets this product wrong. Defaults to should fix. */
   severity?: Severity;
   note: string;
@@ -95,6 +103,12 @@ export interface Figure {
    * is not read as the deposit limit.
    */
   needs?: string[];
+  /**
+   * For a number that belongs to one plan, product or place, such as "Growth data retention" or "US shipping price":
+   * the names of that plan, product or place. The number is read only in a sentence that names one of them, and
+   * when a sentence names two, a number belongs to the one named nearest before it.
+   */
+  scope?: string[];
   /** How a customer would ask about it, for the FAQ. */
   question?: string;
   note: string;
@@ -159,6 +173,8 @@ export interface Finding {
   source?: Source;
   /** Which check found it, for tests and the benchmark. */
   check: string;
+  /** When two checks found a problem in the very same words, they are shown as one finding, and this lists both. */
+  checks?: string[];
 }
 
 export interface AnswerResult {

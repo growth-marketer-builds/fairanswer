@@ -52,10 +52,10 @@ We don't offer mortgages, crypto or share dealing. Thistlepay is not a bank.`;
     expect(merged.form.category).toBe('payments');
     expect(merged.form.risky).toBe(false);
   });
-  it('still guesses a crypto exchange from what it offers, without ticking the risk box', () => {
+  it('still guesses a crypto exchange from what it offers, and ticks the risk box as the card does', () => {
     const merged = mergeFacts(emptyForm(), extractFacts('Fernhollow lets you buy and sell bitcoin and ether. Fernhollow is registered with the FCA for anti-money laundering.'));
     expect(merged.guessedCategory).toBe('crypto-exchange');
-    expect(merged.form.risky).toBe(false);
+    expect(merged.form.risky).toBe(true);
   });
   it('leaves a kind the person already chose, and reports no guess', () => {
     const typed = { ...emptyForm(), category: 'bank' as const };

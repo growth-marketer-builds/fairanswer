@@ -82,7 +82,7 @@ export function placeMatch(text: string, terms: string[], others: string[] = ALL
 
 /** Words that mean the same thing in product and number names. Each group is tried in place of the others. */
 const SAME: string[][] = [
-  ['on-premise', 'on-premises', 'on premise', 'on premises', 'on-prem', 'on prem', 'self-hosted', 'self hosted'],
+  ['on-premise', 'on-premises', 'on premise', 'on premises', 'on-prem', 'on prem', 'self-hosted', 'self hosted', 'self-host', 'self host', 'self-hosting', 'host it yourself'],
   ['soc 2', 'soc2', 'soc ii'],
   ['crypto', 'cryptocurrency', 'cryptocurrencies', 'bitcoin', 'ethereum', 'crypto-assets', 'cryptoassets'],
   ['trading', 'trade', 'buy and sell', 'buying and selling', 'buy'],
@@ -205,6 +205,11 @@ export function productVariants(term: string): string[] {
   const out = new Set<string>([base]);
   const short = base.replace(FILLER_END, '').replace(/\s+type\s+(?:1|2|i|ii)$/i, '');
   if (short && short !== base && short.length > 3 && !TOO_VAGUE.test(short)) out.add(short);
+  // "A native desktop app" is also just "a desktop app", and "a dedicated mobile app" "a mobile app".
+  for (const t of [...out]) {
+    const plain = /^(?:(?:an?|the)\s+)?(?:native|dedicated|standalone|stand-alone|official|separate|proper|full)\s+(.{3,})$/.exec(t);
+    if (plain && !TOO_VAGUE.test(plain[1]!)) out.add(plain[1]!);
+  }
   // "savings interest" is often written "interest on savings" or "savings with interest".
   for (const t of [...out]) {
     const two = /^(\S+)\s+(interest|cashback|rewards|insurance|fees)$/.exec(t);
@@ -290,7 +295,14 @@ export function placeVariants(terms: string[]): string[] {
 /** Ways an answer might name a published number, from the label the brand gave it. Names are the brand's own
  * names: a plan word such as "Plus" on its own is too vague, but "Pennywren Plus" says which price is meant. */
 export function figureVariants(terms: string[], names: string[] = []): string[] {
-  const out = new Set(terms.map((t) => clean(t.toLowerCase())).filter(Boolean));
+  // A label pasted with stray marks, such as "/ Taker fee", is read without them.
+  const out = new Set(terms.map((t) => clean(t.toLowerCase().replace(/^[^a-z0-9£$€]+/, '').replace(/[^a-z0-9%)]+$/, ''))).filter(Boolean));
+  // A long or untidy label is also named by its nearest noun: "Withdrawal fee for GBP" is the "withdrawal fee".
+  for (const t of [...out]) {
+    if (t.split(' ').length < 3) continue;
+    const head = /(?:^|\s)([a-z][\w-]{3,})\s+(fee|price|rate|charge|cost|deposit|balance|limit|discount|allowance|retention)\b/.exec(t);
+    if (head && !TOO_VAGUE.test(head[1]!) && !/^(?:monthly|annual|yearly|weekly|daily|total|minimum|maximum|extra|additional|standard|current|interest|that|this|with|from)$/.test(head[1]!)) out.add(`${head[1]} ${head[2]}`);
+  }
   for (const t of [...out]) {
     const core = clean(t.replace(FIGURE_FILLER, ' ').replace(/\bfor\b\s*$/i, '').replace(/^\s*(?:the|for|of)\s+/i, ''));
     // A label cut down to one word, such as "fee" or "spending", would match far too much.
@@ -433,6 +445,8 @@ export function withVariants(facts: BrandFacts): BrandFacts {
       // "Free trial: 30 days" is said as "a two-week trial": a length of time is named by its one word.
       const word = labelWords(f.label);
       if (word.length === 1 && word[0]!.length >= 4 && amounts(f.value)[0]?.time) extra.push(word[0]!);
+      // "Try it free for 30 days" names the free trial without the word "trial".
+      if (/\btrial\b/i.test(f.label) && amounts(f.value)[0]?.time) extra.push('try it free', 'try it for free', 'try free', 'try for free', 'test it free', 'free for');
       const plans = planNames(f.label, names);
       return { ...f, terms: [...figureVariants(f.terms, names), ...extra], ...(plans.length ? { plans } : {}) };
     }),

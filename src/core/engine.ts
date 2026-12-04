@@ -18,7 +18,7 @@ function pickSource(rule: RiskRule, facts: BrandFacts): Source | undefined {
 import { CRYPTO_WARNING, RISK_RULES, RISK_WORDS, SECURITY_RULES, STALE_PATTERNS } from './rules.js';
 import type { RiskRule } from './rules.js';
 import { labelWords, namedPlaces, placeMatch, placesIn, productRe, REST_OF_WORLD, withVariants } from './variants.js';
-import { amounts, anyWord, brandLabel, countsOf, clauses, escapeRe, hasNegation, hostOf, inDays, labelMidSentence, negatedBefore, sentences, urls, type Amount, type Span } from './text.js';
+import { amounts, anyWord, brandLabel, countsOf, clauses, escapeRe, hasNegation, hostOf, inDays, labelMidSentence, negatedBefore, NUMBER_WORDS_RE, numberFromWords, sentences, urls, type Amount, type Span } from './text.js';
 
 /** How people write each regulator's name, short and in full. */
 export const REGULATOR_NAMES: Record<string, string[]> = {
@@ -166,6 +166,10 @@ interface Ctx {
   listIntro?: string;
   /** Where each wrong number already reported sits, so one number is never blamed on two facts. */
   usedAmounts: Set<number>;
+  /** Words from the brand's own facts, lower case, such as plan and product names, which never name another company. */
+  factWords: Set<string>;
+  /** The sentence before this one was about the brand, so "your savings" or "American customers" goes on about it. */
+  prevAbout?: boolean;
   out: Finding[];
 }
 
@@ -184,11 +188,23 @@ function aboutBrand(ctx: Ctx, s: Span): boolean {
   // Questions, headings and reports of a search are not claims.
   if (/\?["”)]?$/.test(t) || isHeading(ctx.answer.text, s) || SEARCH_REPORT.test(t) || OPEN_QUESTION.test(t)) return false;
   if (ctx.brandRe.test(t)) return true;
-  if (!ctx.questionNamesBrand) return false;
+  // A sentence straight after one about the brand goes on about it: "Your savings are guaranteed to grow",
+  // "American customers can sign up with a US address".
+  const goesOn = !!ctx.prevAbout && !ctx.questionNamesBrand;
+  if (!ctx.questionNamesBrand && !goesOn) return false;
   if (ctx.competitorRe?.test(t)) return false;
   if (GENERIC_START.test(t) || CONDITIONAL_START.test(t) || ADVICE_START.test(t)) return false;
+  if (otherSubject(ctx, { text: t, start: s.start, end: s.end })) return false;
+  if (CUSTOMERS_CAN.test(t) || DATA_START.test(t)) return true;
+  if (goesOn) return /^\s*(?:your\s+(?:money|savings|deposits?|funds|balance|account|crypto|coins|investments?)|it|its|they|their|there\s+(?:is|are))\b/i.test(t) || (ctx.ownTermsRe?.test(t) ?? false);
   return DIRECT_REPLY.test(t) || BACK_REF.test(t) || (ctx.ownTermsRe?.test(t) ?? false);
 }
+
+// "American customers can sign up", "UK residents can open an account": who can use the brand, said of its customers.
+const CUSTOMERS_CAN = /^\s*(?:(?:[A-Z][a-z]+|UK|US|EU|EEA)\s+)?(?:customers|users|residents|clients|citizens|people|businesses|companies|teams|Americans|Canadians|Australians)\s+(?:can|may|are\s+able\s+to|could|cannot|can['’]t|are\s+not\s+able\s+to)\b/;
+
+// "Data can be stored in Australia", "Your data is hosted in the EU": where the brand keeps data, said without its name.
+const DATA_START = /^\s*(?:your\s+|all\s+|customer\s+|the\s+)?data\s+(?:can|is|are|will|may|lives|stays|sits)\b/i;
 
 /** Whether a sentence speaks to the customer who asked about the brand, even if it names neither the brand nor
  * a product: "you can count on 8% a year" in an answer about the brand's portfolios is a promise about them.
@@ -201,9 +217,59 @@ function speaksToAsker(ctx: Ctx, s: Span): boolean {
   return true;
 }
 
-/** A clause that names a rival and not the brand is about the rival. */
+/** A clause that names a rival and not the brand is about the rival, and so is a clause whose subject is another company. */
 function rivalOnly(ctx: Ctx, c: Span): boolean {
-  return !!ctx.competitorRe?.test(c.text) && !ctx.brandRe.test(c.text);
+  return (!!ctx.competitorRe?.test(c.text) && !ctx.brandRe.test(c.text)) || otherSubject(ctx, c);
+}
+
+// Capitalised words that open a clause but never name another company: sentence words, people, plan words, kinds of thing.
+const NOT_A_COMPANY = /^(?:The|A|An|It|Its|It['’]s|This|That|These|Those|There|They|Their|We|Our|You|Your|I|He|She|Yes|No|Not|But|And|Or|So|If|When|While|Some|Most|Many|All|Any|Each|Every|Both|Other|Others|Another|Customers?|Users?|People|Clients?|Members?|Residents?|Buyers?|Teams?|Companies|Businesses|Larger|Smaller|Bigger|Newer|New|Existing|Prices?|Pricing|Fees?|Plans?|Data|Nothing|Everything|Everyone|Anyone|One|Also|However|Instead|Overall|Note|Here|Free|Plus|Pro|Premium|Basic|Standard|Business|Team|Enterprise|Personal|Starter|Growth|Scale|Max|Ultra|Lite|Essential|Family|Student|Monthly|Annual|Yearly|Cash|Crypto|Bitcoin|Ethereum|Savings|Interest|Deposits?|Withdrawals?|Transfers?|Trading|Staking|Shipping|Delivery|Support|Session|Unlimited|Easy|Fixed|Instant|Online|Mobile|Desktop|Windows|Mac|Android|Apple|Google|Microsoft|Amazon|Visa|Mastercard|Paypal|PayPal|Stripe|Slack|Excel|Nespresso|SSO|SAML|API|VAT|AER|APR|ISA|ISAs|FAQ|Yes|Unlike|Like|Compared)$/;
+// What a company does, right after its name: "Brackenly offers", "Quillmoor has", "Brackenly charges".
+const COMPANY_VERB = /^(?:['’]s\s+(?:[\w-]+\s+){0,2}?(?:is|are|costs?|starts?|plans?|trial|price|pricing|fees?)\b|\s+(?:also\s+|only\s+|now\s+|still\s+|already\s+)?(?:offers?|has|have|had|charges?|costs?|provides?|sells?|supports?|includes?|gives?|lets?|runs?|is|was|does|doesn['’]t|did|didn['’]t|starts?|comes?|lists?|pays?|issues?|ships?|features?|allows?|bundles?|hosts?)\b)/;
+// "and", "while" or "its rival" before the name; "unlike", "compared with" or "versus" before a name sets it apart.
+const LEAD_IN = /^(?:(?:and|but|while|whilst|whereas|though|although|however|so|yet|meanwhile)\s+)?(?:(?:its|their|the)\s+(?:main\s+|closest\s+|nearest\s+|biggest\s+|direct\s+)?(?:rival|competitor|alternative|competition)s?\s*,?\s+)?/i;
+const SET_APART = /^(?:unlike|like|compared\s+(?:to|with)|versus|vs\.?|as\s+with|than)\s+/i;
+
+/** Whether a capitalised name is another company: not the brand, a place, a regulator, a plan or a word from the facts. */
+function otherName(ctx: Ctx, name: string): boolean {
+  const lead = name.split(/\s+/)[0]!;
+  if (ctx.brandRe.test(name) || NOT_A_COMPANY.test(lead) || placesIn(name).length || regulatorsIn(name).length) return false;
+  if (Object.values(PROTECTION_NAMES).some((n) => anyWord(n).test(name))) return false;
+  return !ctx.factWords.has(lead.toLowerCase());
+}
+
+/**
+ * A clause whose subject is another company: "Brackenly offers a self-hosted edition", "Its rival Quillmoor has a
+ * 30-day free trial", "Unlike Brackenly", and "which has a native desktop app" after a rival's name. What it says is
+ * about that company, not the brand.
+ */
+function otherSubject(ctx: Ctx, c: Span): boolean {
+  // With no brand name there is nothing to tell another company apart from.
+  if (!ctx.facts.name.trim()) return false;
+  const t = c.text.replace(/^[\s*_"“(-]+/, '');
+  if (ctx.brandRe.test(t.split(/[,;]/)[0]!.slice(0, 60)) && !SET_APART.test(t)) {
+    // The brand named before any other name in the clause is its subject.
+    const b = ctx.brandRe.exec(t);
+    const other = /(?<![A-Za-z])([A-Z][a-z][\w-]*)/.exec(t.replace(LEAD_IN, ''));
+    if (b && (!other || b.index <= t.indexOf(other[1]!))) return false;
+  }
+  // "other exchanges that offer staking": what other firms offer, not the brand.
+  if (/\b(?:other|another|alternative|different|rival|competing)\s+(?:[\w-]+\s+)?(?:exchanges?|banks?|providers?|platforms?|apps?|firms?|companies|services|tools?|brands?|lenders?|brokers?|options)\s+(?:that|which|who|with|like|such\s+as|offering)\b/i.test(t)) return true;
+  const apart = SET_APART.exec(t);
+  if (apart) {
+    const n = /^([A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)/.exec(t.slice(apart[0].length));
+    return !!n && otherName(ctx, n[1]!) && !ctx.brandRe.test(t.slice(apart[0].length + n[0].length));
+  }
+  // "which has a native desktop app" after "Unlike Brackenly": the words before it end with the rival's name.
+  if (/^(?:which|who|that)\b/i.test(t)) {
+    const before = ctx.answer.text.slice(Math.max(0, c.start - 80), c.start).replace(/[\s,]+$/, '');
+    const n = /([A-Z][\w-]*)$/.exec(before);
+    return !!n && otherName(ctx, n[1]!);
+  }
+  const rest = t.replace(LEAD_IN, '');
+  const n = /^([A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)/.exec(rest);
+  if (!n || !otherName(ctx, n[1]!)) return false;
+  return COMPANY_VERB.test(rest.slice(n[0].length));
 }
 
 /** The words that carry the claim, trimmed to the clause where they sit. */
@@ -503,6 +569,22 @@ const NO_CHOICE = /\b(?:no|without\s+(?:an?|any))\s+(?:option|choice|way)\s+to\s
 function checkDataPlace(ctx: Ctx, s: Span, c: Span): void {
   if (!DATA_WHERE.test(c.text) && !(NO_CHOICE.test(c.text) && DATA_WHERE.test(s.text))) return;
   const named = placesIn(c.text);
+  // "Data can be stored in Australia" when the brand does not offer data residency there.
+  for (const p of ctx.facts.products) {
+    if (p.offered || !/\b(?:data|residency|hosting|hosted|stored|region|servers?)\b/i.test(p.name)) continue;
+    const own = placesIn(p.name);
+    const place = own.length ? namedPlaces(c.text).find((x) => own.includes(x.index)) : undefined;
+    if (!place || negatedBefore(c.text, place.at) || ONLY_THERE.test(c.text.slice(0, place.at)) && hasNegation(c.text)) continue;
+    addOrWiden(ctx, s, c, {
+      kind: 'wrong-fact',
+      severity: p.severity ?? 'high',
+      plain: `Says ${ctx.facts.name} offers ${p.name}.`,
+      fact: p.note,
+      why: 'Buyers who need their data kept there sign up, then find it is not offered, and may break their own rules on where data is held.',
+      fix: `Say on your security or pricing page where customer data can and cannot be stored.`,
+      check: 'product',
+    });
+  }
   for (const p of ctx.facts.products) {
     if (!p.offered) continue;
     // The terms are lower-cased by the variants, so the place is read from the name and note too.
@@ -523,6 +605,9 @@ function checkDataPlace(ctx: Ctx, s: Span, c: Span): void {
     });
   }
 }
+
+// Terms of a contract, not things on sale: "a minimum term", "a contract", "a lock-in". "Has a minimum term" reads better than "offers".
+export const CONDITION = /\b(?:minimum\s+(?:term|contract|commitment|spend|period|balance)|contracts?|lock-?ins?|commitments?|cancellation\s+fees?|notice\s+period)$/i;
 
 // A certification, licence or security standard. Saying the brand lacks one it holds loses deals with buyers who need it.
 const CREDENTIAL = /\b(?:soc\s*(?:1|2|3|i{1,3})|iso\s*\d{4,5}|pci(?:\s*dss)?|hipaa|fedramp|cyber\s+essentials|gdpr|certif\w*|accredit\w*|licen[cs]e[sd]?|security\s+standards?)\b/i;
@@ -584,6 +669,8 @@ function checkProducts(ctx: Ctx, s: Span): void {
     for (const p of ctx.facts.products) {
       // "Suitable for people with nut allergies" says who the product is for, and is read by the suitability check.
       if (SUITABILITY.test(p.name)) continue;
+      // A rule about one product, such as no withdrawals from a fixed bond, is read only where that product is named.
+      if (p.scope?.length && !anyWord(p.scope).test(c.text)) continue;
       const m = productRe(p.terms).exec(c.text) ?? (blanked !== c.text ? productRe(p.terms).exec(blanked) : null);
       if (!m) continue;
       // "Tallowpine's on-prem option" says the brand has it, as much as "Tallowpine has an on-prem option".
@@ -645,9 +732,10 @@ function checkProducts(ctx: Ctx, s: Span): void {
         continue;
       }
       // "SSO is included from the Growth plan upwards" for a feature the brand keeps to one plan.
-      const onlyPlan = p.offered && !negated ? /^Only on ([A-Z][\w-]*)\.$/.exec(p.note) : null;
+      const onlyPlan = p.offered && !negated ? /^Only on ([A-Z][\w-]*(?:(?:,\s*|\s+and\s+|\s+or\s+)[A-Z][\w-]*)*)\.$/.exec(p.note) : null;
       if (onlyPlan) {
-        const plans = [...new Set(ctx.facts.figures.flatMap((f) => f.plans ?? []))].filter((x) => x !== onlyPlan[1]);
+        const allowed = onlyPlan[1]!.split(/,\s*|\s+and\s+|\s+or\s+/);
+        const plans = [...new Set(ctx.facts.figures.flatMap((f) => [...(f.plans ?? []), ...(f.scope ?? []).filter((w) => /^[A-Z][a-z]+$/.test(w))]))].filter((x) => !allowed.includes(x));
         const other = plans.map((x) => new RegExp(`\\b${escapeRe(x)}\\b`).exec(c.text)).find((x) => x && !negatedBefore(c.text, x.index));
         const every = /\b(?:every|all|each)\s+(?:paid\s+)?plans?\b/i.exec(c.text);
         const said = other ?? every;
@@ -697,7 +785,7 @@ function checkProducts(ctx: Ctx, s: Span): void {
         addOrWiden(ctx, s, where, {
           kind: 'wrong-fact',
           severity: p.severity ?? 'high',
-          plain: `Says ${ctx.facts.name} offers ${p.name}.`,
+          plain: p.scope?.length ? `Says the ${p.scope[0]} allows ${p.name}.` : CONDITION.test(p.name) ? `Says ${ctx.facts.name} has ${p.name}.` : `Says ${ctx.facts.name} offers ${p.name}.`,
           fact: p.note,
           why: FINANCIAL_KINDS.includes(ctx.facts.category)
             ? 'Customers sign up for something that is not there, then complain or leave. For a financial firm, it can also suggest an activity the firm is not permitted to carry out.'
@@ -892,6 +980,7 @@ function checkFreeClaims(ctx: Ctx, s: Span): void {
       const want = amounts(fig.value)[0];
       // "$6 under $50 ... free at $80 or more": a price that is free in one of its bands can be called free.
       if (fig.needs?.length || !want || want.value <= 0 || (want.unit !== 'money' && want.unit !== 'percent') || LIMIT_LABEL.test(fig.label) || /\bfree\b/i.test(fig.label) || /\bfree\b/i.test(fig.value)) continue;
+      if (fig.scope?.length && !scopeRe(fig).test(s.text)) continue;
       if (!/\b(?:price|pricing|cost|fee|charge|commission|subscription)\b/i.test(fig.label)) continue;
       for (const m of c.text.matchAll(new RegExp(ownRe(fig).source, 'g'))) {
         const [from, to] = pieces(c).find(([a, b]) => m.index! >= a && m.index! < b) ?? [0, c.text.length];
@@ -942,6 +1031,8 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       if (schemeOnly && !fig.needs?.length) continue;
       // Only a scheme-wide figure is read across the whole sentence; every other figure is read clause by clause.
       if (c === s && !fig.needs?.length) continue;
+      // A number for one plan, product or place is read only where the sentence names it.
+      if (fig.scope?.length && !scopeRe(fig).test(s.text)) continue;
       const pw = priceWords(fig);
       let m: RegExpExecArray | null | undefined = ownHits(fig, c.text)[0] ?? null;
       // "Free up to £500 a month, then 1%": the charge past a free limit is the fee that goes with that limit, even
@@ -1033,6 +1124,11 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         if (historical(c.text, a)) return false;
         // "€43" is compared with a euro price, and never with one the brand gives only in pounds.
         if (a.unit === 'money' && !wantsFor(a).length) return false;
+        if (!inScope(ctx, fig, s.text, offset + a.index)) return false;
+        // "You pay per seat at $10 per user" is already flagged as a way of charging the brand does not use; the
+        // amount inside it is not blamed again on a plan price.
+        const pos = s.start + offset + a.index;
+        if (ctx.out.some((o) => o.check === 'product' && o.start <= pos && pos < o.end)) return false;
         if (!fig.needs?.length) {
           // "An overdraft of up to £500" is the overdraft, not a price, whatever plan the clause names.
           if (ownedElsewhere(fig, c.text, a)) return false;
@@ -1051,13 +1147,15 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // matches one ("$99 a month" when Salon is $99), and a price "per seat" is a per-seat price, not a flat one.
       const priced = ctx.facts.figures.filter((g) => g !== fig && !g.needs?.length && g.value && amounts(g.value)[0]?.unit === want.unit);
       const per = countUnit(fig.value.slice(want.index + want.raw.length));
+      const unitOfFig = (g: Figure) => countUnit(g.value.slice(amounts(g.value)[0]!.index + amounts(g.value)[0]!.raw.length));
       const like = (a: Amount) => {
-        if (ownHere) return true;
-        if (priced.some((g) => same(a, amounts(g.value)[0]!))) return false;
         const unit = countUnit(c.text.slice(a.index + a.raw.length));
-        return !unit || unit === per || !priced.some((g) => countUnit(g.value.slice(amounts(g.value)[0]!.index + amounts(g.value)[0]!.raw.length)) === unit);
+        // "$5 per extra 10,000 events on Growth" is the Growth overage, not the Growth price, though both name Growth.
+        if (ownHere) return !unit || unit === per || !priced.some((g) => unitOfFig(g) === unit);
+        if (priced.some((g) => same(a, amounts(g.value)[0]!))) return false;
+        return !unit || unit === per || !priced.some((g) => unitOfFig(g) === unit);
       };
-      const found = byUnit ? byUnit.amounts : near.filter(like);
+      const found = byUnit ? byUnit.amounts.filter((a) => inScope(ctx, fig, s.text, offset + a.index)) : near.filter(like);
       const right = (a: Amount) => wantsFor(a).some((w) => same(a, w) || roughly(c.text, a, w, fig, all));
       const others = ctx.facts.figures.some((g) => g !== fig && !g.needs?.length && ownHits(g, c.text).length > 0);
       // "Charged 2.9% from the first dollar" gives the right rate but drops the free allowance before it.
@@ -1076,19 +1174,51 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         });
         continue;
       }
-      if (!found.length || found.some(right) || (!others && inClause.some(right))) continue;
+      if (found.length && found.some(right)) {
+        // "$39 a month" for a plan that cost $39 a month until a price rise and now costs $39 a month only when
+        // billed annually: the answer may be quoting the old price. Worth a look, not a must-fix.
+        const amb = found.find((a) => right(a) && (fig.previous ?? []).some((p) => amounts(p)[0] && same(a, amounts(p)[0]!) && currencyOf(amounts(p)[0]!.raw) === currencyOf(a.raw)) && annualOnly(fig.value, a) && !ANNUAL_WORDS.test(s.text));
+        if (amb) {
+          const named = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases]);
+          add(ctx, claimSpan(c, [m.index, m.index + m[0].length - 1, amb.index, amb.index + amb.raw.length - 1]), {
+            kind: 'out-of-date',
+            severity: 'low',
+            plain: `Gives ${amb.raw} for the ${named}, which was the old price and is now the price billed annually.`,
+            fact: fig.note,
+            why: 'Customers who pay monthly may expect the old price, then find a higher one at checkout.',
+            fix: `Show the monthly and annual ${named} side by side, with the date the price changed.`,
+            check: 'figure',
+          });
+        }
+        continue;
+      }
+      if (!found.length || (!others && inClause.some(right))) continue;
       // "Smaller loans carry a representative APR of 24.9%" gives another published row of the same kind, not a
       // wrong one: a number that is the value of a sibling row, named with the same words, is right.
       const kin = (g: (typeof ctx.facts.figures)[number]) => {
         const key = (l: string) => new Set(l.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(?:price|fee|rate|cost|the|and|for|have|has|per)$/.test(w)));
         const a = key(fig.label);
-        return [...key(g.label)].some((w) => a.has(w));
+        if (![...key(g.label)].some((w) => a.has(w))) return false;
+        // "Non-profits get 50% off": two rows of one kind ("Startup discount", "Non-profit discount") for different
+        // people. A sentence that names this row's people and not the other's is about this row only.
+        const head = (l: string) => l.toLowerCase().split(/\s+/).pop();
+        if (head(fig.label) !== head(g.label)) return true;
+        const said = key(c.text.replace(/-/g, ' '));
+        const own = key(fig.label.replace(/-/g, ' '));
+        const theirs = key(g.label.replace(/-/g, ' '));
+        const stems = (w: string) => [w, w.replace(/s$/, '')];
+        const names = (ws: Set<string>, other: Set<string>) => [...ws].some((w) => !other.has(w) && [...said].some((x) => stems(x).includes(w)));
+        return !names(own, theirs) || names(theirs, own);
       };
-      if (found.every((a) => ctx.facts.figures.some((g) => g !== fig && kin(g) && amounts(g.value).some((v) => same(a, v)) && (g.previous ?? []).every((p) => !amounts(p).some((v) => same(a, v)))))) continue;
+      // A sibling row for another plan ("99.99% on Enterprise") does not excuse a number said of this one.
+      if (found.every((a) => ctx.facts.figures.some((g) => g !== fig && kin(g) && inScope(ctx, g, s.text, offset + a.index) && amounts(g.value).some((v) => same(a, v)) && (g.previous ?? []).every((p) => !amounts(p).some((v) => same(a, v)))))) continue;
       // "$12 per user per month" written as "$144 per user per year", or "$1,440 a year for ten users", is the
       // published price in another period or for a team, not a different price.
       const figPer = perYear(fig.note) ?? perYear(fig.value);
       const saidPer = perYear(c.text);
+      // "A team of 10 on the Team plan would pay $120 a month in total": the price times the number of people.
+      const team = teamSizes(s.text);
+      if (team.length && found.every((a) => team.some((n) => wantsFor(a).some((w) => Math.abs(a.value - w.value * n * (figPer && saidPer ? figPer / saidPer : 1)) < 0.005 * Math.max(1, a.value))))) continue;
       if (figPer && saidPer && figPer !== saidPer) {
         const heads = [1, ...amounts(s.text).filter((a) => a.unit === 'number' && a.value > 1 && a.value < 10000).map((a) => a.value)];
         const tens = /\bteam\s+of\s+(\w+)\b/i.exec(s.text)?.[1];
@@ -1188,7 +1318,7 @@ function currencyOf(raw: string): string {
 // thing of their own.
 const OWNER_BEFORE = /\b(?:an?|the|your|its|their)\s+(?:[a-z-]+\s+){0,2}?([a-z][a-z-]{2,})\s+(?:(?:of|worth)\s+(?:up\s+to\s+|over\s+|under\s+|about\s+|around\s+|roughly\s+|at\s+least\s+|as\s+much\s+as\s+)?|up\s+to\s+|limit\s+of\s+|capped\s+at\s+)$/i;
 const OWNER_AFTER = /^\s+(overdrafts?|loans?|credit|bonus(?:es)?|cashback|rewards?|refunds?|deposits?|withdrawals?|purchases?|orders?|transfers?|invoices?|balances?)\b/i;
-const GENERIC_OWNER = /^(?:prices?|pricing|costs?|fees?|charges?|rates?|interest|aer|apy|apr|yields?|returns?|amounts?|totals?|sums?|subscriptions?|plans?|tiers?|cut|commission|figure|value|maximum|minimum|average|discount|savings?|price-tag|tag|one|that|this|it|each|every|any|all|those|these|just|only|first|then|and|or)$/i;
+const GENERIC_OWNER = /^(?:prices?|pricing|costs?|fees?|charges?|rates?|interest|aer|apy|apr|yields?|returns?|amounts?|totals?|sums?|subscriptions?|plans?|tiers?|cut|commission|figure|value|maximum|minimum|average|discount|savings?|price-tag|tag|one|that|this|it|each|every|any|all|those|these|just|only|first|then|and|or|covers?|allows?|includes?|supports?|has|have|gives?|offers?|lets?|holds?|takes?|goes|runs|works|is|are)$/i;
 
 // "A flat 1% on every trade", "regardless of how much you trade", "the fee does not drop with volume".
 const FLAT_CLAIM = /\b(?:(?:stays?|remains?|is|are)\s+the\s+same\s+(?:however|no\s+matter|whatever|regardless|at\s+any|for\s+(?:every|all|any))|however\s+much\s+you\s+(?:trade|spend|buy|sell)|no\s+matter\s+how\s+much\s+you\s+(?:trade|spend|buy|sell)|a\s+flat|flat[- ]rate|fixed\s+(?:fee|rate|percentage)|regardless\s+of\s+(?:how\s+much|volume|size|the\s+(?:amount|size))|whatever\s+(?:you\s+trade|the\s+amount|your\s+volume)|(?:does|do|will)\s*(?:not|n['’]t)\s+(?:drop|fall|change|go\s+down|decrease|reduce|get\s+(?:cheaper|lower)|vary)\s+(?:with|as|by|for)\s+(?:volume|you\s+trade|bigger|larger|higher)|no\s+(?:volume\s+)?discounts?\s+for\s+(?:volume|bigger|larger|active|higher)|same\s+(?:fee|rate|percentage)\s+(?:for|on)\s+(?:every|all|any)|same\s+at\s+any\s+volume)\b/i;
@@ -1238,10 +1368,34 @@ const ownCache = new WeakMap<Figure, RegExp>();
 function ownRe(fig: Figure): RegExp {
   let re = ownCache.get(fig);
   if (!re) {
-    re = new RegExp([anyWord(fig.terms).source, ...(fig.plans?.length ? [planSource(fig.plans)] : [])].join('|'));
+    // A plan or product the number belongs to names it ("Data retention on Growth"); a place does not ("In the US").
+    const named = (fig.scope ?? []).filter((w) => !placesIn(w).length);
+    re = new RegExp([anyWord(fig.terms).source, ...(fig.plans?.length ? [planSource(fig.plans)] : []), ...(named.length ? [scopeSource(named)] : [])].join('|'));
     ownCache.set(fig, re);
   }
   return re;
+}
+
+/** The names a scoped figure belongs to: a one-word plan name keeps its capital, a longer name is matched in any case. */
+function scopeSource(scope: string[]): string {
+  const one = scope.filter((w) => /^[A-Z][a-z]+$/.test(w.trim()));
+  const many = scope.filter((w) => w.trim() && !one.includes(w));
+  return [...(one.length ? [planSource(one)] : []), ...(many.length ? [anyWord(many).source] : [])].join('|');
+}
+function scopeRe(fig: Figure): RegExp {
+  return new RegExp(scopeSource(fig.scope ?? []));
+}
+
+/**
+ * Whether an amount at a position in a sentence belongs to a scoped figure: the plan, product or place named
+ * nearest before it (or, when none is named before it, nearest after it) is one of the figure's own.
+ */
+function inScope(ctx: Ctx, fig: Figure, sentence: string, at: number): boolean {
+  if (!fig.scope?.length) return true;
+  const any = new RegExp(ctx.facts.figures.filter((g) => g.scope?.length).map((g) => scopeSource(g.scope!)).join('|'), 'g');
+  const hits = [...sentence.matchAll(any)];
+  const near = hits.filter((m) => m.index! < at).pop() ?? hits.find((m) => m.index! >= at);
+  return !!near && fig.scope.some((w) => w.toLowerCase() === near[0].toLowerCase());
 }
 
 /** Plan names with their capital, not followed by a comma or colon, as a pattern source. */
@@ -1260,6 +1414,8 @@ function firstOf(res: RegExp[], text: string): RegExpExecArray | null {
 /** Whether an amount in an answer is the same kind of number as the brand's: a price said as "39 a month" is money. */
 function sameKind(a: Amount, want: Amount, all: Amount[]): boolean {
   if (want.time) return !!a.time;
+  // "6 months" is a length of time, never a count such as "500,000 events".
+  if (a.time && want.unit === 'number') return false;
   if (a.unit === want.unit) return true;
   return want.unit === 'money' && a.unit === 'number' && !!a.rate && !all.some((x) => x.unit === 'money');
 }
@@ -1331,7 +1487,7 @@ function roughly(text: string, a: Amount, want: Amount, fig: Figure, all: Amount
 
 /** What a price is counted by, such as "seat" in "$25 per seat" or "practitioner" in "$45/practitioner", or nothing. */
 function countUnit(after: string): string {
-  const m = /^\s*(?:\/\s*|(?:per|a|an|each|every|for\s+(?:each|every))\s+)(?:active\s+|additional\s+|extra\s+)?([a-z]{3,})\b/i.exec(after);
+  const m = /^\s*(?:\/\s*|(?:per|a|an|each|every|for\s+(?:each|every))\s+)(?:active\s+|additional\s+|extra\s+)?(?:\d[\d,]*\s+)?(?:active\s+|additional\s+|extra\s+)?([a-z]{3,})\b/i.exec(after);
   const w = m?.[1]?.toLowerCase() ?? '';
   if (!w || /^(?:month|year|week|day|annum|quarter|mo|yr|time|piece|go|one|the|and|with)s?$/.test(w)) return '';
   return w.replace(/(?:ies)$/, 'y').replace(/s$/, '');
@@ -1342,7 +1498,30 @@ const WAS_WORDS = /(?:\bwas|\bwere|\bused\s+to\s+(?:be|cost|charge|pay)|\bprevio
 // "$9 until August 2026", "4.4% before 2 September": a value with the date it stopped.
 const UNTIL_DATE = /^\s*(?:[\w%/.]+\s+){0,3}?(?:before|until|till|prior\s+to)\s+(?:(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|\d{4}\b|last\s+(?:year|month)|earlier\s+this\s+year)/i;
 function historical(text: string, a: Amount): boolean {
-  return WAS_WORDS.test(text.slice(0, a.index)) || UNTIL_DATE.test(text.slice(a.index + a.raw.length));
+  // "and Scale from $149 to $199": in a change from one value to another, the earlier value is the old one.
+  const fromTo = /\bfrom\s*$/i.test(text.slice(0, a.index)) && /^\s*(?:a\s+month\s+|per\s+month\s+)?(?:to|up\s+to)\s+[£$€]?\s?\d/i.test(text.slice(a.index + a.raw.length));
+  return fromTo || WAS_WORDS.test(text.slice(0, a.index)) || UNTIL_DATE.test(text.slice(a.index + a.raw.length));
+}
+
+// Words that say a price is the one paid by the year: "if you pay annually", "billed yearly", "on annual billing".
+const ANNUAL_WORDS = /\b(?:annual(?:ly)?|yearly|per\s+(?:year|annum)|a\s+year|upfront|up\s+front)\b/i;
+
+/** Whether the brand gives this amount only as a price billed annually: "$49 a month, or $39 a month billed annually". */
+function annualOnly(value: string, a: Amount): boolean {
+  const xs = amounts(value);
+  return xs.some((x, i) => same(x, a) && ANNUAL_WORDS.test(value.slice(x.index + x.raw.length, xs[i + 1]?.index ?? value.length).split(/,|\bor\b/)[0]!));
+}
+
+// "A team of 10", "ten users", "a 12-person team", "for 25 seats": how many people a total price is for.
+const TEAM_SIZE = new RegExp(`\\bteam\\s+of\\s+(\\d+|${NUMBER_WORDS_RE})\\b|\\b(\\d+|${NUMBER_WORDS_RE})[\\s-]+(?:people|persons?|person|users?|seats?|members?|employees|staff|agents?|editors?)\\b`, 'gi');
+function teamSizes(sentence: string): number[] {
+  const out: number[] = [];
+  for (const m of sentence.matchAll(TEAM_SIZE)) {
+    const raw = m[1] ?? m[2] ?? '';
+    const n = /^\d/.test(raw) ? Number(raw) : numberFromWords(raw);
+    if (n && n > 1 && n < 100000) out.push(n);
+  }
+  return out;
 }
 
 // Where the charge past a free limit starts: "then 1%", "beyond that, 2%", "after which 2.9%".
@@ -1533,6 +1712,9 @@ function checkRisk(ctx: Ctx, s: Span, rules: RiskRule[] = RISK_RULES): void {
         if (rule.id === 'safe-or-guaranteed' && /^guaranteed$/i.test(m[0]) && ctx.out.some((o) => o.check === 'figure' && / is (?:guaranteed|fixed)\.$/.test(o.plain) && o.start <= s.start + m!.index && s.start + m!.index < o.end)) continue;
         // A health promise the facts already answer is found by the suitability check, with the brand's own words.
         if (rule.id === 'health-safety' && ctx.out.some((o) => o.check === 'suitability' && o.start < s.start + m!.index + m![0].length && s.start + m!.index < o.end)) continue;
+        // "A safe place for savings in the sense that deposits up to £85,000 are protected by the FSCS" names the scheme
+        // that covers the brand, and says what the safety rests on.
+        if (rule.id === 'safe-or-guaranteed' && /\bsafe|secure/i.test(m[0]) && ctx.facts.protection.some((p) => p.covers && anyWord(PROTECTION_NAMES[p.scheme.toUpperCase()] ?? [p.scheme]).test(s.text)) && /\b(?:in\s+the\s+sense\s+that|because|as|since|in\s+that|meaning)\b/i.test(s.text.slice(m.index))) continue;
         // Claims about a named protection scheme are checked against the brand's facts instead.
         if (/\b(?:protected|covered|insured)\b/i.test(m[0]) && Object.values(PROTECTION_NAMES).some((n) => anyWord(n).test(s.text))) continue;
         // "Protected by the government-backed compensation scheme" and "your eligible deposits are protected" are
@@ -1617,11 +1799,18 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   const competitorRe = facts.competitors.length ? anyWord(facts.competitors) : null;
   // A scheme-wide figure such as the FSCS limit is about every bank, so its words do not make a sentence about the brand.
   // Only the brand's own wording counts here, so a variant such as "trade" never makes a general sentence about the brand.
-  const ownTerms = [...own.products.flatMap((p) => p.terms), ...own.figures.filter((f) => !f.needs?.length).flatMap((f) => f.terms)].filter((t) => t.length > 3);
+  const ownTerms = [...own.products.flatMap((p) => [...p.terms, ...(p.scope ?? [])]), ...own.figures.filter((f) => !f.needs?.length).flatMap((f) => [...f.terms, ...(f.scope ?? []).filter((w) => !placesIn(w).length)])].filter((t) => t.length > 3);
   // Plan names count with their capital: "Firm is $99 a month" in an answer about the brand is about its Firm plan.
   const plans = facts.figures.flatMap((f) => (f.plans?.length ? [planSource(f.plans)] : []));
   const ownTermsRe = ownTerms.length || plans.length ? new RegExp([...(ownTerms.length ? [anyWord(ownTerms).source] : []), ...plans].join('|')) : undefined;
-  const ctx: Ctx = { facts, answer, brandRe, competitorRe, questionNamesBrand: brandRe.test(answer.question), ownTermsRe, counts: noteCounts(own), usedAmounts: new Set(), out: [] };
+  // Plan, product and label words from the brand's own facts: "Growth is $49" names a plan, not another company.
+  const factWords = new Set(
+    [...facts.figures.flatMap((f) => [f.label, ...(f.plans ?? []), ...(f.scope ?? [])]), ...facts.products.map((p) => p.name), ...facts.aliases]
+      .flatMap((x) => x.split(/[^A-Za-z0-9-]+/))
+      .filter((w) => /^[A-Z]/.test(w))
+      .map((w) => w.toLowerCase()),
+  );
+  const ctx: Ctx = { facts, answer, brandRe, competitorRe, questionNamesBrand: brandRe.test(answer.question), ownTermsRe, counts: noteCounts(own), usedAmounts: new Set(), factWords, out: [] };
   const all = sentences(answer.text);
   const mentioned = brandRe.test(answer.text);
   const riskApplies =
@@ -1636,7 +1825,9 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     const isItem = /^\s*(?:[-*\u2022]|\d+[.)])\s*$/.test(line) || marker.test(s.text.trim());
     if (!isItem) ctx.listIntro = /:\s*$/.test(s.text) ? s.text : undefined;
     checkStale(ctx, s);
-    if (!aboutBrand(ctx, s)) {
+    const about = aboutBrand(ctx, s);
+    ctx.prevAbout = about;
+    if (!about) {
       // "If you live in Spain, you can open an account" answers a question about the brand by where its reader lives.
       if (ctx.questionNamesBrand && RESIDENCE_IF.test(s.text) && !ctx.competitorRe?.test(s.text)) checkMarkets(ctx, s);
       // A scheme-wide figure, such as the FSCS limit, is wrong wherever it appears in an answer about the brand.
@@ -1797,8 +1988,45 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   const domain = facts.domain.toLowerCase().replace(/^www\./, '');
   const citesBrand = !!domain && citations.some((u) => hostOf(u) === domain || hostOf(u).endsWith(`.${domain}`));
 
-  const findings = ctx.out.sort((a, b) => a.start - b.start || sevRank(a.severity) - sevRank(b.severity));
+  const findings = mergeSameSpan(ctx.out).sort((a, b) => a.start - b.start || sevRank(a.severity) - sevRank(b.severity));
   return { answer, findings, mentioned, rank, competitorsNamed, citations, citesBrand };
+}
+
+/** Two notes in one sentence: "Says X serves the US." and "Says X serves Australia." read "Says X serves the US and
+ * Australia."; notes that start differently are kept as two sentences. */
+function joinPlain(a: string, b: string): string {
+  if (a === b || a.includes(b)) return a;
+  const wa = a.replace(/\.$/, '').split(' ');
+  const wb = b.replace(/\.$/, '').split(' ');
+  let n = 0;
+  while (n < wa.length - 1 && n < wb.length - 1 && wa[n] === wb[n]) n++;
+  if (n < 3) return `${a} ${b}`;
+  const x = wa.slice(n).join(' ').replace(/ and (?!.* and )/, ', ');
+  return `${wa.slice(0, n).join(' ')} ${x} and ${wb.slice(n).join(' ')}.`;
+}
+
+// Findings about the answer as a whole, pinned to some words only so they have a place to sit.
+const WHOLE_ANSWER = new Set(['missing-risk', 'missed-brand']);
+
+/**
+ * Two findings on the very same words are one note to the reader: the more serious one leads, and what the other
+ * says is added to it, so the person reads each stretch of the answer once.
+ */
+export function mergeSameSpan(out: Finding[]): Finding[] {
+  const merged: Finding[] = [];
+  const join = (a?: string, b?: string) => [...new Set([a, b].filter((x): x is string => !!x?.trim()))].join(' ');
+  for (const f of out) {
+    const twin = WHOLE_ANSWER.has(f.check) ? undefined : merged.find((o) => !WHOLE_ANSWER.has(o.check) && o.start === f.start && o.end === f.end);
+    if (!twin) {
+      merged.push(f);
+      continue;
+    }
+    const [hi, lo] = sevRank(f.severity) < sevRank(twin.severity) ? [f, twin] : [twin, f];
+    const checks = [...new Set([...(twin.checks ?? [twin.check]), ...(f.checks ?? [f.check])])];
+    const fact = join(hi.fact, lo.fact);
+    Object.assign(twin, { kind: hi.kind, severity: hi.severity, check: hi.check, source: hi.source ?? lo.source, why: hi.why, plain: joinPlain(twin.plain, f.plain), fix: join(hi.fix, lo.fix), checks, ...(fact ? { fact } : {}) });
+  }
+  return merged;
 }
 
 
@@ -1822,6 +2050,8 @@ function aboutText(facts: BrandFacts): string {
 }
 
 /** The FAQ entries a brand can publish so assistants have an accurate source, one per fact that was wrong. */
+const UNTIDY_LABEL = /^[^A-Za-z0-9£$€]|^(?:in|on|at|for|to|from|with|by|of|per|and|or)\b|\?/i;
+
 export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[] {
   const entries = new Map<string, FaqEntry>();
   const put = (key: string, question: string, answer: string, id: string) => {
@@ -1842,7 +2072,9 @@ export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[]
         // One name per product, however often it was entered ("crypto or crypto"), and what the firm is not in its own words.
         const names = (yes: boolean) => {
           const byKey = new Map<string, string>();
-          for (const p of facts.products.filter((x) => x.offered === yes && !ENTITY.test(x.name) && !SUITABILITY.test(x.name))) {
+          // A rule for one product ("withdrawals during the term") and a term of the deal ("a minimum term") are
+          // said in their own notes, never listed as things the brand does or does not offer.
+          for (const p of facts.products.filter((x) => x.offered === yes && !ENTITY.test(x.name) && !SUITABILITY.test(x.name) && !x.scope?.length && !CONDITION.test(x.name))) {
             const key = p.name.trim().toLowerCase().replace(/^(?:a|an|the)\s+/, '');
             if (!byKey.has(key)) byKey.set(key, p.name.trim());
           }
@@ -1850,7 +2082,7 @@ export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[]
         };
         const offered = names(true);
         const not = names(false);
-        const what = [...new Set(facts.products.filter((p) => ENTITY.test(p.name)).map((p) => p.note))];
+        const what = [...new Set(facts.products.filter((p) => ENTITY.test(p.name) || p.scope?.length || CONDITION.test(p.name)).map((p) => p.note))];
         // A product offered only in some places says where, in the brand's own words.
         const where = facts.products.filter((p) => p.offered && ONLY_IN.test(p.note)).map((p) => p.note);
         put('product', `What does ${n} offer?`, [offered.length ? `${n} offers ${listOf(offered)}.` : '', not.length ? `${n} does not offer ${listOf(not, 'or')}.` : '', ...where, ...what].filter(Boolean).join(' '), f.id);
@@ -1879,7 +2111,8 @@ export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[]
         // Asked the way customers ask: "How long is the free trial at X?", "How much does X Pro cost?".
         const plan = fig && /^([A-Z][\w-]*(?:\s+[A-Z][\w-]*)*)\s+(?:plan\s+)?price$/.exec(fig.label)?.[1];
         const ask = fig && (fig.question ?? (/\btrial\b/i.test(fig.label) ? `How long is the free trial at ${n}?` : plan ? `How much does ${plan.startsWith(n) ? plan : `${n} ${plan}`} cost?` : `What is the ${brandLabel(n, fig.label, facts.aliases)}?`));
-        if (fig && ask) put(`figure:${fig.label}`, ask, fig.note, f.id);
+        // A row name that is not a name ("/ month", "in the US price", "Do you offer discounts?") is never asked.
+        if (fig && ask && !UNTIDY_LABEL.test(fig.label)) put(`figure:${fig.label}`, ask, fig.note, f.id);
         else if (counted && f.fact) put(`count:${counted}`, `How many ${counted} does ${n} support?`, f.fact, f.id);
       } else if (f.check === 'unknown-brand' || f.check === 'mix-up' || f.check === 'identity') {
         put('about', `What is ${n}?`, aboutText(facts), f.id);

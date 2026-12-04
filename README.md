@@ -2,7 +2,7 @@
 
 See what AI assistants tell your customers about you, and fix what they get wrong.
 
-**[Try the live demo](https://growth-marketer-builds.github.io/fairanswer/)**. No sign-up, and nothing you type leaves your browser unless you choose to use your own AI key.
+**[Try the live demo](https://growth-marketer-builds.github.io/fairanswer/)**. No sign-up, and nothing you type leaves your browser unless you choose to use your own AI key. The Ask in buttons open that assistant's own site with your question in it, so the question goes to that assistant.
 
 ![The front page stepping through five made-up brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts. Beside it, the list of assistants it checks answers from](docs/images/showcase.gif)
 
@@ -14,7 +14,7 @@ Claude or Gemini with your own key and web search, or paste an answer from any a
 - **Works for any brand:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings).
 - **Numbers you can repeat:** questions that name you are counted apart from questions that don't, because asking "Is Kestrova safe?" always gets Kestrova named. Ask the same question a few times and it shows the spread ("named in 2 of 5 answers"), and every report says how it was checked: which assistants, how many answers, and the date of your facts.
 - **Writes the fix:** an FAQ in your words with the markup assistants and search engines read, plus a Word report and a spreadsheet for the team.
-- **Tested in the open:** four test sets, two of them written by AI reviewers who never saw the checks. The checks were fixed against each set after its first run, so the sets now guard against regressions rather than test blind, and every answer that found a gap is now a permanent test. 29 real answers from ChatGPT, Claude and Gemini were also labelled by hand. [How it was tested](docs/results.md).
+- **Tested in the open:** four regression sets the rules were built and tuned against, kept as permanent tests so a later change cannot lose what the checks catch today. They show what the rules were tuned to catch, not accuracy on answers the rules have never seen. 29 real answers from ChatGPT, Claude and Gemini were also labelled by hand. [How it was tested](docs/results.md).
 
 **Two ways to check.** The checks run in your browser for free and catch what your facts spell out: the
 same product, place, price or claim in the words your page uses and the common ways of saying it. An
@@ -123,7 +123,7 @@ ready to paste into your site as a page or as FAQPage markup.
 The checks are rules, not a second AI judging the first. Each answer is split into sentences and
 clauses; each clause is compared with your fact sheet for the brand name, your products, figures,
 markets, regulators and protection schemes, with negation ("does not offer") and lists handled. That
-means it is fast, free, works offline, gives the same result every time and can say exactly why it
+means it is fast, free, needs no network once the page is open, gives the same result every time and can say exactly why it
 flagged something. It also means it only knows what is in your fact sheet and the wording its checks
 cover, so a person still reads every answer before acting on it.
 
@@ -159,23 +159,27 @@ The page's **Download automatic check kit** button does this for you: the zip ho
 questions and the same workflow, set to run every month (or every week, if you chose that), with a
 short README on adding your keys.
 
-## Benchmarks
+## Regression tests
 
 Four sets of answers, each with problems planted by hand and clean answers with nothing planted, so
-false alarms count too. `npm run bench` reproduces the practice set, and `npx tsx scripts/bench.ts holdout`,
-`blind` and `blind2` reproduce the others.
+false alarms count too. The rules were built and tuned against all four: each set found gaps on its
+opening run, and the checks were improved using its answers. So the table below is a regression check
+that a change has not lost anything, not a measure of accuracy on new answers. `npm run bench`
+reproduces the practice set, and `npx tsx scripts/bench.ts holdout`, `blind` and `blind2` reproduce
+the others.
 
-| Set | Who wrote it | Answers | Caught | False alarms |
+| Regression set | Who wrote it | Answers | Caught | False alarms |
 | --- | --- | --- | --- | --- |
 | Practice | The maintainer, while building the checks | 56 | 55 of 55 | 0 |
 | Held back | The maintainer, after the checks were built | 24 | 21 of 21 | 0 |
-| Blind 1 | A reviewer who saw only the brand facts, never the checks | 30 | 26 of 26 | 0 |
-| Blind 2 | A new reviewer, 4 December 2026, same rules | 50 | 45 of 45 | 0 |
+| Reviewer set 1 | A reviewer who saw only the brand facts; later used to tune the rules | 30 | 26 of 26 | 0 |
+| Reviewer set 2 | A new reviewer, 4 December 2026; later used to tune the rules | 50 | 45 of 45 | 0 |
 
-Each set found gaps when it first ran, and the checks were improved using its answers, so these
-numbers are no longer blind. They are kept as permanent tests, so a later change cannot lose what the
-checks catch today. Five answer key corrections and one change to how the scorer counts missing
-warnings are disclosed in [the results](docs/results.md).
+The rules catch a mistake in the wording your facts use and the common ways of saying it. The same
+mistake said in other words, such as a price written out in words or a plan described without its
+name, can pass the rules; the optional AI read, with your own key, reads the answers for meaning and
+catches the same mistake in other words. Five answer key corrections and one change to how the scorer
+counts missing warnings are disclosed in [the results](docs/results.md).
 
 ## Roadmap
 

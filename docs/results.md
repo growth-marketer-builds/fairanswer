@@ -1,6 +1,8 @@
 # Results
 
-How FairAnswer is tested, what each test set found, and what changed because of it. `npm run bench`
+How FairAnswer is tested, what each test set found, and what changed because of it. All four sets are
+regression sets: the rules were built and tuned against each of them, so their scores show that a
+change has not lost anything, not how accurate the rules are on answers they have never seen. `npm run bench`
 runs the practice set, `npx tsx scripts/bench.ts holdout`, `blind` and `blind2` run the others, and
 each writes its summary results to `bench/results-<set>.json`.
 
@@ -13,7 +15,7 @@ so it counts as caught when the answer gets a missing-risk finding anywhere. Any
 nothing in the key is a false alarm. Clean answers, with nothing planted, are there to catch false
 alarms.
 
-## The four sets
+## The four regression sets
 
 ### Practice set (`bench/cases.ts`)
 
@@ -40,7 +42,7 @@ problem in that answer, so the safety claim was added. With all three correction
 ### Held-back set (`bench/holdout.ts`)
 
 24 answers, 9 of them clean. Written by the maintainer after the checks were built, in the formats
-assistants really use: bullet lists, bold, headings, hedges and links. Run once before any change.
+assistants really use: bullet lists, bold, headings, hedges and links.
 
 | Caught | False alarms | Clean answers with any finding |
 | --- | --- | --- |
@@ -55,7 +57,7 @@ corrections the total went from 19 to 21.
 
 The checks were improved using these answers, so this set is no longer blind.
 
-### Blind set (`bench/blind.ts`)
+### Reviewer set 1 (`bench/blind.ts`)
 
 30 answers, 12 of them clean, written by a separate reviewer, a fresh Claude session with no access to
 the code, given only the five brands' fact sheets and asked to write answers the way assistants write them, with problems planted and a key. The
@@ -87,12 +89,12 @@ reviewer never saw the checks or the other test sets.
    included on the free plan" are flagged for it.
 
 Every change was made as a general rule, then checked against the practice and held-back sets for new
-false alarms. None of the blind answers or their key were edited.
+false alarms. None of the reviewer's answers or their key were edited.
 
-Because the checks were improved using the blind answers, this score is no longer a blind number. The
-set is kept as a permanent test.
+The checks were improved using these answers, so this score is a regression check, not a blind number.
+The set is kept as a permanent test.
 
-### Second blind set (`bench/blind2.json`)
+### Reviewer set 2 (`bench/blind2.json`)
 
 50 answers, 18 of them clean, written on 4 December 2026 by a new reviewer who saw only the five
 brands' fact sheets, never the checks or the other sets. The answers use the formats assistants use,
@@ -126,8 +128,8 @@ explains why that answer has no risk warning. The scorer counts these as caught 
 alarms, using a short list of related checks in `scripts/bench.ts`. No answers or answer key entries
 were edited. After every change the other three sets still scored 100% with no false alarms.
 
-The checks were improved using these answers, so this set is no longer blind either. It is kept as a
-permanent test.
+The checks were improved using these answers, so this score is a regression check, not a blind number.
+It is kept as a permanent test.
 
 ## Real answers from three real assistants
 
@@ -211,8 +213,32 @@ A product the brand does not offer, and a wrong or old price, fee, rate or limit
 rather than should-fix. A clean answer no longer gets a green tick: it says "nothing flagged against
 your facts", because a miss would look the same.
 
-These cases are now tests, so they are no longer blind. After the changes the practice, held-back and
-blind sets still score 100% with no false alarms, and the 29 real answers give no new false alarms.
+These cases are now tests. After the changes the four regression sets still score 100% with no false
+alarms, and the 29 real answers give no new false alarms.
+
+## Six pasted pages, read the way a buyer would
+
+A reviewer pasted six made-up pricing, fees and legal pages into the page, ticked what the page
+offered, and checked answers with planted mistakes and fair lines about rivals. What it found was fixed
+as general rules, and every case is now a test in `tests/fable-fa.test.ts`:
+
+1. **Rivals.** "Brackenly offers a self-hosted edition; Lumbrook does not", "Unlike Brackenly, which has
+   a native desktop app" and "Its rival Quillmoor has a 30-day free trial" are about the rival. A clause
+   whose subject is another company name is now left alone.
+2. **Reading the page.** Tables are read by column header, in markdown, tabs or HTML. Row names that
+   start with a mark or a preposition, or are questions, are dropped. "Stocks and shares ISAs" stays one
+   product, "No withdrawals during the term" is a rule for one product, and "self-hosted" keeps its
+   noun. Numbers for one plan ("99.99% on Enterprise", "13 months on Growth") are read only where that
+   plan is named.
+3. **Risk.** A crypto or investment firm, or a page with a risk warning, ticks "Customers can lose
+   money", as clicking that card does.
+4. **Plain wording.** "You can self-host", "American customers can sign up", "Data can be stored in
+   Australia", "try it free for 30 days", a team total for a named team size, a price in another
+   currency, and "half off" are now read.
+5. **One note per stretch.** Two findings on the very same words are shown as one.
+
+The rules still read wording, not meaning: the same mistake said in words no rule expects can pass,
+which is what the optional AI read is for.
 
 ## What these numbers do not show
 

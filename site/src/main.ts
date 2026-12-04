@@ -1,5 +1,5 @@
 import { check } from '../../src/core/engine.js';
-import { CATEGORY_LABELS, DISCLAIMER, KIND_LABELS } from '../../src/core/types.js';
+import { CATEGORY_LABELS, DISCLAIMER, KIND_LABELS, RISKY_CATEGORIES } from '../../src/core/types.js';
 import type { Answer, AnswerResult, BrandFacts, Category, Finding, Report, Severity } from '../../src/core/types.js';
 import { DEMOS } from './demo.js';
 import { longDate } from '../../src/core/dates.js';
@@ -7,6 +7,7 @@ import { emptyForm, FINANCIAL, REGULATORS, SCHEMES, suggestQuestions, toFacts, t
 import type { FactForm } from './facts.js';
 import { PROVIDERS } from '../../src/ask.js';
 import { splitReply } from '../../src/core/split.js';
+import { looksEnglish } from '../../src/core/text.js';
 import { extractFacts, mergeFacts } from './extract.js';
 import { methodLines, methodOf } from '../../src/core/method.js';
 import { addRun, CHANGE_LABELS, compareRuns, nextDue, questionKey, reminderIcs, savedQuestions, toRun, trend } from '../../src/core/history.js';
@@ -67,6 +68,14 @@ const SEV: Record<Severity, { word: string; cls: string; shape: string[] }> = {
 const sevIcon = (s: Severity, cls = 'sev-icon') => icon(SEV[s].shape, `${cls} sev-${SEV[s].cls}`, true);
 const sevRank = (s: Severity) => (s === 'high' ? 3 : s === 'medium' ? 2 : 1);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+// One answer is checked up to this many characters; a longer paste is cut, and the person is told.
+const MAX_ANSWER = 20000;
+// An answer shorter than this is a word or two, not a reply to check.
+const MIN_ANSWER = 20;
+// Findings shown on one answer's card before the rest are summed up in a line.
+const MAX_SHOWN = 40;
+// Nothing larger than this is written to the browser's storage, which holds only a few megabytes in all.
+const MAX_SAVED = 1_000_000;
 
 function store<T>(key: string, fallback: T): T {
   try {
@@ -79,7 +88,10 @@ function store<T>(key: string, fallback: T): T {
 }
 function save(key: string, value: unknown) {
   try {
-    localStorage.setItem(`fairanswer:${key}`, JSON.stringify(value));
+    const json = JSON.stringify(value);
+    // A huge paste is kept for this visit only, never written to storage.
+    if (json.length > MAX_SAVED) return;
+    localStorage.setItem(`fairanswer:${key}`, json);
   } catch {
     // Private windows can block storage. The page still works; it just forgets on reload.
   }
@@ -660,6 +672,17 @@ function syncForm() {
     };
   };
   bind('f-name', 'name');
+  // Enter in the brand name moves on to the next box, as people expect after typing a name.
+  $('f-name').addEventListener('keydown', (e) => {
+    if ((e as KeyboardEvent).key !== 'Enter' || (e as KeyboardEvent).isComposing) return;
+    e.preventDefault();
+    if (!state.form.name.trim()) {
+      $('f-name-error').textContent = 'Enter your brand name.';
+      $('f-name').setAttribute('aria-invalid', 'true');
+      return;
+    }
+    $('f-aliases').focus();
+  });
   // Filling the form from a pasted page or a brand file also clears an earlier "Enter your brand name".
   if (f.name.trim()) clearNameError();
   bind('f-aliases', 'aliases');
@@ -701,7 +724,7 @@ function setupFacts() {
           onchange: () => {
             state.form.category = c;
             // Crypto and investments put customers' money at risk, so the box is ticked for them.
-            if (c === 'crypto-exchange' || c === 'wealth') state.form.risky = true;
+            if (RISKY_CATEGORIES.includes(c)) state.form.risky = true;
             persist();
             syncForm();
           },
@@ -724,10 +747,13 @@ function setupFacts() {
       $('fill-text').focus();
       return;
     }
+    // The page is read in English only; another language would fill in little or nothing, with no reason given.
+    const foreign = looksEnglish(text) ? '' : ' This text does not look like English. FairAnswer reads English pages only, so check each row by hand.';
     const x = extractFacts(text);
+    const wasRisky = state.form.risky;
     const { form, added, guessedCategory } = mergeFacts(state.form, x);
     if (!added && form.domain === state.form.domain) {
-      status.textContent = 'FairAnswer found no prices, rates, regulators or places in that text. Fill in the questions below instead.';
+      status.textContent = `FairAnswer found no prices, rates, regulators or places in that text. Fill in the questions below instead.${foreign}`;
       return;
     }
     if (state.demo) state.demo = '';
@@ -744,7 +770,8 @@ function setupFacts() {
     ].filter(Boolean) as string[];
     const guess = guessedCategory ? ` Guessed the company type: ${CATEGORY_LABELS[guessedCategory].toLowerCase()}. Please confirm it in question 2.` : '';
     const noName = state.form.name.trim() ? '' : ' FairAnswer could not tell the brand name, so please add it in question 1.';
-    status.textContent = `Filled in ${found.length ? found.join(', ') : 'your website'}. Check each one below, and add anything people often get wrong.${guess}${noName}`;
+    const risk = form.risky && !wasRisky ? ' Ticked "Customers can lose money", so answers that leave out a risk warning are flagged. Untick it if that is wrong.' : '';
+    status.textContent = `Filled in ${found.length ? found.join(', ') : 'your website'}. Check each one below, and add anything people often get wrong.${guess}${risk}${noName}${foreign}`;
   });
   const starter = $<HTMLSelectElement>('starter');
   starter.replaceChildren(
@@ -816,9 +843,14 @@ function renderDrafts() {
         d.assistant = who.value;
         persist();
       });
-      const text = h('textarea', { id: tId, rows: '4', spellcheck: 'false' });
+      const text = h('textarea', { id: tId, rows: '4', spellcheck: 'false', maxlength: String(MAX_ANSWER) });
+      const tooLong = `That answer is very long, so FairAnswer kept its opening ${MAX_ANSWER.toLocaleString('en-GB')} characters. Paste the rest as another answer if it matters.`;
       text.value = d.text;
       text.addEventListener('input', () => {
+        if (text.value.length > MAX_ANSWER) {
+          text.value = text.value.slice(0, MAX_ANSWER);
+          $(`ps-${d.id}`).textContent = tooLong;
+        }
         d.text = text.value;
         persist();
       });
@@ -856,10 +888,10 @@ function renderDrafts() {
                 try {
                   const got = (await navigator.clipboard.readText()).trim();
                   if (!got) throw new Error('empty');
-                  d.text = got;
-                  text.value = got;
+                  d.text = got.slice(0, MAX_ANSWER);
+                  text.value = d.text;
                   persist();
-                  status.textContent = 'Pasted.';
+                  status.textContent = got.length > MAX_ANSWER ? tooLong : 'Pasted.';
                 } catch {
                   text.focus();
                   status.textContent = 'Your browser did not allow it. Paste into the box instead.';
@@ -970,9 +1002,11 @@ function setupAnswers() {
       status.textContent = 'Add at least one question first.';
       return;
     }
+    const mod = await part(() => import('../../src/ask.js'), status);
+    if (!mod) return;
+    const { ask } = mod;
     const btn = $<HTMLButtonElement>('ask');
     btn.disabled = true;
-    const { ask } = await import('../../src/ask.js');
     let done = 0;
     let got = 0;
     const failed: string[] = [];
@@ -1088,6 +1122,16 @@ function runCheck(keep = false): boolean {
     $('answers').querySelector<HTMLTextAreaElement>('textarea')?.focus();
     return false;
   }
+  // A word or two is not an answer: the checks would find nothing and look like a clean bill.
+  const short = answers.findIndex((a) => a.text.trim().length < MIN_ANSWER);
+  if (short >= 0) {
+    if (state.step !== 3) goTo(3, false);
+    const at = state.drafts.findIndex((d) => d.id === answers[short]!.id);
+    $('answers-error').textContent = `Answer ${at + 1} is only a few words. Paste the assistant's whole reply, so there is something to check.`;
+    document.getElementById(`t-${answers[short]!.id}`)?.focus();
+    return false;
+  }
+  for (const a of answers) a.text = a.text.slice(0, MAX_ANSWER);
   $('answers-error').textContent = '';
   report = check(facts, answers);
   // Every check of a real brand is kept, one per day, so the next one can be compared with it.
@@ -1127,10 +1171,22 @@ function renderResults() {
   const n = r.brand.name;
   const serious = t.bySeverity.high + t.bySeverity.medium;
   const toCheck = t.bySeverity.low ? `${serious ? ' and ' : ''}${plural(t.bySeverity.low, 'thing', 'things')} to check` : '';
-  $('s4-h').textContent = serious || toCheck ? `${serious ? plural(serious, 'problem', 'problems') : ''}${toCheck} in what assistants say about ${n}` : `Nothing flagged in what assistants say about ${n}`;
+  // With no prices and no products there was nothing to hold the answers to, which is not a clean bill.
+  const noFacts = !r.brand.figures.length && !r.brand.products.length;
+  $('s4-h').textContent = serious || toCheck
+    ? `${serious ? plural(serious, 'problem', 'problems') : ''}${toCheck} in what assistants say about ${n}`
+    : noFacts
+      ? `No facts to check the answers against for ${n}`
+      : `Nothing flagged in what assistants say about ${n}`;
   const demo = DEMOS.find((d) => d.facts.name === n && state.demo === d.id);
   const clean = r.results.filter((x) => !x.findings.some((f) => f.severity !== 'low')).length;
-  $('result-sub').textContent = `${clean} of ${plural(t.answers, 'answer', 'answers')} with nothing to fix, checked against your facts${demo ? '. Sample answers written for this demo' : ''}.${t.answers < 5 ? ' That is a small sample: ask each question two or three times before reading much into the counts.' : ''}`;
+  const english = r.results.every((x) => looksEnglish(x.answer.text));
+  $('result-sub').textContent = [
+    noFacts
+      ? `Your facts have no prices, plans or products, so most mistakes cannot be found. Add them in step 2, or paste your pricing page there, then check again.`
+      : `${clean} of ${plural(t.answers, 'answer', 'answers')} with nothing to fix, checked against your facts${demo ? '. Sample answers written for this demo' : ''}.${t.answers < 5 ? ' That is a small sample: ask each question two or three times before reading much into the counts.' : ''}`,
+    english ? '' : 'Some answers do not look like English. FairAnswer reads English only, so it may miss mistakes in them.',
+  ].filter(Boolean).join(' ');
   $('tiles').replaceChildren(
     tile(`${t.mentionedIn} of ${t.answers}`, `answers name ${n}`),
     tile(`${t.citedIn} of ${t.answers}`, 'cite your website'),
@@ -1152,7 +1208,10 @@ function renderResults() {
   $<HTMLButtonElement>('download-faq').disabled = !r.faq.length;
 }
 
-function resultCard(res: AnswerResult): HTMLLIElement {
+function resultCard(all: AnswerResult): HTMLLIElement {
+  // A very long answer can carry hundreds of notes; the most serious are shown, and the rest are counted.
+  const hidden = Math.max(0, all.findings.length - MAX_SHOWN);
+  const res = hidden ? { ...all, findings: [...all.findings].sort((a, b) => sevRank(b.severity) - sevRank(a.severity)).slice(0, MAX_SHOWN) } : all;
   const mk = markUp(res);
   const ok = !res.findings.length;
   return h(
@@ -1192,6 +1251,7 @@ function resultCard(res: AnswerResult): HTMLLIElement {
             ),
           ),
         ),
+    hidden ? h('p', { class: 'hint' }, `${plural(hidden, 'more note is', 'more notes are')} not shown here. The spreadsheet and Word downloads list them all.`) : null,
   );
 }
 
@@ -1251,11 +1311,25 @@ function fileBase() {
   return `${n || 'brand'}-${new Date().toISOString().slice(0, 10)}`;
 }
 
+const OFFLINE = 'That part of the page has not loaded yet and could not be fetched, so you may be offline. Reconnect and try again: the checks themselves keep working without a connection.';
+
+/** Loads a part of the page on demand. When it cannot be fetched, as when offline, says so plainly instead of failing silently. */
+async function part<T>(get: () => Promise<T>, status: HTMLElement): Promise<T | undefined> {
+  try {
+    return await get();
+  } catch {
+    status.textContent = OFFLINE;
+    return undefined;
+  }
+}
+
 function setupExports() {
   $('export-csv').addEventListener('click', async () => {
     $('kit-status').textContent = '';
     if (!report) return;
-    const { toCsv } = await import('../../src/export/report.js');
+    const mod = await part(() => import('../../src/export/report.js'), $('kit-status'));
+    if (!mod) return;
+    const { toCsv } = mod;
     download(`${fileBase()}.fairanswer.csv`, `﻿${toCsv(report)}`, 'text/csv;charset=utf-8');
   });
   $('export-docx').addEventListener('click', async () => {
@@ -1264,7 +1338,9 @@ function setupExports() {
     const btn = $<HTMLButtonElement>('export-docx');
     btn.disabled = true;
     try {
-      const [{ reportDocument }, { Packer }] = await Promise.all([import('../../src/export/report.js'), import('docx')]);
+      const mods = await part(() => Promise.all([import('../../src/export/report.js'), import('docx')]), $('kit-status'));
+      if (!mods) return;
+      const [{ reportDocument }, { Packer }] = mods;
       // A second check of a saved brand carries the comparison with the check before into the report.
       const b = brand();
       const runs = b && !state.demo ? b.runs : [];
@@ -1276,13 +1352,17 @@ function setupExports() {
   });
   $('copy-faq').addEventListener('click', async () => {
     if (!report) return;
-    const { faqJsonLd } = await import('../../src/export/report.js');
+    const mod = await part(() => import('../../src/export/report.js'), $('faq-status'));
+    if (!mod) return;
+    const { faqJsonLd } = mod;
     await copyText(`<script type="application/ld+json">\n${faqJsonLd(report)}\n</script>`, $('faq-status'), 'Copied. Paste it into the page that holds these questions and answers.');
   });
   $('export-png').addEventListener('click', async () => {
     $('kit-status').textContent = '';
     if (!report) return;
-    const { scorecardPng } = await import('./scorecard.js');
+    const mod = await part(() => import('./scorecard.js'), $('kit-status'));
+    if (!mod) return;
+    const { scorecardPng } = mod;
     const b = brand();
     const runs = b && !state.demo ? b.runs : [];
     const points = trend(runs).map((x) => ({ date: x.date, high: x.high, medium: x.medium }));
@@ -1290,7 +1370,10 @@ function setupExports() {
   });
   $('export-kit').addEventListener('click', async () => {
     if (!report) return;
-    const { kitZip } = await import('./kit.js');
+    $('kit-status').textContent = '';
+    const mod = await part(() => import('./kit.js'), $('kit-status'));
+    if (!mod) return;
+    const { kitZip } = mod;
     const questions = [...new Set(state.drafts.map((d) => d.question.trim()).filter(Boolean))];
     const every = (!state.demo && brand()?.every) || 'month';
     download(`${fileBase()}.fairanswer-kit.zip`, await kitZip(toFacts(state.form), questions, every), 'application/zip');
@@ -1298,7 +1381,9 @@ function setupExports() {
   });
   $('download-faq').addEventListener('click', async () => {
     if (!report) return;
-    const { faqHtml } = await import('../../src/export/report.js');
+    const mod = await part(() => import('../../src/export/report.js'), $('faq-status'));
+    if (!mod) return;
+    const { faqHtml } = mod;
     download(`${fileBase()}.faq.html`, faqHtml(report), 'text/html;charset=utf-8');
     $('faq-status').textContent = 'Downloaded a plain FAQ page with the markup in it.';
   });
@@ -1559,6 +1644,11 @@ function setupStatic() {
     persist();
     state.reached = Math.max(state.reached, 2);
     goTo(2);
+  });
+  // "See a sample result" opens the top sample on its results; without scripts it still jumps to the list.
+  $('see-sample').addEventListener('click', (e) => {
+    e.preventDefault();
+    loadDemo(DEMOS[0]!.id);
   });
   $('examples').replaceChildren(
     ...DEMOS.map((d) =>

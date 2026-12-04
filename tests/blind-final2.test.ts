@@ -55,7 +55,8 @@ describe('answers are checked against those rows', () => {
   const purrlow = fromPage(PURRLOW_PAGE);
   it('uses the brand investment limit over the deposit limit', () => {
     expect(plains(tarnwell, 'Is Tarnwell safe?', 'If Tarnwell went bust, your investments would be covered by the FSCS up to £120,000.').join(' ')).toMatch(/FSCS investment limit as £120,000/);
-    expect(plains(tarnwell, 'Is Tarnwell safe?', 'Tarnwell investments are protected by the FSCS up to £85,000 per person if the firm fails.')).toEqual([]);
+    // The page is an investment platform, so the risk box is ticked; only the limit is under test here.
+    expect(plains(tarnwell, 'Is Tarnwell safe?', 'Tarnwell investments are protected by the FSCS up to £85,000 per person if the firm fails.').filter((p) => !/lose money/.test(p))).toEqual([]);
   });
   it('finds a flat fee for a banded one, a pickup the brand does not offer and a place it does not send from', () => {
     expect(plains(briskly, 'What does Briskly charge?', 'Briskly takes a flat 1.2% fee on transfers.').length).toBeGreaterThan(0);

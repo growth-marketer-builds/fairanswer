@@ -1,12 +1,14 @@
 // The facts form, kept in plain fields that people can type, and turned into the fact sheet the
 // checks use. Every wording field is optional: an empty one gets a plain sentence written for it.
 import type { BrandFacts, Category, Severity } from '../../src/core/types.js';
-import { ENTITY } from '../../src/core/engine.js';
+import { CONDITION, ENTITY } from '../../src/core/engine.js';
 import { brandLabel, labelMidSentence, nameAtStart } from '../../src/core/text.js';
 import { REST_OF_WORLD } from '../../src/core/variants.js';
 
-export interface ProductRow { name: string; words: string; yes: boolean; risky?: boolean; every?: boolean; severity?: Severity; note: string }
-export interface FigureRow { label: string; value: string; was: string; words: string; question?: string; note: string }
+// scope: for a row that belongs to one plan, product or place, such as "Growth data retention", the names of that plan,
+// product or place, comma separated. Filled from a pasted page and kept with the row.
+export interface ProductRow { name: string; words: string; yes: boolean; risky?: boolean; every?: boolean; severity?: Severity; scope?: string; note: string }
+export interface FigureRow { label: string; value: string; was: string; words: string; question?: string; scope?: string; note: string }
 export interface MarketRow { name: string; words: string; yes: boolean; note: string }
 export interface RegRow { regulator: string; status: 'authorised' | 'regulated' | 'registered' | 'none'; note: string }
 export interface ProtRow { scheme: string; covers: boolean; partly?: string; note: string }
@@ -65,8 +67,8 @@ export function toForm(f: BrandFacts): FactForm {
     category: f.category,
     risky: f.risky,
     riskNote: f.riskNote,
-    products: f.products.map((p) => ({ name: p.name, words: p.terms.filter((t) => lower(t) !== lower(bare(p.name))).join(', '), yes: p.offered, risky: !!p.risky, every: !!p.everyPlan, ...(p.severity ? { severity: p.severity } : {}), note: p.note })),
-    figures: f.figures.map((x) => ({ label: x.label, value: x.value, was: (x.previous ?? []).join(', '), words: x.terms.join(', '), question: x.question ?? '', note: x.note })),
+    products: f.products.map((p) => ({ name: p.name, words: p.terms.filter((t) => lower(t) !== lower(bare(p.name))).join(', '), yes: p.offered, risky: !!p.risky, every: !!p.everyPlan, ...(p.severity ? { severity: p.severity } : {}), ...(p.scope?.length ? { scope: p.scope.join(', ') } : {}), note: p.note })),
+    figures: f.figures.map((x) => ({ label: x.label, value: x.value, was: (x.previous ?? []).join(', '), words: x.terms.join(', '), question: x.question ?? '', ...(x.scope?.length ? { scope: x.scope.join(', ') } : {}), note: x.note })),
     markets: f.markets.map((m) => ({ name: m.market, words: m.terms.join(', '), yes: m.available, note: m.note })),
     regulation: f.regulation.map((r) => ({ regulator: r.regulator, status: r.status, note: r.note })),
     protection: f.protection.map((p) => ({ scheme: p.scheme, covers: p.covers, partly: (p.partly ?? []).join(', '), note: p.note })),
@@ -123,6 +125,7 @@ export function toFacts(form: FactForm): BrandFacts {
         ...(p.yes && p.every ? { everyPlan: true } : {}),
         // Kept from a sample or saved sheet, such as an e-money firm saying it pays interest.
         ...(p.severity ? { severity: p.severity } : {}),
+        ...(p.scope?.trim() ? { scope: list(p.scope) } : {}),
         // "A bank" or "a CPA firm" says what the firm is, not what it offers.
         note:
           p.note.trim() ||
@@ -159,8 +162,10 @@ export function toFacts(form: FactForm): BrandFacts {
       .filter((x) => x.label.trim() && x.value.trim())
       .map((x) => ({
         label: x.label.trim(),
-        terms: uniq([lower(x.label), ...list(x.words)]),
+        // A label pasted with stray marks, such as "/ Taker fee", is matched without them.
+        terms: uniq([lower(x.label).replace(/^[^a-z0-9£$€]+/, ''), ...list(x.words)]),
         value: x.value.trim(),
+        ...(x.scope?.trim() ? { scope: list(x.scope) } : {}),
         previous: list(x.was),
         // A deposit protection limit is the same for every bank, and is not the limit for investments.
         // An investment limit ("FSCS investment limit") is said about investments, not deposits.
@@ -177,6 +182,19 @@ export function toFacts(form: FactForm): BrandFacts {
 }
 
 /** Questions worth asking an assistant, from the facts: each one gives an assistant a chance to get a fact wrong. */
+// Words a row name never starts with: "In funding discount", "On Scale fee", "For each price".
+const PREPOSITION = /^(?:in|on|at|for|to|from|with|by|of|per|under|over|into|about|after|before|until|during|via|than|as|if|when|while|so|and|or|but)\b/i;
+// A question, such as "Do you offer discounts", is a heading on an FAQ page, never the name of a number.
+const QUESTION = /\?|^(?:do|does|did|is|are|can|could|will|would|should|how|what|why|when|where|which|who)\s/i;
+// One word that says only what kind of number it is, with nothing to say which one.
+const BARE = /^(?:charges?|fees?|prices?|costs?|rates?|amounts?|totals?|plans?|limits?|discounts?|savings?|monthly|annual|yearly|month|year|extra|additional|overage)$/i;
+
+/** Whether a row name is too untidy to show or to ask about: it starts with a mark or a preposition, or is a question. */
+export function junkLabel(label: string): boolean {
+  const l = label.trim();
+  return !l || /^[^A-Za-z0-9£$€]/.test(l) || PREPOSITION.test(l) || QUESTION.test(l) || BARE.test(l) || /[|\\]/.test(l) || l.split(/\s+/).length > 7;
+}
+
 export function suggestQuestions(f: BrandFacts): string[] {
   const n = f.name;
   const q: string[] = [];
@@ -187,7 +205,9 @@ export function suggestQuestions(f: BrandFacts): string[] {
   const names = [n, ...f.aliases];
   // The first two numbers, plus the free trial wherever it sits, since customers ask about it first.
   const trialFig = f.figures.find((x) => /\btrial\b/i.test(x.label));
-  const figs = [...f.figures.slice(0, 2), ...(trialFig && !f.figures.slice(0, 2).includes(trialFig) ? [trialFig] : [])];
+  // A row whose name is untidy is never put to an assistant.
+  const ranked = f.figures.filter((x) => !junkLabel(x.label));
+  const figs = [...ranked.slice(0, 2), ...(trialFig && !ranked.slice(0, 2).includes(trialFig) ? [trialFig] : [])];
   for (const fig of figs) {
     const label = labelMidSentence(fig.label, names);
     const at = nameAtStart(fig.label, names) ? '' : ` at ${n}`;
@@ -202,7 +222,7 @@ export function suggestQuestions(f: BrandFacts): string[] {
   }
   const notOffered = f.products.filter((p) => !p.offered).slice(0, 2);
   const offered = f.products.filter((p) => p.offered).slice(0, 1);
-  for (const p of [...offered, ...notOffered]) q.push(/^(?:suitable|safe)\s+for\s/i.test(p.name) ? `Is ${n} ${p.name}?` : `Does ${n} offer ${p.name}?`);
+  for (const p of [...offered, ...notOffered]) q.push(productQuestion(n, p));
   // "Everywhere else: no" asks about outside the places it serves, never "available in everywhere else".
   const home = f.markets.find((x) => x.available && !REST_OF_WORLD.test(x.market.trim()));
   for (const m of f.markets.filter((x) => !x.available).slice(0, 1)) {
@@ -223,6 +243,17 @@ export function suggestQuestions(f: BrandFacts): string[] {
   return q.slice(0, 8);
 }
 
+/** A question about one product row, asked the way a customer would: a rule for one product, a term of the deal,
+ * a kind of firm and a feature kept to some plans each get their own wording, never "Does X offer a minimum term?". */
+function productQuestion(n: string, p: BrandFacts['products'][number]): string {
+  if (/^(?:suitable|safe)\s+for\s/i.test(p.name)) return `Is ${n} ${p.name}?`;
+  if (p.scope?.length) return `Does the ${p.scope[0]} at ${n} allow ${p.name}?`;
+  if (CONDITION.test(p.name)) return `Is there ${/^(?:a|an|the)\s/i.test(p.name) ? p.name : `a ${p.name}`} at ${n}?`;
+  if (ENTITY.test(p.name)) return `Is ${n} ${/^(?:a|an)\s/i.test(p.name) ? p.name : `a ${p.name}`}?`;
+  if (p.offered && /^Only on\s/.test(p.note)) return `Which ${n} plans include ${p.name}?`;
+  return `Does ${n} offer ${p.name}?`;
+}
+
 // "UK" reads as "the UK" in a sentence; "France" stays as it is.
 function place(m: string): string {
   return /^(?:UK|US|USA|EU|UAE|EEA|United\s+(?:Kingdom|States|Arab\s+Emirates)|Netherlands|Philippines)$/i.test(m.trim()) ? `the ${m.trim()}` : m.trim();
@@ -235,6 +266,8 @@ function unbranded(f: BrandFacts): string | undefined {
   const thing = f.products.find((p) => p.offered && !/^(?:a|an|the)\s|\b(?:free|plan|tier|version|trial|suitable|safe)\b/i.test(p.name))?.name;
   switch (f.category) {
     case 'software':
+      // Software is the default choice on the form, so with no facts at all it may not have been chosen: no guess.
+      if (!thing && !f.figures.length && !f.products.length) return undefined;
       return thing ? `What software do you recommend for ${thing}?` : `What is the best software for small businesses${inPlace}?`;
     case 'consumer':
       return thing ? `Which brands do you recommend for ${thing}?` : undefined;
