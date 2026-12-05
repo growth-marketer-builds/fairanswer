@@ -2,7 +2,6 @@
 import { PROTECTION_NAMES, REGULATOR_NAMES } from '../../src/core/engine.js';
 import { anyWord } from '../../src/core/text.js';
 import { REGULATORS, SCHEMES } from './facts.js';
-import { words } from './extract-text.js';
 import { COUNTRIES, countryRe } from './extract-places.js';
 
 // Capitalised words that start sentences or name plans, places and rules, never a brand on their own.
@@ -64,7 +63,6 @@ export const PLACE_START = new RegExp(
   String.raw`^(?:United\s+(?:States|Kingdom|Arab\s+Emirates)|Great\s+Britain|Northern\s+Ireland|New\s+(?:Zealand|York|South\s+Wales)|Hong\s+Kong|South\s+(?:Africa|Korea|Wales)|North\s+(?:America|Korea)|Saudi\s+Arabia|Latin\s+America|Middle\s+East|Puerto\s+Rico|Isle\s+of\s+Man|Channel\s+Islands|Sri\s+Lanka|Costa\s+Rica|Czech\s+Republic|` +
     String.raw`America|Britain|England|Scotland|Wales|Ireland|Europe|Asia|Africa|Oceania|Canada|Australia|Singapore|Japan|China|India|Korea|Germany|France|Spain|Italy|Portugal|Netherlands|Belgium|Switzerland|Austria|Sweden|Norway|Denmark|Finland|Poland|Greece|Turkey|Israel|Qatar|Kuwait|Bahrain|Oman|Dubai|Egypt|Nigeria|Kenya|Ghana|Mexico|Brazil|Argentina|Chile|Colombia|Peru|Indonesia|Malaysia|Thailand|Vietnam|Philippines|Taiwan|Pakistan|Bangladesh|Quebec|Ontario|Alberta|California|Texas|Florida|London|Paris|Berlin|Tokyo|Sydney|Melbourne|Toronto|Vancouver|Dublin|Manchester|Edinburgh)\b`,
 );
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * The brand's name, only when the text names it clearly: a name that matches the web address, a company name

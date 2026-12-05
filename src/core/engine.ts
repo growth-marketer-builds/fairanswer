@@ -6,7 +6,7 @@ import { BACK_REF, CANT_FIND, CANT_FIND_DETAIL, COMPANY_VERB, type Ctx, FINANCIA
 import { CONDITION, ENTITY, ONLY_IN, SUITABILITY, checkProducts, checkSuitability } from './checks/products.js';
 import { FSCS_DEPOSIT_LIMIT, GENERIC_SCHEME, PROTECTION_NAMES, checkIdentity, checkLossCover, checkProtection, checkRegulation } from './checks/status.js';
 import { RESIDENCE_IF, checkMarkets } from './checks/markets.js';
-import { checkCheapest, checkCounts, checkFigures, checkLaterPrice, checkOldByNoun, noteCounts, planSource, same } from './checks/figures.js';
+import { checkCheapest, checkCounts, checkFigures, checkLaterPrice, checkOldByNoun, noteCounts, planSource } from './checks/figures.js';
 export { vagueLabel } from './checks/figures.js';
 export { CONDITION, ENTITY } from './checks/products.js';
 export { PROTECTION_NAMES, REGULATOR_NAMES, regulatorsIn } from './checks/status.js';

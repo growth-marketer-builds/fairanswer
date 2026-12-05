@@ -6,14 +6,13 @@ import { toFacts, toForm } from './facts.js';
 import { looksEnglish } from '../../src/core/text.js';
 import { fixSource } from './fix-source.js';
 import { addRun, toRun } from '../../src/core/history.js';
-import { h, $, sevRank, sourceOf, sourceLine, plural, MAX_ANSWER, MIN_ANSWER, download } from './ui.js';
+import { h, $, sevRank, sourceOf, sourceLine, plural, MAX_ANSWER, MIN_ANSWER, tile } from './ui.js';
 import { state, report, fullyRead, reading, aiChoice, readWith, newDraft, brand, persist, today, setReport, setReading } from './state.js';
-import { span } from './marks.js';
 import { syncForm, validFacts } from './facts-step.js';
 import { renderRoom } from './room-view.js';
 import { renderSourceFix, resultCard, renderVisibility } from './results-panels.js';
 import { renderHistory, setUpdatedToday } from './brands-view.js';
-import { goTo } from './steps.js';
+import { nav } from './nav.js';
 
 // ---------- Results ----------
 
@@ -86,7 +85,7 @@ export function runCheck(keep = false): boolean {
     .filter((d) => d.text.trim())
     .map((d, i) => ({ id: d.id, assistant: d.assistant.trim() || `Assistant ${String.fromCharCode(65 + (i % 26))}`, question: d.question.trim() || 'No question given', text: d.text }));
   if (!answers.length) {
-    if (state.step !== 3) goTo(3, false);
+    if (state.step !== 3) nav.goTo(3, false);
     $('answers-error').textContent = 'Paste at least one answer, or use your own key to ask for them.';
     $('answers').querySelector<HTMLTextAreaElement>('textarea')?.focus();
     return false;
@@ -94,7 +93,7 @@ export function runCheck(keep = false): boolean {
   // A word or two is not an answer: the checks would find nothing and look like a clean bill.
   const short = answers.findIndex((a) => a.text.trim().length < MIN_ANSWER);
   if (short >= 0) {
-    if (state.step !== 3) goTo(3, false);
+    if (state.step !== 3) nav.goTo(3, false);
     const at = state.drafts.findIndex((d) => d.id === answers[short]!.id);
     $('answers-error').textContent = `Answer ${at + 1} is only a few words. Paste the assistant's whole reply, so there is something to check.`;
     document.getElementById(`t-${answers[short]!.id}`)?.focus();
@@ -129,12 +128,9 @@ export function loadDemo(id: string) {
   persist();
   syncForm();
   state.reached = 4;
-  goTo(4);
+  nav.goTo(4);
 }
 
-export function tile(value: string, label: string, extra = '') {
-  return h('li', { class: `tile ${extra}` }, h('b', {}, value), h('span', {}, label));
-}
 
 function renderResults() {
   if (!report) return;
@@ -194,3 +190,7 @@ function renderResults() {
   renderSourceFix(r, fixesNow);
   renderRoom(r);
 }
+
+// Other steps call these through nav, so they never import this module back.
+nav.runAiRead = runAiRead;
+nav.loadDemo = loadDemo;

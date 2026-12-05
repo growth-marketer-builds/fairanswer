@@ -1,13 +1,10 @@
 // Saved brands and their checks over time.
-import { check } from '../../src/core/engine.js';
 import { longDate } from '../../src/core/dates.js';
 import { emptyForm, type FactForm } from './facts.js';
 import { addRun, CHANGE_LABELS, compareRuns, nextDue, questionKey, reminderIcs, savedQuestions, trend, type SavedRun } from '../../src/core/history.js';
-import { goTo } from './steps.js';
-import { h, $, plural, save, download } from './ui.js';
-import { Brand, state, report, newDraft, brand, persist, today , setReport } from './state.js';
-import { span } from './marks.js';
-import { syncForm } from './facts-step.js';
+import { h, $, plural, download } from './ui.js';
+import { Brand, state, newDraft, brand, persist, today, setReport } from './state.js';
+import { nav } from './nav.js';
 
 // ---------- Brands and their checks over time ----------
 
@@ -19,7 +16,7 @@ function switchBrand(id: string) {
   state.drafts = b ? b.drafts : [];
   setReport(null);
   state.reached = b ? 3 : 2;
-  syncForm();
+  nav.syncForm();
   persist();
 }
 
@@ -33,7 +30,7 @@ function startCheck(id: string) {
   const extra = b.drafts.filter((d) => d.question.trim() && !keys.has(questionKey(d.question))).map((d) => d.question.trim());
   state.drafts = [...asked.map((q) => newDraft(q.question)), ...[...new Set(extra)].map((q) => newDraft(q))];
   persist();
-  goTo(3);
+  nav.goTo(3);
 }
 
 export const lastRun = (b: Brand) => b.runs[b.runs.length - 1];
@@ -62,8 +59,8 @@ export function renderMyBrands() {
           { class: 'brand-actions' },
           runs
             ? h('button', { type: 'button', class: 'button primary small', onclick: () => startCheck(b.id) }, 'Start this check', h('span', { class: 'visually-hidden' }, ` for ${n}`))
-            : h('button', { type: 'button', class: 'button primary small', onclick: () => { switchBrand(b.id); goTo(3); } }, 'Carry on', h('span', { class: 'visually-hidden' }, ` with ${n}`)),
-          h('button', { type: 'button', class: 'button ghost small', onclick: () => { switchBrand(b.id); goTo(2); } }, 'Edit facts', h('span', { class: 'visually-hidden' }, ` for ${n}`)),
+            : h('button', { type: 'button', class: 'button primary small', onclick: () => { switchBrand(b.id); nav.goTo(3); } }, 'Carry on', h('span', { class: 'visually-hidden' }, ` with ${n}`)),
+          h('button', { type: 'button', class: 'button ghost small', onclick: () => { switchBrand(b.id); nav.goTo(2); } }, 'Edit facts', h('span', { class: 'visually-hidden' }, ` for ${n}`)),
         ),
       );
     }),

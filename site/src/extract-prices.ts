@@ -1,6 +1,5 @@
 // Tiered fees, regional prices, plan cards and FAQ answers.
 import { MONEY, PERCENT, FILLER, tidy, words, withUnit } from './extract-text.js';
-import { label } from './extract-tables.js';
 
 // A tiered fee is read by its parts, in any order: words that say a sum costs nothing ("free", "no fee", "costs
 // nothing"), the sum itself after "up to", "the first" or "below", and the charge past it after or before "then",

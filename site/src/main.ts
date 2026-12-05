@@ -2,13 +2,11 @@
 // module beside this one (steps, results, facts-step, answers-step, room-view, results-panels, brands-view and
 // more), and none of them imports from this file.
 
-import { check } from '../../src/core/engine.js';
 import { CATEGORY_LABELS, DISCLAIMER } from '../../src/core/types.js';
 import { DEMOS } from './demo.js';
 import { emptyForm } from './facts.js';
 import { h, $, icon, CHEVRON, CATEGORY_ICON, store, save } from './ui.js';
-import { state, report, reading, fullChosen, persist } from './state.js';
-import { cls, span, summary } from './marks.js';
+import { state, report, fullChosen, persist } from './state.js';
 import { fitShow, setupShow } from './showcase.js';
 import { syncForm, setupFacts } from './facts-step.js';
 import { setupAnswers } from './answers-step.js';

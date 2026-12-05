@@ -2,9 +2,9 @@
 import { check } from '../../src/core/engine.js';
 import { CATEGORY_LABELS } from '../../src/core/types.js';
 import { DEMOS } from './demo.js';
-import { loadDemo } from './results.js';
 import { h, $, icon, CHEVRON, SEV } from './ui.js';
-import { wholeAnswer, cls, span, markUp, answerDoc, summary } from './marks.js';
+import { wholeAnswer, cls, markUp, answerDoc, summary } from './marks.js';
+import { nav } from './nav.js';
 
 // ---------- Showcase ----------
 
@@ -115,7 +115,7 @@ export function setupShow() {
     if (!area.contains((e as FocusEvent).relatedTarget as Node)) hold(false);
   });
   document.addEventListener('visibilitychange', () => hold(document.hidden));
-  $('show-open').addEventListener('click', () => loadDemo(DEMOS[showAt]!.id));
+  $('show-open').addEventListener('click', () => nav.loadDemo(DEMOS[showAt]!.id));
   // On wider screens the showcase keeps the height of its tallest example, so the tabs and the page never jump
   // as they change. The sheet itself hugs its content, so a short example has no empty block inside it.
   const sheet = $('show-panel');

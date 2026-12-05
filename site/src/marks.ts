@@ -1,23 +1,12 @@
 // An answer with its problems marked, and the short summary under it.
-import { check } from '../../src/core/engine.js';
 import { type AnswerResult, type Finding } from '../../src/core/types.js';
-import { h, $, SEV, sevRank, plural } from './ui.js';
-import { brand } from './state.js';
+import { h, SEV, sevRank, plural, cls, span } from './ui.js';
 
 // ---------- Marked answers ----------
 
 /** Findings about the whole answer have no words to mark. */
 export const wholeAnswer = (f: Finding) => f.check === 'missing-risk' || f.check === 'missed-brand';
-export const cls = (f: Finding) => SEV[f.severity].cls;
-
-/** The marked words, trimmed of the spaces and markdown stars around them. */
-export function span(text: string, f: Finding) {
-  let s = f.start;
-  let e = f.end;
-  while (s < e && /[\s*]/.test(text[s] ?? '')) s++;
-  while (e > s && /[\s*.,;:]/.test(text[e - 1] ?? '')) e--;
-  return { s, e };
-}
+export { cls, span };
 
 interface Marked {
   order: Finding[];

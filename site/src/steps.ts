@@ -1,12 +1,12 @@
 // Moving between the four steps, and the stepper at the top of the page.
 import { h, $ } from './ui.js';
 import { STEPS, state, persist, HOME_TITLE } from './state.js';
-import { span } from './marks.js';
 import { fitShow } from './showcase.js';
 import { factsShown, showFacts, validFacts } from './facts-step.js';
 import { renderDrafts } from './answers-step.js';
 import { renderMyBrands, renderBrandBar } from './brands-view.js';
 import { runCheck } from './results.js';
+import { nav } from './nav.js';
 
 // ---------- Steps ----------
 
@@ -67,3 +67,7 @@ export function renderStepper() {
     }),
   );
 }
+
+// Other steps call these through nav, so they never import this module back.
+nav.goTo = goTo;
+nav.renderStepper = renderStepper;

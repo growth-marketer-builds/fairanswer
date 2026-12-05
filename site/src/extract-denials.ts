@@ -3,7 +3,6 @@ import { type Category } from '../../src/core/types.js';
 import { CONDITION, ENTITY } from '../../src/core/engine.js';
 import { words } from './extract-text.js';
 import { COUNTRIES, countryRe } from './extract-places.js';
-import { singular } from './extract-prices.js';
 
 // "Staking is not available to US customers": a product kept from some places, not the brand as a whole.
 export const PRODUCT_NOT_IN = new RegExp(

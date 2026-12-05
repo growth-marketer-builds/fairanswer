@@ -1,10 +1,8 @@
 // The room: challenges to the results from four readers, each checked against the facts.
-import { check } from '../../src/core/engine.js';
-import { type Answer, type Report } from '../../src/core/types.js';
+import { type Report } from '../../src/core/types.js';
 import { ROOM, ROOM_SCHEMA, fixedChallenges, parseRoom, replyPrompt, roomPrompt, verifyChallenge, type Challenge, type Checked } from '../../src/core/room.js';
 import { h, $, plural } from './ui.js';
 import { report, aiChoice } from './state.js';
-import { span, summary } from './marks.js';
 
 // ---------- The room ----------
 

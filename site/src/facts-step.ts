@@ -1,17 +1,13 @@
 // Step 2: the facts form, filled by hand or from a pasted page.
-import { check } from '../../src/core/engine.js';
 import { CATEGORY_LABELS, RISKY_CATEGORIES, type Category } from '../../src/core/types.js';
 import { DEMOS } from './demo.js';
 import { emptyForm, FINANCIAL, REGULATORS, SCHEMES, toForm } from './facts.js';
 import { looksEnglish } from '../../src/core/text.js';
 import { extractFacts, mergeFacts, unusedLines } from './extract.js';
-import { goTo, renderStepper } from './steps.js';
 import { h, $, icon, CATEGORY_ICON, plural } from './ui.js';
 import { state, brand, persist } from './state.js';
-import { span, summary } from './marks.js';
-import { narrow } from './showcase.js';
-import { part } from './results-panels.js';
 import { renderBrandBar } from './brands-view.js';
+import { nav } from './nav.js';
 
 // ---------- Facts form ----------
 
@@ -205,7 +201,7 @@ export function syncForm() {
       f[key] = el.value;
       if (key === 'name') clearNameError();
       persist();
-      renderStepper();
+      nav.renderStepper();
     };
   };
   bind('f-name', 'name');
@@ -250,7 +246,7 @@ export function showFacts(on = true) {
 
 export function validFacts(): boolean {
   if (state.form.name.trim()) return true;
-  if (state.step !== 2) goTo(2, false);
+  if (state.step !== 2) nav.goTo(2, false);
   showFacts();
   $('f-name-error').textContent = 'Enter your brand name.';
   $('f-name').setAttribute('aria-invalid', 'true');
@@ -354,3 +350,6 @@ export function setupFacts() {
     starter.value = '';
   });
 }
+
+// Other steps call these through nav, so they never import this module back.
+nav.syncForm = syncForm;

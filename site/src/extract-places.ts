@@ -1,5 +1,4 @@
 // Where a page says it is available, and the places it leaves out.
-import { words } from './extract-text.js';
 
 // Parts of the UK and islands near it come last: a page often names them as exceptions ("not Northern Ireland").
 export const COUNTRIES = ['the UK', 'the US', 'the EU', 'the EEA', 'Ireland', 'France', 'Germany', 'Spain', 'Italy', 'the Netherlands', 'Canada', 'Australia', 'New Zealand', 'Singapore', 'Hong Kong', 'Japan', 'India', 'the UAE', 'Switzerland', 'England', 'Scotland', 'Wales', 'Northern Ireland', 'the Channel Islands', 'the Isle of Man', 'the Scottish Islands', 'Poland', 'the Philippines', 'Russia', 'Belarus', 'Iran', 'North Korea', 'China', 'Alaska', 'Hawaii', 'Puerto Rico', 'Quebec', 'Ontario', 'British Columbia', 'Alberta', 'Europe'];

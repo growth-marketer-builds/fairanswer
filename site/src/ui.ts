@@ -1,7 +1,5 @@
 // Small DOM helpers, icons, limits and local storage for the demo page.
-import { check } from '../../src/core/engine.js';
-import { type Category, type Severity } from '../../src/core/types.js';
-import { cls, span } from './marks.js';
+import { type Category, type Finding, type Severity } from '../../src/core/types.js';
 
 // ---------- Small DOM helpers. User text is only ever set with textContent, never as HTML. ----------
 
@@ -57,6 +55,18 @@ export const SEV: Record<Severity, { word: string; cls: string; shape: string[] 
   low: { word: 'To check', cls: 'check', shape: ['M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17z'] },
 };
 export const sevIcon = (s: Severity, cls = 'sev-icon') => icon(SEV[s].shape, `${cls} sev-${SEV[s].cls}`, true);
+
+/** The class for a finding's severity. */
+export const cls = (f: Finding) => SEV[f.severity].cls;
+
+/** The marked words, trimmed of the spaces and markdown stars around them. */
+export function span(text: string, f: Finding) {
+  let s = f.start;
+  let e = f.end;
+  while (s < e && /[\s*]/.test(text[s] ?? '')) s++;
+  while (e > s && /[\s*.,;:]/.test(text[e - 1] ?? '')) e--;
+  return { s, e };
+}
 export const sevRank = (s: Severity) => (s === 'high' ? 3 : s === 'medium' ? 2 : 1);
 /** Which source fix, by its place in the list, covers each finding. */
 export const sourceOf = new Map<string, number>();
@@ -108,4 +118,9 @@ export async function copyText(text: string, status: HTMLElement, done: string) 
   } catch {
     status.textContent = 'Your browser blocked copying. Select the text and copy it by hand.';
   }
+}
+
+/** A figure with its label, for the rows of totals. */
+export function tile(value: string, label: string, extra = '') {
+  return h('li', { class: `tile ${extra}` }, h('b', {}, value), h('span', {}, label));
 }

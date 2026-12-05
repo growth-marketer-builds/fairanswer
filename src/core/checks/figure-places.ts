@@ -2,7 +2,6 @@
 import { type Figure } from '../types.js';
 import { placeMentions } from '../variants.js';
 import { amounts, type Amount } from '../text.js';
-import { same } from './figure-reading.js';
 
 export type Place = { index: number; partOf?: number };
 

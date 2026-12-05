@@ -1,17 +1,13 @@
 // Step 3: the questions and the answers pasted from each assistant.
-import { check } from '../../src/core/engine.js';
-import { type Answer } from '../../src/core/types.js';
 import { longDate } from '../../src/core/dates.js';
 import { suggestQuestions, toFacts } from './facts.js';
 import { PROVIDERS } from '../../src/ask.js';
 import { splitReply } from '../../src/core/split.js';
-import { goTo } from './steps.js';
-import { runAiRead } from './results.js';
 import { h, $, plural, MAX_ANSWER, store, save, copyText } from './ui.js';
 import { state, report, keyMemory, modelMemory, providerOf, aiChoice, fullChosen, newDraft, brand, persist } from './state.js';
-import { span } from './marks.js';
 import { part } from './results-panels.js';
 import { lastRun } from './brands-view.js';
+import { nav } from './nav.js';
 
 // ---------- Answers ----------
 
@@ -231,10 +227,10 @@ export function setupAnswers() {
       syncMode();
     }
     if (aiChoice().key && report) {
-      void runAiRead();
+      void nav.runAiRead();
       return;
     }
-    goTo(3, false);
+    nav.goTo(3, false);
     keyBox.focus();
   });
   $('ask').addEventListener('click', async () => {

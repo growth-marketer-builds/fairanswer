@@ -1,5 +1,4 @@
 // The page's state: the steps, the brands and their answers, and what is saved in this browser.
-import { check } from '../../src/core/engine.js';
 import { type Report } from '../../src/core/types.js';
 import { DEMOS } from './demo.js';
 import { emptyForm, type FactForm } from './facts.js';

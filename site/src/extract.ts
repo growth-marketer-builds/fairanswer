@@ -10,7 +10,7 @@ import { junkLabel, REGULATORS, SCHEMES, type FactForm, type FigureRow, type Mar
 import { RISK_WARNING, MONEY, PERCENT, PRICE_FOR, CHANGE_ANY, LAUNCH_AT, LATER_CHANGE, PREVIOUS, UNTIL_DATE, SUBJECT_PLAN, tidy, words, withUnit } from './extract-text.js';
 import { MONTHLY_COL, ANNUAL_COL, type TableRow, readTable, placeWord, placeColumns, placeTable, placeOnly, OLD_LEAD, OLD_AFTER, isHeading, tidyLabel, label } from './extract-tables.js';
 import { COUNTRIES, countryRe, AVAIL, ONLY, OUTSIDE, EVERYWHERE_ELSE, CONTRAST, WHERE_HEADING, DENIED, DENIAL_START, placeSpans, placeRuns, marketText, exclusions } from './extract-places.js';
-import { PRODUCT_NOT_IN, NOT_A_PRODUCT, HEDGE_TAIL, bareName, LIMITISH, productHeading, scopeNames, planScope, protect, LOOKALIKE, denied, guessCategory } from './extract-denials.js';
+import { PRODUCT_NOT_IN, NOT_A_PRODUCT, HEDGE_TAIL, bareName, LIMITISH, productHeading, scopeNames, planScope, LOOKALIKE, denied, guessCategory } from './extract-denials.js';
 import { PERIOD, PERIOD_WORD, singular, tiers, volumeTiers, FREE_ROW, CONTRACT_LENGTH, TRIAL_LENGTH, PLAN_PRICE, NOT_A_PLAN_PRICE, SERVICE_THING, mainSign, ONLY_PLACE, SERVICE_SUBJECT, NOT_SUITABLE, alsoCalled, plainText, THRESHOLD_LEAD, regionalPrices, CARD_PRICE, FAQ_THING, faqNote } from './extract-prices.js';
 import { GENERIC_WORD, HEADING_PHRASE, brandName } from './extract-brand.js';
 
