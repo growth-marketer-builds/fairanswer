@@ -179,6 +179,9 @@ const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 function plurals(t: string): string[] {
   // "boxes" is "box" and "watches" is "watch", not "boxe" and "watche".
   if (/(?:x|ch|sh|ss|zz)es$/i.test(t)) return [t, t.slice(0, -2)];
+  // "annuities" is "annuity" and "policy" is "policies"; "days" and "keys" keep their "y".
+  if (/[^aeiou]ies$/i.test(t)) return [t, `${t.slice(0, -3)}y`];
+  if (/[^aeiou]y$/i.test(t)) return [t, `${t.slice(0, -1)}ies`];
   if (/[^s]s$/i.test(t) && !/(?:ss|us|is)$/i.test(t)) return [t, t.slice(0, -1)];
   if (/(?:s|x|ch|sh)$/i.test(t)) return [t, `${t}es`];
   return [t, `${t}s`];
@@ -265,7 +268,8 @@ export function productVariants(term: string): string[] {
   // "In-flight Wi-Fi" is also just "Wi-Fi", and "solar installation" is "installs solar" or "solar panels".
   for (const t of [...out]) {
     const lead = /^(?:in-?flight|on-?board|built-?in|rooftop|home|onsite|on-site)\s+(.{3,})$/.exec(t);
-    if (lead && !TOO_VAGUE.test(lead[1]!)) out.add(lead[1]!);
+    // "Home insurance" is not just "insurance": the word says what is insured.
+    if (lead && !TOO_VAGUE.test(lead[1]!) && !/^home\s+(?:insurance|cover|loans?|mortgages?|equity|improvement|emergency|contents)/.test(t)) out.add(lead[1]!);
     const job = /^(.{3,}?)\s+(installation|installs|fitting)$/.exec(t);
     if (job) for (const v of [job[1]!, `install ${job[1]}`, `installs ${job[1]}`, `installing ${job[1]}`, `${job[1]} panels`, `${job[1]} installs`]) out.add(v);
     if (/\bwi-?fi\b/.test(t)) out.add(t.replace(/\bwi-?fi\b/, 'wifi')).add(t.replace(/\bwi-?fi\b/, 'wi-fi'));
@@ -277,6 +281,16 @@ export function productVariants(term: string): string[] {
   for (const t of [...out]) {
     const verbNoun = /^(\S+)\s+(trading|trade)$/.exec(t);
     if (verbNoun) for (const v of ['trade', 'buy', 'buy and sell', 'sell']) out.add(`${v} ${verbNoun[1]}`);
+  }
+  // "A prepaid card" is also "a prepaid Mastercard" or "a prepaid Visa debit card".
+  for (const t of [...out]) {
+    const card = /^((?:an?\s+)?(?:prepaid|virtual|metal|travel|multi-currency|debit))\s+cards?$/.exec(t);
+    if (card) for (const v of ['mastercard', 'visa', 'visa card', 'debit card', 'debit mastercard', 'visa debit card']) out.add(`${card[1]} ${v}`);
+  }
+  // "A free trial" is also said as "the trial runs 30 days" or "try it free".
+  for (const t of [...out]) {
+    if (!/^(?:an?\s+)?free\s+trial$/.test(t)) continue;
+    for (const v of ['trial runs', 'trial lasts', 'trial period', 'try it free', 'try it for free', 'try for free', 'free to try', 'trial is free']) out.add(v);
   }
   // "An Android app" is also "an app for Android" or "on Android".
   for (const t of [...out]) for (const v of platformVariants(t)) out.add(v);

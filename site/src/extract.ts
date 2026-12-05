@@ -29,6 +29,8 @@ export interface Extracted {
   risky?: boolean;
   /** The page's own risk warning, for the risk sentence. */
   riskNote?: string;
+  /** Other companies the page names, such as a lookalike it says not to confuse with the brand. */
+  rivals?: string[];
 }
 
 // A risk warning on the page: "you could lose", "capital at risk", "prepared to lose all the money you invest".
@@ -302,7 +304,7 @@ const COUNTRY_WORDS: Record<string, RegExp> = {
   'the Philippines': /\b(?:the\s+)?Philippines\b/i,
 };
 const countryRe = (c: string) => COUNTRY_WORDS[c] ?? new RegExp(`\\b${c.replace(/^the\s+/, '')}\\b`, 'i');
-const AVAIL = /\b(?:available|offered|open\s+to|open\s+accounts?\s+(?:for|to)|accepts?|sign\s+up|serves?|operates?\s+in|customers\s+(?:in|from)|people\s+(?:in|from|living\s+in)|living\s+in|(?:people|customers|anyone|residents|those)\s+(?:living\s+|based\s+)?outside|living\s+outside|live\s+in|based\s+in|residents?|(?:homes?|homeowners|households|businesses|firms|companies|employers|members|shoppers|drivers|travell?ers|users|clients|staff|employees)\s+(?:in|across|throughout)|suppl(?:y|ies|ied)|coverage|covers?|lending|flies\s+to|flights?\s+to|citizens|deliver(?:s|y|ies|ed)?|ships?\s+(?:to|outside|beyond)|sold|sells?|send\s+(?:money\s+)?from)\b/i;
+const AVAIL = /\b(?:available|offered|open\s+to|open\s+accounts?\s+(?:for|to)|accepts?|sign\s+up|serves?|operates?\s+in|customers\s+(?:in|from)|people\s+(?:in|from|living\s+in)|living\s+in|(?:people|customers|anyone|residents|those)\s+(?:living\s+|based\s+)?outside|living\s+outside|live\s+in|based\s+in|residents?|(?:homes?|homeowners|households|businesses|firms|companies|employers|members|shoppers|drivers|travell?ers|users|clients|staff|employees)\s+(?:in|across|throughout)|suppl(?:y|ies|ied)|coverage|covers?|lending|lends?|flies\s+to|flights?\s+to|citizens|deliver(?:s|y|ies|ed)?|ships?\s+(?:to|outside|beyond)|sold|sells?|send\s+(?:money\s+)?from)\b/i;
 // "Only for UK residents", "only available in the US and Canada": these places, and nowhere else.
 const ONLY = /\bonly\b|\bexclusively\b|\bsolely\b/i;
 // "Not available outside the US and Canada": the places after "outside" are where it is available.
@@ -310,6 +312,8 @@ const OUTSIDE = /\b(?:outside(?:\s+of)?|beyond)\b/i;
 /** The market row that stands for every place the facts do not name. */
 const EVERYWHERE_ELSE = 'everywhere else';
 const CONTRAST = /\b(?:but|except|however|whereas|although)\b|;/i;
+// A heading over a list of the places the brand serves: "Where", "Where we lend", "Availability", "Who can apply".
+const WHERE_HEADING = /^(?:#+\s*)?(?:where(?:\s+(?:we|you)\s+(?:work|operate|lend|are|can\s+use\s+(?:us|it)))?|availability|coverage\s+area|countries|regions|who\s+can\s+(?:join|apply|sign\s+up|use\s+(?:us|it)))\s*[:?]?\s*$/i;
 const DENIED = /\b(?:not|no\s+longer|unavailable|never|unable|cannot)\b|n['’]t\b|\bthere\s+(?:is|are)\s+no\b|\bno\s+(?:service|coverage|flights?|routes?|access|supply|delivery|shipping|lending|support)\b/i;
 // "available in England, Scotland and Wales only, not Northern Ireland", "supports the UK, and does not support Ireland":
 // a denial after a comma or "and" is its own part, so the places before it keep their yes.
@@ -422,7 +426,7 @@ const PRODUCT_NOT_IN = /^(?:The\s+)?([A-Z][\w-]*(?:\s+[a-z][\w-]*){0,3})\s+(?:is
 
 // What a page says the firm does not offer: "We do not offer loans, overdrafts or crypto", "Pennywick doesn't pay
 // interest on balances", "There is no on-premise version", "We offer no free plan".
-const DENIAL = /\b(?:[Ww]e|[Ii]t|[Tt]hey|(?!(?:You|Customers?|Users?|People|If|When|Who|Some|Most|Many|Members|Please|Banks?|Firms?|Others?|I)\b)[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?|and|but|nor)\s+(?:do(?:es)?\s+not|do(?:es)?n['’]t)\s+(?:currently\s+|yet\s+)?(?:offer|provide|pay|have|support|sell|issue|run|give|make|stock|carry)\s+(?:any\s+)?([^.;:!?]+)|\b[Tt]here\s+(is|are)\s+no\s+([^.;:!?]+)|\b[Tt]here['’]s\s+no\s+([^.;:!?]+)|\b(?:[Ww]e|[Ii]t)\s+(?:offer|provide|ha(?:s|ve))\s+no\s+([^.;:!?]+)/g;
+const DENIAL = /\b(?:[Ww]e|[Ii]t|[Tt]hey|(?!(?:You|Customers?|Users?|People|If|When|Who|Some|Most|Many|Members|Please|Banks?|Firms?|Others?|I)\b)[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?|and|but|nor)\s+(?:do(?:es)?\s+not|do(?:es)?n['’]t|can(?:not|['’]t))\s+(?:currently\s+|yet\s+)?(?:offer|provide|pay|have|support|sell|issue|run|give|make|stock|carry|prescribe|supply|arrange)\s+(?:any\s+)?([^.;:!?]+)|\b[Tt]here\s+(is|are)\s+no\s+([^.;:!?]+)|\b[Tt]here['’]s\s+no\s+([^.;:!?]+)|\b(?:[Ww]e|[Ii]t)\s+(?:offer|provide|ha(?:s|ve))\s+no\s+([^.;:!?]+)/g;
 // Charges, conditions and promises are not products: "No fee to send money", "There is no minimum balance".
 const NOT_A_PRODUCT = /\b(?:fees?|charges?|costs?|interest|commission|minimums?|minimum\s+balance|limits?|contracts?|commitments?|lock-?in|credit\s+card|card\s+required|setup|paperwork|catch|hidden|surprises?|need|way|time|reason|guarantee|risk|data|information|details)\b|^(?:your|our|this|that|these|those|it|them|one|anything|everything)\b/i;
 
@@ -483,6 +487,8 @@ function withNouns(items: string[]): string[] {
     const item = raw.trim();
     // "a self-hosted or on-premise version": the second item takes the article too, "an on-premise version".
     const article = /^(?:a|an)\s/i.test(items[0]?.trim() ?? '') && !/^(?:a|an|the)\s/i.test(item) ? (/^[aeiou]/i.test(item) ? 'an ' : 'a ') : '';
+    // "home, car, life or contents insurance": each item before the last takes its noun, "home insurance".
+    if (head && raw !== items[items.length - 1] && /^(?:insurance|cover|loans?|mortgages?|accounts?|cards?|bonds?|policies|plans?|finance)$/i.test(head) && /^[a-z][a-z-]*$/i.test(item)) return [`${item} ${head}`];
     if (DESCRIBER.test(item) && !/^(?:cash|crypto|savings|loans?)$/i.test(item)) return head && !DESCRIBER.test(head) ? [`${article}${item} ${head}`] : [];
     if (placeHead && raw !== items[0] && COUNTRIES.some((c) => (countryRe(c).exec(item)?.[0].length ?? 0) >= item.replace(/^the\s+/i, '').length - 1)) return [`${placeHead[1]} ${item}`];
     return [raw !== items[0] && article && !/s$/i.test(item) && !/\bin\s/.test(item) ? `${article}${item}` : item];
@@ -490,6 +496,10 @@ function withNouns(items: string[]): string[] {
 }
 
 /** The products a line says the firm does not offer, each as the page names it. */
+// A company the page says is not the brand, and what that company does: "Not to be confused with Swiftloop Pay, a
+// different company that sells card terminals to shops", "We are not connected to Bexmoor Ltd, which offers loans".
+const LOOKALIKE = /\b(?:[Nn]ot\s+to\s+be\s+confused\s+with|(?:[Ww]e\s+are|[Ww]e['’]re|[Ww]e\s+have|[Ww]e['’]ve)\s+(?:not|no)\s+(?:connected|affiliated|related|linked|connection)\s+(?:to|with)|[Nn]ot\s+(?:connected|affiliated|related|linked)\s+(?:to|with)|[Nn]ot\s+the\s+same\s+(?:company\s+)?as)\s+((?:[A-Z][\w&'’-]*\s?){1,4}?),?\s+(?:(?:a|an|which\s+is\s+a|which\s+is\s+an)\s+(?:different|separate|unrelated|other)\s+(?:company|firm|business|brand)\s+)?(?:that|which|who)\s+(?:also\s+)?(sells|offers|provides|makes|runs|supplies|rents|issues)\s+([a-z][a-z -]{2,40}?)(?=\s+(?:to|for|in|across|from)\b|[.,;)]|$)/g;
+
 function denied(line: string): string[] {
   const out: string[] = [];
   const push = (name: string) => {
@@ -508,7 +518,8 @@ function denied(line: string): string[] {
   for (const m of line.matchAll(NOT_A)) if (ENTITY.test(m[2]!.trim())) push(`${m[1]!.toLowerCase()} ${m[2]!.trim()}`);
   // "No phone support." on its own: a short line or sentence that starts with "No".
   for (const m of line.matchAll(/(?:^|[.;!?]\s+|[•·|]\s*)No\s+([a-z][a-z\s-]{2,40}?)\s*(?=[.;!?]|$)/g)) {
-    const item = m[1]!.trim();
+    // "No free trial beyond that": the words after the thing only say when.
+    const item = m[1]!.trim().replace(/\s+(?:beyond|after|other\s+than|besides)\s+(?:that|this|it|them)$|\s+(?:at\s+all|either|for\s+now|yet|today)$/i, '');
     // "No minimum term" is a term of the deal an answer can get wrong: "a minimum term".
     if (CONDITION.test(item) && item.split(/\s+/).length <= 3) {
       push(`a ${item}`);
@@ -547,7 +558,7 @@ function denied(line: string): string[] {
   for (const m of claims.flatMap((c) => [...c.matchAll(DENIAL)])) {
     const singular = m[2]?.toLowerCase() === 'is' || !!m[4];
     // "loans, overdrafts or crypto" is three products; a new claim after "and we" or a reason after "so" is not one.
-    const object = (m[1] ?? m[3] ?? m[4] ?? m[5] ?? '').split(/\s+(?:and|but|so|as|because|since|which|while)\s+(?:we|it|they|you|this|that|is|are|there)\b|,\s*(?:so|because|as|since|which|but)\b|\s+(?:yet|either|at\s+all|any\s*more|anymore|today|right\s+now|for\s+now)\b/i)[0]!;
+    const object = (m[1] ?? m[3] ?? m[4] ?? m[5] ?? '').split(/\s+(?:and|but|so|as|because|since|which|while)\s+(?:we|it|they|you|this|that|is|are|there)\b|,\s*(?:so|because|as|since|which|but)\b|,?\s+(?:such\s+as|like|including)\s|\s+(?:yet|either|at\s+all|any\s*more|anymore|today|right\s+now|for\s+now)\b/i)[0]!;
     for (const raw of withNouns(object.split(/,\s*(?:and\s+|or\s+|nor\s+)?|\s+(?:and|or|nor)\s+/))) {
       // "does not sell handsets, does not offer phone finance": the verb repeated inside the list is not the product.
       const item = raw.trim().replace(/^(?:it\s+|we\s+|they\s+)?(?:(?:does|do)\s+not|(?:does|do)n['’]t)\s+(?:currently\s+)?(?:offer|provide|sell|have|support|run|give|make|issue|stock|carry)\s+/i, '').replace(/^(?:any|a\s+single)\s+/i, '');
@@ -1572,7 +1583,7 @@ export function extractFacts(text: string): Extracted {
     }
     for (const s of SCHEMES) {
       if (!anyWord(PROTECTION_NAMES[s] ?? [s]).test(line) || out.protection.some((x) => x.scheme === s)) continue;
-      const covers = !/\b(?:not|isn't|is not|aren't|are not|no)\b[^.]{0,40}\b(?:protected|covered|insured)\b|\bnot\s+(?:FSCS|FDIC|SIPC)\b|\b(?:FSCS|FDIC|SIPC|protection|cover)\b[^.]{0,40}\b(?:does\s+not|doesn['’]t|do\s+not|don['’]t)\s+apply\b/i.test(line);
+      const covers = !/\b(?:not|isn't|is not|aren't|are not|no)\b[^.]{0,40}\b(?:protected|covered|insured)\b|\bnot\s+(?:FSCS|FDIC|SIPC)\b|\b(?:FSCS|FDIC|SIPC|protection|cover)\b[^.]{0,40}\b(?:does\s+not|doesn['’]t|do\s+not|don['’]t)\s+apply\b|\b(?:FSCS|FDIC|SIPC|NCUA|CDIC)\s+(?:does\s+not|doesn['’]t|will\s+not|won['’]t)\s+(?:cover|protect|insure)\b/i.test(line);
       out.protection.push({ scheme: s, covers, note: '' });
     }
     // Where it is and is not available, only when the page says so in as many words. Each sentence is read on its
@@ -1611,7 +1622,8 @@ export function extractFacts(text: string): Extracted {
     }
     for (const said of item && placeLead ? [] : line.split(/(?<=[.!?])\s+/)) {
       const sentence = marketText(said);
-      const avail = AVAIL.exec(sentence);
+      // Under a "Where" heading, "England and Wales. Not Scotland or Northern Ireland." names where the brand is.
+      const avail = AVAIL.exec(sentence) ?? (WHERE_HEADING.test(section) ? /^/.exec(sentence) : null);
       if (!avail) continue;
       // "Staking is only available to UK customers" limits staking, not the brand.
       const only = ONLY_PLACE.exec(sentence);
@@ -1644,16 +1656,39 @@ export function extractFacts(text: string): Extracted {
       for (const x of left) for (const c of x.places) addMarket(c, x.yes, false, firm);
     }
     // "- No cryptocurrency trading" under "What we don't offer": a bullet that names something the brand does not do.
-    const noBullet = /^\s*(?:#+\s*)?[-*\u2022]\s*(?:no|not)\s+([a-z][\w -]{2,40}?)\s*[.;]?\s*$/i.exec(line);
-    if (noBullet && /\b(?:don['’]?t|do\s+not|not)\s+(?:offer|provide|do|sell|support|include)|\bnot\s+offered\b/i.test(section) && !NOT_A_PRODUCT.test(noBullet[1]!) && !COUNTRIES.some((c) => countryRe(c).test(noBullet[1]!))) {
-      const item = noBullet[1]!.trim();
-      if (!out.products.some((p) => bareName(p.name) === bareName(item))) out.products.push({ name: item, words: alsoCalled(item), yes: false, note: '' });
+    const noBullet = /^\s*(?:#+\s*)?[-*•]\s*(?:no|not)\s+([A-Za-z][\w '’-]{1,60}?)\s*(?:\([^)]*\))?\s*[.;]?\s*$/i.exec(line);
+    if (noBullet && /\b(?:don['’]?t|do\s+not|not)\s+(?:offer|provide|do|sell|support|include)|\bnot\s+offered\b/i.test(section)) {
+      // "No joint accounts or children's pots" is two things.
+      for (const piece of noBullet[1]!.split(/\s*,\s*(?:or\s+|and\s+)?|\s+(?:or|and|nor)\s+/)) {
+        const item = piece.trim().replace(/^(?:no|any)\s+/i, '');
+        if (item.length < 3 || item.split(/\s+/).length > 4 || NOT_A_PRODUCT.test(item) || COUNTRIES.some((c) => countryRe(c).test(item))) continue;
+        if (!out.products.some((p) => bareName(p.name) === bareName(item))) out.products.push({ name: item, words: alsoCalled(item), yes: false, note: '' });
+      }
+    }
+    // "Overdrafts, invoice finance, merchant cash advances or credit cards." as a sentence under "What we don't offer".
+    const listLine = /^\s*([A-Z][\w '’-]{2,40}(?:,\s*[\w '’-]{3,40}){1,8},?\s+(?:or|and)\s+[\w '’-]{3,40})\.\s*(?:(?:Just|Only)\s+[^.]{3,40}\.)?\s*$/.exec(line);
+    if (listLine && /\b(?:don['’]?t|do\s+not)\s+(?:offer|provide|do|sell|support)|\bnot\s+offered\b/i.test(section)) {
+      for (const piece of listLine[1]!.split(/\s*,\s*(?:or\s+|and\s+)?|\s+(?:or|and)\s+/)) {
+        const raw = piece.trim();
+        const item = /^[A-Z][a-z]/.test(raw) ? raw.charAt(0).toLowerCase() + raw.slice(1) : raw;
+        if (item.length < 3 || item.split(/\s+/).length > 4 || NOT_A_PRODUCT.test(item.replace(/\bcredit\s+cards?\b/i, 'cards'))) continue;
+        if (!out.products.some((p) => bareName(p.name) === bareName(item))) out.products.push({ name: item, words: alsoCalled(item), yes: false, note: '' });
+      }
     }
     // "Checking your rate uses a soft credit pull; if you accept we run a hard credit pull": the brand does credit checks,
     // so an answer that says there is no credit check at all is wrong.
     const pull = /\b(?:(soft|hard)\s+)?credit\s+(?:pull|check|search|inquiry|enquiry)s?\b/i.exec(line);
     if (pull && !/\b(?:no|never|without|don['’]?t|do\s+not|doesn['’]?t|does\s+not|won['’]?t|will\s+not)\b[^.;]{0,25}credit\s+(?:pull|check|search|inquiry|enquiry)/i.test(line) && !out.products.some((p) => p.name === 'a credit check')) {
       out.products.push({ name: 'a credit check', words: 'credit check, credit checks, credit pull, credit search, credit inquiry, credit enquiry', yes: true, note: line.split(/(?<=[.!?])\s+/).filter((x) => /credit\s+(?:pull|check|search|inquiry|enquiry)/i.test(x)).join(' ') });
+    }
+    // "Not to be confused with Swiftloop Pay, a different company that sells card terminals to shops": what the lookalike
+    // does is not something the brand does, and an answer that says the brand does it has mixed the two up.
+    for (const m of line.matchAll(LOOKALIKE)) {
+      const other = m[1]!.trim();
+      const thing = m[3]!.trim().replace(/^(?:a|an|the)\s+/i, '');
+      (out.rivals ??= []).includes(other) || out.rivals.push(other);
+      if (thing.split(/\s+/).length > 5 || NOT_A_PRODUCT.test(thing) || out.products.some((p) => bareName(p.name) === bareName(thing))) continue;
+      out.products.push({ name: thing, words: alsoCalled(thing), yes: false, note: `${other}, a different company, ${m[2]!.toLowerCase()} ${thing}. It has no connection to this brand.` });
     }
     // "We do not offer an on-premise version", "we don't pay interest on balances", "there is no mobile app".
     for (const item of denied(line)) {
@@ -1862,6 +1897,7 @@ export function mergeFacts(form: FactForm, x: Extracted): { form: FactForm; adde
     // The brand's name is filled only when the person has not typed one.
     name: form.name.trim() || x.name || form.name,
     domain: form.domain.trim() || x.domain || '',
+    rivals: x.rivals?.length ? [...new Set([...form.rivals.split(',').map((r) => r.trim()).filter(Boolean), ...x.rivals])].join(', ') : form.rivals,
     figures: figures.length ? figures : form.figures,
     products: products.length ? products : form.products,
     markets,

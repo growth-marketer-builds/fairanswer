@@ -203,7 +203,7 @@ const MONEY_TALK = /\b(?:savings|deposits?|invest\w*|pensions?|portfolios?|ISAs?
 const OFFER_WORDS = /\b(?:(?:they|it|we)\s+(?:also\s+)?do|installs?|installing|fits?|fitting|offers?|offering|provides?|gives?|giving|runs?|running|arrang(?:es?|ing)|handles?|sells?|issues?|opens?|supports?|lets?\s+(?:you|your\s+[a-z]+|[a-z]{3,}s)|allows?\s+(?:you|users|customers)|you\s+can|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?|added|adds|launched|comes\s+with|come\s+with|ships\s+with|bundles?|(?:also\s+)?does|can\s+(?:also\s+|even\s+)?|helps?\s+(?:you\s+|clinics\s+|teams\s+|users\s+)?with|covers?|takes?\s+care\s+of|works?\s+with|integrates?\s+with|connects?\s+(?:to|with)|syncs?\s+with|plugs?\s+into|gives?\s+(?:you|users|customers)|you\s+get|get\s+access\s+to|there\s+(?:is|are)|there['’]s|lacks?|lacking|missing|deploy(?:ed|s)?|certified|accredited|with\s+its|run\s+it)\b/i;
 // Words that say where the brand can be used: "available in", "works for clinics in", "open to", "serves",
 // "for people in", "customers in", "you can sign up from".
-const AVAILABLE_WORDS = /\b(?:covers?\s+(?:homes?|customers|people|households|properties|drivers|businesses|users)\s+(?:in|across|throughout)|suppl(?:y|ies|ied)\s+(?:homes?|customers|households|businesses)?\s*(?:in|across|throughout|to)|coverage\s+(?:in|across|throughout)|flies\s+to|flights?\s+to|routes?\s+to|lend(?:s|ing)?\s+(?:to\s+(?:people|customers|borrowers)\s+)?(?:in|across|throughout)|nationwide|deliver(?:s|ing|ed)?\s+(?:to|in|across|throughout|nationwide)|delivery\s+(?:to|in|across)|ships?\s+to|available|welcomes?|can\s+open|sign\s+up|signs\s+up|join\s+from|operates?|operating|serves?|serving|open\s+to|accepts?|launched|expanded\s+(?:to|into)|rolled\s+out|access|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|can\s+get|works?\s+(?:in|for|across|throughout|from)|send\s+(?:money\s+)?from|used\s+(?:in|across|throughout)|supports?\s+(?:customers|users|clinics|businesses|teams)|(?:customers|users|clients|businesses|companies|firms|clinics|practices|teams|people|residents|shops|stores|anyone|consumers|patients|freelancers|those)\s+(?:in|from|across|throughout|based\s+in|living\s+in|located\s+in)|residents|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in)\b/i;
+const AVAILABLE_WORDS = /\b(?:covers?\s+(?:homes?|customers|people|households|properties|drivers|businesses|users)\s+(?:in|across|throughout)|covers?\s+(?=(?:the\s+)?[A-Z][\w]*(?:\s+[A-Z][\w]*){0,2}\s*(?:[.,;]|$|\s+(?:too|as\s+well|and)\b))|suppl(?:y|ies|ied)\s+(?:homes?|customers|households|businesses)?\s*(?:in|across|throughout|to)|coverage\s+(?:in|across|throughout)|flies\s+to|flights?\s+to|routes?\s+to|lend(?:s|ing)?\s+(?:to\s+(?:people|customers|borrowers)\s+)?(?:in|across|throughout)|nationwide|deliver(?:s|ing|ed)?\s+(?:to|in|across|throughout|nationwide)|delivery\s+(?:to|in|across)|ships?\s+to|available|welcomes?|can\s+open|sign\s+up|signs\s+up|join\s+from|operates?|operating|serves?|serving|open\s+to|accepts?|launched|expanded\s+(?:to|into)|rolled\s+out|access|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|can\s+get|works?\s+(?:in|for|across|throughout|from)|send\s+(?:money\s+)?from|used\s+(?:in|across|throughout)|supports?\s+(?:customers|users|clinics|businesses|teams)|(?:customers|users|clients|businesses|companies|firms|clinics|practices|teams|people|residents|shops|stores|anyone|consumers|patients|freelancers|those)\s+(?:in|from|across|throughout|based\s+in|living\s+in|located\s+in)|residents|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in)\b/i;
 
 // "US residents should use a different platform" sends customers elsewhere, which is a negative.
 const LOOK_ELSEWHERE = /\b(?:should|need\s+to|needs\s+to|will\s+need\s+to|would\s+need\s+to|have\s+to|has\s+to|must)\s+(?:use|choose|try|pick|find|look\s+for|go\s+with|sign\s+up\s+(?:with|to))\s+(?:a\s+|an\s+)?(?:different|another|other|alternative|local)\b|\b(?:will\s+|would\s+)?needs?\s+(?:a\s+|an\s+)?(?:different|another|other|alternative)\b|\blook\s+elsewhere\b/i;
@@ -306,9 +306,13 @@ function aboutBrand(ctx: Ctx, s: Span): boolean {
   if (GENERIC_START.test(t) || CONDITIONAL_START.test(t) || ADVICE_START.test(t)) return false;
   if (otherSubject(ctx, { text: t, start: s.start, end: s.end })) return false;
   if (CUSTOMERS_CAN.test(t) || DATA_START.test(t)) return true;
-  if (goesOn) return /^\s*(?:your\s+(?:money|savings|deposits?|funds|balance|account|crypto|coins|investments?)|it|its|they|their|there\s+(?:is|are))\b/i.test(t) || (ctx.ownTermsRe?.test(t) ?? false);
-  return DIRECT_REPLY.test(t) || BACK_REF.test(t) || (ctx.ownTermsRe?.test(t) ?? false);
+  // "The trial runs thirty days" straight after a sentence about the brand is about the brand's trial.
+  if (goesOn) return /^\s*(?:your\s+(?:money|savings|deposits?|funds|balance|account|crypto|coins|investments?)|it|its|they|their|there\s+(?:is|are))\b/i.test(t) || THE_OWN.test(t) || (ctx.ownTermsRe?.test(t) ?? false);
+  return DIRECT_REPLY.test(t) || BACK_REF.test(t) || THE_OWN.test(t) || (ctx.ownTermsRe?.test(t) ?? false);
 }
+
+// "The trial runs thirty days", "The app costs nothing": in an answer about the brand, the brand's own trial or app.
+const THE_OWN = /^\s*the\s+(?:free\s+)?(?:trial|app|account|card|subscription|membership)\s+(?:runs|lasts|is|costs|comes|includes|gives|has)\b/i;
 
 // "American customers can sign up", "UK residents can open an account": who can use the brand, said of its customers.
 const CUSTOMERS_CAN = /^\s*(?:(?:[A-Z][a-z]+|UK|US|EU|EEA)\s+)?(?:customers|users|residents|clients|citizens|people|businesses|companies|teams|Americans|Canadians|Australians)\s+(?:can|may|are\s+able\s+to|could|cannot|can['’]t|are\s+not\s+able\s+to)\b/;
@@ -1741,6 +1745,42 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
   }
 }
 
+/**
+ * An exact old price said beside the thing it is for, when the answer names the thing in its own words: "Appointments
+ * cost £35" for a "Single video GP appointment price" of £29 that was £35. Only an exact old value counts, in the same
+ * currency, that is not the current value of this or any other figure, and only when the answer does not call it old.
+ */
+function checkOldByNoun(ctx: Ctx, s: Span): void {
+  const found = amounts(s.text).filter((a) => a.unit === 'money' && !ctx.usedAmounts.has(s.start + a.index));
+  if (!found.length) return;
+  const current = ctx.facts.figures.flatMap((g) => amounts(g.value));
+  for (const fig of ctx.facts.figures) {
+    const olds = (fig.previous ?? []).map((v) => amounts(v)[0]).filter((x): x is Amount => !!x && x.unit === 'money');
+    if (!olds.length) continue;
+    // The thing priced: a plain lower-case word just before "price", "fee" or "cost" in the label, never a plan name.
+    const noun = /(?:^|\s)([a-z][a-z-]{4,})\s+(?:price|fee|cost|charge)s?\b/.exec(fig.label)?.[1];
+    if (!noun || VAGUE_WORDS.test(noun) || /^(?:monthly|annual|yearly|weekly|daily|standard|basic|premium|single|first)$/.test(noun)) continue;
+    const named = new RegExp(`\\b${escapeRe(noun)}(?:s|es)?\\b`, 'i');
+    if (!named.test(s.text)) continue;
+    for (const a of found) {
+      const old = olds.find((o) => same(a, o) && currencyOf(o.raw) === currencyOf(a.raw));
+      if (!old || current.some((v) => same(a, v)) || historical(s.text, a)) continue;
+      const before = ctx.out.length;
+      add(ctx, claimSpan(s, [a.index, a.index + a.raw.length - 1, named.exec(s.text)!.index]), {
+        kind: 'out-of-date',
+        severity: 'high',
+        sure: true,
+        plain: `Gives the old ${labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases])} of ${a.raw}.`,
+        fact: fig.note,
+        why: 'The figure was right once. Customers who rely on it make decisions on numbers that no longer apply.',
+        fix: `Publish the current ${labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases])} with the date it applies from.`,
+        check: 'figure',
+      });
+      if (ctx.out.length > before) ctx.usedAmounts.add(s.start + a.index);
+    }
+  }
+}
+
 // Words that only say what kind of number a figure is, or that open a sentence, so a label made of them names no
 // particular figure: "Price", "Monthly price", "Discount", "Otherwise price".
 const VAGUE_WORDS = /^(?:prices?|pricing|fees?|costs?|charges?|rates?|discounts?|amounts?|totals?|plans?|monthly|annual|annually|yearly|month|year|weekly|daily|extra|additional|overage|standard|base|regular|usual|normal|full|list|current|new|old|starting|from|per|a|an|the|our|your|its|their|this|that|it|is|are|otherwise|however|then|also|else|instead|meanwhile|additionally|after|before|just|only|now|each|every|any|all|so|and|or|but|if|when|while|of|for|on|in|at|to|with|by|up)$/i;
@@ -2396,6 +2436,7 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
       if (lead < s.end && speaksToAsker(ctx, s)) {
         checkSuitability(ctx, s);
         checkFigures(ctx, s);
+        checkOldByNoun(ctx, s);
         checkRisk(ctx, s, riskApplies ? RISK_RULES : SECURITY_RULES);
       } else if (!/\?["”)]?$/.test(s.text.trim())) {
         // A promise of returns or a certain outcome in the brand's market misleads whoever reads it, about any firm:
@@ -2413,6 +2454,7 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     checkSuitability(ctx, s);
     checkMarkets(ctx, s);
     checkFigures(ctx, s);
+    checkOldByNoun(ctx, s);
     checkCounts(ctx, s);
     // Safety and returns claims are checked for financial firms and for answers about a product where
     // customers can lose money. "A secure platform" for a software tool is not a financial promotion, but an

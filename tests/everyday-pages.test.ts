@@ -118,3 +118,72 @@ describe('an AI finding that runs into a flag the checks already made', () => {
     expect(ai.quote).toBe('you are always approved');
   });
 });
+
+describe('a lookalike company the page names', () => {
+  const f = facts('Tamberlane Remit sends money home. (Not to be confused with Tamberlane Pay, a different company that sells card terminals to shops. We have no connection.)', 'Tamberlane Remit');
+  it('reads what the lookalike does as something the brand does not do', () => {
+    expect(f.products.find((p) => p.name === 'card terminals')?.offered).toBe(false);
+    expect(f.competitors).toContain('Tamberlane Pay');
+  });
+  it('flags an answer that mixes the two up', () => {
+    expect(plains(f, 'Tamberlane Remit sends money abroad and sells card terminals to shops.').join(' ')).toMatch(/card terminals/);
+  });
+});
+
+describe('what a page does not offer, said the everyday ways', () => {
+  it('reads a "No" bullet with a note after it, and a bullet that lists two things', () => {
+    const names = facts('## What we don\'t do\n- No ISAs (we\'re working on it)\n- No joint accounts or children\'s pots', 'Wrenfold').products.map((p) => p.name);
+    expect(names).toEqual(expect.arrayContaining(['ISAs', 'joint accounts', "children's pots"]));
+  });
+  it('reads a plain list under a heading that says what is not offered', () => {
+    const names = facts('## What we don\'t offer\nOverdrafts, invoice finance, merchant cash advances or credit cards. Just term loans.', 'Fernhallow').products.filter((p) => !p.offered).map((p) => p.name);
+    expect(names).toEqual(expect.arrayContaining(['overdrafts', 'invoice finance', 'merchant cash advances', 'credit cards']));
+  });
+  it('gives each item of "home, car, life or contents insurance" its noun', () => {
+    const f = facts('We don\'t sell home, car, life or contents insurance.', 'Quillby Cover');
+    expect(f.products.map((p) => p.name)).toEqual(expect.arrayContaining(['home insurance', 'car insurance', 'life insurance', 'contents insurance']));
+    expect(ask(f, 'Quillby Cover sells pet insurance and travel insurance.')).toEqual([]);
+  });
+  it('reads "we cannot prescribe" and stops before "such as"', () => {
+    expect(facts('We cannot prescribe controlled drugs, such as strong opioids.', 'Mossdale Health').products.map((p) => p.name)).toContain('controlled drugs');
+  });
+  it('reads "No free trial beyond that" as no free trial, and finds the trial said as "the trial runs"', () => {
+    const f = facts('Fourteen-day money-back guarantee. No free trial beyond that.', 'Pebblewick');
+    expect(f.products.map((p) => p.name)).toContain('free trial');
+    expect(plains(f, 'You can try Pebblewick out. The trial runs thirty days with no commitment.').join(' ')).toMatch(/free trial/);
+  });
+  it('matches "a lifetime annuity" to "annuities"', () => {
+    const f = facts('We do not offer annuities.', 'Corrabeg Pensions');
+    expect(plains(f, 'Corrabeg Pensions lets you turn your pot into an annuity.').join(' ')).toMatch(/annuit/);
+  });
+});
+
+describe('where a brand works', () => {
+  it('reads "We don\'t lend in Northern Ireland" and the places under a "Where" heading', () => {
+    expect(facts('We lend to small businesses in England, Wales and Scotland. We don\'t lend in Northern Ireland.', 'Hartwood').markets.find((m) => m.market === 'Northern Ireland')?.available).toBe(false);
+    const m = facts('## Where\nEngland and Wales. Not Scotland or Northern Ireland, where the rules are different.', 'Ashcombe Doc').markets;
+    expect(m.find((x) => x.market === 'Scotland')?.available).toBe(false);
+    expect(m.find((x) => x.market === 'Wales')?.available).toBe(true);
+  });
+  it('flags "covers the Channel Islands" when the page says it does not', () => {
+    const f = facts('UK residents only; the Channel Islands are not covered.', 'Brockley Cover');
+    expect(plains(f, 'Brockley Cover is based in the UK and also covers the Channel Islands.').join(' ')).toMatch(/Channel Islands/);
+  });
+});
+
+describe('a scheme that does not cover a product', () => {
+  it('reads "The FSCS does not cover loans" as no cover', () => {
+    expect(facts('Hartwood Funding Ltd is authorised by the FCA. The FSCS does not cover loans.', 'Hartwood').protection.find((p) => p.scheme === 'FSCS')?.covers).toBe(false);
+  });
+});
+
+describe('an old price said with the thing it is for', () => {
+  const page = '| Option | Price |\n|---|---|\n| Single video GP appointment | £29 |\n\nA single appointment used to be £35 until September.';
+  it('flags the old price when the answer names the thing in its own words', () => {
+    const found = check(facts(page, 'Ashcombe Doc'), [{ id: 'a', assistant: 'ChatGPT', question: 'How much is Ashcombe Doc?', text: 'Ashcombe Doc is quick. Appointments cost £35 each.' }]).results[0]!.findings;
+    expect(found.map((x) => x.plain).join(' ')).toMatch(/old .*£35/);
+  });
+  it('leaves the old price alone when the answer says it is old', () => {
+    expect(ask(facts(page, 'Ashcombe Doc'), 'Ashcombe Doc appointments cost £29 now; they used to be £35.').filter((x) => x.check === 'figure')).toEqual([]);
+  });
+});
