@@ -9,7 +9,7 @@ import { amounts, anyWord, nameAtStart } from './text.js';
 const PLACES: string[][] = [
   ['US', 'USA', 'U.S.', 'U.S.A.', 'United States', 'United States of America', 'America', 'American', 'Americans', 'US residents', 'US customers'],
   ['UK', 'U.K.', 'United Kingdom', 'Britain', 'Great Britain', 'British'],
-  ['EU', 'European Union', 'EEA', 'European Economic Area', 'Europe', 'European'],
+  ['EU', 'European Union', 'EEA', 'European Economic Area', 'Europe', 'European', 'euro countries', 'eurozone', 'euro zone', 'euro area', 'euro-area countries', 'euro area countries'],
   ['Canada', 'Canadian', 'Canadians'],
   ['Australia', 'Australian', 'Australians'],
   ['Ireland', 'Irish', 'Republic of Ireland'],
@@ -289,6 +289,37 @@ export function namedPlaces(text: string): { index: number; at: number; text: st
     const partOf = whole ? PLACES.findIndex((x) => x[0] === whole) : undefined;
     return [{ index: i, at: m.index, text: m[0], name: placeName(g), ...(partOf !== undefined ? { partOf } : {}) }];
   });
+}
+
+/**
+ * Every place named in a text, each time it is named, in order: "$119.99 in the US, £89.99 in the UK" names the US
+ * and then the UK. Each has its group, and the group of the bigger place it is part of, as the EU for Germany.
+ */
+export function placeMentions(text: string): { at: number; end: number; index: number; partOf?: number }[] {
+  const out: { at: number; end: number; index: number; partOf?: number }[] = [];
+  const longer = [...text.matchAll(globalOf(ALL_PLACE_NAMES))];
+  PLACES.forEach((g, i) => {
+    if (!anyWord(g).test(text)) return;
+    const whole = PART_OF[g[0]!] ?? (EU_MEMBERS.includes(g[0]!) ? 'EU' : undefined);
+    const partOf = whole ? PLACES.findIndex((x) => x[0] === whole) : undefined;
+    for (const m of text.matchAll(globalOf(g))) {
+      // "Ireland" in "Northern Ireland" is not Ireland.
+      const inside = longer.some((l) => l[0].length > m[0].length && l.index! <= m.index! && m.index! + m[0].length <= l.index! + l[0].length && !g.some((t) => t.toLowerCase() === l[0].toLowerCase()));
+      if (!inside) out.push({ at: m.index!, end: m.index! + m[0].length, index: i, ...(partOf !== undefined ? { partOf } : {}) });
+    }
+  });
+  return out.sort((a, b) => a.at - b.at);
+}
+
+/** How the place with this index from placeMentions is written in a sentence: "the UK". */
+export function placeTitle(index: number): string {
+  return placeName(PLACES[index]!);
+}
+
+/** How a place named in a text is written in a sentence, such as "the US" for "United States", or nothing. */
+export function placeLabel(text: string): string | undefined {
+  const lead = placeMentions(text)[0];
+  return lead ? placeName(PLACES[lead.index]!) : undefined;
 }
 
 export function placesIn(text: string): number[] {

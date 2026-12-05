@@ -50,7 +50,7 @@ describe('1. a number or a place is compared only with the fact it names', () =>
     const moss = fromPage(MOSSGRANGE_PAGE, { name: 'Mossgrange Pantry' });
     const q2 = 'How much is a Mossgrange box in Ireland?';
     expect(found(moss, q2, 'In Ireland the Mossgrange Small box is €39 a week.').filter((f) => f.check === 'figure')).toEqual([]);
-    expect(plains(moss, q2, 'In Ireland the Mossgrange Small box is €45 a week.')).toContain('Gives the Small price as €45.');
+    expect(plains(moss, q2, 'In Ireland the Mossgrange Small box is €45 a week.')).toContain('Gives the Small price in Ireland as €45.');
   });
 });
 

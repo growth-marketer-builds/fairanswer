@@ -17,7 +17,7 @@ function pickSource(rule: RiskRule, facts: BrandFacts): Source | undefined {
 }
 import { CRYPTO_WARNING, RISK_RULES, RISK_WORDS, SECURITY_RULES, STALE_PATTERNS } from './rules.js';
 import type { RiskRule } from './rules.js';
-import { labelWords, namedPlaces, placeMatch, placesIn, productRe, REST_OF_WORLD, withVariants } from './variants.js';
+import { labelWords, namedPlaces, placeMatch, placeMentions, placesIn, placeTitle, productRe, REST_OF_WORLD, withVariants } from './variants.js';
 import { amounts, anyWord, brandLabel, countsOf, clauses, escapeRe, shortName, hasNegation, hostOf, inDays, labelMidSentence, negatedBefore, NUMBER_WORDS_RE, numberFromWords, sentences, urls, type Amount, type Span } from './text.js';
 
 /** How people write each regulator's name, short and in full. */
@@ -1236,6 +1236,105 @@ function checkFreeClaims(ctx: Ctx, s: Span): void {
   }
 }
 
+type Place = { index: number; partOf?: number };
+
+/** Whether a place said in an answer is the place a fact is for, or a part of it: Germany is in the EU. */
+function samePlace(fact: Place, said: Place): boolean {
+  return fact.index === said.index || said.partOf === fact.index;
+}
+
+/** The place a figure's own name gives it: "Plus monthly price in the UK" is for the UK. */
+function figurePlace(fig: Figure): Place | undefined {
+  const m = /\s(?:in|for)\s+((?:the\s+)?[A-Za-z][\w .'’-]*)$/.exec(fig.label.trim());
+  return m ? placeMentions(m[1]!)[0] : undefined;
+}
+
+/**
+ * A value given place by place, as "$119.99 in the US, or £89.99 in the UK" or "£62 (€70 in Ireland)": each part,
+ * with the place it is for when it names one.
+ */
+function placeParts(value: string): { amounts: Amount[]; place?: Place }[] {
+  return value.split(/,\s*or\s+|\s*\(\s*|\s*\)\s*/).flatMap((part) => {
+    const xs = amounts(part);
+    if (!xs.length) return [];
+    const where = /\b(?:in|for)\s+((?:the\s+)?[A-Za-z][\w .'’-]*)$/.exec(part.trim());
+    const place = where ? placeMentions(where[1]!)[0] : undefined;
+    return [{ amounts: xs, ...(place ? { place } : {}) }];
+  });
+}
+
+/**
+ * The values of a figure that hold in the place an answer ties an amount to. With no place said, every value holds.
+ * A figure for another place, or one that gives no value for this place, has none: it is not compared at all.
+ */
+function localValues(fig: Figure, said: Place | undefined): Amount[] {
+  if (!said) return amounts(fig.value);
+  const own = figurePlace(fig);
+  if (own) return samePlace(own, said) ? amounts(fig.value) : [];
+  const parts = placeParts(fig.value);
+  if (!parts.some((p) => p.place)) return amounts(fig.value);
+  const here = parts.filter((p) => p.place && samePlace(p.place, said));
+  // "£34 a week (€39 in Ireland)": a value with no place is the price everywhere the others are not given.
+  return (here.length ? here : parts.filter((p) => !p.place)).flatMap((p) => p.amounts);
+}
+
+/** Whether a figure has values for places, in its name or in its value. */
+function placed(fig: Figure): boolean {
+  return !!figurePlace(fig) || placeParts(fig.value).some((p) => p.place);
+}
+
+// Words between an amount and the place after it that tie the two: "$12.99 a month in the US", "£9 for UK customers".
+const PLACE_AFTER = /^\s*(?:(?:a|an|per)\s+(?:month|year|week|day|annum)\s+|\/\s*(?:mo|month|yr|year)\s+|(?:billed\s+)?(?:monthly|yearly|annually)\s+)?(?:in|for|across|within|to|\()\s*(?:the\s+)?(?:customers\s+in\s+|people\s+in\s+|users\s+in\s+)?$/i;
+
+/**
+ * The place an answer ties an amount to, in its sentence: the place said right after it ("£89.99 in the UK", "$12
+ * for US customers"), or else the place said last before it and not tied to an earlier amount ("In the UK the
+ * family plan is £89.99"). A place said before carries to the amounts after it until another place is said.
+ */
+function placeOfAmount(sentence: string, at: number, len: number): Place | undefined {
+  const ms = placeMentions(sentence);
+  if (!ms.length) return undefined;
+  const all = amounts(sentence);
+  const tiedAfter = (m: { at: number }) => all.some((b) => b.index + b.raw.length <= m.at && PLACE_AFTER.test(sentence.slice(b.index + b.raw.length, m.at)));
+  const after = ms.find((m) => m.at >= at + len && PLACE_AFTER.test(sentence.slice(at + len, m.at)));
+  if (after) return after;
+  const before = ms.filter((m) => m.end <= at && !tiedAfter(m)).pop();
+  if (!before) return undefined;
+  // A place tied to an amount between, such as "£9.99 in the UK" before "€10.99", ends the carry.
+  if (ms.some((m) => m.at > before.end && m.end <= at)) return undefined;
+  return before;
+}
+
+// The period a price is given for, in a figure's name or value or next to an amount in an answer.
+const MONTH_WORDS = /\b(?:monthly|per\s+month|a\s+month|an?\s+month|month[- ]to[- ]month)\b|\/\s*mo(?:nth)?\b/i;
+const YEAR_WORDS = /\b(?:yearly|annual(?:ly)?|per\s+(?:year|annum)|a\s+year|each\s+year|every\s+year)\b|\/\s*(?:yr|year)\b/i;
+function periodIn(text: string): 'month' | 'year' | undefined {
+  const mo = MONTH_WORDS.exec(text);
+  const yr = YEAR_WORDS.exec(text);
+  if (mo && yr) return mo.index < yr.index ? 'month' : 'year';
+  return mo ? 'month' : yr ? 'year' : undefined;
+}
+function figurePeriod(fig: Figure): 'month' | 'year' | undefined {
+  return periodIn(fig.label) ?? periodIn(fig.value);
+}
+/** The period said for an amount: right after it ("$89.99 a year"), or in the words before it ("Plus yearly is $69.99"). */
+function periodOfAmount(text: string, a: Amount): 'month' | 'year' | undefined {
+  const next = /^\s*(?:(?:a|an|per|each|every)\s+(month|year|annum)\b|\/\s*(mo|month|yr|year)\b|(?:billed\s+|paid\s+)?(monthly|yearly|annually)\b)/i.exec(text.slice(a.index + a.raw.length));
+  if (next) return /^(?:month|mo|monthly)$/i.test(next[1] ?? next[2] ?? next[3] ?? '') ? 'month' : 'year';
+  const lead = text.slice(0, a.index);
+  const words = [...lead.matchAll(/\b(monthly|yearly|annual(?:ly)?|per\s+month|per\s+year)\b/gi)].pop();
+  return words ? (/month/i.test(words[1]!) ? 'month' : 'year') : undefined;
+}
+/** A figure's name without its period and place: "Plus monthly price in the US" is "plus price". */
+function periodStem(fig: Figure): string {
+  return fig.label
+    .replace(/\s(?:in|for)\s+(?:the\s+)?[A-Za-z][\w .'’-]*$/, (m) => (figurePlace(fig) ? '' : m))
+    .replace(/\b(?:monthly|yearly|annual(?:ly)?|per\s+(?:month|year))\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
 function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
   if (!schemeOnly) checkFreeClaims(ctx, s);
   // A scheme-wide figure such as the FSCS limit often sits in a "which protects ... up to" clause after the
@@ -1332,11 +1431,19 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // Every value the brand gives for this figure: a fee tiered by volume ("0.50% up to £10,000, 0.25% above"),
       // or a price in a second currency ("£62 (€70 in Ireland)"). An amount is compared with those in its own currency.
       const values = amounts(fig.value).filter((x) => x.unit === want.unit && !x.time === !want.time);
-      const wantsFor = (a: Amount) => values.filter((v) => !currencyOf(a.raw) || !currencyOf(v.raw) || currencyOf(a.raw) === currencyOf(v.raw));
+      const offset = c.start - s.start;
+      // A price an answer ties to a place ("£12.99 a month in the UK") is compared only with this figure's value for
+      // that place, and its currency must be that place's: "$9.99 in the UK" is wrong when the UK price is £9.99.
+      const placeOf = (a: Amount) => (a.unit === 'money' && placed(fig) ? placeOfAmount(s.text, offset + a.index, a.raw.length) : undefined);
+      const wantsFor = (a: Amount) => {
+        const where = placeOf(a);
+        if (where) return localValues(fig, where).filter((x) => x.unit === want.unit && !x.time === !want.time);
+        return values.filter((v) => !currencyOf(a.raw) || !currencyOf(v.raw) || currencyOf(a.raw) === currencyOf(v.raw));
+      };
+      const sameCurrency = (a: Amount, v: Amount) => !currencyOf(a.raw) || !currencyOf(v.raw) || currencyOf(a.raw) === currencyOf(v.raw);
       // A clause that names this figure only by a common word such as "fee" or "costs" is about this figure only
       // when no other figure is named nearer the number, in this clause or earlier in the sentence.
       const ownHere = !!byUnit || !!tier || ownHits(fig, c.text).length > 0;
-      const offset = c.start - s.start;
       const all = amounts(c.text);
       // "Solo was $9 until August" or "down from 4.4% before September" gives an old value as old, which is right.
       const inClause = all.filter((a) => {
@@ -1348,8 +1455,13 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         if (!fig.needs?.length && !THRESHOLD_OK.test(fig.label) && THRESHOLD_BEFORE.test(c.text.slice(0, a.index)) && !PRICE_GOVERNS.test(c.text.slice(0, a.index))) return false;
         // "6 days" or "a 30-day window" is a length of time, never a price or a charge.
         if (a.time && (want.unit === 'money' || CHARGE_LABEL.test(fig.label))) return false;
-        // "€43" is compared with a euro price, and never with one the brand gives only in pounds.
+        // "€43" is compared with a euro price, and never with one the brand gives only in pounds. A price tied to a
+        // place is never compared with a figure for another place.
         if (a.unit === 'money' && !wantsFor(a).length) return false;
+        // "Plus yearly is $69.99" or "$89.99 a year" is the yearly price, not the monthly one, when the brand gives both.
+        const said = a.unit === 'money' ? periodOfAmount(c.text, a) : undefined;
+        const own = figurePeriod(fig);
+        if (said && own && said !== own && ctx.facts.figures.some((g) => g !== fig && figurePeriod(g) === said && periodStem(g) === periodStem(fig) && localValues(g, placeOf(a)).length)) return false;
         if (!inScope(ctx, fig, s.text, offset + a.index)) return false;
         // "You pay per seat at $10 per user" is already flagged as a way of charging the brand does not use; the
         // amount inside it is not blamed again on a plan price.
@@ -1382,7 +1494,7 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         return !unit || unit === per || !priced.some((g) => unitOfFig(g) === unit);
       };
       const found = byUnit ? byUnit.amounts.filter((a) => inScope(ctx, fig, s.text, offset + a.index) && !otherOwner(fig, c.text, a, s.text, offset + a.index)) : near.filter(like);
-      const right = (a: Amount) => wantsFor(a).some((w) => same(a, w) || roughly(c.text, a, w, fig, all));
+      const right = (a: Amount) => wantsFor(a).some((w) => sameCurrency(a, w) && (same(a, w) || roughly(c.text, a, w, fig, all)));
       const others = ctx.facts.figures.some((g) => g !== fig && !g.needs?.length && ownHits(g, c.text).length > 0);
       // "Charged 2.9% from the first dollar" gives the right rate but drops the free allowance before it.
       const limit = tieredLimit(ctx, fig);
@@ -1438,7 +1550,8 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         return !names(own, theirs) || names(theirs, own);
       };
       // A sibling row for another plan ("99.99% on Enterprise") does not excuse a number said of this one.
-      if (found.every((a) => ctx.facts.figures.some((g) => g !== fig && kin(g) && inScope(ctx, g, s.text, offset + a.index) && amounts(g.value).some((v) => same(a, v)) && (g.previous ?? []).every((p) => !amounts(p).some((v) => same(a, v)))))) continue;
+      // The sibling's value must hold in the place the answer names, in the same currency.
+      if (found.every((a) => ctx.facts.figures.some((g) => g !== fig && kin(g) && inScope(ctx, g, s.text, offset + a.index) && localValues(g, placeOf(a) ?? (placed(g) ? placeOfAmount(s.text, offset + a.index, a.raw.length) : undefined)).some((v) => same(a, v) && sameCurrency(a, v)) && (g.previous ?? []).every((p) => !amounts(p).some((v) => same(a, v)))))) continue;
       // "$12 per user per month" written as "$144 per user per year", or "$1,440 a year for ten users", is the
       // published price in another period or for a team, not a different price.
       const figPer = perYear(fig.note) ?? perYear(fig.value);
@@ -1488,7 +1601,8 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // A wrong or old price, fee, rate or limit is a must-fix: customers act on the number. An old count, such as a
       // trial length, should be fixed.
       const before = ctx.out.length;
-      const named = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases]);
+      const where = placeOf(a);
+      const named = `${labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases])}${where && !figurePlace(fig) && placeParts(fig.value).some((x) => x.place && samePlace(x.place, where)) ? ` in ${placeTitle(where.index)}` : ''}`;
       // "About £50" is shown with its hedge, so the finding says what the answer said.
       const said = !end && hedge && a.unit !== 'number' ? `${hedge} ${shown}` : shown;
       // A thing the brand includes for nothing, such as delivery, said to cost money.

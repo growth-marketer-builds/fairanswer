@@ -5,7 +5,7 @@ import { RISKY_CATEGORIES } from '../../src/core/types.js';
 import type { Category } from '../../src/core/types.js';
 import { CONDITION, ENTITY, PROTECTION_NAMES, REGULATOR_NAMES, regulatorsIn } from '../../src/core/engine.js';
 import { anyWord, wordsToFigures } from '../../src/core/text.js';
-import { placeVariants } from '../../src/core/variants.js';
+import { placeLabel, placeMentions, placeVariants } from '../../src/core/variants.js';
 import { junkLabel, REGULATORS, SCHEMES } from './facts.js';
 
 export { junkLabel };
@@ -110,7 +110,7 @@ interface TableRow {
  * a name. Read by column header, so "Growth | $49 / month | 500,000 / month" is the Growth price and the Growth
  * events, and never one long label that runs across the cells.
  */
-function readTable(lines: string[], at: number): { end: number; rows: TableRow[] } | undefined {
+function readTable(lines: string[], at: number): { end: number; head: string[]; rows: TableRow[] } | undefined {
   const head = cells(lines[at] ?? '');
   if (!head || head.length < 2 || RULE_ROW.test(lines[at]!)) return undefined;
   const rows: TableRow[] = [];
@@ -122,8 +122,36 @@ function readTable(lines: string[], at: number): { end: number; rows: TableRow[]
     if (!c || Math.abs(c.length - head.length) > 1) break;
     if (c[0]) rows.push({ name: c[0], cells: c.slice(1).map((text, i) => ({ header: head[i + 1] ?? '', text })) });
   }
-  return rows.length ? { end, rows } : undefined;
+  return rows.length ? { end, head, rows } : undefined;
 }
+
+// The header over the place column of a table of prices by place: "Region | Free | Plus monthly".
+const PLACE_HEAD = /^(?:regions?|countr(?:y|ies)|markets?|locations?|territor(?:y|ies)|areas?)$/i;
+
+/** A table whose rows are places: the header over its name column names places, or every row starts with one. */
+function placeTable(t: { head: string[]; rows: TableRow[] }): boolean {
+  if (PLACE_HEAD.test(t.head[0]?.replace(/[*_`]+/g, '').trim() ?? '')) return true;
+  return t.rows.length >= 2 && t.rows.every((r) => placeMentions(r.name).length > 0);
+}
+
+/**
+ * A name made only of a place and a price word, such as "Euro countries price" or "The UK price", which names no
+ * plan or product: a price is never named after a place alone.
+ */
+function placeOnly(label: string): boolean {
+  const rest = label.replace(/\([^()]*\)/g, ' ').replace(/\b(?:the|in|for|prices?|pricing|fees?|costs?|charges?)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  if (!rest) return false;
+  const ms = placeMentions(rest);
+  if (!ms.length) return false;
+  let left = rest;
+  for (const m of [...ms].reverse()) left = left.slice(0, m.at) + left.slice(m.end);
+  return !/[a-z]/i.test(left);
+}
+
+// "The old US monthly price of $14.99", "a former Plus price of £9": an old value, with words that say which row.
+const OLD_LEAD = /\b(?:old|older|former|previous|earlier|original|retired|legacy)\s+((?:[\w-]+\s+){0,4}?)(?:prices?|fees?|rates?|costs?|charges?)\s*(?:of|was|were|is|:)?\s*$/i;
+// "$14.99 has been retired", "£9 is no longer offered": the same, said after the number.
+const OLD_AFTER = /^\s*(?:[\w-]+\s+){0,3}?(?:(?:has|have|had)\s+been\s+(?:retired|withdrawn|discontinued|replaced|dropped|phased\s+out)|(?:is|are)\s+no\s+longer\s+(?:offered|available|charged|current))\b/i;
 
 /** A short heading line, such as a plan name above its price. */
 // A bullet, a line with brackets such as "SSO/SAML (Enterprise only)" and a question are never headings for a number.
@@ -734,7 +762,8 @@ function regionalPrices(line: string, heading: string): { label: string; value: 
   for (const sentence of line.split(/(?<=[.!?])\s+(?=[A-Z])/)) {
     const base = line.indexOf(sentence, from);
     from = base + sentence.length;
-    const named = /^\s*(?:[-*•]\s*)?([A-Z][\w'’ -]{0,40}?)\s*:\s*/.exec(sentence);
+    // "Family plan (up to six learners): ..." is the Family plan: the words in brackets are a note on it.
+    const named = /^\s*(?:[-*•]\s*)?([A-Z][\w'’ -]{0,40}?)\s*(?:\([^()]{1,80}\)\s*)?:\s*/.exec(sentence);
     const name = named ? named[1]!.trim() : heading;
     if (!name || words(name) > 5) continue;
     const restAt = named ? named[0].length : 0;
@@ -761,7 +790,14 @@ function regionalPrices(line: string, heading: string): { label: string; value: 
     }
     if (at.length !== read.length) continue;
     const label = /\b(?:price|fee|cost|charge|rate|pricing)\b/i.test(name) ? name : `${name} price`;
-    const value = read.map((x) => `${withUnit(x!.money, x!.unit)} in ${x!.region.replace(/^(?:US|USA|UK|EU|EEA)$/, 'the $&')}`).join(', or ');
+    // "$119.99 a year in the US, £89.99 in the UK": the period said once holds for the places after it.
+    let unit = '';
+    const value = read
+      .map((x) => {
+        if (x!.unit.trim()) unit = x!.unit;
+        return `${withUnit(x!.money, x!.unit.trim() ? x!.unit : unit)} in ${x!.region.replace(/^(?:US|USA|UK|EU|EEA)$/, 'the $&')}`;
+      })
+      .join(', or ');
     out.push({ label, value, at });
   }
   return out;
@@ -822,7 +858,11 @@ export function extractFacts(text: string): Extracted {
     if (main) {
       const m = money(main.text)!;
       const cell = `${main.text.slice(0, m.index + m[0].length)}${period(main)}${main.text.slice(m.index + m[0].length)}`;
-      const alt = monthly && annual ? ` (${money(annual.text)![0].trim()} billed annually)` : '';
+      // "Yearly | $90" next to "Monthly | $9" is $90 for the year, never $90 a month: a yearly cell is a price per year
+      // when it says so, or when it is far more than the monthly price.
+      const num = (t: string) => Number(money(t)![0].replace(/[^\d.]/g, ''));
+      const perYear = !!monthly && !!annual && !/\bmonth|\/\s*mo\b/i.test(annual.text) && (/\b(?:year|yr|annum)\b/i.test(annual.text) || num(annual.text) >= 2 * num(monthly.text));
+      const alt = monthly && annual ? ` (${money(annual.text)![0].trim()} ${perYear ? 'per year' : 'billed annually'})` : '';
       said = `${name}: ${cell}${alt}`;
     }
     // Every row of a plan table names a plan, even one priced "Talk to us", so "99.99% on Enterprise" is read as Enterprise's.
@@ -850,6 +890,45 @@ export function extractFacts(text: string): Extracted {
     return said;
   };
 
+  // One row of a table of prices by place: "United Kingdom | £0 | £9.99 | £69.99" under "Region | Free | Plus monthly
+  // | Plus yearly" is the Plus monthly price in the UK and the Plus yearly price in the UK. The place is how answers
+  // name it ("EU (euro countries)" is the EU), and the words in brackets are a note, never part of a name.
+  const placeRow = (row: TableRow) => {
+    const where = placeLabel(row.name) ?? tidy(row.name.replace(/\s*\([^()]*\)/g, ' '));
+    if (!where || MONEY.test(where)) return;
+    for (const c of row.cells) {
+      // "Starter per month" is the Starter monthly price, and "Pro per year" the Pro yearly price.
+      const header = tidy(c.header.replace(/\s*\([^()]*\)/g, ' '))
+        .replace(/\s*(?:\bper|\ba|\/)\s*(?:month|mo)\b/gi, ' monthly')
+        .replace(/\s*(?:\bper|\ba|\/)\s*(?:year|yr|annum)\b/gi, ' yearly')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!header || !/\d/.test(c.text)) continue;
+      const money = new RegExp(MONEY.source, 'i').exec(c.text);
+      const zero = !!money && /^[£$€]?\s?0(?:\.0+)?(?:\s?(?:GBP|USD|EUR))?$/i.test(money[0].trim());
+      // A free plan priced at nothing in every place is a free plan that is offered, not a price.
+      if (zero && /^free\b/i.test(header)) {
+        if (!out.products.some((p) => p.name === 'a free plan')) out.products.push({ name: 'a free plan', words: 'free tier, free version', yes: true, note: '' });
+        continue;
+      }
+      // "Plus monthly" belongs to the Plus plan, so an answer naming Plus is read against it.
+      const plan = /^([A-Z][\w-]*)\b/.exec(header)?.[1];
+      const planName = plan && !/^(?:Monthly|Yearly|Annual|Annually|Weekly|Daily|Price|Prices|Pricing|Cost|Costs|Fee|Fees|Per|Billed|Total|Standard|Free)$/i.test(plan) ? plan : '';
+      if (planName) plans.add(planName);
+      const scope = planName ? planScope(planName) : '';
+      if (!money) {
+        addFigure(`${header} in ${where}`, c.text.trim(), '', '', scope);
+        continue;
+      }
+      const rest = c.text.slice(money.index + money[0].length);
+      // A cell with no period takes the one its header names: "Plus yearly | $89.99" is $89.99 a year.
+      const per = /\b(?:month|mo|year|yr|annum|week|day)\b/i.test(rest) ? '' : /\bmonth/i.test(header) ? ' per month' : ANNUAL_COL.test(header) ? ' per year' : /\bweek/i.test(header) ? ' per week' : '';
+      const value = `${withUnit(money[0], rest)}${per}`;
+      const label = /\b(?:price|pricing|fee|cost|charge|rate)s?\b/i.test(header) ? header : `${header} price`;
+      addFigure(`${label} in ${where}`, value, '', '', scope);
+    }
+  };
+
   // The brand, worked out up front so "Ferrowyn is only available to customers in the UK" is read as where the brand
   // is, not as a product called Ferrowyn limited to some places.
   const siteAll = /\b(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|co\.uk|io|ai|app|co|net|org|uk|eu))\b/i.exec(text);
@@ -873,6 +952,14 @@ export function extractFacts(text: string): Extracted {
     if (!line) continue;
     // A table is read by its column headers, row by row, and its lines are not read again as text.
     const table = readTable(lines, li);
+    if (table && placeTable(table)) {
+      // "Region | Free | Plus monthly | Plus yearly": each price is named by its column and its place.
+      for (const row of table.rows) placeRow(row);
+      lines.splice(li, table.end - li);
+      rawLines.splice(li, table.end - li);
+      li--;
+      continue;
+    }
     if (table) {
       // Prices become a line of their own, "Growth: $49 / month ($39 billed annually)", read like any other price line.
       const said = table.rows.map((row) => tableRow(row)).filter((x): x is string => !!x);
@@ -960,8 +1047,22 @@ export function extractFacts(text: string): Extracted {
       const sentStart = Math.max(0, ...[...line.slice(0, at).matchAll(/[.!?](?:\s+|$)/g)].map((m) => m.index! + m[0].length));
       const sentLead = line.slice(sentStart, at);
       const pastSentence = /^\s*(?:[\w ]{0,20}:\s*)?(?:previously|formerly|originally|until|before|up\s+until|last\s+year)\b/i.test(sentLead) && /\b(?:was|were|paid|cost|charged|used\s+to\s+(?:be|cost|pay))\s*:?\s*$/i.test(sentLead);
-      if (PREVIOUS.test(line.slice(Math.max(0, at - 30), at).replace(/[([]\s*$/, '')) || untilDate || pastSentence) {
+      // "The old US monthly price of $14.99 has been retired": an old value, of the row its words name.
+      const oldLead = OLD_LEAD.exec(sentLead);
+      const oldAfter = OLD_AFTER.test(line.slice(at + a[0].length));
+      if (PREVIOUS.test(line.slice(Math.max(0, at - 30), at).replace(/[([]\s*$/, '')) || untilDate || pastSentence || ((oldLead || oldAfter) && out.figures.length > 0)) {
         const was = a[0].trim();
+        // "US monthly": every word must be in the row's name, and a place must be the row's place.
+        const quals = (oldLead?.[1] ?? '').trim().split(/\s+/).filter((w) => w.length >= 2 && !/^(?:the|a|an|our|its|their|your|plan)$/i.test(w));
+        const placesOf = (t: string) => placeMentions(t).map((p) => p.index);
+        const qualRow = quals.length
+          ? out.figures.find(
+              (f) =>
+                !f.was &&
+                (/^[£$€]/.exec(f.value.trim())?.[0] ?? '') === (/^[£$€]/.exec(was)?.[0] ?? '') &&
+                quals.every((w) => (placesOf(w).length ? placesOf(f.label).some((i) => placesOf(w).includes(i)) : new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(f.label))),
+            )
+          : undefined;
         // The row the sentence names ("Team was $12") wins over the row said just before it.
         const stem = (l: string) => l.replace(/\s+(?:price|fee|interest\s+rate|rate|limit|charge|cost)$/i, '').toLowerCase();
         const named = out.figures
@@ -977,15 +1078,17 @@ export function extractFacts(text: string): Extracted {
           .slice(-4)
           .filter((f) => !f.was && (f.value.split(' ')[0]!.replace(/[\d.,]/g, '') === was.replace(/[\d.,]/g, '')) && (!/per\s+\w+/i.test(unitOf(was).split('|')[1]!) || f.value.toLowerCase().includes(unitOf(was).split('|')[1]!)))
           .sort((x, y) => Math.abs(Math.log(num(x.value) / wasNum)) - Math.abs(Math.log(num(y.value) / wasNum)))[0];
-        const row = named ?? (byFirst.length === 1 ? byFirst[0] : undefined) ?? near ?? last;
+        const row = qualRow ?? named ?? (byFirst.length === 1 ? byFirst[0] : undefined) ?? near ?? last;
         if (row && was !== row.value.split(' ')[0] && !row.was.split(/,\s*/).includes(was)) row.was = row.was ? `${row.was}, ${was}` : was;
         from = at + a[0].length;
         continue;
       }
       // "Rainy Day pot | 3.6% AER": a value in the cell after its name takes the name from the cell before.
-      const parts = line.slice(from, at).split(/[,;.(|\u00b7]|\s\/\s|\band\b/);
+      // "Family plan (up to six learners): $119.99": the words in brackets are a note on the name before them.
+      const seg = line.slice(from, at).replace(/\s*\([^()]*\)\s*(?=:?\s*$)/, ' ');
+      const parts = seg.split(/[,;.(|\u00b7]|\s\/\s|\band\b/);
       const tail = parts[parts.length - 1] ?? '';
-      const before = !tail.trim() && /\|\s*$/.test(line.slice(from, at)) && parts.length >= 2 ? parts[parts.length - 2]! : tail;
+      const before = !tail.trim() && /\|\s*$/.test(seg) && parts.length >= 2 ? parts[parts.length - 2]! : tail;
       // "In the US it is fifteen dollars a month": the price before it, in another place and currency.
       const inPlace = /(?:^|[.!?]\s+)In\s+((?:the\s+)?[A-Z][\w]*(?:\s+[A-Z][\w]*)?),?\s+(?:it\s+is|it['’]s|it\s+costs|the\s+price\s+is|they\s+are|they\s+cost|that\s+is|this\s+is|you\s+pay)\s*$/.exec(line.slice(0, at));
       const lastRow = out.figures[out.figures.length - 1];
@@ -1022,6 +1125,8 @@ export function extractFacts(text: string): Extracted {
             : 'fee';
       const what = isPct ? pctKind : 'price';
       let lab = pctKind === 'uptime' && isPct ? 'Uptime guarantee' : label(before, heading, what);
+      // "Euro countries price" names a place, not what is priced.
+      if (lab && placeOnly(lab)) lab = '';
       // A percentage with no word of its own for what it is gets "fee" by default: a guess, so it is marked as one.
       let guessed = isPct && pctKind === 'fee' && !/\b(?:fees?|charges?|commissions?|rates?|costs?|prices?|interest|APR|AER|APY|markup|spread|cut)\b/i.test(`${before} ${heading}`);
       let scope = '';
@@ -1115,6 +1220,13 @@ export function extractFacts(text: string): Extracted {
         const mainBilled = /\bbilled\s+(annually|monthly|yearly)\b/i.exec(after.slice(0, after.indexOf('(')))?.[1]?.toLowerCase();
         value = `${value.replace(/\s*billed\s+\w+$/i, '')}${mainBilled ? ` billed ${mainBilled}` : ''}, or ${billedAlt[1]}${unit ? ` ${unit}` : ''} billed ${billedAlt[2]!.toLowerCase()}`;
         const altAt = at + a[0].length + billedAlt[0].indexOf(billedAlt[1]!);
+        for (const b of amounts) if (b.index === altAt) taken.add(altAt);
+      }
+      // "$9 per month ($90 per year)": the price for a whole year, kept with the monthly price.
+      const yearAlt = !isPct && !billedAlt && !monthlyAlt ? /^[^()]{0,60}\(\s*([£$€]\s?\d[\d,]*(?:\.\d+)?)\s+(?:a|per)\s+year\s*\)/i.exec(after) : null;
+      if (yearAlt && lab) {
+        value = `${value}, or ${yearAlt[1]} per year`;
+        const altAt = at + a[0].length + yearAlt[0].indexOf(yearAlt[1]!);
         for (const b of amounts) if (b.index === altAt) taken.add(altAt);
       }
       // "£62 (€70 in Ireland)": the same price in a second currency is kept with it, and not read as a price of its own.

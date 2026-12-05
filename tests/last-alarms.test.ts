@@ -90,7 +90,7 @@ describe('prices given region by region', () => {
     const facts = fromPage(PAGE, 'Tunely');
     expect(plains(facts, 'The Tunely Family plan costs €99.99 in euro countries.')).toEqual([]);
     expect(plains(facts, 'For the Tunely Family plan you pay €99.99 in euro countries and £99.99 in the UK.')).toEqual([]);
-    expect(plains(facts, 'The Tunely Family plan costs €89.99 in euro countries.')).toEqual(['Gives the Family plan price as €89.99.']);
+    expect(plains(facts, 'The Tunely Family plan costs €89.99 in euro countries.')).toEqual(['Gives the Family plan price in the EU as €89.99.']);
   });
 });
 
