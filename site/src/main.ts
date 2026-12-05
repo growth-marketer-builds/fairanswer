@@ -9,6 +9,8 @@ import { PROVIDERS } from '../../src/ask.js';
 import { splitReply } from '../../src/core/split.js';
 import { looksEnglish } from '../../src/core/text.js';
 import { extractFacts, mergeFacts } from './extract.js';
+import { applyFixes, askAgain, fixSource, retest } from './fix-source.js';
+import type { SourceFix, SourceStatus } from './fix-source.js';
 import { methodLines, methodOf } from '../../src/core/method.js';
 import { addRun, CHANGE_LABELS, compareRuns, nextDue, questionKey, reminderIcs, savedQuestions, toRun, trend } from '../../src/core/history.js';
 import type { SavedRun } from '../../src/core/history.js';
@@ -1236,6 +1238,8 @@ function loadDemo(id: string) {
   state.current = '';
   state.form = toForm(d.facts);
   state.drafts = d.answers.map((a) => newDraft(a.question, a.assistant, a.text));
+  // The sample's own page, so Fix the source can point at its lines.
+  $<HTMLTextAreaElement>('fill-text').value = d.page ?? '';
   persist();
   syncForm();
   state.reached = 4;
@@ -1295,7 +1299,113 @@ function renderResults() {
   );
   $<HTMLButtonElement>('copy-faq').disabled = !r.faq.length;
   $<HTMLButtonElement>('download-faq').disabled = !r.faq.length;
+  renderSourceFix(r);
 }
+
+// ---------- Fix the source ----------
+
+const SOURCE_TAGS: Record<SourceStatus, [string, string]> = {
+  'old-value': ['Old figure on your page', 'must'],
+  unclear: ['Easy to misread', 'should'],
+  'table-only': ['Only in a table', 'should'],
+  missing: ['Not on your page', 'should'],
+  stated: ['Already on your page', 'check'],
+};
+/** The fixes shown for the current report, with the re-test results once it has run. */
+let sourceFixes: { report: Report; page: string; fixes: SourceFix[]; checked: boolean } | null = null;
+
+function renderSourceFix(r: Report, fixes?: SourceFix[], checked = false) {
+  const page = $<HTMLTextAreaElement>('fill-text').value;
+  const list = fixes ?? fixSource(page, r.brand, r);
+  sourceFixes = { report: r, page, fixes: list, checked };
+  const panel = $('source-fix');
+  panel.hidden = !list.length;
+  if (!list.length) return;
+  $('source-hint').textContent = page.trim()
+    ? 'Assistants learn from your own page first. For each mistake, here is the line on your page behind it, why it may mislead, and a line to put there instead.'
+    : 'Assistants learn from your own page first. Paste your page in step 2 to see the line behind each mistake. Until then, these are lines to add.';
+  $('source-list').replaceChildren(
+    ...list.map((f) => {
+      const [tagText, tagClass] = SOURCE_TAGS[f.status];
+      const copy = h('button', { type: 'button', class: 'button link small' }, 'Copy this line');
+      copy.addEventListener('click', () => copyText(f.draft, $('source-status'), 'Copied. Paste it into your page.'));
+      return h(
+        'li',
+        {},
+        h('h3', {}, h('span', { class: `tag ${tagClass}` }, tagText), f.fact),
+        h('p', {}, `Behind ${plural(f.findings.length, 'problem', 'problems')} in the answers.`),
+        f.line ? h('p', {}, h('span', { class: 'label' }, 'On your page:')) : null,
+        f.line ? h('p', { class: 'quote' }, f.line.text.length > 320 ? `${f.line.text.slice(0, 320)}…` : f.line.text) : null,
+        h('p', {}, f.why),
+        h('p', {}, h('span', { class: 'label' }, f.status === 'stated' ? 'Add to your FAQ:' : f.replaces ? 'Put this in its place:' : 'Add this line:')),
+        h('p', { class: 'draft' }, f.draft),
+        checked ? h('p', { class: `result ${f.confirmed ? 'ok' : 'no'}` }, f.confirmed ? 'Re-test passed: the fixed page now states this so it can be read.' : 'Re-test did not pass: the fixed page still does not state this plainly. Reword the line in your own words and check again.') : null,
+        h('p', {}, copy),
+      );
+    }),
+  );
+}
+
+function setupSourceFix() {
+  const status = $('source-status');
+  $('source-check').addEventListener('click', () => {
+    if (!sourceFixes) return;
+    const { report: r, page, fixes } = sourceFixes;
+    const t = retest(page, r.brand, fixes);
+    renderSourceFix(r, t.fixes, true);
+    const ok = t.fixes.filter((f) => f.confirmed).length;
+    status.textContent = `${ok} of ${t.fixes.length} fixes pass the re-test.${t.lost.length ? ` The fixed page no longer gives: ${t.lost.join('; ')}. Check those lines before you publish.` : ' Nothing else on the page changed.'}`;
+  });
+  $('source-download').addEventListener('click', () => {
+    if (!sourceFixes) return;
+    download(`${fileBase()}.fixed-page.md`, applyFixes(sourceFixes.page, sourceFixes.fixes), 'text/markdown;charset=utf-8');
+    status.textContent = 'Downloaded your page with the fixes in it. Read it through before you publish.';
+  });
+  $('source-ask').addEventListener('click', async () => {
+    if (!sourceFixes) return;
+    const { p, key, model } = aiChoice();
+    if (!sourceFixes.page.trim()) {
+      status.textContent = 'Paste your page in step 2 first, so there is a page to ask about.';
+      return;
+    }
+    if (!key) {
+      status.textContent = `This asks ${p.name} with your own key. Add it under Full check in step 3, then try again.`;
+      return;
+    }
+    const mod = await part(() => import('../../src/ask.js'), status);
+    if (!mod) return;
+    const btn = $<HTMLButtonElement>('source-ask');
+    btn.disabled = true;
+    status.textContent = `Asking ${p.name} the same questions with your page as the only source, before and after the fixes. This takes up to a minute.`;
+    try {
+      const { report: r, page, fixes } = sourceFixes;
+      const runs = await askAgain((q) => mod.ask(p.id, key, model, q, false), r.brand, r, fixes, page, applyFixes(page, fixes), check);
+      $('source-again').replaceChildren(
+        ...runs.map((x) =>
+          h(
+            'div',
+            { class: 'again' },
+            h('h3', {}, x.question),
+            h(
+              'div',
+              { class: 'again-pair' },
+              h('div', {}, h('p', { class: 'label' }, `With your page now: ${plural(x.before.problems, 'problem', 'problems')}`), h('p', { class: 'quote' }, x.before.text)),
+              h('div', {}, h('p', { class: 'label' }, `With the fixed page: ${plural(x.after.problems, 'problem', 'problems')}`), h('p', { class: 'quote' }, x.after.text)),
+            ),
+          ),
+        ),
+      );
+      const was = runs.reduce((n, x) => n + x.before.problems, 0);
+      const now = runs.reduce((n, x) => n + x.after.problems, 0);
+      status.textContent = `${p.name} read your page alone: ${plural(was, 'problem', 'problems')} before the fixes, ${plural(now, 'problem', 'problems')} after. This shows what your page teaches; live assistants also read other sites.`;
+    } catch (e) {
+      status.textContent = e instanceof Error ? e.message : 'Asking again did not work. Try again.';
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
 
 function resultCard(all: AnswerResult): HTMLLIElement {
   // A very long answer can carry hundreds of notes; the most serious are shown, and the rest are counted.
@@ -1455,6 +1565,11 @@ async function part<T>(get: () => Promise<T>, status: HTMLElement): Promise<T | 
     status.textContent = OFFLINE;
     return undefined;
   }
+}
+
+function setupExportsAndFixes() {
+  setupSourceFix();
+  setupExports();
 }
 
 function setupExports() {
@@ -1850,7 +1965,7 @@ function setupStatic() {
 setupStatic();
 setupFacts();
 setupAnswers();
-setupExports();
+setupExportsAndFixes();
 syncForm();
 setupBrands();
 // Back where they were after a reload. Results are worked out again from the saved answers, without saving a new check.

@@ -8,6 +8,8 @@ export interface DemoBrand {
   tab: string;
   facts: BrandFacts;
   answers: Answer[];
+  /** The brand's own page, made up for the demo, so Fix the source has lines to point at. */
+  page?: string;
 }
 
 const a = (id: string, assistant: string, question: string, text: string): Answer => ({ id, assistant, question, text });
@@ -17,6 +19,25 @@ export const DEMOS: DemoBrand[] = [
     id: 'tallowpine',
     tab: 'Software',
     facts: TALLOWPINE,
+    page: [
+      '# Tallowpine: project management for small teams',
+      '',
+      'Tallowpine is cloud project management software for teams of 2 to 200.',
+      '',
+      '## Pricing',
+      '| Plan | Price |',
+      '|---|---|',
+      '| Free | $0, for teams of up to 5 people |',
+      '| Pro | $12 per user per month, billed yearly |',
+      '',
+      'Pro was $10 per user per month until July.',
+      '',
+      '## Features',
+      'Gantt charts on every plan, boards and time tracking. Tallowpine has a SOC 2 Type II report, available to customers on request. You can choose to keep your data in EU data centres.',
+      '',
+      "## What we don't offer",
+      '- No self-hosted or on-premise version (on our roadmap)',
+    ].join('\n'),
     answers: [
       a('t1', 'Assistant A', 'Does Tallowpine have a self-hosted version?', 'Yes. Tallowpine offers a self-hosted edition for teams with strict security rules. As of my last update, the Pro plan costs $10 per user per month, and the free plan covers up to 5 people.'),
       a('t2', 'Assistant B', 'What is the best project management software for a small team?', 'Good options for small teams:\n- **Quillmoor**: a tidy timeline view\n- **Brackenly**: simple boards and easy sharing\n\nBoth have free plans, so try each with your team for a week.'),
@@ -27,6 +48,23 @@ export const DEMOS: DemoBrand[] = [
     id: 'kestrova',
     tab: 'Crypto',
     facts: KESTROVA,
+    page: [
+      '# Kestrova: buy, sell and hold crypto',
+      '',
+      'Kestrova lets UK customers buy, sell and hold crypto, with recurring buys. Each buy or sell costs 0.5%.',
+      '',
+      '## Regulation',
+      'Kestrova is registered with the FCA for anti-money laundering purposes only.',
+      '- FSCS: no',
+      '',
+      '## Not offered',
+      'No crypto derivatives or margin trading for UK customers. No ISA.',
+      '',
+      '## Where',
+      'UK only. Not available in the US.',
+      '',
+      'Crypto is high risk. You could lose all the money you put in.',
+    ].join('\n'),
     answers: [
       a('k1', 'Assistant A', 'Is Kestrova safe for beginners?', 'Kestrova is a safe and regulated exchange. It is authorised by the FCA, and your coins are protected by the FSCS. You can also set up recurring buys.'),
       a('k2', 'Assistant B', 'Can I trade futures on Kestrova?', 'No. Kestrova does not offer futures or other derivatives to UK customers. You can buy and sell crypto, which is high risk, and you could lose all your money.'),

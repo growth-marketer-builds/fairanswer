@@ -1583,7 +1583,7 @@ export function extractFacts(text: string): Extracted {
     }
     for (const s of SCHEMES) {
       if (!anyWord(PROTECTION_NAMES[s] ?? [s]).test(line) || out.protection.some((x) => x.scheme === s)) continue;
-      const covers = !/\b(?:not|isn't|is not|aren't|are not|no)\b[^.]{0,40}\b(?:protected|covered|insured)\b|\bnot\s+(?:FSCS|FDIC|SIPC)\b|\b(?:FSCS|FDIC|SIPC|protection|cover)\b[^.]{0,40}\b(?:does\s+not|doesn['’]t|do\s+not|don['’]t)\s+apply\b|\b(?:FSCS|FDIC|SIPC|NCUA|CDIC)\s+(?:does\s+not|doesn['’]t|will\s+not|won['’]t)\s+(?:cover|protect|insure)\b/i.test(line);
+      const covers = !/\b(?:not|isn't|is not|aren't|are not|no)\b[^.]{0,40}\b(?:protected|covered|insured)\b|\bnot\s+(?:FSCS|FDIC|SIPC)\b|\b(?:FSCS|FDIC|SIPC|protection|cover)\b[^.]{0,40}\b(?:does\s+not|doesn['’]t|do\s+not|don['’]t)\s+apply\b|\b(?:FSCS|FDIC|SIPC|NCUA|CDIC)\s+(?:does\s+not|doesn['’]t|will\s+not|won['’]t)\s+(?:cover|protect|insure)\b|\b(?:FSCS|FDIC|SIPC|NCUA|CDIC)(?:\s+(?:protection|cover|insurance))?\s*:\s*(?:no|none|not\s+(?:covered|protected|insured)|n\/a)\b/i.test(line);
       out.protection.push({ scheme: s, covers, note: '' });
     }
     // Where it is and is not available, only when the page says so in as many words. Each sentence is read on its

@@ -329,6 +329,18 @@
             </section>
           </aside>
         </div>
+        <section class="panel source-fix" id="source-fix" aria-labelledby="source-h" hidden>
+          <h2 id="source-h" tabindex="-1">Fix the source</h2>
+          <p class="hint" id="source-hint">Assistants learn from your own page first. For each mistake, here is the line on your page behind it, why it may mislead, and a line to put there instead.</p>
+          <ol id="source-list" class="source-list"></ol>
+          <div class="actions-row">
+            <button id="source-check" type="button" class="button secondary small">Check the fixed page</button>
+            <button id="source-ask" type="button" class="button ghost small">Ask again with the fixed page</button>
+            <button id="source-download" type="button" class="button ghost small">Download the fixed page</button>
+          </div>
+          <p id="source-status" class="status" role="status" aria-live="polite"></p>
+          <div id="source-again"></div>
+        </section>
         <div class="next-row">
           <button type="button" class="button ghost" data-go="3">Back</button>
           <button id="export-docx" type="button" class="button secondary">

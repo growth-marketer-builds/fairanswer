@@ -130,6 +130,22 @@ The "Who gets recommended" table shows, for each assistant, how often it named y
 website and how many problems its answers had, then which rivals were named and how often. The FAQ fix kit turns every problem into a plain question and answer from your facts,
 ready to paste into your site as a page or as FAQPage markup.
 
+## Fix the source
+
+Assistants repeat what your own pages say. Paste the page that should answer the question (a pricing
+page, an FAQ, a help article) and FairAnswer reads it with the same checks it uses on answers:
+
+1. For each problem it shows the line on your page that the assistant most likely picked up: an old
+   price still in a sentence, a product named in a "coming soon" list, a fact only in a table, or a fact
+   that is not on the page at all.
+2. It drafts a replacement line from your fact sheet, and says what it replaces.
+3. "Check the fixed page" applies the drafts and reads the page again. Each fact is marked as now
+   stated or still missing, and any fact the edit removed by accident is listed.
+4. With your own AI key, "Ask again" puts the question to the model twice, with only the old page and
+   then only the fixed page as its source, and checks both answers the same way.
+
+You download the fixed page as text and decide what goes live.
+
 ## How it works
 
 The checks are rules, not a second AI judging the first. Each answer is split into sentences and
