@@ -233,6 +233,11 @@ export interface AnswerResult {
   citesBrand: boolean;
   /** Findings from the checks that the AI read thinks are fine, taken out of the problems and the counts. */
   cleared?: ClearedFinding[];
+  /**
+   * Sentences about the brand that give a figure, or a regulator or protection status, that none of the facts
+   * covers. The quick check could not read them, so they are handed back by name rather than passed silently.
+   */
+  unchecked?: string[];
 }
 
 export interface FaqEntry {

@@ -63,7 +63,7 @@ To run it locally: `npm ci && npm run demo`, then open http://localhost:4173.
 | Risky claims | Safe, guaranteed, no risk, steady or certain returns | "managed portfolios have delivered steady returns" |
 | Promises | Promises about the future any brand could be held to, such as prices that never rise or data that is guaranteed safe | "prices will stay frozen through 2028, so you will never pay more" |
 | Missing risk | An answer about a product where customers can lose money, with no warning | A beginner's question about a crypto exchange answered with no risk line |
-| Missed brand | An answer to a question about your space that names rivals but not you | "Good options for small teams: Quillmoor, Brackenly" |
+| Missed brand | An answer that does not name you, to a question about your space (rivals named or not), or one about you answered with rivals only | "Good options for small teams: Quillmoor, Brackenly" |
 
 On the page these are grouped into five kinds: wrong facts, risky claims, no risk warning, old
 figures and your brand left out. Each problem is marked in the answer itself, with a shape as well as
@@ -76,6 +76,9 @@ a colour (Must fix, Should fix, To check), the exact words, your fact beside the
 - **Rules first, not a second AI judging the first.** The quick check is free, private, gives the same
   result every time and can say exactly why it flagged something. An AI read is optional, with your own
   key, and it can never set aside a must-fix: it can only mark it disputed, with its reason.
+- **Nothing unread passes as fine.** A line about you with a figure or a status none of your facts covers
+  is listed under "Not checked" on the card and in the command line output, so you can check it, add the
+  fact, or run the full check.
 - **Three levels, and each says why.** Must fix is a serious problem on a sure read: a different price
   for the plan the answer names in your words, a product your facts say you do not offer, an overstated
   regulator status. Should fix is the same kind of problem where the answer words it differently from
@@ -109,8 +112,8 @@ meaning. Every run, and every answer key correction, is in [the results](docs/re
 
 Fresh reviewers who write their own answers still find gaps. The latest one's first pass left 24 of 176 false
 answers with no finding on the claim, and flagged 5 of 116 correct ones. Across all of that review's lines it
-was 55 of 257 false answers missed and 20 of 172 correct ones flagged. Every line in that review's list of open
-cases is now right and kept as a test, fixed by the kind of mistake rather than the phrase (a fee said to be
+was 55 of 257 false answers missed and 20 of 172 correct ones flagged; after fixes, 18 of those 20 correct ones are
+quiet. Every line in that review's appendix of open cases (97 false, 44 correct) is now right and kept as a test, fixed by the kind of mistake rather than the phrase (a fee said to be
 nothing, a yearly fee given for another period, a feature said to be Pro only, a limit given per couple). New
 wording will keep getting past the quick check, which is what the full check is for.
 

@@ -318,9 +318,11 @@ export function resultCard(all: AnswerResult): HTMLLIElement {
             { class: 'all-clear' },
             all.cleared?.length
               ? `The quick check flagged ${all.cleared.length} here; the AI read thinks ${all.cleared.length === 1 ? 'it is' : 'they are'} fine. Read the note below and check it against your page.`
-              : report && !fullyRead.has(report)
-                ? 'Nothing flagged by the quick check. Read it once yourself before you rely on it.'
-                : 'Nothing flagged against your facts. Read it once yourself before you rely on it.',
+              : all.unchecked?.length
+                ? 'Nothing flagged, but some lines were not checked: see below.'
+                : report && !fullyRead.has(report)
+                  ? 'Nothing flagged by the quick check. Read it once yourself before you rely on it.'
+                  : 'Nothing flagged against your facts. Read it once yourself before you rely on it.',
           )
         : summary(res.findings),
     ),
@@ -412,6 +414,21 @@ export function resultCard(all: AnswerResult): HTMLLIElement {
           'p',
           { class: 'hint' },
           `${plural(hidden, 'more note is', 'more notes are')} not shown here. The spreadsheet and Word downloads list them all.`,
+        )
+      : null,
+    // Lines with a figure or a status no fact covers: the quick check could not read them, so they are named here and
+    // never passed as fine.
+    all.unchecked?.length
+      ? h(
+          'div',
+          { class: 'unchecked' },
+          h('p', { class: 'note-title' }, `Not checked (${all.unchecked.length})`),
+          h(
+            'p',
+            {},
+            'These lines give a figure or a status that none of your facts covers, so the quick check could not read them. Check them against your page, add the fact, or run the full check.',
+          ),
+          h('ul', {}, ...all.unchecked.map((t) => h('li', {}, `"${t}"`))),
         )
       : null,
     // Quick check flags the AI read thinks are fine: out of the problems and the counts, but never hidden.

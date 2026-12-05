@@ -832,7 +832,13 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // "A year of Pro costs $100" names a stretch, not a rate, so the stretch is left out when reading the period.
       const saidPer = perYear(c.text.replace(/\b(?:a|one)\s+(?:full\s+|whole\s+)?(?:year|month)\s+of\b/gi, ' '));
       // "A team of 10 on the Team plan would pay $120 a month in total": the price times the number of people.
-      const team = teamSizes(s.text);
+      // "Pro is $10 per user, and the free plan covers up to 5 people": a limit in another clause is not a team.
+      const team = teamSizes(s.text).filter(
+        (n) =>
+          !new RegExp(String.raw`\bup\s+to\s+(?:${n}|[a-z]+)\s+(?:people|users|members|seats|editors)\b`, 'i').test(
+            s.text.replace(c.text, ' '),
+          ) || teamSizes(c.text).includes(n),
+      );
       if (
         team.length &&
         found.every((a) =>

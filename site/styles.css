@@ -3885,6 +3885,19 @@ section.step.dropping {
   .cleared ul { padding-left: 0; }
 }
 
+/* Lines no fact covers: named, never passed as fine. */
+.unchecked {
+  border-top: 1px dashed var(--rule);
+  padding: 10px 26px 12px;
+  color: var(--ink);
+}
+.unchecked p { margin: 2px 0 0; }
+.unchecked .note-title { font-weight: 700; }
+.unchecked ul { margin: 6px 0 0; padding: 0 0 0 1.4em; display: grid; gap: 8px; }
+@media (max-width: 640px) {
+  .unchecked { padding: 10px 18px 12px; }
+}
+
 /* A problem found by the optional AI read, marked so the person checks it against their page. */
 .tag.ai { background: transparent; border: 1px solid currentColor; color: var(--ink-2); }
 

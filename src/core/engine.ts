@@ -17,6 +17,7 @@ import {
 import { CRYPTO_WARNING, RISK_RULES, RISK_WORDS, SECURITY_RULES, STALE_PATTERNS, type RiskRule } from './rules.js';
 import { placesIn, REST_OF_WORLD, withVariants } from './variants.js';
 import {
+  amounts,
   anyWord,
   brandLabel,
   clauses,
@@ -27,6 +28,7 @@ import {
   negatedBefore,
   sentences,
   urls,
+  type Amount,
   type Span,
 } from './text.js';
 import {
@@ -678,8 +680,33 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
         ? { ...f, plain: `${f.plain.replace(/\.$/, '')}, in the words "${f.quote}".` }
         : f,
     );
-  return { answer, findings, mentioned, rank, competitorsNamed, citations, citesBrand };
+  // A sentence about the brand with a sum or a rate no fact gives, or a regulator or protection word when the facts
+  // name none, was not read against anything. It is handed back as not checked, never passed as fine.
+  const factValues = facts.figures.flatMap((f) => amounts(f.value));
+  const known = (a: Amount) => factValues.some((v) => v.unit === a.unit && Math.abs(v.value - a.value) < 1e-9);
+  const noStatus = !facts.regulation.length && !facts.protection.length;
+  const unchecked = all
+    .filter(
+      (x) =>
+        aboutBrand(ctx, x) &&
+        !findings.some((f) => f.start < x.end && x.start < f.end) &&
+        (amounts(x.text).some((a) => a.unit !== 'number' && !known(a)) || (noStatus && STATUS_WORDS.test(x.text))),
+    )
+    .map((x) => x.text.trim());
+  return {
+    answer,
+    findings,
+    mentioned,
+    rank,
+    competitorsNamed,
+    citations,
+    citesBrand,
+    ...(unchecked.length ? { unchecked } : {}),
+  };
 }
+
+const STATUS_WORDS =
+  /\b(?:regulated|authori[sz]ed|licen[cs]ed|registered\s+with|FCA|SEC|FINRA|FSCS|FDIC|SIPC|deposit\s+insurance|compensation\s+scheme)\b/;
 
 // Capitalised words that name a time or a people, never a company: "on Monday", "in March", "British".
 const NOT_A_COMPANY_MID = new RegExp(
