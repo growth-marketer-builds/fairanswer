@@ -108,8 +108,13 @@ export function verifyChallenge(c: Challenge, r: Report): Checked {
       const res = inAnswer(e.quote);
       if (!res) return drop(realQuote(e.quote) ? `It quotes words no answer has ("${e.quote}").` : `Its quote ("${e.quote}") is too short to point at anything.`);
       const q = squash(e.quote);
-      for (const x of r.results) {
-        const f = x.findings.find((y) => squash(y.quote).includes(q) || q.includes(squash(y.quote)));
+      // Several findings can sit on the same words. The one whose quote is the reader's own words wins, then the
+      // closest in length, then the most serious, so "is a safe and regulated exchange" points at the safety finding.
+      const sev = { high: 0, medium: 1, low: 2 } as const;
+      const order = [res, ...r.results.filter((x) => x !== res)];
+      for (const x of order) {
+        const hits = x.findings.filter((y) => squash(y.quote).includes(q) || q.includes(squash(y.quote)));
+        const f = hits.sort((a, b) => Number(squash(b.quote) === q) - Number(squash(a.quote) === q) || Math.abs(squash(a.quote).length - q.length) - Math.abs(squash(b.quote).length - q.length) || sev[a.severity] - sev[b.severity])[0];
         if (f) return { ...c, status: 'checked', why: `Matches a finding in ${x.answer.assistant}'s answer: ${f.plain}`, finding: f, answerId: x.answer.id };
       }
       return { ...c, status: 'opinion', why: 'The words are in an answer, but the checks do not flag them.', answerId: res.answer.id };

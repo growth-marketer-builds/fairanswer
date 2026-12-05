@@ -169,8 +169,11 @@ describe('must fix only on a clean read', () => {
     expect(one('Your savings with Wrenlark are guaranteed to grow.')).toMatchObject({ severity: 'high', kind: 'risky-claim' });
     expect(one('Wrenlark deposits are protected by the FDIC.')).toMatchObject({ severity: 'high', check: 'protection' });
   });
+  it('makes a regulator status the answer overstates must fix, and only a guessed one should fix', () => {
+    expect(one('Wrenlark is authorised by the FCA.')).toMatchObject({ severity: 'high', confidence: 'high', check: 'regulation' });
+    expect(one('Wrenlark seems to be authorised by the FCA.')).toMatchObject({ severity: 'medium', confidence: 'high', check: 'regulation' });
+  });
   it('makes any other serious finding should fix', () => {
-    expect(one('Wrenlark is authorised by the FCA.')).toMatchObject({ severity: 'medium', confidence: 'high', check: 'regulation' });
     expect(one('Wrenlark is open to customers in the UK and Spain.')).toMatchObject({ severity: 'low', check: 'market' });
     // A price named only by a common word such as "charges" is not a clean read of the plan.
     expect(one('Wrenlark charges £15 for everything.')).toMatchObject({ severity: 'medium', confidence: 'high', plain: 'Gives the Pro price as £15.' });

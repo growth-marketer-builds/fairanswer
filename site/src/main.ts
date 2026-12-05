@@ -1529,7 +1529,12 @@ function renderSourceFix(r: Report, fixes?: SourceFix[], checked = false) {
   panel.hidden = !list.length;
   renderViews();
   if (!list.length) return;
-  $('source-hint').textContent = page.trim()
+  // A page that already states every fact, with nothing on it saying otherwise, is not where the mistakes come from.
+  const allStated = !!page.trim() && list.every((f) => f.status === 'stated');
+  const sites = [...new Set(r.results.flatMap((x) => x.citations.map(hostOf)).filter((x) => x && !(r.brand.domain && x.endsWith(r.brand.domain.toLowerCase().replace(/^www\./, '')))))];
+  $('source-hint').textContent = allStated
+    ? `Your page is right: it states ${list.length === 1 ? 'this fact' : `all ${list.length} facts`}, and nothing on it says otherwise, so the mistakes are coming from somewhere else.${sites.length ? ` The answers point to ${sites.slice(0, 3).join(', ')}: start there.` : ' Look at review and comparison sites that list you.'} The lines below are for your FAQ, to say each fact more plainly.`
+    : page.trim()
     ? 'Your own page is one place assistants read. For each mistake, here is the line on your page that could be read the same wrong way, why, and a line to put there instead. The same checks that read the answers read every sentence of your page.'
     : 'Your own page is one place assistants read. Paste your page in step 2 to see the line on it behind each mistake and to re-test the fixes. Until then, these are lines to add.';
   $<HTMLButtonElement>('source-check').disabled = !page.trim();
@@ -1543,7 +1548,7 @@ function renderSourceFix(r: Report, fixes?: SourceFix[], checked = false) {
         'li',
         { id: `source-item-${i}`, tabindex: '-1' },
         h('h3', {}, h('span', { class: `tag ${tagClass}` }, tagText), f.fact),
-        h('p', {}, `Behind ${plural(f.findings.length, 'problem', 'problems')} in the answers.`),
+        h('p', {}, `Related to ${plural(f.findings.length, 'problem', 'problems')} in the answers.`),
         f.line ? h('p', {}, h('span', { class: 'label' }, 'On your page:')) : null,
         f.line ? h('p', { class: 'quote' }, ...quoteWithMark(f.line.text, f.status === 'stated' ? undefined : f.replaces)) : null,
         h('p', {}, f.why),
@@ -1569,9 +1574,12 @@ function setupSourceFix() {
     renderSourceFix(r, t.fixes, true);
     const count = (x: string) => t.fixes.filter((f) => f.result === x).length;
     const [fixed, clearer, failed] = [count('fixed'), count('clearer'), count('failed')];
+    const onlyClearer = !fixed && !failed && clearer > 0;
     const parts = [
-      `${plural(fixed, 'fix', 'fixes')} ${fixed === 1 ? 'passes' : 'pass'}: no sentence on the fixed page says otherwise, and it states the fact.`,
-      clearer ? `${clearer} ${clearer === 1 ? 'line makes' : 'lines make'} a fact your page already stated clearer, which is not counted as a fix.` : '',
+      onlyClearer
+        ? `Your page already stated ${clearer === 1 ? 'this fact' : `all ${clearer} facts`}, and the new lines say ${clearer === 1 ? 'it' : 'them'} more plainly. Nothing on it needed fixing.`
+        : `${plural(fixed, 'fix', 'fixes')} ${fixed === 1 ? 'passes' : 'pass'}: no sentence on the fixed page says otherwise, and it states the fact.`,
+      clearer && !onlyClearer ? `${clearer} ${clearer === 1 ? 'line makes' : 'lines make'} a fact your page already stated clearer, which is not counted as a fix.` : '',
       failed ? `${failed} did not pass.` : '',
       t.added.length ? `The checks now flag a sentence they did not flag before: "${t.added[0]}". Check it before you publish.` : '',
       t.lost.length ? `The fixed page no longer gives: ${t.lost.join('; ')}. Check those lines before you publish.` : '',

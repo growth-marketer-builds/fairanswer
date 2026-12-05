@@ -395,6 +395,8 @@ export function labelMidSentence(label: string, names: string[] = []): string {
   if (PLAN_PRICE.test(t)) return t;
   const second = t.slice(first.length).trim().split(/\s+/)[0] ?? '';
   if (/^[A-Z][a-z]/.test(first) && /^[A-Z][a-z]/.test(second)) return t;
+  // "Fibre 100 speed", "Plan 2 fee": a capitalised word with a number after it is a product name.
+  if (/^[A-Z][a-z]/.test(first) && /^\d/.test(second) && !/^(?:fixed|variable|standard|basic|annual|monthly|weekly|first|next|last|top|minimum|maximum|over|under|up|all|any|each|every)$/i.test(first)) return t;
   return first.charAt(0).toLowerCase() + t.slice(1);
 }
 

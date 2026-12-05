@@ -3115,15 +3115,24 @@ section.step.dropping {
   }
 }
 
+/* On a phone the counts are one short line each, so the first problem shows on the first screen. */
 @media (max-width: 520px) {
   .tiles {
-    gap: 8px;
+    gap: 6px;
+    margin-bottom: 16px;
   }
   .tile {
-    padding: 10px 12px;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 6px;
+    padding: 6px 10px;
   }
   .tile b {
-    font-size: 1.5rem;
+    font-size: 1.25rem;
+  }
+  .tile span {
+    font-size: 0.875rem;
   }
 }
 

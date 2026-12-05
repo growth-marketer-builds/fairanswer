@@ -14,7 +14,7 @@ See what AI assistants tell your customers about you, and fix what they get wron
 
 ![The front page stepping through five made-up brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts. Beside it, the list of assistants it checks answers from](docs/images/showcase.gif)
 
-**Checks answers from:** ChatGPT · Claude · Perplexity · Gemini · Copilot · Google AI Overviews · Meta AI ·
+**Paste answers from:** ChatGPT · Claude · Perplexity · Gemini · Copilot · Google AI Overviews · Meta AI ·
 Grok · any other assistant. Ask ChatGPT, Claude or Perplexity in one click from the page, ask ChatGPT,
 Claude or Gemini with your own key and web search, or paste an answer from any assistant.
 
@@ -22,7 +22,7 @@ Claude or Gemini with your own key and web search, or paste an answer from any a
 - **Works for any brand:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings).
 - **Numbers you can repeat:** questions that name you are counted apart from questions that don't, because asking "Is Kestrova safe?" always gets Kestrova named. Ask the same question a few times and it shows the spread ("named in 2 of 5 answers"), and every report says how it was checked: which assistants, how many answers, and the date of your facts.
 - **Writes the fix:** the line on your own page to change, tested before and after, plus plain questions and answers for your FAQ (with optional FAQPage markup), a Word report and a spreadsheet for the team.
-- **Tested in the open:** four regression sets the rules were built and tuned against, kept as permanent tests so a later change cannot lose what the checks catch today. They show what the rules were tuned to catch, not accuracy on answers the rules have never seen. 29 real answers from ChatGPT, Claude and Gemini were also labelled by hand. [How it was tested](docs/results.md).
+- **Tested on every change:** four public regression sets the rules were built and tuned against, kept as permanent tests so a later change cannot lose what the checks catch today. They show what the rules were tuned to catch, not accuracy on answers the rules have never seen. 29 real answers from ChatGPT, Claude and Gemini were also labelled by hand; they are kept private because they name real companies, so their result cannot be checked from this repo. [How it was tested](docs/results.md).
 
 **Two ways to check.** The quick check is free, needs no key and sends nothing anywhere. The full check
 also reads for meaning with your own AI key. [More on both](#two-ways-to-check).
@@ -168,7 +168,8 @@ With fewer than five answers, the sceptic will not call a repeat a pattern.
   catches what your facts spell out: the same product, place, price or claim in the words your page
   uses and the common ways of saying it. It marks a problem "Must fix" only when the read is sure: an
   old figure your page marks as old, a different price for the same named plan in the same currency, a
-  product your page names as not offered, a risky claim, or a protection scheme the brand is not in.
+  product your page names as not offered, a risky claim, a regulator's status overstated or denied, or a
+  protection scheme the brand is not in.
   Anything that rests on a looser read, such as a fact name guessed from your page's layout or a place
   read from a list, is marked "To check" with a note to check it against your page.
 - **Full check:** reads for meaning. Needs your own Anthropic, OpenAI or Google key,

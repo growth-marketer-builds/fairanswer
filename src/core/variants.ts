@@ -113,7 +113,9 @@ const SAME: string[][] = [
   ['abroad', 'overseas', 'outside the uk', 'in other countries'],
   ['spending', 'card payments', 'purchases'],
   ['investments', 'investing', 'investment'],
-  ['plan', 'tier', 'subscription', 'package'],
+  ['plan', 'tier', 'subscription', 'package', 'bundle', 'deal'],
+  // "TV packages" is also sold as "a TV bundle" or "TV deals", and "mobile plans" as "SIM-only mobile deals".
+  ['plans', 'tiers', 'subscriptions', 'packages', 'bundles', 'deals'],
   ['card', 'cards'],
   ['account', 'accounts'],
   ['loan', 'loans', 'lending'],
@@ -348,12 +350,21 @@ export function placesIn(text: string): number[] {
 }
 
 /** Every way of naming a place. Unknown places keep only what the brand wrote. */
+/** Big cities stand for their nation when the facts name the nation: "you can get it in Glasgow" says it serves Scotland. */
+const CITIES: Record<string, string[]> = {
+  england: ['London', 'Manchester', 'Birmingham', 'Leeds', 'Liverpool', 'Bristol', 'Sheffield', 'Newcastle', 'Nottingham'],
+  scotland: ['Glasgow', 'Edinburgh', 'Aberdeen', 'Dundee', 'Inverness'],
+  wales: ['Cardiff', 'Swansea'],
+  'northern ireland': ['Belfast', 'Derry', 'Londonderry'],
+};
+
 export function placeVariants(terms: string[]): string[] {
   const out = new Set(terms.map(clean).filter(Boolean));
   for (const t of terms) {
     const bare = clean(t).replace(/^the\s+/i, '');
     const group = PLACES.find((g) => g.some((x) => x.toLowerCase() === bare.toLowerCase()));
     if (group) for (const x of group) out.add(x);
+    for (const c of CITIES[bare.toLowerCase()] ?? []) out.add(c);
   }
   return [...out];
 }
@@ -405,6 +416,8 @@ const SAID_AS: [RegExp, string[]][] = [
   [/^(?:exit|early\s+(?:exit|termination|repayment|cancellation))\s+(?:fees?|charges?)$/, ['leave early', 'leaving early', 'early exit', 'exit early', 'end the contract early', 'break the contract', 'early termination', 'switch away early']],
   [/^cancell?ation\s+(?:fees?|charges?)$/, ['cancel', 'cancelling', 'canceling', 'cancellation']],
   [/^overdraft\s+(?:fees?|charges?)$/, ['overdrawn', 'go overdrawn', 'overdraw']],
+  // "A 30-day money-back guarantee" is said as "30 days to get your money back" or "a refund within 30 days".
+  [/^(?:money[- ]back\s+guarantee|refund\s+(?:period|window)|cooling[- ]off(?:\s+period)?)$/, ['money back', 'your money back', 'full refund', 'refund window', 'refund period', 'cooling-off period', 'cooling off period', 'change your mind']],
 ];
 
 const RATE_WORDS = /\b(?:interest|aer|apr|apy|yield|return)\b/gi;

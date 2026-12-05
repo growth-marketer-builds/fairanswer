@@ -111,27 +111,30 @@ export function fixSource(page: string, facts: BrandFacts, report: Report): Sour
   const lines = page.split('\n');
   const n = facts.name;
   const when = monthYear(facts.asOf);
-  const byFact = new Map<string, { ids: string[]; rank: number }>();
+  const byFact = new Map<string, { ids: string[]; rank: number; quotes: string[] }>();
   const rank = { high: 0, medium: 1, low: 2 } as const;
   for (const r of report.results) {
     for (const f of r.findings) {
-      if (!f.fact) continue;
-      const had = byFact.get(f.fact);
-      if (had) {
-        had.ids.push(f.id);
-        had.rank = Math.min(had.rank, rank[f.severity]);
-      } else byFact.set(f.fact, { ids: [f.id], rank: rank[f.severity] });
+      // Two findings merged on the same words keep a fix for each of their facts.
+      for (const fact of f.facts ?? (f.fact ? [f.fact] : [])) {
+        const had = byFact.get(fact);
+        if (had) {
+          had.ids.push(f.id);
+          had.quotes.push(f.quote);
+          had.rank = Math.min(had.rank, rank[f.severity]);
+        } else byFact.set(fact, { ids: [f.id], rank: rank[f.severity], quotes: [f.quote] });
+      }
     }
   }
   const out: (SourceFix & { rank: number })[] = [];
   const flags = pageFlags(page, facts);
-  for (const [note, { ids, rank: r }] of byFact) {
+  for (const [note, { ids, rank: r, quotes }] of byFact) {
     const fact = factFor(facts, note);
     if (!fact) continue;
     const bad = flags.find((x) => x.note === note);
     const fix = bad
       ? contradictFix(bad, fact, note, when)
-      : fact.type === 'figure' ? figureFix(lines, fact.fig, note, when) : fact.type === 'product' ? productFix(lines, fact.product, n) : fact.type === 'market' ? marketFix(lines, fact.market, n) : schemeFix(lines, fact, note);
+      : fact.type === 'figure' ? figureFix(lines, fact.fig, note, when, quotes) : fact.type === 'product' ? productFix(lines, fact.product, n) : fact.type === 'market' ? marketFix(lines, fact.market, n) : schemeFix(lines, fact, note);
     out.push({ ...fix, findings: ids, fact: note, rank: r });
   }
   // Sentences that say the opposite come first, then lines that mislead, then gaps, then facts the page states well.
@@ -152,9 +155,11 @@ function contradictFix(bad: Flag, fact: Fact, note: string, when: string): Omit<
   };
 }
 
-function figureFix(lines: string[], fig: Figure, note: string, when: string): Omit<SourceFix, 'findings' | 'fact'> {
+function figureFix(lines: string[], fig: Figure, note: string, when: string, quotes: string[] = []): Omit<SourceFix, 'findings' | 'fact'> {
   const dated = datedNote(note, when);
-  const olds = fig.previous ?? [];
+  // An old value on the page is behind the mistake only when an answer repeated it: "was £32 until March" is fair
+  // history when the answers said £39.
+  const olds = (fig.previous ?? []).filter((o) => quotes.some((q) => hasAmount(q, o)));
   // A page that still names an old value is the likeliest source: assistants repeat a number they find on the page.
   for (const [index, text] of lines.entries()) {
     const old = olds.find((o) => hasAmount(text, o));

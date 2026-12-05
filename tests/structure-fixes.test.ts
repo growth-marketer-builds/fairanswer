@@ -201,7 +201,8 @@ describe('6. products', () => {
       ],
     });
     const r = check(f, [{ id: 'a', assistant: 'X', question: 'Does Tindrel do payroll?', text: 'Yes, Tindrel offers payroll.' }]);
-    expect(r.faq[0]!.answer).toBe('Tindrel does not offer payroll or a desktop edition.');
+    expect(r.faq[0]!.question).toBe('Does Tindrel offer payroll or a desktop edition?');
+    expect(r.faq[0]!.answer).toBe('No. Tindrel does not offer payroll or a desktop edition.');
   });
 });
 
@@ -209,9 +210,10 @@ describe('7. denying regulation the brand has', () => {
   const facts = fromPage(HAZEL_PAGE);
   const q = 'Is Hazelbrook regulated?';
   it('is flagged to fix in any form of the verb, with or without the regulator named', () => {
-    for (const text of ['The Financial Conduct Authority does not supervise Hazelbrook.', 'Hazelbrook is not overseen by the FCA.', "Hazelbrook isn't regulated, so be careful.", 'Hazelbrook has never been authorised.']) {
+    // With the regulator named it is a must-fix; with no regulator named the read is looser, so should fix.
+    for (const [text, sev] of [['The Financial Conduct Authority does not supervise Hazelbrook.', 'high'], ['Hazelbrook is not overseen by the FCA.', 'high'], ["Hazelbrook isn't regulated, so be careful.", 'medium'], ['Hazelbrook has never been authorised.', 'medium']] as const) {
       const f = of(facts, q, text, 'regulation');
-      expect(f.map((x) => x.severity), text).toEqual(['medium']);
+      expect(f.map((x) => x.severity), text).toEqual([sev]);
     }
   });
   it('stays clean when the status is given right', () => {

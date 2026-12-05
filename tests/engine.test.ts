@@ -11,8 +11,8 @@ describe('regulation', () => {
   it('flags a crypto exchange called FCA authorised when it is only registered', () => {
     const r = run(KESTROVA, 'Is Kestrova regulated?', 'Kestrova is authorised by the FCA. Crypto can lose value.');
     const f = r.findings.find((x) => x.check === 'regulation');
-    // Regulation is not one of the must-fix cases, so a clean read of it is should fix.
-    expect(f?.severity).toBe('medium');
+    // A named regulator's status overstated is a must-fix: it is the claim compliance teams escalate first.
+    expect(f?.severity).toBe('high');
     expect(f?.quote).toContain('authorised by the FCA');
   });
 
@@ -248,5 +248,60 @@ describe('second blind set fixes', () => {
   it('writes an FAQ entry for a wrong count', () => {
     const report = check(QUORVEL, [{ id: 'a', assistant: 'A', question: 'Quorvel Pay currencies', text: 'Quorvel Pay supports 12 currencies.' }]);
     expect(report.faq.map((e) => e.question)).toContain('How many currencies does Quorvel Pay support?');
+  });
+});
+
+describe('review round six: plain sentences', () => {
+  const VARN: BrandFacts = {
+    name: 'Varnholt Broadband', aliases: ['Varnholt'], domain: '', category: 'other', risky: false, riskNote: '', regulation: [], protection: [],
+    products: [
+      { name: 'TV packages', terms: ['tv packages'], offered: false, note: 'Varnholt Broadband does not offer TV packages.' },
+      { name: 'mobile plans', terms: ['mobile plans'], offered: false, note: 'Varnholt Broadband does not offer mobile plans.' },
+    ],
+    markets: [
+      { market: 'England', terms: ['England'], available: true, note: 'Varnholt Broadband is available in England.' },
+      { market: 'Wales', terms: ['Wales'], available: true, note: 'Varnholt Broadband is available in Wales.' },
+      { market: 'Northern Ireland', terms: ['Northern Ireland'], available: false, note: 'Varnholt Broadband is not available in Northern Ireland.' },
+    ],
+    figures: [{ label: 'Setup fee', terms: ['setup fee'], value: '£0', previous: [], note: 'The Varnholt Broadband setup fee is £0.' }],
+    competitors: [], asOf: '2026-12-05',
+  } as BrandFacts;
+  const say = (text: string) => run(VARN, 'Tell me about Varnholt Broadband', text).findings.map((f) => f.plain);
+  it('reads "not in Northern Ireland, only England and Wales" as serving England and Wales', () => {
+    expect(say("Varnholt isn't available in Northern Ireland, only England and Wales.")).toEqual([]);
+  });
+  it('reads "could not find a setup fee" as about the fee, not the brand', () => {
+    expect(say('I could not find a setup fee for Varnholt Broadband; some providers charge £60.')).toEqual([]);
+  });
+  it('finds a product sold under another head noun', () => {
+    expect(say('Varnholt Broadband does include a TV bundle on its top plan.')).toEqual(['Says Varnholt Broadband offers TV packages.']);
+    expect(say('Varnholt Broadband also sells SIM-only mobile deals.')).toEqual(['Says Varnholt Broadband offers mobile plans.']);
+  });
+});
+
+describe('review round six: more ways of saying it', () => {
+  const VARN = {
+    name: 'Varnholt Broadband', aliases: [], domain: '', category: 'other', risky: false, riskNote: '', regulation: [], protection: [], products: [],
+    markets: [
+      { market: 'England', terms: ['England'], available: true, note: 'Varnholt Broadband is available in England.' },
+      { market: 'Scotland', terms: ['Scotland'], available: false, note: 'Varnholt Broadband is not available in Scotland.' },
+    ],
+    figures: [
+      { label: 'Fibre 100 price', terms: ['fibre 100 price'], value: '£27 per month', previous: [], note: 'The Varnholt Broadband Fibre 100 price is £27 per month.' },
+      { label: 'Fibre 500 price', terms: ['fibre 500 price'], value: '£35 per month', previous: [], note: 'The Varnholt Broadband Fibre 500 price is £35 per month.' },
+      { label: 'Money-back guarantee', terms: ['money-back guarantee'], value: '30 days', previous: [], note: 'The Varnholt Broadband money-back guarantee is 30 days.' },
+    ],
+    competitors: [], asOf: '2026-12-05',
+  } as unknown as BrandFacts;
+  const say = (text: string) => run(VARN, 'Tell me about Varnholt Broadband', text).findings.map((f) => f.plain);
+  it('reads an unnamed cheapest plan against the lowest plan price', () => {
+    expect(say("Varnholt Broadband's cheapest plan is £25 a month.")).toEqual(['Gives the lowest price, the Fibre 100 price, as £25.']);
+    expect(say("Varnholt Broadband's cheapest plan is £27 a month.")).toEqual([]);
+  });
+  it('reads a big city as its nation', () => {
+    expect(say('You can get Varnholt Broadband in Glasgow and Edinburgh.')).toEqual(['Says Varnholt Broadband serves Scotland.']);
+  });
+  it('reads a money-back guarantee said as getting your money back', () => {
+    expect(say('Varnholt Broadband gives you two weeks to change your mind and get your money back.')).toEqual(['Gives the money-back guarantee as two weeks.']);
   });
 });

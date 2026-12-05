@@ -176,6 +176,8 @@ export interface Finding {
   end: number;
   /** The brand's correct position, when the problem is a wrong fact. */
   fact?: string;
+  /** Each fact on its own, when two findings on the same words were merged into one. */
+  facts?: string[];
   /** Why it matters to a customer or to the brand. */
   why: string;
   /** What to do about it. */

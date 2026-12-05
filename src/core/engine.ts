@@ -440,6 +440,9 @@ function clauseAt(s: Span, index: number): Span {
   return clauses(s).find((c) => c.start <= s.start + index && s.start + index < c.end) ?? s;
 }
 
+// "Doesn't seem to be regulated", "may be authorised": a status the answer only guesses at is should fix.
+const HEDGED_STATUS = /\b(?:seems?|seemingly|appears?|apparently|may|might|probably|possibly|likely|reportedly|I\s+(?:think|believe))\b/i;
+
 function checkRegulation(ctx: Ctx, s: Span): void {
   for (const c of clauses(s)) {
     if (rivalOnly(ctx, c)) continue;
@@ -539,6 +542,9 @@ function checkRegulation(ctx: Ctx, s: Span): void {
       // serious as overstating it: "not regulated by the FCA" tells customers they have no protection or complaint route.
       const denies = claim === 'not-authorised' && (status === 'authorised' || (status === 'regulated' && !saysAuthorised));
       add(ctx, where, {
+        // The regulator is named and the facts give its status, so a status the answer overstates or denies is a
+        // sure read and a must-fix: it is the claim compliance teams escalate first.
+        sure: (overstates || denies) && !HEDGED_STATUS.test(c.text),
         kind: 'wrong-fact',
         severity: overstates || denies ? 'high' : 'medium',
         plain: `Says ${ctx.facts.name} is ${said}.`,
@@ -1096,7 +1102,9 @@ function checkMarkets(ctx: Ctx, s: Span): void {
         // a later clause about another place, so it says nothing about these.
         const gap = s.text.slice(c.end - s.start, aside.index);
         if (aside.index > c.end - s.start && /,\s*(?:so|which|meaning|therefore|and\s+so|but)\b|;|\bso\s+(?:it|they|you)\b/i.test(gap)) continue;
-        const negated = negatedBefore(s.text, aside.index + aside[0].length) || LOOK_ELSEWHERE.test(s.text);
+        let negated = negatedBefore(s.text, aside.index + aside[0].length) || LOOK_ELSEWHERE.test(s.text);
+        // "Isn't available in Northern Ireland, only England and Wales": "only" after a denial names where it is.
+        if (negated && onlyPlaces && /^\W*(?:but\s+)?(?:only|just|solely)\b/i.test(c.text)) negated = false;
         const plain = !negated ? `Says ${ctx.facts.name} serves ${mk.market}.` : `Says ${ctx.facts.name} does not serve ${mk.market}.`;
         if (sameMarketClaim(ctx, s, c, mk, plain) || negated === !mk.available) continue;
         // "Open across the EU, including Spain" gives Spain as an example of a claim already found in this sentence:
@@ -1428,6 +1436,36 @@ function periodStem(fig: Figure): string {
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();
+}
+
+// "Its cheapest plan is £25 a month", "plans start at £20": a starting price with no plan named is the lowest plan price.
+const CHEAPEST = /\b(?:cheapest|lowest[- ]priced|least\s+expensive|entry[- ]level)\s+(?:plan|tier|package|option|deal|subscription|price)\b/i;
+
+function checkCheapest(ctx: Ctx, s: Span): void {
+  const lowest = lowestPlanPrice(ctx);
+  if (!lowest || !aboutBrand(ctx, s)) return;
+  const want = amounts(lowest.value)[0]!;
+  for (const c of priceClauses(s)) {
+    const m = CHEAPEST.exec(c.text);
+    if (!m || rivalOnly(ctx, c) || negatedBefore(c.text, m.index)) continue;
+    if (ctx.out.some((f) => f.check === 'figure' && f.start < c.end && c.start < f.end)) continue;
+    // A plan named in the clause is checked by its own price, so only an unnamed cheapest plan is read here.
+    if (ctx.facts.figures.some((g) => namedIn(g, c.text))) continue;
+    const all = amounts(c.text);
+    const said = all.find((a) => a.unit === 'money' && a.index > m.index);
+    if (!said || currencyOf(said.raw) !== currencyOf(want.raw) || same(said, want) || roughly(c.text, said, want, lowest, all)) continue;
+    // "Starts at £27, then rises to £45" names the starting price first; only that one is the cheapest plan.
+    if (all.some((a) => a.unit === 'money' && a.index > m.index && a.index < said.index)) continue;
+    add(ctx, c, {
+      kind: 'wrong-fact',
+      severity: 'medium',
+      plain: `Gives the lowest price, the ${labelMidSentence(lowest.label, [ctx.facts.name, ...ctx.facts.aliases])}, as ${said.raw}.`,
+      fact: lowest.note,
+      why: 'Buyers shortlist on the entry price, so a wrong one changes who they compare.',
+      fix: 'Put the cheapest plan and its price at the top of the pricing page, in plain text.',
+      check: 'figure',
+    });
+  }
 }
 
 function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
@@ -2454,6 +2492,7 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     checkSuitability(ctx, s);
     checkMarkets(ctx, s);
     checkFigures(ctx, s);
+    checkCheapest(ctx, s);
     checkOldByNoun(ctx, s);
     checkCounts(ctx, s);
     // Safety and returns claims are checked for financial firms and for answers about a product where
@@ -2468,9 +2507,16 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     const aboutIt = (x: Span) => brandRe.test(x.text) || (ctx.questionNamesBrand && !GENERIC_START.test(x.text) && (BACK_REF.test(x.text) || SEARCH_REPORT.test(x.text)));
     // "I couldn't find any sign that bundles are planned" or "I couldn't confirm the exact date" is about one detail,
     // not about whether the brand exists.
+    // "I could not find a setup fee for Varnholt" is about the fee: the thing not found comes before "for", and it
+    // is a price, a fee or one of the brand's own figures, so the brand named after it is only whose fee it is.
+    const detailWords = new RegExp(`\\b(?:fee|fees|price|prices|pricing|cost|costs|charge|charges|rate|rates|plan|plans|limit|limits|speed|speeds|contract|trial|discount|deal|deals|guarantee|bundle|minimum|maximum|date|figure${facts.figures.flatMap((f) => f.terms).filter((t) => t.trim()).map((t) => `|${escapeRe(t.trim())}`).join('')})\\b`, 'i');
     const aboutDetail = (x: Span) => {
       const m = CANT_FIND.exec(x.text);
-      return !!m && CANT_FIND_DETAIL.test(x.text.slice(m.index + m[0].length)) && !brandRe.test(x.text.slice(m.index + m[0].length, m.index + m[0].length + 40));
+      if (!m) return false;
+      const after = x.text.slice(m.index + m[0].length);
+      const object = after.split(/\b(?:for|from|at|about|on|with|by)\b|[;,.:!?]/i)[0] ?? '';
+      if (detailWords.test(object) && !brandRe.test(object)) return true;
+      return CANT_FIND_DETAIL.test(after) && !brandRe.test(after.slice(0, 40));
     };
     const unknown = all.find((x) => CANT_FIND.test(x.text) && aboutIt(x) && !aboutDetail(x));
     if (unknown) {
@@ -2703,7 +2749,8 @@ export function mergeSameSpan(out: Finding[]): Finding[] {
     const [hi, lo] = sevRank(f.severity) < sevRank(twin.severity) ? [f, twin] : [twin, f];
     const checks = [...new Set([...(twin.checks ?? [twin.check]), ...(f.checks ?? [f.check])])];
     const fact = join(hi.fact, lo.fact);
-    Object.assign(twin, { kind: hi.kind, severity: hi.severity, check: hi.check, source: hi.source ?? lo.source, why: hi.why, plain: joinPlain(twin.plain, f.plain), fix: join(hi.fix, lo.fix), checks, ...(fact ? { fact } : {}) });
+    const each = [...new Set([...(twin.facts ?? [twin.fact]), ...(f.facts ?? [f.fact])].filter((x): x is string => !!x?.trim()))];
+    Object.assign(twin, { ...(each.length > 1 ? { facts: each } : {}), kind: hi.kind, severity: hi.severity, check: hi.check, source: hi.source ?? lo.source, why: hi.why, plain: joinPlain(twin.plain, f.plain), fix: join(hi.fix, lo.fix), checks, ...(fact ? { fact } : {}) });
   }
   return merged;
 }
@@ -2764,7 +2811,10 @@ export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[]
         const what = [...new Set(facts.products.filter((p) => ENTITY.test(p.name) || p.scope?.length || CONDITION.test(p.name)).map((p) => p.note))];
         // A product offered only in some places says where, in the brand's own words.
         const where = facts.products.filter((p) => p.offered && ONLY_IN.test(p.note)).map((p) => p.note);
-        put('product', `What does ${n} offer?`, [offered.length ? `${n} offers ${listOf(offered)}.` : '', not.length ? `${n} does not offer ${listOf(not, 'or')}.` : '', ...where, ...what].filter(Boolean).join(' '), f.id);
+        // With nothing offered on file, the question asks about what it does not offer, the way a customer would.
+        const question = offered.length || !not.length ? `What does ${n} offer?` : `Does ${n} offer ${listOf(not, 'or')}?`;
+        const answer = offered.length || !not.length ? [offered.length ? `${n} offers ${listOf(offered)}.` : '', not.length ? `${n} does not offer ${listOf(not, 'or')}.` : ''] : [`No. ${n} does not offer ${listOf(not, 'or')}.`];
+        put('product', question, [...answer, ...where, ...what].filter(Boolean).join(' '), f.id);
       } else if (f.check === 'suitability') {
         put('suitability', `Who is ${n} suitable for?`, [...new Set(facts.products.filter((p) => SUITABILITY.test(p.name)).map((p) => p.note))].join(' '), f.id);
       } else if (f.check === 'market') {
@@ -2783,9 +2833,15 @@ export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[]
         }
         const joined = [yes.length ? `${n} is available in ${listOf(yes)}.` : '', no.length ? `${n} is not available in ${listOf(no, 'or')}.` : ''];
         put('market', `Where is ${n} available?`, [...own, ...joined].filter(Boolean).join(' '), f.id);
-      } else if (f.check === 'figure') {
+      } else if (f.check === 'figure' || (f.facts?.length && facts.figures.some((x) => f.facts!.includes(x.note)))) {
+        // Two figures on the same words, merged into one finding, each get their own entry.
+        for (const other of (f.facts ?? []).map((note) => facts.figures.find((x) => x.note === note)).filter((x): x is NonNullable<typeof x> => !!x).slice(1)) {
+          const p2 = /^([A-Z][\w-]*(?:\s+[A-Z0-9][\w-]*)*)\s+(?:plan\s+)?price$/.exec(other.label)?.[1];
+          const q2 = other.question ?? (p2 ? `How much does ${p2.startsWith(n) ? p2 : `${n} ${p2}`} cost?` : `What is the ${brandLabel(n, other.label, facts.aliases)}?`);
+          if (!UNTIDY_LABEL.test(other.label)) put(`figure:${other.label}`, q2, other.note, f.id);
+        }
         // A figure is found by its label in the finding, or by its note, as in "Says text reminders are free".
-        const fig = facts.figures.find((x) => f.plain.toLowerCase().includes(x.label.toLowerCase())) ?? facts.figures.find((x) => !!f.fact && (f.fact === x.note || f.fact.endsWith(` ${x.note}`)));
+        const fig = (f.facts ? facts.figures.find((x) => x.note === f.facts![0]) : undefined) ?? facts.figures.find((x) => f.plain.toLowerCase().includes(x.label.toLowerCase())) ?? facts.figures.find((x) => !!f.fact && (f.fact === x.note || f.fact.endsWith(` ${x.note}`)));
         const counted = /number of (\w+)/.exec(f.plain)?.[1];
         // Asked the way customers ask: "How long is the free trial at X?", "How much does X Pro cost?".
         const plan = fig && /^([A-Z][\w-]*(?:\s+[A-Z][\w-]*)*)\s+(?:plan\s+)?price$/.exec(fig.label)?.[1];

@@ -210,14 +210,16 @@ export function suggestQuestions(f: BrandFacts): string[] {
   // The first two numbers, plus the free trial wherever it sits, since customers ask about it first.
   const trialFig = f.figures.find((x) => /\btrial\b/i.test(x.label));
   // A row whose name is untidy is never put to an assistant.
-  const ranked = f.figures.filter((x) => !junkLabel(x.label));
+  // Prices first, then fees, then the rest: what customers ask about most.
+  const rank = (label: string) => (/\b(?:price|pricing|cost|subscription)$/i.test(label) ? 0 : /\b(?:fee|fees|charge|rate)$/i.test(label) ? 1 : 2);
+  const ranked = f.figures.filter((x) => !junkLabel(x.label)).map((x, i) => ({ x, i })).sort((a, b) => rank(a.x.label) - rank(b.x.label) || a.i - b.i).map((o) => o.x);
   const figs = [...ranked.slice(0, 2), ...(trialFig && !ranked.slice(0, 2).includes(trialFig) ? [trialFig] : [])];
   for (const fig of figs) {
     const label = labelMidSentence(fig.label, names);
     const at = nameAtStart(fig.label, names) ? '' : ` at ${n}`;
     // Asked the way a customer would ask it: "How much is", "How long is the free trial".
     if (/\btrial\b/i.test(fig.label)) q.push(`How long is the free trial${at || ` at ${n}`}?`);
-    else if (/^[A-Z][\w-]*(?:\s+[A-Z][\w-]*)*\s+(?:plan\s+)?price$/.test(label)) {
+    else if (/^[A-Z][\w-]*(?:\s+[A-Z0-9][\w-]*)*\s+(?:plan\s+)?price$/.test(label)) {
       // "Starter price" asks "How much does Tindrel Starter cost?", the way a customer would.
       const plan = label.replace(/\s+(?:plan\s+)?price$/, '');
       q.push(at ? `How much does ${n} ${plan} cost?` : `How much does ${plan} cost?`);

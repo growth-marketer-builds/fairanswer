@@ -164,7 +164,7 @@ describe('5. misses on products, numbers in words, forecasts and security promis
 
 describe('6. denying regulation, and the rule cited by kind of firm', () => {
   it('flags "not regulated" to fix for an authorised firm', () => {
-    expect(of(ASHGROVE, 'Is it regulated?', "Ashgrove Capital isn't regulated by the Financial Conduct Authority.", 'regulation')[0]?.severity).toBe('medium');
+    expect(of(ASHGROVE, 'Is it regulated?', "Ashgrove Capital isn't regulated by the Financial Conduct Authority.", 'regulation')[0]?.severity).toBe('high');
     expect(of(ASHGROVE, 'Is it regulated?', 'Ashgrove Capital is an unregulated firm.', 'regulation')[0]?.severity).toBe('medium');
     expect(found(ASHGROVE, 'Is it regulated?', 'Ashgrove Capital is authorised and regulated by the FCA.')).toEqual([]);
   });
@@ -183,9 +183,11 @@ describe('7. copy written from the facts', () => {
     expect(r.faq.map((e) => e.question)).toContain('How much does Tallyfern Plus cost?');
   });
   it('lower-cases a common first word mid-sentence, and keeps names and abbreviations', () => {
-    const qs = suggestQuestions(TALLYFERN);
+    // Prices are asked first, so the fees and limits are read here with the prices left out.
+    const qs = suggestQuestions({ ...TALLYFERN, figures: TALLYFERN.figures.filter((f) => !/price$/i.test(f.label)) });
     expect(qs).toContain('What is the international transfer fee at Tallyfern?');
     expect(qs).toContain('What is the free ATM withdrawals limit at Tallyfern?');
+    expect(suggestQuestions(TALLYFERN)[suggestQuestions(TALLYFERN).findIndex((q) => q.startsWith('How much'))]).toBe('How much does Tallyfern Plus cost?');
     const other = brand({ name: 'Quillmere', figures: [{ label: 'Pro plan price', value: '£9', was: '', words: '', note: '' }, { label: 'FSCS limit', value: '£120,000', was: '', words: '', note: '' }] });
     expect(suggestQuestions(other).slice(0, 2)).toEqual(['How much does Quillmere Pro cost?', 'What is the FSCS limit at Quillmere?']);
     expect(TALLYFERN.figures[0]!.note).toBe('The Tallyfern international transfer fee is 0.5%.');

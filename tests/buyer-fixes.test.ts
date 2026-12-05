@@ -94,7 +94,7 @@ describe('4. a regulator the facts leave out', () => {
   });
   it('is still flagged to fix when the facts say there is no relationship, and clean when they match', () => {
     const none = { ...PENNYWREN, regulation: [{ regulator: 'FCA', market: '', status: 'none' as const, note: 'Pennywren is not regulated by the FCA.' }] };
-    expect(of(none, q, 'Pennywren is authorised by the FCA.', 'regulation')[0]?.severity).toBe('medium');
+    expect(of(none, q, 'Pennywren is authorised by the FCA.', 'regulation')[0]?.severity).toBe('high');
     const authorised = brand({ name: 'Pennywren', category: 'payments', regulation: reg('authorised') });
     expect(found(authorised, q, 'Pennywren is authorised by the FCA.')).toEqual([]);
   });
