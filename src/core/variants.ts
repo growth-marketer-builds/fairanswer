@@ -893,7 +893,7 @@ export function siblingPlans(labels: string[]): Map<string, string> {
   const groups = new Map<string, { label: string; plan: string }[]>();
   for (const label of labels) {
     // "Maker fee" and "Taker fee" are two kinds of fee, not two plans: the shared name has to be two words or more.
-    const m = /^([A-Z][a-z]+\+?)\s+(\S+\s+\S.*)$/.exec(label.trim());
+    const m = /^([A-Z][a-z]+\+?)\s+(\S.*)$/.exec(label.trim());
     if (
       !m ||
       /^(?:Free|Monthly|Annual|Yearly|Minimum|Maximum|Total|Average|Base|Starting|Entry|Fee|Price|The)$/.test(m[1]!)
@@ -909,10 +909,20 @@ export function siblingPlans(labels: string[]): Map<string, string> {
       (l) => /^([A-Z][a-z]+\+?)\s+(?:plan\s+|tier\s+)?(?:price|pricing|subscription)\b/.exec(l.trim())?.[1] ?? [],
     ),
   );
+  // A one-word shared name, such as "Pro participants" and "Business participants", is a plan's only when two of the
+  // names are priced plans.
   const out = new Map<string, string>();
-  for (const g of groups.values())
-    if (new Set(g.map((x) => x.plan)).size >= 2 && g.some((x) => priced.has(x.plan)))
+  for (const [key, g] of groups.entries()) {
+    const plans = new Set(g.map((x) => x.plan));
+    const pricedHere = [...plans].filter((x) => priced.has(x)).length;
+    if (plans.size >= 2 && (/\s/.test(key) ? pricedHere >= 1 : pricedHere >= 2))
       for (const x of g) out.set(x.label, x.plan);
+  }
+  // Once a word is known to name a plan, every row that starts with it is that plan's: "Basic meeting length" when
+  // "Basic participants" sits beside "Pro participants".
+  const known = new Set([...out.values()]);
+  for (const g of groups.values())
+    for (const x of g) if (known.has(x.plan) && !out.has(x.label)) out.set(x.label, x.plan);
   return out;
 }
 

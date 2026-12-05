@@ -54,6 +54,17 @@ export function figureShaky(fig: Figure, exactOld = false): string | undefined {
  * overdraft of up to £500 on Plus and Premium accounts", Premium says which accounts have the overdraft, and the
  * £500 is not the Premium price.
  */
+/**
+ * Whether a table row or column names this fee by what it is for, and not only by "fee" or by a plan's name: "Fee-Free
+ * FX Metal" is about exchange, never about the Metal transfer fee.
+ */
+export function namesFee(fig: Figure, col: string): boolean {
+  const own = [...(fig.scope ?? []), ...(fig.plans ?? [])].map((w) => w.toLowerCase());
+  return ownHits(fig, col).some(
+    (x) => !/^(?:fees?|charges?|commissions?)$/i.test(x[0]) && !own.includes(x[0].toLowerCase()),
+  );
+}
+
 export function ownHits(fig: Figure, text: string): RegExpExecArray[] {
   return [...text.matchAll(new RegExp(ownRe(fig).source, 'g'))].filter(
     (m) => !(fig.plans?.includes(m[0]) && planQualifier(text, m.index!, m[0].length)),
@@ -389,7 +400,7 @@ export function scopeRe(fig: Figure): RegExp {
  * Whether an amount at a position in a sentence belongs to a scoped figure: the plan, product or place named
  * nearest before it (or, when none is named before it, nearest after it) is one of the figure's own.
  */
-export function inScope(ctx: Ctx, fig: Figure, sentence: string, at: number): boolean {
+export function inScope(ctx: Ctx, fig: Figure, sentence: string, at: number, from?: number): boolean {
   if (!fig.scope?.length) return true;
   const any = new RegExp(
     ctx.facts.figures
@@ -409,7 +420,41 @@ export function inScope(ctx: Ctx, fig: Figure, sentence: string, at: number): bo
   if (!hits.length && EVERY_PLAN.test(sentence) && fig.scope.some((w) => /^[A-Z][a-z]+\+?$/.test(w.trim())))
     return true;
   const near = hits.filter((m) => m.index! < at).pop() ?? hits.find((m) => m.index! >= at);
+  if (!near && from !== undefined) {
+    const head = sectionPlan(ctx.answer.text, from, any);
+    return !!head && fig.scope.some((w) => w.toLowerCase() === head.toLowerCase());
+  }
   return !!near && fig.scope.some((w) => w.toLowerCase() === near[0].toLowerCase());
+}
+
+/**
+ * "Metal \u2013 £16.99/month" on a line of its own, then "5GB monthly global eSIM data" below it: a short line that starts
+ * with a plan's name heads the lines under it, until another heading. A numbered or question heading ends the section.
+ */
+export function headedBy(ctx: Ctx, fig: Figure, from: number): boolean {
+  if (!fig.scope?.length) return false;
+  const any = new RegExp(
+    ctx.facts.figures
+      .filter((g) => g.scope?.length)
+      .map((g) => scopeSource(g.scope!))
+      .join('|'),
+  );
+  const head = sectionPlan(ctx.answer.text, from, any);
+  return !!head && fig.scope.some((w) => w.toLowerCase() === head.toLowerCase());
+}
+
+function sectionPlan(text: string, from: number, plans: RegExp): string | undefined {
+  const lines = text.slice(0, from).split('\n');
+  lines.pop();
+  for (let i = lines.length - 1, seen = 0; i >= 0 && seen < 15; i--, seen++) {
+    const line = lines[i]!.replace(/^[\s#*>-]+|\*+/g, '').trim();
+    if (!line) continue;
+    const short = line.split(/\s+/).length <= 8;
+    const m = new RegExp(plans.source).exec(line);
+    if (short && m && m.index === 0) return m[0];
+    if (short && (/^\d+[.)]\s/.test(line) || /[?:]$/.test(line))) return undefined;
+  }
+  return undefined;
 }
 
 /** Plan names with their capital, not followed by a comma or colon, as a pattern source. */
