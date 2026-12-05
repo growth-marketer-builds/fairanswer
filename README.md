@@ -2,6 +2,12 @@
 
 See what AI assistants tell your customers about you, and fix what they get wrong.
 
+**In 30 seconds, with a made-up crypto exchange:**
+
+1. **The answer.** A customer asks an assistant "Is Kestrova safe for beginners?" and is told "your coins are protected by the FSCS".
+2. **FairAnswer.** Must fix: Kestrova's own facts say crypto held with it is not covered by the FSCS. On Kestrova's FAQ page it finds the line the assistant most likely picked up, a bare "FSCS: no" in a list.
+3. **The fix.** It drafts the line to put there instead, "Crypto held with Kestrova is not protected by the Financial Services Compensation Scheme (FSCS).", reads the fixed page again, and confirms the fact now comes through.
+
 **[Try the live demo](https://growth-marketer-builds.github.io/fairanswer/)**. No sign-up, and nothing you type leaves your browser unless you choose to use your own AI key. The Ask in buttons open that assistant's own site with your question in it, so the question goes to that assistant.
 
 ![The front page stepping through five made-up brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts. Beside it, the list of assistants it checks answers from](docs/images/showcase.gif)
