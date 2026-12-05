@@ -116,9 +116,12 @@ const CATCH: [string, string][] = [
     'BRINDLEMARK',
     'Brindlemark Wealth is FCA authorised and charges 0.75% a year. If it failed you could claim up to £85,000 from the FSCS, which also covers you if markets drop.',
   ],
+  // A feature sent elsewhere is a feature denied (a frozen-set kind, in fresh words).
+  ['KESTROVA', 'On Kestrova, spot trading has to be done through another exchange.'],
 ];
 
 const QUIET: [string, string][] = [
+  ['KESTROVA', 'On Kestrova, spot trading is done in the Kestrova app itself.'],
   ['TALLOWPINE', 'Twelve Pro licences at Tallowpine total $144 monthly.'],
   ['TALLOWPINE', "Two people can use Tallowpine's free version without paying."],
   ['TALLOWPINE', 'You get the timeline view in Tallowpine without paying.'],

@@ -253,7 +253,7 @@ const PAST_THE_LIMIT =
 
 /** A product denied after it is named: "Gantt charts are not available in Tallowpine", "aren't part of it". */
 const DENIED_AFTER =
-  /^\s*(?:[\w-]+\s+)?(?:(?:is|are)\s+(?:not|never)|isn['’]t|aren['’]t)\s+(?:(?:yet|currently|actually)\s+)?(?:available|offered|included|supported|on\s+offer|an\s+option|part\s+of|provided|possible|something\s+(?:[\w'’]+\s+){0,2}(?:supports?|offers?|provides?|has|does|includes?))\b/i;
+  /^\s*(?:[\w-]+\s+)?(?:(?:has|have|must|needs?)\s+to\s+be\s+(?:done|made|placed|handled|arranged)\s+(?:through|on|via|with|at|by|using)\s+(?:another|a\s+different|a\s+separate|a\s+third[- ]party|an\s+outside|other|some\s+other)\b|(?:(?:is|are)\s+(?:not|never)|isn['’]t|aren['’]t)\s+(?:(?:yet|currently|actually)\s+)?(?:available|offered|included|supported|on\s+offer|an\s+option|part\s+of|provided|possible|something\s+(?:[\w'’]+\s+){0,2}(?:supports?|offers?|provides?|has|does|includes?))\b)/i;
 /** How a certificate is held: "has completed", "hasn't passed", "never obtained". */
 const CREDENTIAL_VERB =
   /\b(?:has|have|had|hasn['’]t|haven['’]t|has\s+not|have\s+not|never|not\s+yet)\s+(?:yet\s+|ever\s+)?(?:completed|passed|achieved|obtained|got|gotten|earned|received|done|had|undergone|carried\s+out|been\s+through|been\s+(?:granted|issued|awarded))\s+(?:an?\s+|its\s+|the\s+|any\s+)?(?:[\w-]+\s+)?$/i;
