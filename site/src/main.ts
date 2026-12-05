@@ -1301,7 +1301,7 @@ function renderResults() {
   $('result-sub').textContent = [
     noFacts
       ? `Your facts have no prices, plans or products, so most mistakes cannot be found. Add them in step 2, or paste your pricing page there, then check again.`
-      : `${clean} of ${plural(t.answers, 'answer', 'answers')} with nothing to fix, checked against your facts${demo ? '. Sample answers written for this demo' : ''}.${t.answers < 5 ? ' That is a small sample: ask each question two or three times before reading much into the counts.' : ''}`,
+      : `${t.answers === 1 ? `The answer ${clean ? 'has' : 'has something'} ${clean ? 'nothing to fix' : 'to fix'}` : `${clean ? clean : 'None'} of the ${t.answers} answers ${clean === 1 ? 'has' : 'have'} nothing to fix`}.${demo ? ' These sample answers were written for this demo.' : t.answers < 5 ? ' With this few, ask each question two or three times before trusting the counts.' : ''}`,
     english ? '' : 'Some answers do not look like English. FairAnswer reads English only, so it may miss mistakes in them.',
   ].filter(Boolean).join(' ');
   $('tiles').replaceChildren(

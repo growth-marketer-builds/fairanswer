@@ -3121,6 +3121,9 @@ section.step.dropping {
     gap: 6px;
     margin-bottom: 16px;
   }
+  .tile:nth-child(-n + 2) {
+    grid-column: 1 / -1;
+  }
   .tile {
     display: flex;
     align-items: baseline;
@@ -3766,6 +3769,29 @@ section.step.dropping {
 
 .result-head .step-of {
   margin-bottom: -2px;
+}
+
+/* An empty live region stays in the page for screen readers but takes no space. */
+.result-head .status:empty {
+  position: absolute;
+  margin: 0;
+}
+
+@media (max-width: 520px) {
+  .result-head {
+    margin-bottom: 14px;
+  }
+  .result-head h1 {
+    font-size: 1.75rem;
+  }
+  .view-tabs {
+    gap: 6px;
+    margin: -4px 0 18px;
+  }
+  .view-tab {
+    padding: 6px 12px;
+    font-size: 0.9375rem;
+  }
 }
 
 /* The fair visibility test beside the questions that name the brand, and how the check was done. */
