@@ -3950,6 +3950,21 @@ section.step.dropping {
   color: var(--must);
 }
 
+/* On a wide screen the page's line and the line to put there sit side by side, across the full width. */
+@media (min-width: 1000px) {
+  .source-list > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 32px;
+  }
+  .source-list > li > h3 {
+    grid-column: 1 / -1;
+  }
+  .source-list .src-fix > p:first-child {
+    margin-top: 6px;
+  }
+}
+
 .source-again {
   display: grid;
   gap: 12px;

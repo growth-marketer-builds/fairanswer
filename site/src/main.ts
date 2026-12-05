@@ -421,20 +421,22 @@ function setupShow() {
   });
   document.addEventListener('visibilitychange', () => hold(document.hidden));
   $('show-open').addEventListener('click', () => loadDemo(DEMOS[showAt]!.id));
-  // On wider screens the sheet keeps the height of its tallest example, so the page never jumps as they change.
+  // On wider screens the showcase keeps the height of its tallest example, so the tabs and the page never jump
+  // as they change. The sheet itself hugs its content, so a short example has no empty block inside it.
   const sheet = $('show-panel');
+  const box = sheet.closest<HTMLElement>('.showcase')!;
   fitShow = () => {
     if (!sheet.offsetParent) return;
     const keep = showAt;
-    sheet.style.minHeight = '';
+    box.style.minHeight = '';
     // On a phone a fixed height leaves a large empty space under the shorter examples.
     if (narrow.matches) return;
     let tallest = 0;
     for (let i = 0; i < DEMOS.length; i++) {
       renderShow(i);
-      tallest = Math.max(tallest, sheet.offsetHeight);
+      tallest = Math.max(tallest, box.offsetHeight);
     }
-    sheet.style.minHeight = `${tallest}px`;
+    box.style.minHeight = `${tallest}px`;
     renderShow(keep);
   };
   let resizeTimer = 0;
@@ -1548,14 +1550,23 @@ function renderSourceFix(r: Report, fixes?: SourceFix[], checked = false) {
         'li',
         { id: `source-item-${i}`, tabindex: '-1' },
         h('h3', {}, h('span', { class: `tag ${tagClass}` }, tagText), f.fact),
-        h('p', {}, `Related to ${plural(f.findings.length, 'problem', 'problems')} in the answers.`),
-        f.line ? h('p', {}, h('span', { class: 'label' }, 'On your page:')) : null,
-        f.line ? h('p', { class: 'quote' }, ...quoteWithMark(f.line.text, f.status === 'stated' ? undefined : f.replaces)) : null,
-        h('p', {}, f.why),
-        h('p', {}, h('span', { class: 'label' }, f.status === 'stated' ? 'Add to your FAQ:' : f.replaces ? (f.line && f.replaces !== f.line.text.trim() && f.line.text.includes(f.replaces) ? 'Put this in place of the marked words:' : 'Put this in its place:') : 'Add this line:')),
-        h('p', { class: 'draft' }, f.draft),
-        checked && f.reason ? h('p', { class: `result ${f.result === 'fixed' ? 'ok' : f.result === 'clearer' ? 'same' : 'no'}` }, f.reason) : null,
-        h('p', {}, copy),
+        // What is on the page now, then the line to put there: side by side on a wide screen, one under the other on a phone.
+        h(
+          'div',
+          { class: 'src-now' },
+          h('p', {}, `Related to ${plural(f.findings.length, 'problem', 'problems')} in the answers.`),
+          f.line ? h('p', {}, h('span', { class: 'label' }, 'On your page:')) : null,
+          f.line ? h('p', { class: 'quote' }, ...quoteWithMark(f.line.text, f.status === 'stated' ? undefined : f.replaces)) : null,
+          h('p', {}, f.why),
+        ),
+        h(
+          'div',
+          { class: 'src-fix' },
+          h('p', {}, h('span', { class: 'label' }, f.status === 'stated' ? 'Add to your FAQ:' : f.replaces ? (f.line && f.replaces !== f.line.text.trim() && f.line.text.includes(f.replaces) ? 'Put this in place of the marked words:' : 'Put this in its place:') : 'Add this line:')),
+          h('p', { class: 'draft' }, f.draft),
+          checked && f.reason ? h('p', { class: `result ${f.result === 'fixed' ? 'ok' : f.result === 'clearer' ? 'same' : 'no'}` }, f.reason) : null,
+          h('p', {}, copy),
+        ),
       );
     }),
   );

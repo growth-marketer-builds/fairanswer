@@ -14,88 +14,39 @@ See what AI assistants tell your customers about you, and fix what they get wron
 
 ![The front page stepping through five made-up brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts. Beside it, the list of assistants it checks answers from](docs/images/showcase.gif)
 
+
 **Paste answers from:** ChatGPT · Claude · Perplexity · Gemini · Copilot · Google AI Overviews · Meta AI ·
-Grok · any other assistant. Ask ChatGPT, Claude or Perplexity in one click from the page, ask ChatGPT,
-Claude or Gemini with your own key and web search, or paste an answer from any assistant.
+Grok · any other assistant.
 
 - **Checks every answer against your own facts:** wrong facts, risky claims such as "safe" or "guaranteed", missing risk warnings, out-of-date prices and fees, and answers that recommend a rival without naming you.
 - **Works for any brand:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings).
-- **Numbers you can repeat:** questions that name you are counted apart from questions that don't, because asking "Is Kestrova safe?" always gets Kestrova named. Ask the same question a few times and it shows the spread ("named in 2 of 5 answers"), and every report says how it was checked: which assistants, how many answers, and the date of your facts.
-- **Writes the fix:** the line on your own page to change, tested before and after, plus plain questions and answers for your FAQ (with optional FAQPage markup), a Word report and a spreadsheet for the team.
-- **Tested on every change:** four public regression sets the rules were built and tuned against, kept as permanent tests so a later change cannot lose what the checks catch today. They show what the rules were tuned to catch, not accuracy on answers the rules have never seen. 29 real answers from ChatGPT, Claude and Gemini were also labelled by hand; they are kept private because they name real companies, so their result cannot be checked from this repo. [How it was tested](docs/results.md).
+- **Writes the fix:** the line on your own page to change, tested before and after, plus plain questions and answers for your FAQ, a Word report and a spreadsheet for the team.
+- **Tracks it:** a command line tool and a GitHub Actions workflow ask the same questions every week or month and fail the run on a must-fix answer.
 
-**Two ways to check.** The quick check is free, needs no key and sends nothing anywhere. The full check
-also reads for meaning with your own AI key. [More on both](#two-ways-to-check).
+## Why it matters
 
-It never says an answer is "correct". It says "nothing flagged against your facts", because it only
-knows the facts you give it. It is free to use at work under the [PolyForm Shield licence](LICENSE),
-which only rules out offering a competing product.
-
-## The problem
-
-- **Buyers ask assistants first.** In a G2 survey of 1,076 B2B software buyers in March 2026, 51%
-  said they start research with an AI chatbot more often than with Google, and 69% said they chose a
-  different vendor than planned because of a chatbot's recommendation. G2 runs a software review site,
-  so it has an interest in this finding.
-  ([G2, April 2026](https://company.g2.com/news/g2-research-the-answer-economy))
-- **Customers ask them about money too.** EY found 49% of 18,152 people in 23 countries used AI to
-  help with savings and investment decisions in the previous six months.
-  ([EY, April 2026](https://www.ey.com/en_gl/newsroom/2026/04/nearly-half-of-global-consumers-now-use-ai-to-guide-savings-and-investment-decisions))
-- **The answers are often wrong.** Which? put 40 consumer questions to six AI tools, which scored
-  between 55% and 71%. When a question gave the wrong ISA allowance, two of them did not correct it.
-  ([Which?, November 2025](https://www.which.co.uk/policy-and-insight/article/chatgpt-and-gemini-among-ai-tools-giving-risky-consumer-advice-which-finds-aBnBP0l2CE0T))
-
-Marketing teams spend years getting a brand's facts right on the website, then an assistant tells a
-customer last year's price, a product the company never offered, or that their money is protected when
-it is not. Most teams never see these answers. FairAnswer shows them, in a form a marketer can act on
-the same day.
-
-## How it spreads
-
-1. **Who starts:** one marketer, alone, because it is free, private and needs no sign-up or IT approval.
-2. **How it spreads:** they send the Word report to product, legal or the founder, and the FAQ fix goes
-   on the website. The weekly check then runs in the team's own GitHub, so the numbers keep coming.
-3. **The number that matters:** must-fix answers per week across the questions customers really ask.
-   The first target, still to be tested, is zero must-fix answers within a month of publishing the FAQ fix.
+In a G2 survey of 1,076 B2B software buyers in March 2026, 51% said they start research with an AI
+chatbot more often than with Google ([G2](https://company.g2.com/news/g2-research-the-answer-economy); G2
+runs a review site, so it has an interest). EY found 49% of 18,152 people in 23 countries used AI to help
+with savings and investment decisions ([EY](https://www.ey.com/en_gl/newsroom/2026/04/nearly-half-of-global-consumers-now-use-ai-to-guide-savings-and-investment-decisions)).
+Which? put 40 consumer questions to six AI tools, which scored between 55% and 71%
+([Which?](https://www.which.co.uk/policy-and-insight/article/chatgpt-and-gemini-among-ai-tools-giving-risky-consumer-advice-which-finds-aBnBP0l2CE0T)).
+Most marketing teams never see these answers.
 
 ## Try it
 
-Open the [live demo](https://growth-marketer-builds.github.io/fairanswer/) and pick a sample brand: a
-project management app, a crypto exchange, a bank, a payments app or a wealth manager. All five are
-made up, and so are their answers, which are labelled Assistant A, B and C so no real product is said to
-have given them.
+Open the [live demo](https://growth-marketer-builds.github.io/fairanswer/) and pick one of five made-up
+brands, or check your own in about 10 minutes with nothing to install:
 
-Or check your own brand. It takes about 10 minutes the first time, on a phone or a laptop, with **nothing to
-install and no account**:
+1. **Add your facts.** Paste your pricing or about page and FairAnswer fills in your prices, plans,
+   regulators and markets for you to check.
+2. **Add the answers.** Ask the suggested questions in any assistant and paste what it said, or ask
+   from the page with your own API key.
+3. **Read the results.** Every problem is marked in place as must fix, should fix or to check, with your
+   fact beside it, why it matters and what to do. Then fix the source page, download the FAQ fix, a Word
+   report and a spreadsheet.
 
-1. **Add your facts.** Press Check your brand and **paste your pricing or about page**: FairAnswer fills in
-   your prices, trial lengths, regulators and where you are available, for you to check. Then add your
-   name, website and rivals, and what you **do and do not offer**. Banks, payments firms, crypto exchanges
-   and wealth managers also check their **regulators and protection**. You can type it all in instead,
-   or start from a sample and change it.
-2. **Add the answers.** FairAnswer suggests questions from your facts. Ask them in ChatGPT, Claude,
-   Gemini or any other assistant and **paste in what it said**. Or ask from the page with your own API key.
-3. **Read the results.** Every problem is marked in place and labelled **must fix**, should fix or to check, with why it matters and what
-   to do. Then see who gets recommended instead of you, and **download the FAQ fix**, a Word report and
-   a spreadsheet.
-
-To run it on your own machine:
-
-```sh
-npm ci
-npm run demo
-```
-
-Then open http://localhost:4173.
-
-## Who it is for
-
-Marketing, growth and go-to-market teams who want to know what assistants say about them, at:
-
-- software and AI companies, where buyers shortlist vendors in a chat
-- consumer brands, where a wrong price or a product that does not exist turns into a support ticket
-- banks, payments firms, crypto exchanges and wealth managers, where a wrong answer about regulation,
-  protection or risk is a problem for compliance as well as marketing
+To run it locally: `npm ci && npm run demo`, then open http://localhost:4173.
 
 ## What it checks
 
@@ -117,158 +68,46 @@ a colour (Must fix, Should fix, To check), the exact words, your fact beside the
 
 ![Results for a made-up project management app: 3 problems and 1 thing to check across 3 answers: 2 must fix, 1 should fix and 1 to check. The first answer has a product the brand does not offer, a dated-answer hedge and an old price marked in place, each with the brand's own fact, why it matters and what to do. Beside it, a table of which assistant named the brand and which rivals were named instead, and the FAQ fix kit written from the brand's facts](docs/images/results.png)
 
-The "Who gets recommended" table shows, for each assistant, how often it named you and cited your
-website and how many problems its answers had, then which rivals were named and how often, and which
-other websites the answers point to, since assistants repeat what those pages say. On a phone, the
-results show one part at a time, picked from a row of buttons. The FAQ fix kit turns every problem into a plain question and answer from your facts,
-ready to paste into your site as a plain page, with FAQPage markup if you want it. Plain text is the part
-that matters: Google shows FAQ rich results only for a few kinds of site, and no assistant has said it reads the markup.
+## What I decided, and why
 
-## Fix the source
+- **Rules first, not a second AI judging the first.** The quick check is free, private, gives the same
+  result every time and can say exactly why it flagged something. An AI read is optional, with your own
+  key, and it can never set aside a must-fix: it can only mark it disputed, with its reason.
+- **Must fix only on a sure read.** A different price for the same named plan, a product your facts say
+  you do not offer, an overstated regulator status. Anything resting on a looser read is "to check".
+- **Never "correct".** It says "nothing flagged against your facts", because it only knows the facts you
+  give it. A person still reads every answer before acting on it.
+- **Private by default.** Nothing leaves the browser unless you use your own key, and then only to the
+  provider you chose. The 29 real assistant answers used in testing name real companies, so they stay
+  private and are not claimed as a public result.
+- **Fix the cause, not only the answer.** Assistants repeat what pages say, so the fix starts with your
+  own page and is re-tested before and after.
 
-Your own page is one of the places assistants read. Paste the page that should answer the question (a
-pricing page, an FAQ, a help article), and FairAnswer reads every sentence of it with the same checks it
-uses on the answers:
+## Tested on every change
 
-1. For each problem it shows the line on your page that could be read the same wrong way: a sentence
-   that says the opposite of your facts, an old price, a product in a "coming soon" list, a fact only
-   in a table, or a fact that is not on the page at all. It cannot know which source an assistant used,
-   so it says "could be read this way", not "this is where it came from".
-2. It drafts a replacement line from your fact sheet, and says what it replaces.
-3. "Check the fixed page" reads the page before and after the drafts go in. A fix passes only when no
-   sentence on the fixed page says otherwise and the fact is stated so it can be read. A fact the page
-   already stated well is counted as made clearer, not as a fix. A fix fails, quoting the sentence,
-   while a line still says the opposite. Any fact the edit removed by accident, and any new sentence the
-   checks flag, is listed. With no page pasted there is nothing to re-test, and it says so.
-4. With your own AI key, "Ask again" puts the question to the model twice, with only the old page and
-   then only the fixed page as its source, and checks both answers the same way.
-
-You download the fixed page as text and decide what goes live.
-
-## Readers push back
-
-Under the results, up to five readers push on the report: your head of comms, your compliance lead, a
-customer who asked, your head of growth and a sceptical board member. A reader speaks only when the
-report gives them something to push on, and the heading says how many did. With no key, each point
-restates a finding, a rival named where you were not, or a count of answers, in that reader's words,
-and is marked "From the checks". With your own key an AI writes the points and you can answer back, and
-every line it writes goes through the same check:
-
-- **Quote found** points quote at least two words from an answer that the checks also flag, and **Show
-  the answer** takes you to it.
-- **Opinion** points quote an answer but no check covers them, so they are one reader's view.
-- **Dropped** points quote words no answer has, a quote too short to mean anything, a number the
-  answers and your facts do not have (in digits or words), or a wrong count. They are listed with the reason.
-
-With fewer than five answers, the sceptic will not call a repeat a pattern.
-
-## Two ways to check
-
-- **Quick check (the default):** exact numbers and named products only. It runs in your browser for free and
-  catches what your facts spell out: the same product, place, price or claim in the words your page
-  uses and the common ways of saying it. It marks a problem "Must fix" only when the read is sure: an
-  old figure your page marks as old, a different price for the same named plan in the same currency, a
-  product your page names as not offered, a risky claim, a regulator's status overstated or denied, or a
-  protection scheme the brand is not in.
-  Anything that rests on a looser read, such as a fact name guessed from your page's layout or a place
-  read from a list, is marked "To check" with a note to check it against your page.
-- **Full check:** reads for meaning. Needs your own Anthropic, OpenAI or Google key,
-  which is never stored. An AI model reads the answers for meaning, so it catches the same wrong thing
-  said in words no rule expects, such as a two-rate price given as one "roughly 20p a unit", or a fee
-  written out in words. It also reviews what the quick check flagged: a should-fix or to-check flag it
-  thinks your facts do not support moves to a small "The AI read thinks this is fine" note under the
-  answer, with its reason, and drops out of the counts. A must-fix rests on a sure read of your facts,
-  so it is never set aside: it stays on the list and in the counts, marked "Disputed by the AI read"
-  with the reason. Nothing is hidden, and "How this was checked" names the provider and model used. It sends your facts, any page you pasted and
-  the answers to the provider you chose, nothing else. Every quote it returns is checked against the
-  answer before it is shown, it never repeats something the quick check already found, and what it
-  finds is marked "AI read" so you can tell the two apart.
-
-## How it works
-
-The checks are rules, not a second AI judging the first. Each answer is split into sentences and
-clauses; each clause is compared with your fact sheet for the brand name, your products, figures,
-markets, regulators and protection schemes, with negation ("does not offer") and lists handled. That
-means it is fast, free, needs no network once the page is open, gives the same result every time and can say exactly why it
-flagged something. It also means it only knows what is in your fact sheet and the wording its checks
-cover, so a person still reads every answer before acting on it.
-
-Asking assistants is optional. With your own key, the page calls OpenAI, Anthropic or Google directly
-from your browser; the key stays in that tab and is never stored or sent anywhere else. These are API
-answers. With web search on they look things up first, as the apps do, but they still lack the apps' own instructions, so they can differ from what the ChatGPT,
-Claude or Gemini apps say. Pasting answers from the apps is the closest to what customers see.
-
-## Track answers every month or week
-
-The command line tool asks the same questions on a schedule and fails the run when a must-fix answer
-appears, so you hear about it before a customer does.
+Four regression sets with problems planted by hand, plus clean answers so false alarms count: 160 answers
+in all. The rules were built and tuned against all four, so they show a change has not lost anything,
+not accuracy on answers the rules have never seen. `npm run bench` runs the practice set and
+`npx tsx scripts/bench.ts holdout`, `blind` and `blind2` run the others. The quick check catches a mistake
+in the words your facts use and the common ways of saying it; the full check reads for meaning. Every
+run, and every answer key correction, is in [the results](docs/results.md).
 
 ```sh
-npm ci && npm run build:cli
-
-# Ask every question with every key that is set: ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY.
-# Change a model with ANTHROPIC_MODEL, OPENAI_MODEL or GOOGLE_MODEL.
-node dist/cli.js ask --facts examples/software/facts.json --questions examples/software/questions.txt --out answers.json
-
-# Check them, write the Word report, spreadsheet, FAQ page and full results, and exit with code 1 on a must-fix problem.
-node dist/cli.js check --facts examples/software/facts.json --answers answers.json --out report --fail-on high
+npm test            # unit tests
+npm run bench       # the practice regression set
+npm run check:demo  # the demo in a real browser at phone, laptop and desktop sizes, with axe
 ```
 
-[`examples/software`](examples/software) is a made-up project management app and [`examples`](examples)
-holds the same files for a made-up crypto exchange, each with sample answers to try `check` without a key.
+## More
 
-[`examples/weekly-check.yml`](examples/weekly-check.yml) is a GitHub Actions workflow that does this
-every Monday and keeps the report as a download on the run. Copy it into `.github/workflows/` in your
-own repository, add your facts and questions, and add your keys as repository secrets.
+- [The guide](docs/guide.md): fix the source, readers who push back, the two kinds of check, tracking
+  answers every week or month, who it is for and the roadmap.
+- [`examples`](examples): fact sheets, questions and answers for a made-up crypto exchange and a made-up
+  project management app, plus the weekly workflow.
+- [`src/core`](src/core) holds the checks, [`src/export`](src/export) the Word report, spreadsheet and FAQ
+  page, [`src/cli`](src/cli) the command line tool and [`site`](site) the demo page.
 
-The page's **Download automatic check kit** button does this for you: the zip holds your facts, your
-questions and the same workflow, set to run every month (or every week, if you chose that), with a
-short README on adding your keys.
-
-## Regression tests
-
-Four sets of answers, each with problems planted by hand and clean answers with nothing planted, so
-false alarms count too. The rules were built and tuned against all four, using their answers. So these
-sets check that a change has not lost anything; they are not a measure of accuracy on new answers. `npm run bench`
-reproduces the practice set, and `npx tsx scripts/bench.ts holdout`, `blind` and `blind2` reproduce
-the others.
-
-| Regression set | Who wrote it | Answers |
-| --- | --- | --- |
-| Practice | The maintainer, while building the checks | 56 |
-| Held back | The maintainer, after the checks were built | 24 |
-| Reviewer set 1 | A reviewer who saw only the brand facts; later used to tune the rules | 30 |
-| Reviewer set 2 | A new reviewer, 4 December 2026; later used to tune the rules | 50 |
-
-The rules catch a mistake in the wording your facts use and the common ways of saying it. The same
-mistake said in other words, such as a price written out in words or a plan described without its
-name, can pass the quick check; the full check, with your own key, reads the answers for meaning and
-catches the same mistake in other words. Five answer key corrections and one change to how the scorer
-counts missing warnings are disclosed in [the results](docs/results.md).
-
-## Roadmap
-
-- A fresh blind set written by a new reviewer for each release.
-- A real run with every release: the same questions put to ChatGPT, Claude and Gemini on fresh answers.
-- Risk per product, so a bank's savings answers and its investment answers are checked differently.
-- More restrictions: "only for business accounts", "only in some countries".
-- Answers in more languages, starting with the ones the financial layer already covers.
-- A Chrome extension that checks an answer in place on the assistant's own page.
-- A Model Context Protocol (MCP) server, so an assistant can check its own draft against your facts.
-- More regulators and protection schemes in the financial layer.
-
-## Project files
-
-FairAnswer was called AnswerProof until December 2026. It was renamed so it is not confused with an unrelated project of that name, and old links still work.
-
-
-- [`src/core`](src/core): the checks, the fact sheet types and the FAQ writer.
-- [`src/export`](src/export): the Word report, spreadsheet and FAQ page.
-- [`src/cli`](src/cli): the command line tool.
-- [`site`](site): the demo page.
-- [`bench`](bench) and [`docs/results.md`](docs/results.md): the test sets and every run.
-- [`examples`](examples): fact sheets, questions and answers for a made-up crypto exchange and, in
-  `examples/software`, a made-up project management app, plus the weekly workflow.
+FairAnswer was called AnswerProof until December 2026.
 
 ## Licence
 

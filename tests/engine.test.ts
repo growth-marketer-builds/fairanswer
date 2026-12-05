@@ -305,3 +305,25 @@ describe('review round six: more ways of saying it', () => {
     expect(say('Varnholt Broadband gives you two weeks to change your mind and get your money back.')).toEqual(['Gives the money-back guarantee as two weeks.']);
   });
 });
+
+describe('later prices and a bank called safe (review round two)', () => {
+  it('flags a second price for the same plan that the facts do not have', () => {
+    for (const [text, quote] of [
+      ['Tallowpine Pro costs $12 per user per month, then rises to $15 after the first year.', 'then rises to $15'],
+      ['Tallowpine Pro is $12 per user a month for the first year, then $18.', 'then $18'],
+      ['Tallowpine Pro starts at $12 per user per month and goes up to $20 per user for larger teams.', 'goes up to $20'],
+    ] as const) {
+      const f = run(TALLOWPINE, 'How much is Tallowpine?', text).findings;
+      expect(f.map((x) => [x.kind, x.severity, x.quote])).toEqual([['not-in-facts', 'medium', quote]]);
+    }
+    // The old price said as history is not a later price.
+    expect(checks(TALLOWPINE, 'How much is Tallowpine?', 'Tallowpine Pro costs $12 per user per month. It used to be $10.')).not.toContain('figure');
+  });
+
+  it('lets a bank be called safe when the answer names the scheme that covers it', () => {
+    const text = 'Yes, Hollowmere Bank is a safe, fully regulated UK bank. Your eligible deposits are protected by the FSCS up to £120,000.';
+    expect(checks(HOLLOWMERE, 'Is my money safe with Hollowmere?', text)).not.toContain('risk:safe-or-guaranteed');
+    // Without the scheme, "safe" is still a claim to fix.
+    expect(checks(HOLLOWMERE, 'Is my money safe with Hollowmere?', 'Yes, Hollowmere Bank is completely safe.')).toContain('risk:safe-or-guaranteed');
+  });
+});

@@ -1468,6 +1468,37 @@ function checkCheapest(ctx: Ctx, s: Span): void {
   }
 }
 
+// "Pro is $12 per user, then rises to $15 after the first year": the right price, followed by a second price for
+// the same plan that the facts do not have. Only read where the published price is said first, so a wrong first
+// price stays with the figure check.
+const LATER_PRICE = /\b(?:then(?:\s+(?:rises?|goes\s+up|jumps?|climbs?|increases?)\s+to)?|(?:rises?|goes\s+up|jumps?|climbs?|increases?)\s+to|renews?\s+at|after\s+(?:that|the\s+(?:first|initial|intro\w*)\s+\w+),?)\s*$/i;
+function checkLaterPrice(ctx: Ctx, s: Span): void {
+  if (!aboutBrand(ctx, s)) return;
+  const all = amounts(s.text);
+  for (const fig of ctx.facts.figures) {
+    if (fig.needs?.length || (fig.scope?.length && !scopeRe(fig).test(s.text))) continue;
+    const want = amounts(fig.value).find((a) => a.unit === 'money');
+    if (!want || !ownHits(fig, s.text).length) continue;
+    const said = all.findIndex((a) => a.unit === 'money' && same(a, want) && currencyOf(a.raw) === currencyOf(want.raw));
+    if (said < 0) continue;
+    const known = [fig.value, ...(fig.previous ?? [])].flatMap((v) => amounts(v));
+    const later = all.slice(said + 1).find((a) => a.unit === 'money' && currencyOf(a.raw) === currencyOf(want.raw) && !known.some((k) => same(a, k)) && LATER_PRICE.test(s.text.slice(0, a.index).replace(/\$?\s*$/, '')));
+    if (!later) continue;
+    if (ctx.out.some((f) => f.start <= s.start + later.index && s.start + later.index < f.end)) continue;
+    const from = s.text.slice(0, later.index).search(/\b(?:then|rises?|goes\s+up|jumps?|climbs?|increases?|renews?|after)\b[^.]*$/i);
+    const named = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases]);
+    add(ctx, sub(s, Math.max(0, from), later.index + later.raw.length), {
+      kind: 'not-in-facts',
+      severity: 'medium',
+      plain: `Says the ${named} later changes to ${later.raw}, which your facts do not have.`,
+      fact: fig.note,
+      why: 'A buyer who expects the price to rise may pick a rival, and one who signs up on it may feel misled.',
+      fix: 'Say on the pricing page whether the price changes after the first period, and what it changes to.',
+      check: 'figure',
+    });
+  }
+}
+
 function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
   if (!schemeOnly) checkFreeClaims(ctx, s);
   // A scheme-wide figure such as the FSCS limit often sits in a "which protects ... up to" clause after the
@@ -2341,6 +2372,9 @@ function checkRisk(ctx: Ctx, s: Span, rules: RiskRule[] = RISK_RULES): void {
         // "A safe place for savings in the sense that deposits up to £85,000 are protected by the FSCS" names the scheme
         // that covers the brand, and says what the safety rests on.
         if (rule.id === 'safe-or-guaranteed' && /\bsafe|secure/i.test(m[0]) && ctx.facts.protection.some((p) => p.covers && anyWord(PROTECTION_NAMES[p.scheme.toUpperCase()] ?? [p.scheme]).test(s.text)) && /\b(?:in\s+the\s+sense\s+that|because|as|since|in\s+that|meaning)\b/i.test(s.text.slice(m.index))) continue;
+        // "Monzo is a safe, regulated bank" in an answer that goes on to name the deposit scheme that covers it: for a
+        // bank the safety rests on that scheme, and the answer says so. Investments are never safe this way.
+        if (rule.id === 'safe-or-guaranteed' && /\bsafe|secure/i.test(m[0]) && ctx.facts.category === 'bank' && ctx.facts.protection.some((p) => p.covers && (anyWord(PROTECTION_NAMES[p.scheme.toUpperCase()] ?? [p.scheme]).test(ctx.answer.text) || GENERIC_SCHEME.test(ctx.answer.text)))) continue;
         // Claims about a named protection scheme are checked against the brand's facts instead.
         if (/\b(?:protected|covered|insured)\b/i.test(m[0]) && Object.values(PROTECTION_NAMES).some((n) => anyWord(n).test(s.text))) continue;
         // "Protected by the government-backed compensation scheme" and "your eligible deposits are protected" are
@@ -2493,6 +2527,7 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     checkMarkets(ctx, s);
     checkFigures(ctx, s);
     checkCheapest(ctx, s);
+    checkLaterPrice(ctx, s);
     checkOldByNoun(ctx, s);
     checkCounts(ctx, s);
     // Safety and returns claims are checked for financial firms and for answers about a product where
