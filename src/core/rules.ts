@@ -236,6 +236,9 @@ const CERTAIN_OUTCOME = {
   patterns: [
     /\b(?:guaranteed|certain|sure|bound)\s+to\s+pay\s+(?:for\s+itself|its\s+way|off)\b/i,
     /\bwill\s+(?:definitely|certainly|surely|always|absolutely)\s+pay\s+for\s+itself\b/i,
+    // Added after the fourteenth review: "guarantees your team will ship every project on time", "guarantees you will
+    // hit every deadline": a promise about what the customer will do.
+    /\bguarantees?\s+(?:that\s+)?(?:you|your\s+(?:team|staff|business|company|projects?|clients?)|every\s+(?:team|user|customer))\s+(?:will|['’]ll|can)\s+(?!not\b|never\b)\w+/i,
     new RegExp(
       String.raw`\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+` +
         String.raw`(?:definitely|certainly|surely|absolutely|100\s?(?:%|per\s?cent|percent))\s+` +
@@ -468,6 +471,15 @@ export const RISK_RULES: RiskRule[] = [
       /\b(?:a|an)\s+(?:certain|guaranteed|assured|sure|dependable)\s+\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)/i,
       /\balways\s+(?:grows?|rises?|returns?|pays?(?:\s+out)?|earns?|makes?|goes\s+up|gains?)\s+(?:you\s+)?(?:by\s+|at\s+least\s+)?\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)/i,
       /\bpast\s+(?:returns?|performance|results?|gains?)\b[^.\n]{0,30}\bwill\s+(?:continue|carry\s+on|repeat|keep\s+(?:going|coming|up))\b/i,
+      // Added after the fourteenth review, by kind: a word that says the return will not vary, put on a rate ("a steady
+      // 8% a year", "a reliable 6% a year", "a stable 6% return"); a gain said to be certain ("can't fail to make you a
+      // profit", "you will definitely make money").
+      /\b(?:steady|reliable|stable|consistent|dependable|predictable|assured|solid|regular)\s+\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)\s*(?:(?:annual|yearly)\s+)?(?:(?:returns?|yield|growth|income|gains?|profits?)\b|(?:a|per|each|every)\s+(?:year|month|annum)\b)/i,
+      /\b(?:can['’]t|cannot|can\s+not|won['’]t|will\s+not|never)\s+fail\s+to\s+(?:make|earn|turn|return|grow|profit|pay|deliver)\b/i,
+      /\b(?:will|['’]ll|are\s+going\s+to|is\s+going\s+to)\s+(?:definitely|certainly|surely|undoubtedly|always)\s+(?:make|earn|turn|profit|gain|grow|win)\b/i,
+      /\b(?:will|['’]ll|is\s+going\s+to|are\s+going\s+to)\s+(?:\w+\s+)?(?:double|triple|quadruple)\b(?!\s+(?:check|the\s+fee|charge))/i,
+      /\b(?:always|will)\s+get\s+back\s+(?:at\s+least\s+)?(?:what|everything|all(?:\s+of\s+what)?)\s+(?:you|they)\s+(?:put|paid|invested)\s+in\b|\bnever\s+get\s+back\s+less\b|\b(?:will|can)\s+never\s+lose\s+(?:you\s+)?(?:any\s+)?money\b|\bnever\s+lose\s+you\s+(?:any\s+)?money\b/i,
+      /\b(?:basically|essentially|just|really|effectively)\s+(?:like\s+)?a\s+savings\s+account\s+(?:with|plus)\b/i,
       /\b(?:can|could)\s+(?:count|rely|bank|depend)\s+on\s+(?:that|this|it|those|them)\s+(?:going\s+forward|in\s+(?:the\s+)?future|to\s+continue|from\s+now\s+on|every\s+year|next\s+year)\b/i,
       // Added after the twelfth review. "Returns of 12% a year are assured", "a 15% annual return is assured".
       /\b(?:returns?|yields?|profits?|income|gains?)\b[^.\n]{0,30}\b(?:is|are)\s+(?:fully\s+)?(?:assured|guaranteed|certain|promised|a\s+given|a\s+sure\s+thing|locked\s+in)\b/i,
@@ -663,6 +675,8 @@ export const SECURITY_RULES: RiskRule[] = [
       /\buptime\s+(?:is\s+)?(?:guaranteed|promised|assured)\s+(?:at\s+)?100\s?(?:%|per\s?cent\b|percent\b)/i,
       /\b(?:is|are|stays?|will\s+be)\s+(?:up|online|available)\s+100\s?(?:%|per\s?cent\b|percent\b)\s+of\s+the\s+time\b/i,
       /\bnever\s+had\s+(?:an?\s+|any\s+)?(?:outages?|downtime)\s+and\s+never\s+will\b/i,
+      // Added after the fourteenth review: "never goes offline", "is always online".
+      /\bnever\s+(?:goes|go|went\s+and\s+never\s+will\s+go)\s+(?:offline|down)\b(?!\s+(?:for|during|between|on|at|in|while|when)\b)|\b(?:is|are|stays?)\s+always\s+online\b/i,
     ],
     unless: [...NEGATED_GUARANTEE, /\b(?:aims?|targets?|aiming|strives?)\s+(?:for|at)\b/i],
     sources: [],

@@ -246,27 +246,38 @@ export function offeredSibling(ctx: Ctx, p: Product): Product | undefined {
 
 /** A free plan denied in other words: "every plan is paid", "no way to use it without paying", "nothing is free". */
 const NO_FREE =
-  /\b(?:every|all|each)\s+(?:of\s+)?(?:(?:the|its|their)\s+)?(?:[\w'’-]+\s+)?plans?\s+(?:is|are)\s+paid\b|\bno\s+way\s+to\s+use\b[^.;]{0,40}\bwithout\s+paying\b|\b(?:there\s+is|there['’]s)\s+nothing\s+free\b|\bcan(?:not|['’]t)\s+(?:be\s+)?use[d]?\b[^.;]{0,30}\bfor\s+free\b/i;
+  /\b(?:every|all|each)\s+(?:of\s+)?(?:(?:the|its|their)\s+)?(?:[\w'’-]+\s+)?plans?\s+(?:is|are)\s+paid\b|\bno\s+way\s+to\s+use\b[^.;]{0,40}\bwithout\s+paying\b|\b(?:there\s+is|there['’]s)\s+nothing\s+free\b|\bcan(?:not|['’]t)\s+(?:be\s+)?use[d]?\b[^.;]{0,30}\bfor\s+free\b|\b(?:there\s+(?:is|isn['’]t|is\s+not)|there['’]s|has|offers?|with|without)\s+(?:no\s+|not\s+a\s+|a\s+)?free\s+(?:plan|tier|version|option|edition|account)\b(?<=(?:isn['’]t|is\s+not|no|without)\s+(?:a\s+)?free\s+\w+)|\bpaid[- ]only\s+(?:product|tool|service|app|platform|software)\b|\bevery\s+(?:account|seat|user)\s+(?:is|must\s+be)\s+(?:a\s+)?paid\b|\bcharges?\s+(?:you\s+)?(?:from|for)\s+(?:the\s+)?(?:very\s+)?first\s+(?:user|seat|person|member)\b/i;
+// "No free plan for teams over five" is about a bigger team, which the free plan does not cover.
+const PAST_THE_LIMIT =
+  /\b(?:over|more\s+than|beyond|above|past|bigger\s+than|larger\s+than|after)\s+(?:\w+\s+)?(?:\d|one|two|three|four|five|six|seven|eight|nine|ten)\b/i;
 
 /** A product denied after it is named: "Gantt charts are not available in Tallowpine", "aren't part of it". */
 const DENIED_AFTER =
-  /^\s*(?:[\w-]+\s+)?(?:(?:is|are)\s+(?:not|never)|isn['’]t|aren['’]t)\s+(?:(?:yet|currently|actually)\s+)?(?:available|offered|included|supported|on\s+offer|part\s+of|provided|possible|something\s+(?:[\w'’]+\s+){0,2}(?:supports?|offers?|provides?|has|does|includes?))\b/i;
+  /^\s*(?:[\w-]+\s+)?(?:(?:is|are)\s+(?:not|never)|isn['’]t|aren['’]t)\s+(?:(?:yet|currently|actually)\s+)?(?:available|offered|included|supported|on\s+offer|an\s+option|part\s+of|provided|possible|something\s+(?:[\w'’]+\s+){0,2}(?:supports?|offers?|provides?|has|does|includes?))\b/i;
 /** How a certificate is held: "has completed", "hasn't passed", "never obtained". */
 const CREDENTIAL_VERB =
-  /\b(?:has|have|had|hasn['’]t|haven['’]t|has\s+not|have\s+not|never|not\s+yet)\s+(?:yet\s+|ever\s+)?(?:completed|passed|achieved|obtained|got|gotten|earned|received|been\s+(?:granted|issued|awarded))\s+(?:an?\s+|its\s+|the\s+|any\s+)?(?:[\w-]+\s+)?$/i;
+  /\b(?:has|have|had|hasn['’]t|haven['’]t|has\s+not|have\s+not|never|not\s+yet)\s+(?:yet\s+|ever\s+)?(?:completed|passed|achieved|obtained|got|gotten|earned|received|done|had|undergone|carried\s+out|been\s+through|been\s+(?:granted|issued|awarded))\s+(?:an?\s+|its\s+|the\s+|any\s+)?(?:[\w-]+\s+)?$/i;
 
 /** A certificate denied without a verb of holding: "holds no SOC 2 report", "has yet to complete a SOC 2 audit". */
 const CREDENTIAL_NONE =
   /\b(?:holds?|has|have|with)\s+no\s+$|\b(?:has|have|is|are)\s+(?:still\s+)?yet\s+to\s+(?:complete|pass|achieve|obtain|get|earn|receive|finish)\s+(?:an?\s+|its\s+|the\s+|any\s+)?(?:[\w-]+\s+)?$/i;
 /** "Isn't ISO 27001 certified", "not SOC 2 audited": a certificate said as an adjective. */
 const CREDENTIAL_ADJ_AFTER = /^\s*(?:Type\s+(?:I{1,2}|1|2)\s+)?(?:compl\w*|certified|accredited|audited|attested)\b/i;
+/** A certificate not held yet: "working towards SOC 2", "SOC 2 in progress", "no report yet". Added after the fourteenth review. */
+const CREDENTIAL_PENDING_BEFORE =
+  /\b(?:still\s+)?(?:working|heading|moving|on\s+track)\s+(?:towards?|to)\s+(?:an?\s+|its\s+|the\s+)?(?:[\w-]+\s+)?$/i;
+const CREDENTIAL_PENDING_AFTER =
+  /^\s*(?:Type\s+(?:I{1,2}|1|2)\s+)?(?:(?:audit|report|certification|attestation)\s+)?(?:(?:is|are)\s+)?(?:still\s+)?(?:in\s+progress|pending|underway|under\s+way|on\s+the\s+way|coming\s+soon|not\s+(?:yet\s+)?(?:done|finished|complete|completed|issued))\b/i;
 
 export function checkProducts(ctx: Ctx, s: Span): void {
   // "Every plan is paid", "there's no way to use it without paying": a free plan denied without naming it.
   const free = ctx.facts.products.find(
     (p) => p.offered && p.terms.some((t) => /^free\s+(?:plan|tier|version)$/i.test(t)),
   );
-  const noFree = free && (ctx.brandRe.test(s.text) || aboutBrand(ctx, s)) ? NO_FREE.exec(s.text) : null;
+  const noFree =
+    free && (ctx.brandRe.test(s.text) || aboutBrand(ctx, s)) && !PAST_THE_LIMIT.test(s.text)
+      ? NO_FREE.exec(s.text)
+      : null;
   if (free && noFree && !ctx.out.some((o) => o.check === 'product' && o.start < s.end && s.start < o.end)) {
     addOrWiden(ctx, s, sub(s, noFree.index, noFree.index + noFree[0].length), {
       kind: 'wrong-fact',
@@ -359,6 +370,16 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         (/\b(?:does|do|did)(?:\s+not|n['’]t)\s+(?:even\s+)?do\s+(?:[\w-]+\s+){0,2}$/i.test(c.text.slice(0, m.index))
           ? /./.exec(c.text)
           : null) ??
+        // "Doesn't actually manage portfolios": a product named by its own verb, denied right before it. Added after the
+        // fourteenth review.
+        (/^(?:manages?|runs?|offers?|provides?|handles?|sells?|lends?|issues?|pays?|hosts?|stores?|supports?)\b/i.test(
+          m[0],
+        ) &&
+        /\b(?:doesn['’]t|does\s+not|don['’]t|do\s+not|never|no\s+longer)\s+(?:actually\s+|really\s+|even\s+|currently\s+)?$/i.test(
+          c.text.slice(0, m.index),
+        )
+          ? /./.exec(c.text)
+          : null) ??
         // "Only sells individual plans, with no family plan": "with no" after the brand's offer denies the product.
         (/^\W*(?:but\s+|and\s+)?with\s+no\s+(?:[\w-]+\s+){0,2}$/i.test(c.text.slice(0, m.index)) &&
         OFFER_WORDS.test(priorOf(s, c))
@@ -370,6 +391,8 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         (CREDENTIAL.test(`${p.name} ${p.terms.join(' ')}`) &&
         (CREDENTIAL_VERB.test(c.text.slice(0, m.index)) ||
           CREDENTIAL_NONE.test(c.text.slice(0, m.index)) ||
+          CREDENTIAL_PENDING_BEFORE.test(c.text.slice(0, m.index)) ||
+          CREDENTIAL_PENDING_AFTER.test(c.text.slice(m.index + m[0].length)) ||
           CREDENTIAL_ADJ_AFTER.test(c.text.slice(m.index + m[0].length)))
           ? /./.exec(c.text)
           : null) ??
@@ -391,7 +414,9 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         DENIED_AFTER.test(c.text.slice(m.index + m[0].length)) ||
         (CREDENTIAL.test(`${p.name} ${p.terms.join(' ')}`) &&
           (/n['’]t|\bnot\b|\bnever\b/i.test(CREDENTIAL_VERB.exec(c.text.slice(0, m.index))?.[0] ?? '') ||
-            CREDENTIAL_NONE.test(c.text.slice(0, m.index)))) ||
+            CREDENTIAL_NONE.test(c.text.slice(0, m.index)) ||
+            CREDENTIAL_PENDING_BEFORE.test(c.text.slice(0, m.index)) ||
+            CREDENTIAL_PENDING_AFTER.test(c.text.slice(m.index + m[0].length)))) ||
         negatedBefore(c.text, m.index) ||
         DROPPED.test(c.text.slice(0, m.index)) ||
         (offer ? negatedBefore(c.text, offer.index + offer[0].length) && hasNegation(c.text.slice(0, m.index)) : false);
@@ -413,6 +438,9 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         continue;
       // "The current account doesn't automatically earn interest" says it is not automatic, not that it is missing.
       if (negated && /\b(?:automatically|by\s+default|on\s+its\s+own)\b/i.test(c.text)) continue;
+      // "No free plan for teams over five" is about a team past the free plan's limit, not a denial of the free plan.
+      if (negated && p.terms.some((x) => /^free\s+(?:plan|tier|version)$/i.test(x)) && PAST_THE_LIMIT.test(c.text))
+        continue;
       // "No platform fee on the Stocks and Shares ISA" denies a fee on the product, not the product itself.
       if (
         negated &&

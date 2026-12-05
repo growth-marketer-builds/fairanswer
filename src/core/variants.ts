@@ -293,6 +293,18 @@ const SAME: string[][] = [
     'times your salary',
     'times your income',
   ],
+  // Added after the fourteenth review: the same product in other everyday words.
+  ['recurring', 'regular', 'scheduled', 'automatic', 'repeat'],
+  ['buys', 'purchases'],
+  [
+    'margin trading',
+    'margin positions',
+    'margin position',
+    'trade on margin',
+    'trading on margin',
+    'leveraged positions',
+    'leveraged trades',
+  ],
   ['stocks and shares isa', 'investment isa', 'investing isa', 's&s isa', 'stocks & shares isa'],
   [
     'free plan',

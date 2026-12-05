@@ -314,8 +314,12 @@ failing. What it found was fixed as general rules, and every case is a test in `
   false lines and 20 of 172 correct ones. After the fourteenth round of fixes, 18 of those 20 correct lines
   are quiet: a claim the sentence denies ("it is false that", "does not claim", "ignore older posts") is not
   read as the claim, licences and "a 9-strong team" count as seats, "half a year" is six months, a team under
-  the free limit is not the limit, and money past a protection limit is not cover denied. Most of the 55
-  missed false lines are still open (free and fee-free claims, plan gates, fee periods and some protection
-  wordings), so treat the quick check as a first pass. The thirteenth reviewer's figures were 26 of 176 and
+  the free limit is not the limit, and money past a protection limit is not cover denied. A second batch of
+  fixes then took every line in the review's appendix of open cases, 97 false and 44 correct, to right, each
+  fixed by the kind of mistake rather than the phrase: a fee said to be nothing, a yearly fee or allowance
+  given for a shorter period, a percentage fee given as a flat sum, a per-person limit given per couple, a
+  free plan denied or given the wrong cap, a feature said to be Pro only, a place the brand serves left out,
+  a certificate said to be in progress, and steady returns. They are kept as tests. Wording nobody has tried
+  yet will still get past it, so treat the quick check as a first pass. The thirteenth reviewer's figures were 26 of 176 and
   4 of 116 on the first pass, 63 of 260 and 12 of 158 in all. The full check is the answer to wording the
   rules have not seen.

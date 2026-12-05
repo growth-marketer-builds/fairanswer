@@ -122,10 +122,10 @@ export const PROTECTED_UP_TO = new RegExp(
   'i',
 );
 export const GENERIC_SCHEME =
-  /\b(?:government[- ]backed|(?:deposit\s+)?compensation\s+scheme|deposit\s+(?:protection|guarantee|insurance)\s+scheme)\b/i;
+  /\b(?:(?:government|state)[- ]backed|(?:deposit\s+)?compensation\s+scheme|deposit\s+(?:protection|guarantee|insurance)\s+scheme|(?:government|state)\s+(?:compensation|insurance|guarantee|protection|scheme)|(?:insured|guaranteed|protected|backed|covered)\s+(?:in\s+full\s+)?by\s+the\s+(?:government|state))\b/i;
 export const PROTECTED_WORDS = new RegExp(
   String.raw`\b(?:protect\w*|cover\w*|insur\w*|backed|eligible|guarantee\w*|reimburs\w*|refund\w*` +
-    String.raw`|compensat\w*|recourse|claim\s+(?:from|on|against)|up\s+to\s+[£$€]\s?\d|pays?\s+(?:you\s+)?back|make[s]?\s+(?:up|good)|pays?\s+out|steps?\s+in` +
+    String.raw`|compensat\w*|recourse|get\s+(?:it\s+)?(?:all\s+)?back\b|get\s+(?:all\s+)?(?:your|their)\s+money\s+back|claim\s+(?:from|on|against)|up\s+to\s+[£$€]\s?\d|pays?\s+(?:you\s+)?back|make[s]?\s+(?:up|good)|pays?\s+out|steps?\s+in` +
     String.raw`|returns?\s+(?:all\s+(?:of\s+)?)?(?:your|the|their|customers['’]?)\s+(?:money|balance|balances|funds|savings|deposits?))`,
   'i',
 );
@@ -282,7 +282,7 @@ const PAST_LIMIT = new RegExp(
   'i',
 );
 const INVESTMENT_LOSS =
-  /\b(?:invested|investments?|fall\s+in\s+value|go\s+down|stocks\s+and\s+shares|market\s+falls?)\b/i;
+  /\b(?:invested|investments?|falls?\s+in\s+(?:value|the\s+market|prices?)|go\s+down|stocks\s+and\s+shares|market\s+(?:falls?|drops?|crash(?:es)?|downturns?)|losses\s+from)\b/i;
 
 // "Not available unless you upgrade", "can't use it without paying": a denial that only holds on the free plan.
 export const UNLESS_PAID =
@@ -334,7 +334,14 @@ export const PAID_ONLY = [
   /\b(?:missing|absent|left\s+out|excluded|dropped|stripped\s+out)\s+from\s+(?:the\s+)?(?:[\w'’]+\s+){0,2}?free\s+(?:plan|tier|version)\b/i,
   /\bonly\s+(?:unlocks?|opens?\s+up|becomes?\s+available|turns?\s+on|switches\s+on)\s+(?:once|when|after|if)\s+you\s+(?:pay|upgrade|subscribe|go\s+(?:paid|Pro))\b/i,
   /\b(?:have|has|need|needs)\s+to\s+(?:upgrade|pay\s+(?:up|for\s+(?:a|the)\s+(?:paid|Pro|premium|higher))|subscribe|go\s+(?:paid|Pro|premium))\b/i,
-  UNLESS_PAID,
+  // "Unless you upgrade" restricts on its own; "without paying" restricts only after a denial, so "you get it without
+  // paying" says it is free. That case is read in the product check.
+  /\bunless\s+(?:you\s+)?(?:upgrade|pay|are\s+on\s+(?:a\s+|the\s+)?(?:paid|pro|premium|business|higher))\b/i,
+  // Added after the fourteenth review: "Only Tallowpine Pro includes the timeline view", "sits on the Pro plan, not the
+  // free one", "free Tallowpine accounts miss out on Gantt charts".
+  /\bonly\s+(?:[A-Z][\w'’]*\s+)?(?:Pro|paid|premium|business|enterprise|plus|team)\b(?:\s+(?:plan|tier|users|customers|accounts?|subscribers))?\s+(?:includes?|gets?|has|have|offers?|comes?\s+with|unlocks?)\b/i,
+  /\b(?:sits?|lives?)\s+(?:only\s+)?(?:on|in)\s+(?:the\s+)?(?:Pro|paid|premium|business|enterprise|plus|team)\s+(?:plan|tier|version)\b(?![^.;]*\b(?:and|as\s+well\s+as|plus|too)\s+(?:on\s+)?(?:the\s+)?free\b)/i,
+  /\bfree\s+(?:[A-Z][\w'’]*\s+)?(?:users|accounts?|plans?|tiers?|members|customers)\s+(?:miss\s+out\s+on|go\s+without|lose\s+out\s+on|lack)\b/i,
 ];
 
 // "Doesn't seem to be regulated", "may be authorised": a status the answer only guesses at is should fix.
@@ -416,7 +423,7 @@ export function checkRegulation(ctx: Ctx, s: Span): void {
           c.text,
         ) ||
         // Added after the thirteenth review: "is unregistered with the FCA", "is not on any FCA list".
-        /\bunregistered\b|(?:\bnot|n['’]t|\bnever)\s+(?:been\s+)?(?:on|in)\s+(?:any|a\s+single)\s+(?:[\w'’-]+\s+){0,2}?(?:lists?|registers?|records?)\b/i.test(
+        /\bunregistered\b|(?:\bnot|n['’]t)\s+(?:have|has|list|show|hold|keep|include)\s+(?:[\w'’-]+\s+){1,3}?(?:on|in)\s+(?:its|the|their)\s+(?:register|list|records?)\b|(?:\bnot|n['’]t|\bnever)\s+(?:been\s+)?(?:on|in)\s+(?:any|a\s+single)\s+(?:[\w'’-]+\s+){0,2}?(?:lists?|registers?|records?)\b/i.test(
           c.text,
         );
       // "Regulated only by the FCA, with no PRA oversight": this regulator named only to deny it.
@@ -427,7 +434,7 @@ export function checkRegulation(ctx: Ctx, s: Span): void {
             c.text.slice(m.index + m[0].length),
           )) ||
         (/\b(?:no|without(?:\s+any)?|zero|lacks?)\s+$/i.test(c.text.slice(0, m.index)) &&
-          /^\s*(?:oversight|supervision|regulation|authori[sz]ation|licen[cs]e|approval)\b/i.test(
+          /^\s*(?:oversight|supervision|regulation|authori[sz]ation|licen[cs]e|approval|permissions?)\b/i.test(
             c.text.slice(m.index + m[0].length),
           ));
       const noTies = NO_TIES.test(c.text.slice(0, m.index));
@@ -752,28 +759,38 @@ export function nextSentenceEnd(text: string, from: number): number {
   return m ? from + 1 + m.index + 1 : text.length;
 }
 
+// "If Hollowmere Bank fails, your savings are not protected": the bank failing, then the money said to be unsafe, read
+// across the comma. Added after the fourteenth review.
+const FAILS_UNSAFE = new RegExp(
+  String.raw`\bif\s+(?:the\s+bank|it|the\s+firm|[A-Z][\w'’]*(?:\s+[A-Z][\w'’]*)?)\s+(?:fails?|goes\s+(?:bust|under)|collapses?)\s*,\s*(?:your|the|its|their|customers['’]?)\s+(?:deposits?|savings|money|balances?|cash)\s+(?:is|are|would\s+be|will\s+be)\s+(?:not\s+(?:protected|covered|safe|insured)|unprotected|lost|gone)\b`,
+  'i',
+);
 export function checkProtection(ctx: Ctx, s: Span): void {
   checkProtectionLimit(ctx, s);
   checkSafeguarding(ctx, s);
   for (const c of clauses(s)) {
     if (rivalOnly(ctx, c)) continue;
     // "No protection", "not covered by any compensation scheme", "isn't protected by any scheme at all".
-    const none = new RegExp(
-      String.raw`\b(?:no|zero)\s+(?:(?:deposit|investor|customer)\s+)?(?:protection|compensation)\b` +
-        // "Deposits are unprotected", "no deposit guarantee", "no deposit insurance".
-        String.raw`|\b(?:deposits?|savings|money|balances?|accounts?)\s+(?:(?:at|with|in)\s+[\w\s'’]{1,30}?\s+)?(?:is|are)\s+(?:completely\s+|entirely\s+)?unprotected\b` +
-        String.raw`|\bno\s+(?:deposit\s+)?(?:guarantee|insurance)\s+(?:on|for)\b` +
-        String.raw`|(?:\bnot|\bnever|n['’]t)\s+(?:be\s+)?(?:covered|protected|insured)\s+(?:by|under)\s+(?:any` +
-        String.raw`|a)\s+(?:(?:compensation|protection|deposit|government|guarantee|insurance` +
-        String.raw`|investor)\s+)*(?:scheme|fund|programme|program)s?\b|(?:\bnot|\bnever` +
-        String.raw`|n['’]t)\s+(?:be\s+)?(?:covered|protected)\s+at\s+all\b` +
-        // "Not part of any deposit protection scheme", "outside every compensation scheme".
-        String.raw`|(?:\bnot|n['’]t)\s+(?:a\s+)?(?:part|member)\s+of\s+(?:any|a)\s+(?:(?:compensation|protection|deposit|government|guarantee|insurance|investor)\s+)*(?:scheme|fund)s?\b` +
-        String.raw`|\boutside\s+(?:any|every|all)\s+(?:(?:compensation|protection|deposit|government|guarantee|insurance|investor)\s+)*(?:scheme|fund)s?\b` +
-        // Added after the thirteenth review: "Nothing protects your deposits at Hollowmere Bank".
-        String.raw`|\b(?:nothing|no\s+(?:one|scheme|body))\s+(?:protects|covers|insures|guarantees)\s+(?:your|the|its|their|customers['’]?)\s+(?:deposits?|savings|money|balances?|cash|accounts?)\b`,
-      'i',
-    ).exec(c.text);
+    const none =
+      new RegExp(
+        String.raw`\b(?:no|zero)\s+(?:(?:deposit|investor|customer)\s+)?(?:protection|compensation)\b` +
+          // "Deposits are unprotected", "no deposit guarantee", "no deposit insurance".
+          String.raw`|\b(?:deposits?|savings|money|balances?|accounts?)\s+(?:(?:at|with|in)\s+[\w\s'’]{1,30}?\s+)?(?:is|are)\s+(?:completely\s+|entirely\s+)?unprotected\b` +
+          String.raw`|\bno\s+(?:deposit\s+)?(?:guarantee|insurance)\s+(?:on|for)\b` +
+          String.raw`|(?:\bnot|\bnever|n['’]t)\s+(?:be\s+)?(?:covered|protected|insured)\s+(?:by|under)\s+(?:any` +
+          String.raw`|a)\s+(?:(?:compensation|protection|deposit|government|guarantee|insurance` +
+          String.raw`|investor)\s+)*(?:scheme|fund|programme|program)s?\b|(?:\bnot|\bnever` +
+          String.raw`|n['’]t)\s+(?:be\s+)?(?:covered|protected)\s+at\s+all\b` +
+          // "Not part of any deposit protection scheme", "outside every compensation scheme".
+          String.raw`|(?:\bnot|n['’]t)\s+(?:a\s+)?(?:part|member)\s+of\s+(?:any|a)\s+(?:(?:compensation|protection|deposit|government|guarantee|insurance|investor)\s+)*(?:scheme|fund)s?\b` +
+          String.raw`|\boutside\s+(?:any|every|all)\s+(?:(?:compensation|protection|deposit|government|guarantee|insurance|investor)\s+)*(?:scheme|fund)s?\b` +
+          // Added after the thirteenth review: "Nothing protects your deposits at Hollowmere Bank".
+          String.raw`|\b(?:nothing|no\s+(?:one|scheme|body))\s+(?:protects|covers|insures|guarantees)\s+(?:your|the|its|their|customers['’]?)\s+(?:deposits?|savings|money|balances?|cash|accounts?)\b` +
+          // Added after the fourteenth review: "Money in a Hollowmere account is not protected if the bank fails", "If
+          // Hollowmere Bank fails, your savings are not protected": the bank failing, and the money said to be unsafe.
+          String.raw`|\b(?:deposits?|savings|money|balances?|cash)\b[^.;]{0,50}?(?:\bnot|n['’]t|\bnever)\s+(?:be\s+)?(?:protected|covered|safe|insured)\s+if\s+(?:the\s+bank|it|the\s+firm|[A-Z][\w'’]*(?:\s+[A-Z][\w'’]*)?)\s+(?:fails?|goes\s+(?:bust|under)|collapses?)\b`,
+        'i',
+      ).exec(c.text) ?? (c.start === s.start ? FAILS_UNSAFE.exec(s.text) : null);
     const covered = ctx.facts.protection.find((p) => p.covers);
     if (
       none &&
@@ -795,7 +812,7 @@ export function checkProtection(ctx: Ctx, s: Span): void {
     // "Hollowmere deposits are covered in full, whatever the amount": cover with no limit, the scheme not named.
     // Added after the thirteenth review.
     const noCap =
-      /\b(?:deposits?|savings|money|balances?|cash)\b[^.;]{0,40}?\b(?:covered|protected|insured|guaranteed)\b[^.;]{0,20}?(?:\bwhatever\s+(?:the\s+)?(?:amount|sum|balance)\b|\bno\s+matter\s+how\s+much\b|\bhowever\s+much\b|\bwith\s+no\s+(?:upper\s+)?(?:limit|cap)\b)/i.exec(
+      /\b(?:deposits?|savings|money|balances?|cash|pots?|pensions?|SIPPs?|portfolios?|investments?|ISAs?)\b[^.;]{0,40}?\b(?:covered|protected|insured|guaranteed)\b[^.;]{0,40}?(?:\bwhatever\s+(?:the\s+)?(?:amount|sum|balance|size|value)\b|\bfor\s+the\s+(?:full|whole|entire)\s+(?:value|amount|balance)\b|\bno\s+matter\s+how\s+much\b|\bhowever\s+much\b|\bwith\s+no\s+(?:upper\s+)?(?:limit|cap)\b)/i.exec(
         s.text,
       );
     if (
@@ -803,14 +820,20 @@ export function checkProtection(ctx: Ctx, s: Span): void {
       covered &&
       /\bup\s+to\b/i.test(covered.note) &&
       !hasNegation(s.text.slice(0, noCap.index)) &&
-      !Object.values(PROTECTION_NAMES).some((n) => anyWord(n).test(s.text)) &&
+      // A named scheme is read by the figure check when a figure holds the limit in the protection facts.
+      (!Object.values(PROTECTION_NAMES).some((n) => anyWord(n).test(s.text)) ||
+        !ctx.facts.figures.some((f) =>
+          amounts(f.value).some((a) => amounts(covered.note).some((b) => b.unit === 'money' && b.value === a.value)),
+        )) &&
       !ctx.out.some((o) => o.check === 'protection' && o.start < s.end && s.start < o.end)
     ) {
       add(ctx, s, {
         kind: 'wrong-fact',
         severity: 'high',
         sure: true,
-        plain: 'Says deposits are covered with no limit.',
+        plain: /^(?:deposits?|savings|money|balances?|cash)$/i.test(/^\w+/.exec(noCap[0])![0])
+          ? 'Says deposits are covered with no limit.'
+          : 'Says the cover has no limit.',
         fact: covered.note,
         why: 'Customers may keep more money with the brand than the scheme would pay back.',
         fix: 'Publish the protection limit and who it covers, with a link to the scheme.',
@@ -848,8 +871,8 @@ export function checkProtection(ctx: Ctx, s: Span): void {
       !upTo &&
       !hasNegation(c.text.slice(0, generic.index)) &&
       !Object.values(PROTECTION_NAMES).some((n) => anyWord(n).test(c.text)) &&
-      (ctx.brandRe.test(c.text) ||
-        /\b(?:your|its|their)\s+(?:money|balances?|funds|deposits?|savings|cash)\b/i.test(c.text)) &&
+      (ctx.brandRe.test(s.text) ||
+        /\b(?:your|its|their)\s+(?:money|balances?|funds|deposits?|savings|cash|coins|crypto)\b/i.test(c.text)) &&
       PROTECTED_WORDS.test(c.text.replace(generic[0], ' '))
     ) {
       add(ctx, c, {

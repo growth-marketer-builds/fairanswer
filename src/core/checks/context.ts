@@ -41,7 +41,7 @@ export const OFFER_WORDS = new RegExp(
   String.raw`\b(?:(?:they|it|we)\s+(?:also\s+)?do|installs?|installing|fits?|fitting|offers?|offering|lends?|lending` +
     String.raw`|provides?|gives?|giving|runs?|running|arrang(?:es?|ing)|handles?|sells?|issues?|opens?` +
     String.raw`|supports?|lets?\s+(?:you|your\s+[a-z]+|(?:[A-Z]{2,3}\s+|[A-Z][a-z]+\s+)?[a-z]{3,}s)|allows?\s+(?:you|users|customers)|you\s+can` +
-    String.raw`|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?` +
+    String.raw`|users\s+can|customers\s+can|(?:you|users|customers)\s+(?:cannot|can\s+not|can['’]t)\s+(?:use|set\s+up|open|get|start|schedule|create|turn\s+on|make)|available|has|have|includes?|features?|lists?|pays?|paid|earns?` +
     String.raw`|added|adds|launched|comes\s+with|come\s+with|ships\s+with|ships|shipping|releases?|bundles?|(?:also\s+)?does` +
     String.raw`|can\s+(?:also\s+|even\s+)?|helps?\s+(?:you\s+|clinics\s+|teams\s+|users\s+)?with|covers?` +
     String.raw`|takes?\s+care\s+of|works?\s+with|integrates?\s+with|connects?\s+(?:to|with)|syncs?\s+with` +
@@ -61,7 +61,7 @@ export const AVAILABLE_WORDS = new RegExp(
     String.raw`|coverage\s+(?:in|across|throughout)|flies\s+to|flights?\s+to|routes?\s+to` +
     String.raw`|lend(?:s|ing)?\s+(?:to\s+(?:people|customers|borrowers)\s+)?(?:in|across|throughout)|nationwide` +
     String.raw`|deliver(?:s|ing|ed)?\s+(?:to|in|across|throughout|nationwide)|delivery\s+(?:to|in|across)` +
-    String.raw`|ships?\s+to|available|welcomes?|can\s+open|sign\s+up|signs\s+up|join\s+from|operates?|operating` +
+    String.raw`|ships?\s+to|(?:un)?available|welcomes?|can\s+open|sign\s+up|signs\s+up|join\s+from|operates?|operating` +
     String.raw`|serves?|serving|open\s+to|accepts?|launched|expanded\s+(?:to|into)|rolled\s+out|access` +
     String.raw`|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|can\s+get|works?\s+(?:in|for|across|throughout|from)` +
     String.raw`|send\s+(?:money\s+)?from|used\s+(?:in|across|throughout)` +
@@ -71,7 +71,7 @@ export const AVAILABLE_WORDS = new RegExp(
     String.raw`|(?:customers|users|clients|businesses|companies|firms|clinics|practices|teams|people|residents` +
     String.raw`|shops|stores|anyone|consumers|patients|freelancers|those)\s+` +
     String.raw`(?:in|from|across|throughout|based\s+in|living\s+in|located\s+in)|residents` +
-    String.raw`|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in` +
+    String.raw`|(?:licen[sc]ed|authori[sz]ed)\s+in` +
     // "Not sold in the UK", "isn't offered in Europe", "popular with American traders".
     String.raw`|(?:sold|offered)\s+(?:in|across|throughout|to)|sells?\s+(?:in|across|throughout|to)|popular\s+(?:with|among|in))\b`,
   'i',

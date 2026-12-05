@@ -62,7 +62,7 @@ uses on the answers:
 2. It drafts a replacement line from your fact sheet, and says what it replaces.
 3. "Check the fixed page" reads the page before and after the drafts go in. A fix passes only when no
    sentence on the fixed page says otherwise and the fact is stated so it can be read. A fact the page
-   already stated well is counted as made clearer, not as a fix. A fix fails, quoting the sentence,
+   already stated well is counted as made easier to find, not as a fix. A fix fails, quoting the sentence,
    while a line still says the opposite. Any fact the edit removed by accident, and any new sentence the
    checks flag, is listed. With no page pasted there is nothing to re-test, and it says so.
 4. With your own AI key, "Ask again" puts the question to the model twice, with only the old page and
