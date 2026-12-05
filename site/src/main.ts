@@ -7,7 +7,7 @@ import { emptyForm, FINANCIAL, REGULATORS, SCHEMES, suggestQuestions, toFacts, t
 import type { FactForm } from './facts.js';
 import { PROVIDERS } from '../../src/ask.js';
 import { splitReply } from '../../src/core/split.js';
-import { looksEnglish } from '../../src/core/text.js';
+import { hostOf, looksEnglish } from '../../src/core/text.js';
 import { extractFacts, mergeFacts } from './extract.js';
 import { applyFixes, askAgain, fixSource, retest } from './fix-source.js';
 import { ROOM, ROOM_SCHEMA, fixedChallenges, parseRoom, replyPrompt, roomPrompt, verifyChallenge } from '../../src/core/room.js';
@@ -468,8 +468,11 @@ function goTo(step: number, focus = true, keep = false, push = true) {
   if (step === 1) renderMyBrands();
   if (step === 2) {
     renderBrandBar();
-    // Open for a new brand, where it saves the most typing.
+    // Open for a new brand, where it saves the most typing. A new brand sees the paste box first, and the
+    // six questions only once it pastes a page or chooses to type them in.
+    const fresh = !state.form.name.trim() && !state.form.figures.some((f) => f.label.trim()) && !state.demo;
     $<HTMLDetailsElement>('fill').open = !state.form.figures.some((f) => f.label.trim()) && !state.demo;
+    showFacts(!fresh || factsShown);
   }
   document.querySelectorAll<HTMLElement>('section.step').forEach((s) => (s.hidden = Number(s.dataset.step) !== step));
   if (step === 1) fitShow();
@@ -730,9 +733,18 @@ function clearNameError() {
   $('f-name').removeAttribute('aria-invalid');
 }
 
+/** Whether the six questions on the facts step are showing, once a new brand pastes a page or types them in. */
+let factsShown = false;
+function showFacts(on = true) {
+  if (on) factsShown = true;
+  $('facts').hidden = !on;
+  $('by-hand-row').hidden = on;
+}
+
 function validFacts(): boolean {
   if (state.form.name.trim()) return true;
   if (state.step !== 2) goTo(2, false);
+  showFacts();
   $('f-name-error').textContent = 'Enter your brand name.';
   $('f-name').setAttribute('aria-invalid', 'true');
   $('f-name').focus();
@@ -767,6 +779,10 @@ function setupFacts() {
     $('f-risk-field').hidden = !state.form.risky;
     persist();
   });
+  $('by-hand').addEventListener('click', () => {
+    showFacts();
+    $('f-name').focus();
+  });
   $('fill-go').addEventListener('click', () => {
     const status = $('fill-status');
     const text = $<HTMLTextAreaElement>('fill-text').value;
@@ -781,9 +797,11 @@ function setupFacts() {
     const wasRisky = state.form.risky;
     const { form, added, guessedCategory } = mergeFacts(state.form, x);
     if (!added && form.domain === state.form.domain) {
+      showFacts();
       status.textContent = `FairAnswer found no prices, rates, regulators or places in that text. Fill in the questions below instead.${foreign}`;
       return;
     }
+    showFacts();
     if (state.demo) state.demo = '';
     state.form = form;
     persist();
@@ -822,6 +840,7 @@ function setupFacts() {
     persist();
     syncForm();
     renderBrandBar();
+    showFacts();
     $('starter-status').textContent = `${d ? `Filled in the facts for ${d.facts.name}, a made-up sample. Change the brand name to your own and it is saved as your brand.` : 'Started a blank form.'}${kept ? ` ${kept} is kept in Your brands.` : ''}`;
     starter.value = '';
   });
@@ -1465,12 +1484,50 @@ function quoteWithMark(text: string, part?: string): (string | HTMLElement)[] {
   return [text.slice(0, at), h('mark', {}, part), text.slice(at + part.length)];
 }
 
+// ---------- Results on a phone: one part at a time ----------
+// On a narrow screen the results page runs to many screens, so a row of buttons shows one part at a time.
+// On a wide screen the buttons are hidden and every part shows, side by side.
+const VIEWS: [string, string][] = [
+  ['fix', 'Fix these'],
+  ['source', 'Fix the source'],
+  ['vis', 'Who gets recommended'],
+  ['faq', 'FAQ fix kit'],
+  ['room', 'Readers push back'],
+];
+let view = 'fix';
+function renderViews() {
+  const shown = VIEWS.filter(([id]) => id !== 'source' || !$('source-fix').hidden);
+  if (!shown.some(([id]) => id === view)) view = 'fix';
+  document.querySelectorAll<HTMLElement>('[data-tab]').forEach((el) => el.classList.toggle('off', el.dataset.tab !== view));
+  $('view-tabs').replaceChildren(
+    ...shown.map(([id, label]) =>
+      h('button', { type: 'button', class: 'view-tab', 'data-view': id, 'aria-pressed': String(id === view), onclick: () => showView(id) }, label),
+    ),
+  );
+}
+function showView(id: string, focus = false) {
+  view = id;
+  renderViews();
+  const panel = document.querySelector<HTMLElement>(`[data-tab="${id}"]:not(.off)`);
+  if (focus) panel?.querySelector<HTMLElement>('h2')?.focus();
+  // The buttons are drawn again, so keep the focus on the one just pressed.
+  else document.querySelector<HTMLElement>(`.view-tab[data-view="${id}"]`)?.focus();
+}
+// A link to a part that is out of view on a phone, such as "See the line on your page", shows that part first.
+document.addEventListener('click', (e) => {
+  const a = (e.target as Element | null)?.closest?.('a[href^="#"]');
+  const target = a && document.getElementById(a.getAttribute('href')!.slice(1));
+  const part = target?.closest<HTMLElement>('[data-tab].off');
+  if (part) showView(part.dataset.tab!);
+});
+
 function renderSourceFix(r: Report, fixes?: SourceFix[], checked = false) {
   const page = $<HTMLTextAreaElement>('fill-text').value;
   const list = fixes ?? fixSource(page, r.brand, r);
   sourceFixes = { report: r, page, fixes: list, checked };
   const panel = $('source-fix');
   panel.hidden = !list.length;
+  renderViews();
   if (!list.length) return;
   $('source-hint').textContent = page.trim()
     ? 'Your own page is one place assistants read. For each mistake, here is the line on your page that could be read the same wrong way, why, and a line to put there instead. The same checks that read the answers read every sentence of your page.'
@@ -1695,6 +1752,18 @@ function renderVisibility(r: Report) {
       h('p', {}, 'Rivals named: ', [...rivals.entries()].sort((a, b) => b[1] - a[1]).map(([c, k]) => `${c} (${plural(k, 'answer', 'answers')})`).join(', '), '.'),
     );
   else if (r.brand.competitors.length) lines.push(h('p', {}, 'No rivals named.'));
+  // Other websites the answers point to. Assistants often repeat what these pages say, so they are worth checking.
+  const own = (r.brand.domain ?? '').toLowerCase().replace(/^www\./, '');
+  const sites = new Map<string, number>();
+  for (const res of r.results) {
+    const hosts = new Set(res.citations.map(hostOf).filter((x) => x && !(own && (x === own || x.endsWith(`.${own}`)))));
+    for (const x of hosts) sites.set(x, (sites.get(x) ?? 0) + 1);
+  }
+  if (sites.size)
+    lines.push(
+      h('p', {}, 'Other sites the answers point to: ', [...sites.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([x, k]) => `${x} (${plural(k, 'answer', 'answers')})`).join(', '), '.'),
+      h('p', { class: 'hint' }, 'Assistants repeat what these pages say. Read what they say about you, and ask them to correct anything out of date.'),
+    );
   const m = methodOf(r);
   // Questions that name the brand always get it named, so those are counted apart from the fair test.
   if (m.named.answers && m.open.answers)

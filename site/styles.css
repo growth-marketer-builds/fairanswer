@@ -3413,19 +3413,44 @@ section.step.dropping {
   scroll-margin-top: 16px;
 }
 
+/* On a phone the results show one part at a time; these buttons pick the part. */
+.view-tabs {
+  display: none;
+}
+
 @media (max-width: 900px) {
-  .jump {
+  .view-tabs {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 20px;
-    margin: -12px 0 24px;
+    gap: 8px;
+    margin: -8px 0 24px;
   }
 
-  .jump a {
-    display: inline-flex;
-    align-items: center;
+  .view-tab {
     min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
     font-weight: 500;
+    cursor: pointer;
+  }
+
+  .view-tab[aria-pressed='true'] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--surface);
+  }
+
+  .view-tab:focus-visible {
+    outline: 3px solid var(--focus, var(--ink));
+    outline-offset: 2px;
+  }
+
+  [data-tab].off {
+    display: none;
   }
 }
 
@@ -4010,4 +4035,16 @@ section.step.dropping {
   text-decoration-thickness: 2px;
   border-radius: 2px;
   padding: 0 2px;
+}
+
+/* A new brand: paste a page, or choose to type the facts in */
+.by-hand-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 0 24px;
+}
+.by-hand-row .hint {
+  margin: 0;
 }

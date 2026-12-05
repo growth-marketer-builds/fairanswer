@@ -94,6 +94,12 @@ for (const [name, viewport] of SIZES) {
       if ((await page.locator('#faq li').count()) === 0) problems.push(`${where}: sample ${id} wrote no FAQ fixes`);
       if (await wide(page)) problems.push(`${where}: sample ${id} scrolls sideways`);
     }
+    // On a phone the results show one part at a time: the page is shorter, and the FAQ kit sits behind its button.
+    if (await page.isVisible('.view-tab')) {
+      if (await page.isVisible('#faq-h')) problems.push(`${where}: a phone shows every part of the results at once`);
+      await page.click('.view-tab[data-view="faq"]');
+      if (!(await page.isVisible('#faq-h'))) problems.push(`${where}: the FAQ fix kit button did not show the kit`);
+    }
     for (const button of ['#export-docx', '#export-csv', '#download-faq', '#export-png', '#export-kit']) {
       const [d] = await Promise.all([page.waitForEvent('download'), page.click(button)]);
       if (!d.suggestedFilename()) problems.push(`${where}: ${button} gave no file`);
@@ -113,7 +119,9 @@ for (const [name, viewport] of SIZES) {
     await home(page);
     await page.click('#start-own');
     if ((await step(page)) !== '2') problems.push(`${where}: Start did not open the facts`);
-    await page.fill('#f-name', '');
+    // A new brand sees the paste box and one button, not 28 empty boxes.
+    if (await page.isVisible('#facts')) problems.push(`${where}: a new brand sees every question before pasting or choosing to type`);
+    if (!(await page.isVisible('#by-hand'))) problems.push(`${where}: no way to type the facts in by hand`);
     await page.click('#to-3');
     if ((await step(page)) !== '2') problems.push(`${where}: the answers step opened with no brand name`);
     if (!(await page.textContent('#f-name-error')).trim()) problems.push(`${where}: no message for a missing brand name`);
@@ -211,6 +219,7 @@ for (const [name, viewport] of SIZES) {
     if (colorScheme === 'dark') await m.evaluate(() => document.getElementById('theme').click());
     if (await m.isVisible('#my-brands')) problems.push(`${where} monthly: a first visit shows a brand list`);
     await m.click('#start-own');
+    await m.click('#by-hand');
     await m.fill('#f-name', 'Testbrand');
     await m.click('#to-3');
     const asked = await m.$$eval('#answers input[id^="q-"]', (q) => q.map((x) => x.value));

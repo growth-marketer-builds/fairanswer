@@ -68,10 +68,11 @@ have given them.
 Or check your own brand. It takes about 10 minutes the first time, on a phone or a laptop, with **nothing to
 install and no account**:
 
-1. **Add your facts.** Press Check your brand, then fill in your name, website and rivals, what you **do and do
-   not offer**, your prices or fees (and the old ones), and where you are available. Banks, payments
-   firms, crypto exchanges and wealth managers also add their **regulators and protection**. You can
-   start from a sample and change it.
+1. **Add your facts.** Press Check your brand and **paste your pricing or about page**: FairAnswer fills in
+   your prices, trial lengths, regulators and where you are available, for you to check. Then add your
+   name, website and rivals, and what you **do and do not offer**. Banks, payments firms, crypto exchanges
+   and wealth managers also check their **regulators and protection**. You can type it all in instead,
+   or start from a sample and change it.
 2. **Add the answers.** FairAnswer suggests questions from your facts. Ask them in ChatGPT, Claude,
    Gemini or any other assistant and **paste in what it said**. Or ask from the page with your own API key.
 3. **Read the results.** Every problem is marked in place and labelled **must fix**, should fix or to check, with why it matters and what
@@ -117,7 +118,9 @@ a colour (Must fix, Should fix, To check), the exact words, your fact beside the
 ![Results for a made-up project management app: 3 problems and 1 thing to check across 3 answers: 2 must fix, 1 should fix and 1 to check. The first answer has a product the brand does not offer, a dated-answer hedge and an old price marked in place, each with the brand's own fact, why it matters and what to do. Beside it, a table of which assistant named the brand and which rivals were named instead, and the FAQ fix kit written from the brand's facts](docs/images/results.png)
 
 The "Who gets recommended" table shows, for each assistant, how often it named you and cited your
-website and how many problems its answers had, then which rivals were named and how often. The FAQ fix kit turns every problem into a plain question and answer from your facts,
+website and how many problems its answers had, then which rivals were named and how often, and which
+other websites the answers point to, since assistants repeat what those pages say. On a phone, the
+results show one part at a time, picked from a row of buttons. The FAQ fix kit turns every problem into a plain question and answer from your facts,
 ready to paste into your site as a plain page, with FAQPage markup if you want it. Plain text is the part
 that matters: Google shows FAQ rich results only for a few kinds of site, and no assistant has said it reads the markup.
 

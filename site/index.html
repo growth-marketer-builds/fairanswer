@@ -162,12 +162,16 @@
           <div class="own-row"><button id="fill-go" type="button" class="button secondary">Fill in my facts</button></div>
           <p id="fill-status" class="status" role="status" aria-live="polite"></p>
         </details>
+        <div class="by-hand-row" id="by-hand-row" hidden>
+          <button id="by-hand" type="button" class="button secondary">Type my facts in myself</button>
+          <p class="hint">Six short questions, about five minutes. You can still paste a page later.</p>
+        </div>
         <div class="starter">
           <label for="starter">Start from</label>
           <select id="starter"></select>
           <p id="starter-status" class="status" role="status" aria-live="polite"></p>
         </div>
-        <form id="facts" class="questions" novalidate>
+        <form id="facts" class="questions" novalidate tabindex="-1">
           <fieldset class="question">
             <legend><span class="q-num" aria-hidden="true">1</span>Your brand</legend>
             <div class="grid-2">
@@ -288,7 +292,7 @@
         <section class="score" aria-labelledby="score-h">
           <h2 id="score-h" class="visually-hidden">Scorecard</h2>
           <ul id="tiles" class="tiles"></ul>
-          <nav class="jump" aria-label="On this page"><a href="#ans-h">Answers</a><a href="#source-h">Fix the source</a><a href="#vis-h">Who gets recommended</a><a href="#faq-h">FAQ fix kit</a></nav>
+          <div class="view-tabs" id="view-tabs" role="group" aria-label="Show one part of the results"></div>
         </section>
         <section class="panel history" id="history" aria-labelledby="history-h" hidden>
           <h2 id="history-h"></h2>
@@ -305,11 +309,11 @@
         </section>
         <div class="results-grid">
           <div class="main-col">
-            <section class="panel" aria-labelledby="ans-h">
+            <section class="panel" aria-labelledby="ans-h" data-tab="fix">
               <h2 id="ans-h" tabindex="-1">Fix these, most serious first</h2>
               <ol id="result-answers" class="result-answers"></ol>
             </section>
-            <section class="panel source-fix" id="source-fix" aria-labelledby="source-h" hidden>
+            <section class="panel source-fix" id="source-fix" aria-labelledby="source-h" data-tab="source" hidden>
               <h2 id="source-h" tabindex="-1">Fix the source</h2>
               <p class="hint" id="source-hint"></p>
               <ol id="source-list" class="source-list"></ol>
@@ -323,15 +327,15 @@
             </section>
           </div>
           <aside class="side">
-            <section class="panel" aria-labelledby="vis-h">
+            <section class="panel" aria-labelledby="vis-h" data-tab="vis">
               <h2 id="vis-h" tabindex="-1">Who gets recommended</h2>
               <div id="visibility"></div>
             </section>
-            <section class="panel" aria-labelledby="method-h">
+            <section class="panel" aria-labelledby="method-h" data-tab="vis">
               <h2 id="method-h">How this was checked</h2>
               <ul id="method" class="method"></ul>
             </section>
-            <section class="panel" aria-labelledby="faq-h">
+            <section class="panel" aria-labelledby="faq-h" data-tab="faq">
               <h2 id="faq-h" tabindex="-1">FAQ fix kit</h2>
               <p class="hint">Publish these on your site in your own words. A plain page of questions and answers can help assistants find the right facts. Financial firms: a page like this can count as a financial promotion, so get compliance sign-off first and use any prescribed risk warning word for word.</p>
               <ol id="faq" class="faq"></ol>
@@ -343,7 +347,7 @@
             </section>
           </aside>
         </div>
-        <section class="panel room" id="room" aria-labelledby="room-h">
+        <section class="panel room" id="room" aria-labelledby="room-h" data-tab="room">
           <h2 id="room-h" tabindex="-1">Readers push back</h2>
           <p class="hint">Up to five readers push on this report: your head of comms, your compliance lead, a customer who asked, your head of growth and a sceptical board member. A reader speaks only when the report gives them something to push on. With no key, each point restates a finding, a rival or a count in that reader's words. With your own key, an AI writes the points: one whose quote is in an answer is marked "Quote found", one tied to nothing is marked as one reader's view, and one that quotes words or numbers the answers and your facts do not have is dropped.</p>
           <ol id="room-list" class="room-list"></ol>

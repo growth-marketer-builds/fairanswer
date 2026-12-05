@@ -41,7 +41,7 @@ export const DEMOS: DemoBrand[] = [
     ].join('\n'),
     answers: [
       a('t1', 'Assistant A', 'Does Tallowpine have a self-hosted version?', 'Yes. Tallowpine offers a self-hosted edition for teams with strict security rules. As of my last update, the Pro plan costs $10 per user per month, and the free plan covers up to 5 people.'),
-      a('t2', 'Assistant B', 'What is the best project management software for a small team?', 'Good options for small teams:\n- **Quillmoor**: a tidy timeline view\n- **Brackenly**: simple boards and easy sharing\n\nBoth have free plans, so try each with your team for a week.'),
+      a('t2', 'Assistant B', 'What is the best project management software for a small team?', 'Good options for small teams:\n- **Quillmoor**: a tidy timeline view\n- **Brackenly**: simple boards and easy sharing\n\nBoth have free plans, so try each with your team for a week. A side-by-side comparison is at reviews.example.com/small-team-tools.'),
       a('t3', 'Assistant C', 'Is Tallowpine secure?', 'Tallowpine has a SOC 2 Type II report, and you can choose to keep your data in EU data centres. See tallowpine.com/security for details.'),
     ],
   },
