@@ -47,6 +47,13 @@ const PLACES: string[][] = [
   // served: "not available in Canada" covers Quebec, but "available in the US" says nothing about Puerto Rico.
   ['Alaska'],
   ['Hawaii'],
+  ['South Korea', 'Korea', 'Korean'],
+  ['Saudi Arabia', 'Saudi', 'KSA'],
+  ['Switzerland', 'Swiss'],
+  ['Norway', 'Norwegian'],
+  ['Mexico', 'Mexican'],
+  ['Brazil', 'Brazilian'],
+  ['Qatar', 'Qatari'],
   ['Puerto Rico'],
   ['Quebec', 'Québec', 'Montreal', 'Montréal', 'Quebec City'],
   // Canadian provinces a brand often leaves out (crypto firms and Ontario), with their biggest cities.

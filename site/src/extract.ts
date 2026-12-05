@@ -36,7 +36,7 @@ const RISK_WARNING = /\b(?:you\s+(?:could|can|may|might)\s+(?:lose|get\s+back\s+
 
 // Commas only inside a number, so "Free: $0, up to 3 agents" reads $0, not "$0,".
 // "24.8p per kWh" and "5c a minute" are prices in pence and cents.
-const MONEY = /(?:[£$€]\s?\d+(?:,\d{3})*(?:\.\d+)?(?:\s?(?:k|m|bn)\b)?|\d+(?:,\d{3})*(?:\.\d+)?\s?(?:GBP|USD|EUR)\b|(?<![\w.£$€])\d{1,3}(?:\.\d+)?p\b(?=\s*(?:per|a|an|each|\/|for|to)\b))/i;
+const MONEY = /(?:(?:(?<![A-Za-z])(?:C|A|NZ|S|HK|US)\$|[£$€])\s?\d+(?:,\d{3})*(?:\.\d+)?(?:\s?(?:k|m|bn)\b)?|\d+(?:,\d{3})*(?:\.\d+)?\s?(?:GBP|USD|EUR)\b|(?<![\w.£$€])\d{1,3}(?:\.\d+)?p\b(?=\s*(?:per|a|an|each|\/|for|to)\b))/i;
 const PERCENT = /\d+(?:\.\d+)?\s?%/;
 const PRICE_FOR = new RegExp(`(${MONEY.source})\\s+(?:a|an|per)\\s+(month|year|week|day)\\s+for\\s+([a-z][a-z\\s-]{2,50}?)(?=\\s*(?:,|\\band\\b|\\bbased\\b|\\bon\\b|[.;]|$))`, 'gi');
 const CHANGE_ANY = new RegExp(`\\b(?:rose|went(?:\\s+up|\\s+down)?|increased|fell|dropped|changed|moved|jumped|climbed|(?:was|were)\\s+(?:raised|cut|reduced|lowered|increased))\\s+from\\s+(${MONEY.source}|${PERCENT.source})\\s+to\\s+(${MONEY.source}|${PERCENT.source})`, 'gi');
@@ -113,6 +113,9 @@ interface TableRow {
 function readTable(lines: string[], at: number): { end: number; head: string[]; rows: TableRow[] } | undefined {
   const head = cells(lines[at] ?? '');
   if (!head || head.length < 2 || RULE_ROW.test(lines[at]!)) return undefined;
+  // " | UK | Ireland | US" with no outer pipes leaves the name column's header blank: keep it, so columns line up.
+  const first = cells(lines[at + 1] ?? '') ?? cells(lines[at + 2] ?? '');
+  if (first && first.length === head.length + 1 && /^\s*\|/.test(lines[at]!) && !/\|\s*$/.test(lines[at]!)) head.unshift('');
   const rows: TableRow[] = [];
   let end = at + 1;
   for (; end < lines.length; end++) {
@@ -123,6 +126,26 @@ function readTable(lines: string[], at: number): { end: number; head: string[]; 
     if (c[0]) rows.push({ name: c[0], cells: c.slice(1).map((text, i) => ({ header: head[i + 1] ?? '', text })) });
   }
   return rows.length ? { end, head, rows } : undefined;
+}
+
+/** The place a column header names, written as a sentence would ("the US", "South Korea"), or nothing. */
+function columnPlace(header: string): string | undefined {
+  const h = header.replace(/[*_`]+/g, '').trim();
+  if (!h || /\d/.test(h)) return undefined;
+  // "Europe" is wider than the EU, so a column headed Europe keeps its own word.
+  if (/^europe$/i.test(h)) return 'Europe';
+  const known = placeLabel(h);
+  // "South Wales" or "North West" names a region: keep the header whole rather than the country inside it.
+  const m = placeMentions(h)[0];
+  if (known && m && (m.at > 0 || m.end < h.length) && !/^the\s/i.test(h)) return h;
+  if (known && h.split(/\s+/).length <= 3) return known;
+  if (/^rest\s+of\s+(?:the\s+)?world$/i.test(h)) return 'the rest of the world';
+  return PLACE_START.test(h) && h.split(/\s+/).length <= 3 ? h : undefined;
+}
+/** A table whose columns, after the name column, are places: "Plan | UK | Ireland | US". */
+function placeColumns(t: { head: string[] }): boolean {
+  const cols = t.head.slice(1).filter((h) => h.trim());
+  return cols.length >= 2 && cols.filter((h) => columnPlace(h)).length >= Math.max(2, cols.length - 1);
 }
 
 // The header over the place column of a table of prices by place: "Region | Free | Plus monthly".
@@ -213,8 +236,8 @@ function label(before: string, heading: string, what: string): string {
   // "Delivery is tiered by order total: $6" is the delivery price.
   b = b.replace(/\s+(?:is|are)\s+(?:tiered|banded|priced|charged|set)\b.*$/i, '');
   // "Your investments are protected by the FSCS up to £85,000" is the FSCS limit for investments.
-  const scheme = /\b(?:(?:protected|covered|insured)\s+(?:by|under)\s+(?:the\s+)?|(?=(?:FSCS|FDIC|SIPC|NCUA|CDIC)[\s-]+(?:insured|protected|covered)\b))(FSCS|FDIC|SIPC|NCUA|CDIC|Financial\s+Services\s+Compensation\s+Scheme|Federal\s+Deposit\s+Insurance\s+Corporation|Securities\s+Investor\s+Protection\s+Corporation)\b/i.exec(b);
-  const SCHEME_SHORT: Record<string, string> = { financial: 'FSCS', federal: 'FDIC', securities: 'SIPC' };
+  const scheme = /\b(?:(?:protected|covered|insured)\s+(?:by|under)\s+(?:the\s+)?|(?=(?:FSCS|FDIC|SIPC|NCUA|CDIC)[\s-]+(?:insured|protected|covered|protects|covers|insures)\b))(FSCS|FDIC|SIPC|NCUA|CDIC|Financial\s+Services\s+Compensation\s+Scheme|Federal\s+Deposit\s+Insurance\s+Corporation|Securities\s+Investor\s+Protection\s+Corporation|National\s+Credit\s+Union\s+Administration|Canada\s+Deposit\s+Insurance\s+Corporation)\b/i.exec(b);
+  const SCHEME_SHORT: Record<string, string> = { financial: 'FSCS', federal: 'FDIC', securities: 'SIPC', national: 'NCUA', canada: 'CDIC' };
   if (scheme && what === 'limit') return `${(SCHEME_SHORT[scheme[1]!.split(/\s+/)[0]!.toLowerCase()] ?? scheme[1]!).toUpperCase()} ${/\binvest/i.test(b) ? 'investment ' : /\b(?:deposit|saving)/i.test(b) ? 'deposit ' : ''}limit`;
   // "Billing monthly adds $3 per seat" is the extra for paying monthly.
   const billing = /^(?:billing|paying|paid|billed)\s+(monthly|annually|yearly)\s+(?:adds|costs|is)\b/i.exec(b);
@@ -506,6 +529,8 @@ const KIND_SIGNS: [Category, RegExp, number][] = [
   ['crypto-exchange', /\b(?:crypto|bitcoin|ethereum|ether|stablecoins?|tokens?|blockchain|staking)\b/gi, 1],
   ['wealth', /\b(?:stocks\s+and\s+shares|isas?|sipps?|pensions?|wealth\s+manage\w*|managed\s+portfolios?|financial\s+advi[cs]\w*|investment\s+platform)\b/gi, 2],
   ['wealth', /\b(?:invest(?:ing|ments?|ors?)?|portfolios?)\b/gi, 1],
+  ['wealth', /\b(?:stock\s?brokers?|broker[- ]dealers?|brokerage|securities\s+(?:firm|account|broker)s?|robo[- ]advis\w*|SIPC)\b/gi, 3],
+  ['bank', /\b(?:credit\s+unions?|NCUA|CDIC|building\s+society)\b/gi, 3],
   ['bank', /\b(?:banking\s+licen[cs]e|savings\s+accounts?|current\s+accounts?|mortgages?|(?:is|are)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,3}bank)\b/gi, 3],
   ['bank', /\b(?:bank|savings|deposits?|overdrafts?|loans?)\b/gi, 1],
   // A savings app leads with savings, easy access, AER and the FSCS: the closest kind is a bank or savings provider.
@@ -823,7 +848,7 @@ export function extractFacts(text: string): Extracted {
     lab = tidyLabel(lab);
     // A plan name set in capitals on the page ("PRO", "BUSINESS") reads as "Pro"; real initials stay as they are.
     const l = tidy(lab)
-      .replace(/\b([A-Z]{3,12})\b/g, (w) => (/^(?:FSCS|FDIC|SIPC|NCUA|CDIC|ISA|ISAS|SSO|API|VAT|ATM|APR|AER|APY|SEPA|ACH|SWIFT|USD|GBP|EUR|SLA|SMS|CRM|SEO|ETF|ETFS|IBAN|BACS|CHAPS|NFT|NFTS|AWS|SAML|SCIM|GDPR|HIPAA|SOC|USDC|USDT|BTC|ETH)$/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase()))
+      .replace(/\b([A-Z]{3,12})\b/g, (w) => (/^(?:FSCS|FDIC|SIPC|NCUA|CDIC|ISA|ISAS|SSO|API|VAT|ATM|APR|AER|APY|SEPA|ACH|SWIFT|USD|GBP|EUR|SLA|SMS|CRM|SEO|ETF|ETFS|IBAN|BACS|CHAPS|NFT|NFTS|AWS|SAML|SCIM|GDPR|HIPAA|SOC|USDC|USDT|BTC|ETH|UAE|USA|KSA|EEA|GCC|APAC|EMEA|LATAM)$/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase()))
       .replace(/^\w/, (c) => c.toUpperCase());
     const k = l.toLowerCase();
     // The same name given twice ("Representative APR is 11.9% on larger loans", "smaller loans have a representative
@@ -892,6 +917,26 @@ export function extractFacts(text: string): Extracted {
     return said;
   };
 
+  // One row of a table whose columns are places: "Max 100GB | £20 | €24 | $27" under "Plan | UK | Ireland | US" is the
+  // Max 100GB price in the UK, in Ireland and in the US. A fee or rate row keeps its own name: "the monthly fee in the UAE".
+  const placeColumnRow = (row: TableRow, kind = '') => {
+    const name = tidy(row.name);
+    if (!name || MONEY.test(name)) return;
+    if (!/^free$/i.test(name) && words(name) === 1 && /^[A-Z][a-z]/.test(name)) plans.add(name);
+    const scope = planScope(name);
+    const charge = /\b(?:fees?|charges?|rates?|prices?|costs?|tariffs?|commissions?|limits?|allowances?)\b/i.test(name);
+    for (const c of row.cells) {
+      const h = c.header.replace(/[*_`]+/g, '').trim();
+      const where = columnPlace(h) ?? (/^(?:North|South|East|West)(?:[\s-]+(?:North|South|East|West))?$/i.test(h) ? `the ${h}` : /^[A-Z][\w-]*(?:\s+[A-Z][\w-]*){0,2}$/.test(h) ? h : undefined);
+      if (!where || !/\d/.test(c.text)) continue;
+      const amount = new RegExp(`${MONEY.source}|${PERCENT.source}`, 'i').exec(c.text);
+      const value = amount && MONEY.test(amount[0]) && amount.index === 0 ? withUnit(amount[0], c.text.slice(amount.index + amount[0].length)) : tidy(c.text);
+      // A row under a "Fee" or "Charge" header is that kind of charge: "Card replacement fee in France".
+      const noun = /^(?:fees?|charges?)$/i.test(kind.trim()) ? ` ${kind.trim().toLowerCase().replace(/s$/, '')}` : ' price';
+      addFigure(`${name}${charge ? '' : noun} in ${where}`, value, '', '', scope);
+    }
+  };
+
   // One row of a table of prices by place: "United Kingdom | £0 | £9.99 | £69.99" under "Region | Free | Plus monthly
   // | Plus yearly" is the Plus monthly price in the UK and the Plus yearly price in the UK. The place is how answers
   // name it ("EU (euro countries)" is the EU), and the words in brackets are a note, never part of a name.
@@ -957,6 +1002,14 @@ export function extractFacts(text: string): Extracted {
     if (table && placeTable(table)) {
       // "Region | Free | Plus monthly | Plus yearly": each price is named by its column and its place.
       for (const row of table.rows) placeRow(row);
+      lines.splice(li, table.end - li);
+      rawLines.splice(li, table.end - li);
+      li--;
+      continue;
+    }
+    if (table && placeColumns(table)) {
+      // "Plan | UK | Ireland | US": every cell is a price in the place its column names, the leftmost place column too.
+      for (const row of table.rows) placeColumnRow(row, table.head[0] ?? '');
       lines.splice(li, table.end - li);
       rawLines.splice(li, table.end - li);
       li--;
@@ -1127,6 +1180,22 @@ export function extractFacts(text: string): Extracted {
             : 'fee';
       const what = isPct ? pctKind : 'price';
       let lab = pctKind === 'uptime' && isPct ? 'Uptime guarantee' : label(before, heading, what);
+      // "Claim up to £85,000 from the FSCS for eligible investments": the scheme is named after the amount.
+      // "Insured to at least $250,000 by the National Credit Union Administration" names it in full.
+      const schemeAfter = /^[^.;]{0,25}?\b(?:from|by|under|with)\s+(?:the\s+)?(FSCS|FDIC|SIPC|NCUA|CDIC|National\s+Credit\s+Union\s+Administration|Canada\s+Deposit\s+Insurance\s+Corporation|Federal\s+Deposit\s+Insurance\s+Corporation|Securities\s+Investor\s+Protection\s+Corporation|Financial\s+Services\s+Compensation\s+Scheme)\b/i.exec(after);
+      const FULL_SCHEME: Record<string, string> = { national: 'NCUA', canada: 'CDIC', federal: 'FDIC', securities: 'SIPC', financial: 'FSCS' };
+      if (schemeAfter && /\b(?:up\s+to|to\s+at\s+least|to)\s*$/i.test(before)) {
+        const short = schemeAfter[1]!.length <= 4 ? schemeAfter[1]!.toUpperCase() : FULL_SCHEME[schemeAfter[1]!.split(/\s+/)[0]!.toLowerCase()]!;
+        lab = `${short} ${/\binvest/i.test(sentence) ? 'investment ' : /\b(?:deposit|saving)/i.test(sentence) ? 'deposit ' : ''}limit`;
+      }
+      // "SIPC protects cash and securities up to $500,000" is the SIPC limit.
+      const upTo = line.slice(sentAt, at);
+      const leads = /\b(FSCS|FDIC|SIPC|NCUA|CDIC)\s+(?:protects|covers|insures)\b[^.;]*\bup\s+to\s*$/.exec(upTo);
+      if (leads) lab = `${leads[1]} ${/\binvest/i.test(upTo) ? 'investment ' : /\b(?:deposit|saving)/i.test(upTo) ? 'deposit ' : ''}limit`;
+      // "SIPC protects up to $500,000, including $250,000 for cash" is the SIPC cash limit.
+      const part = /^\s*(?:for|of)\s+(cash|deposits?|investments?|securities)\b/i.exec(after);
+      const named = /\b(FSCS|FDIC|SIPC|NCUA|CDIC)\b/.exec(sentence);
+      if (part && named && /\bincluding\s*$/i.test(before)) lab = `${named[1]} ${part[1]!.toLowerCase().replace(/s$/, '')} limit`;
       // "Euro countries price" names a place, not what is priced.
       if (lab && placeOnly(lab)) lab = '';
       // A percentage with no word of its own for what it is gets "fee" by default: a guess, so it is marked as one.
@@ -1552,7 +1621,7 @@ const KIND_OF_FIRM = /^\s+(?:is|are)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,6}?(?:app|
 // what the name is or does, which a plan or a place never does.
 const IS_WHAT = /^\s+(?:is\s+(?:a|an|the|invoicing|payments?|accounting|banking|online|mobile|cloud|software|only\s+available|available|authori[sz]ed|regulated|registered|licensed)\b|offers|lets|helps|provides|operates|runs|delivers|supplies|sells|makes|builds|insures|lends)\b/;
 // Words that open sentences and name things, never a brand on their own, and words built like common nouns.
-const GENERIC_WORD = /^(?:Delivery|Deliveries|Shipping|Returns?|Customers?|Members?|Subscribers?|Subscriptions?|Orders?|Boxes|Recipes?|Meals?|Staking|Trading|Deposits?|Withdrawals?|Transfers?|Spending|Eligible|Every|Each|Annual|Skip|Cancel|Swap|Our|Their|Any|Some|Most|Many|All|New|Existing|Users?|Accounts?|Plans?|Fees?|Trial|Trials)$|^[A-Z][a-z]+(?:ery|tion|ment|ness|ity|ance|ence|ship|ings)$/;
+const GENERIC_WORD = /^(?:Delivery|Deliveries|Shipping|Returns?|Customers?|Members?|Subscribers?|Subscriptions?|Orders?|Boxes|Recipes?|Meals?|Staking|Trading|Deposits?|Withdrawals?|Transfers?|Spending|Eligible|Every|Each|Annual|Skip|Cancel|Swap|Our|Their|Any|Some|Most|Many|All|New|Existing|Users?|Accounts?|Plans?|Fees?|Trial|Trials|Unlimited|Fibre|Fiber|Broadband|Data|Mobile|Energy|Travel)$|^[A-Z][a-z]+(?:ery|tion|ment|ness|ity|ance|ence|ship|ings)$/;
 const LEGAL_END = /^\s+(?:Ltd|Limited|plc|PLC|Inc\.?|LLC|LLP|GmbH)\b/;
 // Regulators, schemes, ombudsmen and public bodies a page names about itself, never the brand: "authorised by the
 // Financial Conduct Authority", "not covered by the Financial Services Compensation Scheme", "regulated by Ofgem".
@@ -1570,6 +1639,11 @@ const OFFICIAL_RE = new RegExp(
 );
 /** The text with every official body's name blanked out, keeping each position, so none is read as the brand. */
 export const withoutOfficial = (text: string) => text.replace(OFFICIAL_RE, (m) => ' '.repeat(m.length));
+// Countries, regions and big cities a page names in a title or a list, never the brand: "Hong Kong fees", "United States pricing".
+const PLACE_START = new RegExp(
+  String.raw`^(?:United\s+(?:States|Kingdom|Arab\s+Emirates)|Great\s+Britain|Northern\s+Ireland|New\s+(?:Zealand|York|South\s+Wales)|Hong\s+Kong|South\s+(?:Africa|Korea|Wales)|North\s+(?:America|Korea)|Saudi\s+Arabia|Latin\s+America|Middle\s+East|Puerto\s+Rico|Isle\s+of\s+Man|Channel\s+Islands|Sri\s+Lanka|Costa\s+Rica|Czech\s+Republic|` +
+    String.raw`America|Britain|England|Scotland|Wales|Ireland|Europe|Asia|Africa|Oceania|Canada|Australia|Singapore|Japan|China|India|Korea|Germany|France|Spain|Italy|Portugal|Netherlands|Belgium|Switzerland|Austria|Sweden|Norway|Denmark|Finland|Poland|Greece|Turkey|Israel|Qatar|Kuwait|Bahrain|Oman|Dubai|Egypt|Nigeria|Kenya|Ghana|Mexico|Brazil|Argentina|Chile|Colombia|Peru|Indonesia|Malaysia|Thailand|Vietnam|Philippines|Taiwan|Pakistan|Bangladesh|Quebec|Ontario|Alberta|California|Texas|Florida|London|Paris|Berlin|Tokyo|Sydney|Melbourne|Toronto|Vancouver|Dublin|Manchester|Edinburgh)\b`,
+);
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
@@ -1583,7 +1657,7 @@ export function brandName(given: string, domain?: string): string | undefined {
     // "Pennywren Plus" is the brand with a plan word after it, and "Tidewick Digital Ltd" a company name.
     const ws = n.split(/\s+/);
     // "Lumbrook Pricing" as a page title is the brand with the page's subject after it.
-    const cut = ws.findIndex((w, i) => i > 0 && (PLAN_WORD.test(w) || /^(?:Ltd|Limited|Inc|LLC|LLP|GmbH|Plc|PLC|Pricing|Prices|Plans|Fees|Rates|FAQs?|Help|Support)$/.test(w)));
+    const cut = ws.findIndex((w, i) => i > 0 && (PLAN_WORD.test(w) || (PLACE_START.test(ws.slice(i).join(' ')) || /^(?:United|Hong|Saudi|Sri|Costa|Puerto|Great|Northern)$/.test(w)) || /^(?:Ltd|Limited|Inc|LLC|LLP|GmbH|Plc|PLC|Pricing|Prices|Plans|Fees|Rates|FAQs?|Help|Support)$/.test(w)));
     return (cut > 0 ? ws.slice(0, cut) : ws).join(' ');
   };
   // Where each sentence starts, so a common word that only ever opens a sentence ("Delivery is included") is not a name.
@@ -1592,10 +1666,11 @@ export function brandName(given: string, domain?: string): string | undefined {
     .map((m) => ({ name: trim(m[1]!), raw: m[1]!, index: m.index! }))
     .filter((x) => !NOT_A_NAME.has(x.name.split(/\s+/)[0]!.toLowerCase()) && !REGULATORS.includes(x.name) && !SCHEMES.includes(x.name))
     // "United States" or "New Zealand" is a place the page names, never the brand.
+    .filter((x) => !PLACE_START.test(text.slice(x.index)))
     .filter((x) => !COUNTRIES.some((c) => new RegExp(`^(?:${countryRe(c).source.replace(/^\\b|\\b$/g, '')})$`, 'i').test(x.raw.trim())));
   // "About Harrowgate Pay" as a heading names the brand, whole: an about page is about the company.
   const about = /^\s*About\s+([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*){0,2})\s*(?:\n|$)/.exec(text);
-  if (about && !NOT_A_NAME.has(about[1]!.split(/\s+/)[0]!.toLowerCase()) && !GENERIC_WORD.test(about[1]!.split(/\s+/)[0]!)) {
+  if (about && !PLACE_START.test(text.trimStart().replace(/^About\s+/, '')) && !NOT_A_NAME.has(about[1]!.split(/\s+/)[0]!.toLowerCase()) && !GENERIC_WORD.test(about[1]!.split(/\s+/)[0]!)) {
     const ws = about[1]!.split(/\s+/);
     const cut = ws.findIndex((w, i) => i > 0 && /^(?:Ltd|Limited|Inc|LLC|LLP|GmbH|Plc|PLC)$/.test(w));
     return (cut > 0 ? ws.slice(0, cut) : ws).join(' ');
@@ -1604,10 +1679,10 @@ export function brandName(given: string, domain?: string): string | undefined {
   // "Osterley Mobile SIM plans" and "Pennywren Audio speaker plans" name what the plans are for in between.
   const head = /^\s*([A-Z][a-z][\w-]*(?:[ \t]+[A-Z][a-z][\w-]*)?)[ \t]+(?:[\w-]+[ \t]+){0,2}?(?:pricing|plans?|prices|fees|rates|plans[ \t]+and[ \t]+pricing)[ \t]*(?:\n|$)/.exec(text) ??
     /^\s*([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*)?)\s+(?:pricing|plans?|prices|fees|rates|plans\s+and\s+pricing)\b/.exec(text);
-  if (head && !NOT_A_NAME.has(head[1]!.split(/\s+/)[0]!.toLowerCase()) && !GENERIC_WORD.test(head[1]!.split(/\s+/)[0]!)) return trim(head[1]!);
+  if (head && !PLACE_START.test(text.trimStart()) && !NOT_A_NAME.has(head[1]!.split(/\s+/)[0]!.toLowerCase()) && !GENERIC_WORD.test(head[1]!.split(/\s+/)[0]!)) return trim(head[1]!);
   // A first line that is only a name ("Hollowfield Bank") is the brand.
   const only = /^\s*([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*){0,2})\s*(?:\n|$)/.exec(text);
-  if (only && !NOT_A_NAME.has(only[1]!.split(/\s+/)[0]!.toLowerCase()) && !GENERIC_WORD.test(only[1]!.split(/\s+/)[0]!) && !/^(?:Pricing|Plans|Fees|Rates|Home|About|Features|Overview)\b/.test(only[1]!)) return trim(only[1]!);
+  if (only && !PLACE_START.test(text.trimStart()) && !NOT_A_NAME.has(only[1]!.split(/\s+/)[0]!.toLowerCase()) && !GENERIC_WORD.test(only[1]!.split(/\s+/)[0]!) && !/^(?:Pricing|Plans|Fees|Rates|Home|About|Features|Overview)\b/.test(only[1]!)) return trim(only[1]!);
   const stem = domain?.split('.')[0]?.toLowerCase();
   if (stem) {
     const flat = (n: string) => n.toLowerCase().replace(/[^a-z0-9]/g, '');

@@ -219,7 +219,7 @@ export function signOfMoneyWord(w: string): string {
 export function amounts(text: string): Amount[] {
   const out: Amount[] = [];
   const re = new RegExp(
-    `([£$€])\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|m|bn|million|billion|thousand)?(?:\\b|(?=ish\\b))|(\\d[\\d,]*(?:\\.\\d+)?)\\s*(%|per\\s?cent|percent)|(?<![\\w.])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(${MONEY_WORD})\\b|(?<![\\w.])(\\d[\\d,]*(?:\\.\\d+)?)(?![\\w%])`,
+    `((?<![A-Za-z])(?:C|A|NZ|S|HK|US)\\$|[£$€])\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|m|bn|million|billion|thousand)?(?:\\b|(?=ish\\b))|(\\d[\\d,]*(?:\\.\\d+)?)\\s*(%|per\\s?cent|percent)|(?<![\\w.])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(${MONEY_WORD})\\b|(?<![\\w.])(\\d[\\d,]*(?:\\.\\d+)?)(?![\\w%])`,
     'gi',
   );
   let m: RegExpExecArray | null;
@@ -245,8 +245,17 @@ export function amounts(text: string): Amount[] {
       out.push({ value: num(m[8]) * scale(big?.[1]), unit: 'number', raw: big ? `${m[0]}${big[0]}`.trim() : m[0].trim(), index: m.index, ...(time ? { time } : {}), ...(rate ? { rate } : {}) });
     }
   }
-  out.push(...wordAmounts(text));
-  return out.sort((a, b) => a.index - b.index);
+  // Currency codes ("AED 45", "45 SGD") and pence ("45p a day", "24.1p per kWh") are money too. A plain number read
+  // inside one of them is dropped, so "24.1p" is never also the number 24.
+  const extra: Amount[] = [];
+  const CODE = '(?:AED|SAR|SGD|HKD|CAD|AUD|NZD|USD|GBP|EUR|CHF|JPY|INR|ZAR|QAR|KWD|BHD|OMR)';
+  for (const c of text.matchAll(new RegExp(`\\b${CODE}\\s?(\\d+(?:,\\d{3})*(?:\\.\\d+)?)\\b|(?<![\\w.$£€])(\\d+(?:,\\d{3})*(?:\\.\\d+)?)\\s?${CODE}\\b`, 'g')))
+    extra.push({ value: Number((c[1] ?? c[2])!.replace(/,/g, '')), unit: 'money', raw: c[0].trim(), index: c.index! });
+  for (const c of text.matchAll(/(?<![\w.£$€])(\d{1,4}(?:\.\d+)?)p\b(?![\w-])/g)) extra.push({ value: Math.round(Number(c[1]) * 100) / 10000, unit: 'money', raw: c[0], index: c.index! });
+  const inside = (a: Amount) => extra.some((e) => a.index >= e.index && a.index < e.index + e.raw.length);
+  const kept = out.filter((a) => !inside(a));
+  kept.push(...extra, ...wordAmounts(text).filter((a) => !inside(a)));
+  return kept.sort((a, b) => a.index - b.index);
 }
 
 // "Half off", "half price", "a quarter off": a share said in words, which is a percentage.
@@ -363,7 +372,7 @@ export function hostOf(u: string): string {
 const KEEP_CAPITAL = /^(?:pro|plus|max|ultra|metal|lite|gold|silver|platinum|elite|prime|europe|european|america|american|britain|british|england|scotland|wales|ireland|irish)$/i;
 
 /** A label that is one capitalised plan name and its price, such as "Studio price" or "Team plan cost". */
-export const PLAN_PRICE = /^[A-Z][a-z]+(?:\s+(?:plan|tier))?\s+(?:price|pricing|cost|subscription)(?:\s+in\s+(?:the\s+)?[A-Z][\w ]*)?$/;
+export const PLAN_PRICE = /^[A-Z][a-z][\w-]*(?:\s+[A-Z0-9][\w-]*){0,2}(?:\s+(?:plan|tier))?\s+(?:price|pricing|cost|subscription)(?:\s+in\s+(?:the\s+)?[A-Z][\w ]*)?$/;
 
 /** The brand name or alias a label starts with, as the brand writes it, or nothing. */
 export function nameAtStart(label: string, names: string[]): string | undefined {

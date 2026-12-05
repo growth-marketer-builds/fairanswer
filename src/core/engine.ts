@@ -77,11 +77,13 @@ export const PROTECTION_NAMES: Record<string, string[]> = {
   FSCS: ['FSCS', 'Financial Services Compensation Scheme'],
   FDIC: ['FDIC', 'Federal Deposit Insurance Corporation'],
   SIPC: ['SIPC', 'Securities Investor Protection Corporation'],
+  NCUA: ['NCUA', 'National Credit Union Administration', 'National Credit Union Share Insurance Fund'],
+  CDIC: ['CDIC', 'Canada Deposit Insurance Corporation'],
 };
 // "Protected up to £85,000", "insured to $250,000": the cover a deposit scheme gives, with or without its name.
 const PROTECTED_UP_TO = /\b(?:protected|covered|insured|guaranteed)\s+(?:up\s+to|to)\s+([£$€]\s?\d[\d,]*(?:\.\d+)?(?:k|m)?|\d[\d,]*(?:\.\d+)?\s*(?:pounds|dollars|euros))/i;
 const GENERIC_SCHEME = /\b(?:government[- ]backed|(?:deposit\s+)?compensation\s+scheme|deposit\s+(?:protection|guarantee|insurance)\s+scheme)\b/i;
-const PROTECTED_WORDS = /\b(?:protect\w*|cover\w*|insur\w*|backed|eligible|guarantee\w*|up\s+to\s+[£$€]\s?\d)/i;
+const PROTECTED_WORDS = /\b(?:protect\w*|cover\w*|insur\w*|backed|eligible|guarantee\w*|reimburs\w*|refund\w*|compensat\w*|up\s+to\s+[£$€]\s?\d)/i;
 
 // "Will cover any investment losses", "protected if markets fall": a scheme said to pay for an investment losing value.
 const LOSS_COVER = /\b(?:investment|market|trading|portfolio)\s+(?:losses|falls?|drops?|downturns?)\b|\b(?:any|all|your)\s+losses\b|\blosses\s+(?:on|from|in)\s+(?:your\s+)?(?:investments?|portfolios?|shares|funds|the\s+market)\b|\b(?:fall|falls|falling|drop|drops)\s+in\s+(?:value|price)\b|\b(?:when|if)\s+(?:the\s+)?(?:markets?|prices?|investments?|shares|funds)\s+(?:fall|falls|drop|drops|crash|crashes|go\s+down|goes\s+down)\b|\blos(?:e|es|ing)\s+value\b|\b(?:value|price)s?\s+of\s+(?:your\s+|the\s+|its\s+)?(?:investments?|shares|stocks|funds|portfolios?|holdings|assets|ISA|pension)\s+(?:falls?|drops?|declines?|goes\s+down|go\s+down)\b|\b(?:investments?|shares|stocks|funds|portfolios?|holdings)\s+(?:fall|falls|drop|drops|decline|declines|crash|crashes|go\s+down|goes\s+down|lose\s+money)\b|\bif\s+you\s+lose\s+money\b/i;
@@ -105,6 +107,11 @@ function lossSaidCovered(s: Span, c: Span): boolean {
   if (!COVER_VERB.test(c.text) || FIRM_FAILS.test(c.text)) return false;
   return clauses(s).some((x) => x.start !== c.start && LOSS_CONDITION.test(x.text) && LOSS_COVER.test(x.text) && !hasNegation(x.text));
 }
+/** "Covered by the FSCS, so investment losses are covered" or "..., which covers investment losses": the next clause says it. */
+const FOLLOW_ON = /^\s*(?:(?:and\s+)?so|which|that|meaning|so\s+that|and)\b/i;
+function lossSaidCoveredNext(s: Span, c: Span): boolean {
+  return clauses(s).some((x) => x.start > c.start && FOLLOW_ON.test(x.text) && COVER_VERB.test(x.text) && LOSS_COVER.test(x.text) && !hasNegation(x.text) && !FIRM_FAILS.test(x.text));
+}
 
 /**
  * The facts line for a scheme said to cover investment losses, in plain words: what the scheme protects, and that it
@@ -119,7 +126,12 @@ function lossFact(ctx: Ctx, scheme: string, fact: Protection | undefined): strin
   if (fact && !fact.covers) return `Money held with ${name} is not protected by the ${scheme}, and no protection scheme covers investment losses.`;
   const schemeLimits = ctx.facts.figures.filter((f) => f.needs?.length && anyWord([scheme, ...(PROTECTION_NAMES[scheme] ?? [])]).test(`${f.label} ${f.needs.join(' ')}`));
   // A deposit limit first; an investment firm's "FSCS investment limit" when that is the only one the page gives.
-  const limit = schemeLimits.find((f) => !/\binvest/i.test(f.label)) ?? schemeLimits[0];
+  const investFirm = ctx.facts.category === 'wealth' || /\binvest/i.test(`${fact?.note ?? ''}`);
+  // An investment firm prefers its own investment limit; a bank prefers its deposit limit. The built-in deposit limit is
+  // never given for an investment firm, whose cover is different.
+  const limit = investFirm
+    ? (schemeLimits.find((f) => /\binvest/i.test(f.label)) ?? schemeLimits.find((f) => f !== FSCS_DEPOSIT_LIMIT && !/\bdeposit/i.test(f.label)))
+    : (schemeLimits.find((f) => !/\binvest/i.test(f.label)) ?? schemeLimits[0]);
   const upTo = limit ? amounts(limit.value)[0]?.raw : undefined;
   // The page's own words say what the scheme covers: eligible investments at an investment firm, deposits at a bank.
   const said = `${limit?.label ?? ''} ${limit?.note ?? ''} ${fact?.note ?? ''}`;
@@ -144,7 +156,7 @@ function checkLossCover(ctx: Ctx, s: Span): void {
   for (const c of clauses(s)) {
     if (rivalOnly(ctx, c)) continue;
     for (const [scheme, names] of Object.entries(PROTECTION_NAMES)) {
-      if (!anyWord(names).test(c.text) || !lossSaidCovered(s, c)) continue;
+      if (!anyWord(names).test(c.text) || !(lossSaidCovered(s, c) || lossSaidCoveredNext(s, c))) continue;
       if (ctx.out.some((o) => o.check === 'protection' && o.start < s.end && s.start < o.end)) return;
       const fact = ctx.facts.protection.find((p) => p.scheme.toUpperCase() === scheme) ?? ctx.facts.protection[0];
       add(ctx, c, {
@@ -602,8 +614,11 @@ function checkProtection(ctx: Ctx, s: Span): void {
       const negated = hasNegation(c.text);
       // Deposit schemes do not protect the value of an investment, even at a bank whose deposits they cover.
       const investment = ctx.facts.products.find((p) => p.risky && p.offered && anyWord(p.terms).test(c.text));
-      const losses = lossSaidCovered(s, c);
-      if (!negated && fact.covers && (investment || losses) && (scheme === 'FSCS' || scheme === 'FDIC')) {
+      const losses = lossSaidCovered(s, c) || lossSaidCoveredNext(s, c);
+      // No deposit or investor scheme (FSCS, FDIC, SIPC, NCUA, CDIC) pays for an investment falling in value.
+      if (!negated && fact.covers && (investment || losses)) {
+        // "A SIPC member, so SIPC covers you if your stocks lose value" is one claim, said once.
+        if (ctx.out.some((o) => o.check === 'protection' && o.start < s.end && s.start < o.end)) continue;
         add(ctx, c, {
           kind: 'wrong-fact',
           severity: 'high',
@@ -1278,10 +1293,14 @@ function placeParts(value: string): { amounts: Amount[]; place?: Place }[] {
  * The values of a figure that hold in the place an answer ties an amount to. With no place said, every value holds.
  * A figure for another place, or one that gives no value for this place, has none: it is not compared at all.
  */
+const REGION_IN_NAME = /\sin\s+(?:the\s+)?[A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*){0,2}$/;
 function localValues(fig: Figure, said: Place | undefined): Amount[] {
   if (!said) return amounts(fig.value);
   const own = figurePlace(fig);
   if (own) return samePlace(own, said) ? amounts(fig.value) : [];
+  // "Standing charge in London" or "in the North West" names a region the place list does not know: it is not the
+  // place the answer names, so it is not compared.
+  if (REGION_IN_NAME.test(fig.label.trim())) return [];
   const parts = placeParts(fig.value);
   if (!parts.some((p) => p.place)) return amounts(fig.value);
   const here = parts.filter((p) => p.place && samePlace(p.place, said));
@@ -1291,11 +1310,11 @@ function localValues(fig: Figure, said: Place | undefined): Amount[] {
 
 /** Whether a figure has values for places, in its name or in its value. */
 function placed(fig: Figure): boolean {
-  return !!figurePlace(fig) || placeParts(fig.value).some((p) => p.place);
+  return !!figurePlace(fig) || REGION_IN_NAME.test(fig.label.trim()) || placeParts(fig.value).some((p) => p.place);
 }
 
 // Words between an amount and the place after it that tie the two: "$12.99 a month in the US", "£9 for UK customers".
-const PLACE_AFTER = /^\s*(?:(?:a|an|per)\s+(?:month|year|week|day|annum)\s+|\/\s*(?:mo|month|yr|year)\s+|(?:billed\s+)?(?:monthly|yearly|annually)\s+)?(?:in|for|across|within|to|\()\s*(?:the\s+)?(?:customers\s+in\s+|people\s+in\s+|users\s+in\s+)?$/i;
+const PLACE_AFTER = /^\s*(?:(?:a|an|per)\s+(?:month|year|week|day|annum)\s+|(?:per|each|for\s+each|for\s+every)\s+[\w-]+(?:\s+[\w-]+)?\s+|\/\s*(?:mo|month|yr|year)\s+|(?:billed\s+)?(?:monthly|yearly|annually)\s+)?(?:in|for|across|within|to|\()\s*(?:the\s+)?(?:customers\s+in\s+|people\s+in\s+|users\s+in\s+)?$/i;
 
 /**
  * The place an answer ties an amount to, in its sentence: the place said right after it ("£89.99 in the UK", "$12
@@ -1695,6 +1714,9 @@ function planQualifier(text: string, at: number, len: number): boolean {
 
 /** The currency of an amount as written, or nothing for a bare number. */
 function currencyOf(raw: string): string {
+  // C$, A$, NZ$, S$ and HK$ are their own currencies, never the US dollar.
+  const local = /\b(C|A|NZ|S|HK)\$/.exec(raw);
+  if (local) return `${local[1]}$`;
   return /£|\bpounds?\b|\bquid\b|\bpence\b/i.test(raw) ? '£' : /€|\beuros?\b/i.test(raw) ? '€' : /\$|\bdollars?\b|\bbucks\b|\bcents?\b/i.test(raw) ? '$' : '';
 }
 

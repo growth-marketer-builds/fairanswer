@@ -32,7 +32,7 @@ export interface FactForm {
 
 export const FINANCIAL: Category[] = ['crypto-exchange', 'bank', 'payments', 'wealth'];
 export const REGULATORS = ['FCA', 'PRA', 'SEC', 'FINRA', 'CFTC', 'FinCEN', 'MAS', 'ASIC', 'AUSTRAC', 'SFC', 'VARA', 'BaFin', 'CySEC', 'AMF', 'CIRO'];
-export const SCHEMES = ['FSCS', 'FDIC', 'SIPC'];
+export const SCHEMES = ['FSCS', 'FDIC', 'SIPC', 'NCUA', 'CDIC'];
 const DEPOSIT_LIMIT = /\b(?:FSCS|FDIC|deposit\s+(?:protection|insurance|guarantee))\b/i;
 
 // Commas separate items, but not the comma inside a number such as £85,000.
