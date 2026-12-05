@@ -36,12 +36,25 @@ export function regulatorsIn(text: string): { reg: string; index: number; text: 
 }
 
 // Every form of the verb, so "the FCA doesn't regulate it" and "isn't overseen by the FCA" are read as well as "regulated by".
-export const AUTHORISED = /\b(?:regulat(?:ed|es?)|authori[sz](?:ed|es?)|licen[sc](?:ed|es)|approved|supervis(?:ed|es?)|overseen|oversees?|holds?\s+(?:a|an|full)\s+(?:\w+\s+)?licen[sc]e|(?:holds?|has|have|with|enjoys?)\s+(?:a\s+|an\s+)?(?:full|complete|proper)\s+(?:\w+\s+)?(?:authori[sz]ation|licen[sc]e|approval))\b/i;
+export const AUTHORISED = new RegExp(
+  String.raw`\b(?:regulat(?:ed|es?)|authori[sz](?:ed|es?)|licen[sc](?:ed|es)|approved|supervis(?:ed|es?)` +
+    String.raw`|overseen|oversees?|holds?\s+(?:a|an|full)\s+(?:\w+\s+)?licen[sc]e` +
+    String.raw`|(?:holds?|has|have|with|enjoys?)\s+(?:a\s+|an\s+)?(?:full|complete|proper)\s+(?:\w+\s+)?` +
+    String.raw`(?:authori[sz]ation|licen[sc]e|approval))\b`,
+  'i',
+);
 // The nouns, read only when denied: "lacks FCA authorisation", "has no FCA licence". "Has FCA authorisation for
 // investment services" is often about one part of the business, so a noun alone never claims full authorisation.
 export const AUTH_NOUN = /\b(?:authori[sz]ation|licen[cs]e|regulation)\b/i;
 // "Isn't regulated", "is not authorised by anyone", "has never been licensed": a denial with no regulator named.
-export const NOT_REGULATED = /(?:\bnot|n['’]t|\bnever)\s+(?:(?:appear|seem)\s+to\s+(?:be\s+|have\s+been\s+)?|been\s+|currently\s+|properly\s+|actually\s+)?(?:regulated|authori[sz]ed|licen[sc]ed|overseen|supervised)\b|\b(?:lacks?|without|has\s+no|holds\s+no)\s+(?:any\s+|a\s+)?(?:regulat(?:ion|ory\s+(?:approval|licen[cs]e|status))|authori[sz]ation|licen[cs]e)\b/i;
+export const NOT_REGULATED = new RegExp(
+  String.raw`(?:\bnot|n['’]t|\bnever)\s+(?:(?:appear|seem)\s+to\s+(?:be\s+|have\s+been\s+)?|been\s+` +
+    String.raw`|currently\s+|properly\s+|actually\s+)?` +
+    String.raw`(?:regulated|authori[sz]ed|licen[sc]ed|overseen|supervised)\b` +
+    String.raw`|\b(?:lacks?|without|has\s+no|holds\s+no)\s+(?:any\s+|a\s+)?` +
+    String.raw`(?:regulat(?:ion|ory\s+(?:approval|licen[cs]e|status))|authori[sz]ation|licen[cs]e)\b`,
+  'i',
+);
 
 /** "regulate", "regulates" or "regulated" as it reads after "is": "regulated". */
 export function participle(verb: string): string {
@@ -66,18 +79,50 @@ export const PROTECTION_NAMES: Record<string, string[]> = {
 };
 // "Protected up to £85,000", "insured to $250,000": the cover a deposit scheme gives, with or without its name.
 /** Money back from a scheme, or money back if the firm fails: "get your money back from the compensation scheme". */
-export const MONEY_BACK_IF_FAILS = /\b(?:get|gets|getting|receive|be\s+paid|be\s+refunded|be\s+compensated)\s+(?:(?:all|every\s+penny|every\s+cent)\s+(?:of\s+)?)?(?:(?:your|their|the|customers['’]?)\s+(?:money|cash|funds|deposits?|savings|crypto|coins|assets|balance)\s+)?(?:back|in\s+full|refunded)?\b[^.;]{0,50}?\b(?:from|by|through|via|under)\s+(?:a|an|the)\s+(?:(?:government|deposit|investor|customer|financial)\s+)?(?:compensation|protection|guarantee|insurance)\s+(?:scheme|fund|programme|program)\b|\b(?:if|should|when|in\s+case)\b[^.;]{0,40}?\b(?:went|goes|go|gone)\s+(?:bust|under)\b[^.;]{0,40}?\b(?:get|gets|receive)\s+(?:all\s+(?:of\s+)?)?(?:your|their)\s+(?:money|cash|funds|crypto|coins|savings|deposits?|assets)\s+back\b/i;
+export const MONEY_BACK_IF_FAILS = new RegExp(
+  String.raw`\b(?:get|gets|getting|receive|be\s+paid|be\s+refunded|be\s+compensated)\s+` +
+    String.raw`(?:(?:all|every\s+penny|every\s+cent)\s+(?:of\s+)?)?` +
+    String.raw`(?:(?:your|their|the|customers['’]?)\s+` +
+    String.raw`(?:money|cash|funds|deposits?|savings|crypto|coins|assets|balance)\s+)?` +
+    String.raw`(?:back|in\s+full|refunded)?\b[^.;]{0,50}?\b(?:from|by|through|via|under)\s+(?:a|an|the)\s+` +
+    String.raw`(?:(?:government|deposit|investor|customer|financial)\s+)?` +
+    String.raw`(?:compensation|protection|guarantee|insurance)\s+(?:scheme|fund|programme|program)\b` +
+    String.raw`|\b(?:if|should|when|in\s+case)\b[^.;]{0,40}?\b(?:went|goes|go|gone)\s+` +
+    String.raw`(?:bust|under)\b[^.;]{0,40}?\b(?:get|gets|receive)\s+(?:all\s+(?:of\s+)?)?(?:your|their)\s+` +
+    String.raw`(?:money|cash|funds|crypto|coins|savings|deposits?|assets)\s+back\b`,
+  'i',
+);
 export const PROTECTED_UP_TO = /\b(?:protected|covered|insured|guaranteed)\s+(?:up\s+to|to)\s+([£$€]\s?\d[\d,]*(?:\.\d+)?(?:k|m)?|\d[\d,]*(?:\.\d+)?\s*(?:pounds|dollars|euros))/i;
 export const GENERIC_SCHEME = /\b(?:government[- ]backed|(?:deposit\s+)?compensation\s+scheme|deposit\s+(?:protection|guarantee|insurance)\s+scheme)\b/i;
 export const PROTECTED_WORDS = /\b(?:protect\w*|cover\w*|insur\w*|backed|eligible|guarantee\w*|reimburs\w*|refund\w*|compensat\w*|up\s+to\s+[£$€]\s?\d)/i;
 
 // "Will cover any investment losses", "protected if markets fall": a scheme said to pay for an investment losing value.
-export const LOSS_COVER = /\b(?:investment|market|trading|portfolio)\s+(?:losses|falls?|drops?|downturns?)\b|\b(?:any|all|your)\s+losses\b|\blosses\s+(?:on|from|in)\s+(?:your\s+)?(?:investments?|portfolios?|shares|funds|the\s+market)\b|\b(?:fall|falls|falling|drop|drops)\s+in\s+(?:value|price)\b|\b(?:when|if)\s+(?:the\s+)?(?:markets?|prices?|investments?|shares|funds)\s+(?:fall|falls|drop|drops|crash|crashes|go\s+down|goes\s+down)\b|\blos(?:e|es|ing)\s+value\b|\b(?:value|price)s?\s+of\s+(?:your\s+|the\s+|its\s+)?(?:investments?|shares|stocks|funds|portfolios?|holdings|assets|ISA|pension)\s+(?:falls?|drops?|declines?|goes\s+down|go\s+down)\b|\b(?:investments?|shares|stocks|funds|portfolios?|holdings)\s+(?:fall|falls|drop|drops|decline|declines|crash|crashes|go\s+down|goes\s+down|lose\s+money)\b|\bif\s+you\s+lose\s+money\b/i;
+export const LOSS_COVER = new RegExp(
+  String.raw`\b(?:investment|market|trading|portfolio)\s+(?:losses|falls?|drops?|downturns?)\b` +
+    String.raw`|\b(?:any|all|your)\s+losses\b` +
+    String.raw`|\blosses\s+(?:on|from|in)\s+(?:your\s+)?` +
+    String.raw`(?:investments?|portfolios?|shares|funds|the\s+market)\b` +
+    String.raw`|\b(?:fall|falls|falling|drop|drops)\s+in\s+(?:value|price)\b` +
+    String.raw`|\b(?:when|if)\s+(?:the\s+)?(?:markets?|prices?|investments?|shares|funds)\s+` +
+    String.raw`(?:fall|falls|drop|drops|crash|crashes|go\s+down|goes\s+down)\b|\blos(?:e|es|ing)\s+value\b` +
+    String.raw`|\b(?:value|price)s?\s+of\s+(?:your\s+|the\s+|its\s+)?` +
+    String.raw`(?:investments?|shares|stocks|funds|portfolios?|holdings|assets|ISA|pension)\s+` +
+    String.raw`(?:falls?|drops?|declines?|goes\s+down|go\s+down)\b` +
+    String.raw`|\b(?:investments?|shares|stocks|funds|portfolios?|holdings)\s+` +
+    String.raw`(?:fall|falls|drop|drops|decline|declines|crash|crashes|go\s+down|goes\s+down|lose\s+money)\b` +
+    String.raw`|\bif\s+you\s+lose\s+money\b`,
+  'i',
+);
 
 // "If your investments fall in value": a condition about an investment losing value, said in a clause of its own.
 export const LOSS_CONDITION = /^\s*(?:(?:and|but|so)\s+)?(?:if|when|whenever|should|even\s+if|in\s+case)\b/i;
 // What a protection scheme is said to do: pay for, cover or refund something.
-export const COVER_VERB = /\b(?:cover(?:s|ed|ing)?|protect(?:s|ed|ing)?|compensat\w*|refund\w*|reimburs\w*|insur\w*|pay\s+(?:you\s+)?back|get\s+(?:(?:it|them|your\s+money|that)\s+)?back|pays?\s+out|step\s+in|make\s+(?:up|good))\b/i;
+export const COVER_VERB = new RegExp(
+  String.raw`\b(?:cover(?:s|ed|ing)?|protect(?:s|ed|ing)?|compensat\w*|refund\w*|reimburs\w*|insur\w*` +
+    String.raw`|pay\s+(?:you\s+)?back|get\s+(?:(?:it|them|your\s+money|that)\s+)?back|pays?\s+out|step\s+in` +
+    String.raw`|make\s+(?:up|good))\b`,
+  'i',
+);
 // The failure of the firm itself, which is what a scheme does cover: "covers you if the firm fails".
 export const FIRM_FAILS = /\b(?:fails?|failed|failing|goes\s+(?:bust|under)|went\s+(?:bust|under)|collapses?|collapsed|insolven\w*|bankrupt\w*|stops?\s+trading|ceases?\s+trading|defaults?)\b/i;
 

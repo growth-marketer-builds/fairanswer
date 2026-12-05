@@ -11,13 +11,33 @@ export const OUTSIDE = /\b(?:outside(?:\s+of)?|beyond|except\s+(?:in|for))\s+(?:
 
 // A place word that says who regulates the firm, what law applies, or where the company is: "the Dutch regulator",
 // "Irish law", "a UK-based firm", "its German subsidiary".
-export const NOT_A_MARKET_AFTER = /^(?:[\s-]+(?:based|registered|incorporated|headquartered))?[\s-]+(?:financial\s+|central\s+|national\s+|data\s+protection\s+|tax\s+)?(?:regulators?|regulatory\s+(?:body|authority)|authority|authorities|watchdogs?|supervisors?|central\s+bank|law|laws|courts?|government|entity|entities|subsidiary|subsidiaries|parent|arm|registration|register|licen[cs]es?|AFM|BaFin|AMF|CBI|FCA|MiCA|passport|rules?)\b|^[\s-]+based\b|^['’]s\s+(?:regulators?|rules|laws?|central\s+bank)\b/i;
+export const NOT_A_MARKET_AFTER = new RegExp(
+  String.raw`^(?:[\s-]+(?:based|registered|incorporated|headquartered))?[\s-]+` +
+    String.raw`(?:financial\s+|central\s+|national\s+|data\s+protection\s+|tax\s+)?` +
+    String.raw`(?:regulators?|regulatory\s+(?:body|authority)|authority|authorities|watchdogs?|supervisors?` +
+    String.raw`|central\s+bank|law|laws|courts?|government|entity|entities|subsidiary|subsidiaries|parent|arm` +
+    String.raw`|registration|register|licen[cs]es?|AFM|BaFin|AMF|CBI|FCA|MiCA|passport|rules?)\b|^[\s-]+based\b` +
+    String.raw`|^['’]s\s+(?:regulators?|rules|laws?|central\s+bank)\b`,
+  'i',
+);
 // A place word for things bought or held, not where customers live: "US shares", "UK and US stocks", "US dollars",
 // "US-listed funds", and "UK and US companies" on a line about investing.
-export const THING_AFTER = /^(?:\s*(?:,|\band\b|\bor\b|&|\/)\s*(?:the\s+)?(?:US|UK|EU|EEA|[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?))*(?:[\s-]+(?:listed|traded|domiciled|dollar|denominated))?\s+(?:(?:tech|large|small|blue[\s-]chip|growth|dividend|government|corporate|listed)\s+)?(?:shares?|stocks?|equities|ETFs?|funds?|bonds?|gilts|treasuries|indices|index|stock\s+markets?|stock\s+exchanges?|dollars?|pounds?|euros?|currenc(?:y|ies)|securities|tickers?|listings?)\b/;
+export const THING_AFTER = new RegExp(
+  String.raw`^(?:\s*(?:,|\band\b|\bor\b|&|\/)\s*(?:the\s+)?(?:US|UK|EU|EEA|[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?))*` +
+    String.raw`(?:[\s-]+(?:listed|traded|domiciled|dollar|denominated))?\s+` +
+    String.raw`(?:(?:tech|large|small|blue[\s-]chip|growth|dividend|government|corporate|listed)\s+)?` +
+    String.raw`(?:shares?|stocks?|equities|ETFs?|funds?|bonds?|gilts|treasuries|indices|index|stock\s+markets?` +
+    String.raw`|stock\s+exchanges?|dollars?|pounds?|euros?|currenc(?:y|ies)|securities|tickers?|listings?)\b`,
+);
 export const COMPANY_AFTER = /^(?:\s*(?:,|\band\b|\bor\b|&|\/)\s*(?:the\s+)?(?:US|UK|EU|EEA|[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?))*\s+(?:(?:tech|large|small|listed)\s+)?(?:companies|firms|businesses)\b/;
 export const INVESTING = /\b(?:shares?|stocks?|invest\w*|trade|trading|equities|ETFs?|portfolios?|funds?|buy\s+and\s+sell)\b/i;
-export const NOT_A_MARKET_BEFORE = /\bBank\s+of\s+$|\b(?:headquartered|incorporated|registered\s+as\s+a\s+company|founded)\s+in\s+(?:the\s+)?$|\b(?:company|firm|startup|team|headquarters|HQ|Inc\.?|Ltd\.?|is|are|was)\s*,?\s+based\s+in\s+(?:the\s+)?$|\b(?:regulated|licen[sc]ed|authori[sz]ed|supervised|registered)\s+(?:by|with)\s+(?:the\s+)?$/i;
+export const NOT_A_MARKET_BEFORE = new RegExp(
+  String.raw`\bBank\s+of\s+$|\b(?:headquartered|incorporated|registered\s+as\s+a\s+company|founded)\s+in\s+` +
+    String.raw`(?:the\s+)?$|\b(?:company|firm|startup|team|headquarters|HQ|Inc\.?|Ltd\.?|is|are` +
+    String.raw`|was)\s*,?\s+based\s+in\s+(?:the\s+)?$` +
+    String.raw`|\b(?:regulated|licen[sc]ed|authori[sz]ed|supervised|registered)\s+(?:by|with)\s+(?:the\s+)?$`,
+  'i',
+);
 
 // "If you live in Spain", "if you're based in Ireland", "when you are a resident of France".
 export const RESIDENCE_IF = /^\s*(?:if|when|as\s+long\s+as)\s+you(?:['’]re|\s+are)?\s+(?:live|living|based|resident|a\s+resident|reside|located|from)\s+(?:in|of)?\b/i;
@@ -25,11 +45,22 @@ export const RESIDENCE_IF = /^\s*(?:if|when|as\s+long\s+as)\s+you(?:['’]re|\s+
 // "Should be able to sign up soon", "will start delivering there next spring": a hope about the future, which the
 // future-launch check finds, not a claim that the brand serves the place today.
 export const DENIED_NOW = /\b(?:not|no\s+longer|never)\b|n['’]t\b/i;
-export const FUTURE_MARKET = /\b(?:soon|shortly|next\s+(?:year|month|spring|summer|autumn|fall|winter)|later\s+this\s+year|in\s+(?:the\s+)?future)\b|\bwill\s+(?:soon\s+)?(?:start|begin)\b|\bshould\s+be\s+able\s+to\b/i;
+export const FUTURE_MARKET = new RegExp(
+  String.raw`\b(?:soon|shortly|next\s+(?:year|month|spring|summer|autumn|fall|winter)|later\s+this\s+year` +
+    String.raw`|in\s+(?:the\s+)?future)\b|\bwill\s+(?:soon\s+)?(?:start|begin)\b|\bshould\s+be\s+able\s+to\b`,
+  'i',
+);
 
 // The words after a list of places that deny every place in it: "Residents of the US, Canada and Australia cannot
 // book", "Customers in Portugal and Greece, for example, are not eligible".
-export const LIST_DENIAL = /^\s*,?\s*(?:(?:for\s+(?:example|instance)|e\.g\.?|too|also|as\s+well)\s*,?\s*)?(?:(?:all|both)\s+)?(?:(?!(?:and|or|but|so|yet|then|which|who)\b)[\w'’]+\s+){0,2}?(?:cannot|can['’]?t|can\s+not|could\s+not|couldn['’]?t|may\s+not|must\s+not|are\s+not|aren['’]t|is\s+not|isn['’]t|won['’]t|will\s+not|don['’]t|do\s+not|does\s+not|doesn['’]t|are\s+unable|are\s+excluded|are\s+left\s+out|are\s+ineligible|have\s+no|lack|never)\b/i;
+export const LIST_DENIAL = new RegExp(
+  String.raw`^\s*,?\s*(?:(?:for\s+(?:example|instance)|e\.g\.?|too|also|as\s+well)\s*,?\s*)?` +
+    String.raw`(?:(?:all|both)\s+)?(?:(?!(?:and|or|but|so|yet|then|which|who)\b)[\w'’]+\s+){0,2}?` +
+    String.raw`(?:cannot|can['’]?t|can\s+not|could\s+not|couldn['’]?t|may\s+not|must\s+not|are\s+not|aren['’]t` +
+    String.raw`|is\s+not|isn['’]t|won['’]t|will\s+not|don['’]t|do\s+not|does\s+not|doesn['’]t|are\s+unable` +
+    String.raw`|are\s+excluded|are\s+left\s+out|are\s+ineligible|have\s+no|lack|never)\b`,
+  'i',
+);
 
 /** Whether the places from a point in a sentence on are a list that a later "cannot" or "are not" denies. */
 export function deniedAfterList(ctx: Ctx, s: Span, at: number): boolean {
@@ -65,7 +96,13 @@ export function deniedNearby(ctx: Ctx, s: Span): boolean {
 }
 
 /** "except those in", "excluding", "other than": the place straight after is left out. */
-export const EXCEPT_BEFORE = /\b(?:except(?:\s+for)?|excluding|other\s+than|apart\s+from|aside\s+from|but\s+not|with\s+the\s+exception\s+of|not\s+including)\s+(?:(?:those|people|residents|customers|anyone|users|members)\s+)?(?:(?:in|from|living\s+in|based\s+in|of)\s+)?(?:the\s+)?(?:[A-Z][\w.-]*,?\s+(?:(?:and|or)\s+)?){0,4}$/;
+export const EXCEPT_BEFORE = new RegExp(
+  String.raw`\b(?:except(?:\s+for)?|excluding|other\s+than|apart\s+from|aside\s+from|but\s+not` +
+    String.raw`|with\s+the\s+exception\s+of|not\s+including)\s+` +
+    String.raw`(?:(?:those|people|residents|customers|anyone|users|members)\s+)?` +
+    String.raw`(?:(?:in|from|living\s+in|based\s+in|of)\s+)?(?:the\s+)?` +
+    String.raw`(?:[A-Z][\w.-]*,?\s+(?:(?:and|or)\s+)?){0,4}$`,
+);
 
 /**
  * Whether this claim about a place was already found. "Covers homes across the UK, including Northern Ireland": the

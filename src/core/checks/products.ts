@@ -6,11 +6,25 @@ import { type Ctx, FINANCIAL_KINDS, OFFER_WORDS, add, claimSpan, rivalOnly, sub 
 import { PAID_ONLY, addOrWiden } from './status.js';
 
 // Where data is kept: "all data is stored in the US", "hosts everything in America", "data centres".
-export const DATA_WHERE = /\b(?:data|files|information|content|everything)\b[^.;]{0,40}?\b(?:stored|hosted|kept|held|housed|lives?|resides?|located|processed)\b|\b(?:hosts?|stores?|keeps?|holds?)\s+(?:all\s+)?(?:(?:customer|your|its|their)\s+)?(?:data|files|information|content|everything)\b|\bdata\s+(?:centres?|centers?|residency|location|hosting)\b/i;
+export const DATA_WHERE = new RegExp(
+  String.raw`\b(?:data|files|information|content|everything)\b[^.;]{0,40}?\b` +
+    String.raw`(?:stored|hosted|kept|held|housed|lives?|resides?|located|processed)\b` +
+    String.raw`|\b(?:hosts?|stores?|keeps?|holds?)\s+(?:all\s+)?(?:(?:customer|your|its|their)\s+)?` +
+    String.raw`(?:data|files|information|content|everything)\b` +
+    String.raw`|\bdata\s+(?:centres?|centers?|residency|location|hosting)\b`,
+  'i',
+);
 // "Only in the US", "solely on American servers": one place and no other.
 export const ONLY_THERE = /\b(?:only|solely|exclusively)\b/i;
 // "No option to keep it elsewhere", "you cannot choose where your data lives".
-export const NO_CHOICE = /\b(?:no|without\s+(?:an?|any))\s+(?:option|choice|way)\s+to\s+(?:keep|store|host|move|hold|choose|pick)\b|\b(?:no|without\s+(?:an?|any))\s+(?:[\w-]+\s+){0,2}(?:option|choice|alternative|region|hosting)\b|\b(?:can['’]?t|cannot|unable\s+to)\s+(?:choose|pick|select|change)\s+where\b/i;
+export const NO_CHOICE = new RegExp(
+  String.raw`\b(?:no|without\s+(?:an?|any))\s+(?:option|choice|way)\s+to\s+` +
+    String.raw`(?:keep|store|host|move|hold|choose|pick)\b` +
+    String.raw`|\b(?:no|without\s+(?:an?|any))\s+(?:[\w-]+\s+){0,2}` +
+    String.raw`(?:option|choice|alternative|region|hosting)\b` +
+    String.raw`|\b(?:can['’]?t|cannot|unable\s+to)\s+(?:choose|pick|select|change)\s+where\b`,
+  'i',
+);
 
 /** "All data is stored in the US only" denies a hosting choice in another place that the brand does offer. */
 export function checkDataPlace(ctx: Ctx, s: Span, c: Span): void {
@@ -110,7 +124,13 @@ export function checkSuitability(ctx: Ctx, s: Span): void {
 }
 
 // "Pre-ground bags available on request": words in a row's own note that say the brand does offer it in some form.
-export const OFFERED_SOMEHOW = /\b(?:available|offered|on\s+request|by\s+request|can\s+be\s+(?:ordered|requested|added|bought|arranged)|you\s+can\s+(?:order|ask\s+for|request|add|buy)|we\s+(?:do\s+|also\s+)?(?:offer|sell|make|provide|do)|comes?\s+as|in\s+some\s+(?:form|cases))\b/i;
+export const OFFERED_SOMEHOW = new RegExp(
+  String.raw`\b(?:available|offered|on\s+request|by\s+request` +
+    String.raw`|can\s+be\s+(?:ordered|requested|added|bought|arranged)` +
+    String.raw`|you\s+can\s+(?:order|ask\s+for|request|add|buy)` +
+    String.raw`|we\s+(?:do\s+|also\s+)?(?:offer|sell|make|provide|do)|comes?\s+as|in\s+some\s+(?:form|cases))\b`,
+  'i',
+);
 export const CONTENT_STOP = /^(?:the|and|for|with|your|their|its|our|a|an|of|on|in|to|no|not|any|all|plan|plans|option|options|version|product|service|services)$/i;
 export const productWords = (name: string) => name.toLowerCase().split(/[^a-z0-9-]+/).filter((w) => w.length >= 3 && !CONTENT_STOP.test(w));
 
@@ -120,7 +140,12 @@ export function offeredSomehow(p: Product): boolean {
   return p.note.split(/[.;:!?]|,\s*(?=but\b|though\b)|\bbut\b/i).some((part) => OFFERED_SOMEHOW.test(part) && !hasNegation(part) && keys.some((k) => part.toLowerCase().includes(k.replace(/s$/, ''))));
 }
 // First words that name no particular kind of thing, so two rows that share one are not the same product.
-export const PLAIN_FIRST = /^(?:mobile|online|free|paid|premium|business|personal|digital|desktop|instant|international|standard|basic|annual|monthly|custom|extra|same|next|full|new|live|local|small|large|daily|weekly|home|web|team|group)$/i;
+export const PLAIN_FIRST = new RegExp(
+  String.raw`^(?:mobile|online|free|paid|premium|business|personal|digital|desktop|instant|international` +
+    String.raw`|standard|basic|annual|monthly|custom|extra|same|next|full|new|live|local|small|large|daily` +
+    String.raw`|weekly|home|web|team|group)$`,
+  'i',
+);
 
 /** An offered row that may be the same thing in another form: "pre-ground bags" beside "pre-ground coffee: no". */
 export function offeredSibling(ctx: Ctx, p: Product): Product | undefined {

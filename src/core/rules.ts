@@ -82,7 +82,17 @@ const NEGATED_GUARANTEE = [
 // the protection rather than overstate it.
 // So do "protected through safeguarding", "protected if the firm fails, but not protected against market losses"
 // and "I wouldn't assume your money is protected".
-const QUALIFIED_PROTECTION = /\bhow\s+(?:your\s+)?(?:money|funds|savings|deposits?|investments?)\s+(?:is|are)\s+(?:protected|safe|held)\b|\bnot\s+(?:through|by|via|under)\s+(?:standard\s+|the\s+)?(?:bank\s+)?(?:deposit\s+(?:insurance|protection)|FSCS)\b|\bprotected\s+(?:through|by|via)\s+(?:something\s+called\s+|a\s+process\s+called\s+)?safeguarding\b|\bnot\s+protected\s+against\b|\bprotected\b[^.]{0,40}\bbut\s+not\s+(?:in\s+)?(?:exactly\s+|quite\s+)?the\s+same\s+way\b|(?:\bnot|n['’]t|\bnever)\b[^.]{0,40}\b(?:assume|think|believe|expect)\s+(?:that\s+)?(?:your\s+)?(?:money|funds|savings|crypto|deposits?)\s+(?:is|are)\s+(?:protected|safe)\b/i;
+const QUALIFIED_PROTECTION = new RegExp(
+  String.raw`\bhow\s+(?:your\s+)?(?:money|funds|savings|deposits?|investments?)\s+(?:is|are)\s+` +
+    String.raw`(?:protected|safe|held)\b|\bnot\s+(?:through|by|via|under)\s+(?:standard\s+|the\s+)?(?:bank\s+)?` +
+    String.raw`(?:deposit\s+(?:insurance|protection)|FSCS)\b` +
+    String.raw`|\bprotected\s+(?:through|by|via)\s+` +
+    String.raw`(?:something\s+called\s+|a\s+process\s+called\s+)?safeguarding\b|\bnot\s+protected\s+against\b` +
+    String.raw`|\bprotected\b[^.]{0,40}\bbut\s+not\s+(?:in\s+)?(?:exactly\s+|quite\s+)?the\s+same\s+way\b` +
+    String.raw`|(?:\bnot|n['’]t|\bnever)\b[^.]{0,40}\b(?:assume|think|believe|expect)\s+(?:that\s+)?` +
+    String.raw`(?:your\s+)?(?:money|funds|savings|crypto|deposits?)\s+(?:is|are)\s+(?:protected|safe)\b`,
+  'i',
+);
 
 const OPEN_FORECAST = [
   /\b(?:whether|if)\s+(?:[\w'’]+\s+){0,5}(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:[\w'’]+\s+){0,2}(?:be\s+worth\s+more|(?:rise|increase|go\s+up|grow)\s+in\s+value|gain\s+(?:in\s+)?value|appreciate)\b/i,

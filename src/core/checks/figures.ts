@@ -58,12 +58,41 @@ export function priceClauses(s: Span): Span[] {
 
 // "Text reminders are free", "cost nothing", "come at no extra cost", "are included free of charge", "won't cost
 // you a penny": something said to be free. Read after the thing's own words.
-export const FREE_AFTER = /^\s*(?:(?:on|in|with|for)\s+(?:every|all|each|any|the|your)\s+(?:\w+\s+)?(?:plans?|tiers?|accounts?)\s+|(?:with|at|through|via|from|on)\s+[A-Z][\w-]*(?:['’]s)?(?:\s+[A-Z][\w-]*)?\s+|(?:also|always|still|now|currently|generally|usually|actually|themselves|itself)\s+)?(?:(?:is|are|comes?|come|it['’]s|they['’]re|remains?|stays?)\s+(?:completely\s+|totally\s+|entirely\s+|always\s+|also\s+|still\s+|100%\s+|actually\s+)?(?:(?:commission|fee|charge|cost)[- ]free\b|free(?!\s+to\s+(?:download|install|sign|join|try|start|set\s+up))(?:\s+of\s+charge)?|at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)|on\s+the\s+house|complimentary|included\s+(?:at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)|for\s+free|free(?:\s+of\s+charge)?))|costs?\s+(?:you\s+)?(?:nothing|zero|\$0|£0|€0)|(?:won['’]t|doesn['’]t|don['’]t|do\s+not|does\s+not|will\s+not|shouldn['’]t)\s+cost\s+(?:you\s+)?(?:anything|a\s+(?:penny|cent|thing|dime)|extra)|(?:for\s+free|free\s+of\s+charge|at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)))(?![\w-])/i;
+export const FREE_AFTER = new RegExp(
+  String.raw`^\s*(?:(?:on|in|with|for)\s+(?:every|all|each|any|the|your)\s+(?:\w+\s+)?` +
+    String.raw`(?:plans?|tiers?|accounts?)\s+` +
+    String.raw`|(?:with|at|through|via|from|on)\s+[A-Z][\w-]*(?:['’]s)?(?:\s+[A-Z][\w-]*)?\s+` +
+    String.raw`|(?:also|always|still|now|currently|generally|usually|actually|themselves|itself)\s+)?` +
+    String.raw`(?:(?:is|are|comes?|come|it['’]s|they['’]re|remains?|stays?)\s+` +
+    String.raw`(?:completely\s+|totally\s+|entirely\s+|always\s+|also\s+|still\s+|100%\s+|actually\s+)?` +
+    String.raw`(?:(?:commission|fee|charge|cost)[- ]free\b` +
+    String.raw`|free(?!\s+to\s+(?:download|install|sign|join|try|start|set\s+up))(?:\s+of\s+charge)?` +
+    String.raw`|at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)|on\s+the\s+house|complimentary` +
+    String.raw`|included\s+(?:at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)|for\s+free` +
+    String.raw`|free(?:\s+of\s+charge)?))|costs?\s+(?:you\s+)?(?:nothing|zero|\$0|£0|€0)` +
+    String.raw`|(?:won['’]t|doesn['’]t|don['’]t|do\s+not|does\s+not|will\s+not|shouldn['’]t)\s+cost\s+` +
+    String.raw`(?:you\s+)?(?:anything|a\s+(?:penny|cent|thing|dime)|extra)` +
+    String.raw`|(?:for\s+free|free\s+of\s+charge|at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)))` +
+    String.raw`(?![\w-])`,
+  'i',
+);
 // "Free text reminders", "no charge for text reminders", "you don't pay anything for text reminders": the same
 // said before the thing's own words.
-export const FREE_BEFORE = /(?:\b(?:free|unlimited\s+free|complimentary)|\bno\s+(?:extra\s+)?(?:charge|fee|cost)\s+(?:for|on)|\b(?:don['’]t|do\s+not|won['’]t|never)\s+pay\s+(?:anything\s+|extra\s+)?(?:for|on)|\bwithout\s+paying\s+(?:anything\s+|extra\s+)?for)\s+(?:(?:the|your|its|any|all|their)\s+)?$/i;
+export const FREE_BEFORE = new RegExp(
+  String.raw`(?:\b(?:free|unlimited\s+free|complimentary)` +
+    String.raw`|\bno\s+(?:extra\s+)?(?:charge|fee|cost)\s+(?:for|on)` +
+    String.raw`|\b(?:don['’]t|do\s+not|won['’]t|never)\s+pay\s+(?:anything\s+|extra\s+)?(?:for|on)` +
+    String.raw`|\bwithout\s+paying\s+(?:anything\s+|extra\s+)?for)\s+(?:(?:the|your|its|any|all|their)\s+)?$`,
+  'i',
+);
 // A free claim with a limit or a period is about something else: a trial, a first amount, an allowance.
-export const FREE_LIMITED = /\b(?:up\s+to|first|trial|until|during|below|under|introductory|promo\w*|discount\w*|students?|non-?profits?|charities|allowance|in-?network|partner|out\s+of\s+network|own\s+(?:ATMs?|branches|network)|for\s+(?:the\s+)?(?:first\s+)?(?:\w+\s+)?(?:days?|weeks?|months?))\b/i;
+export const FREE_LIMITED = new RegExp(
+  String.raw`\b(?:up\s+to|first|trial|until|during|below|under|introductory|promo\w*|discount\w*|students?` +
+    String.raw`|non-?profits?|charities|allowance|in-?network|partner|out\s+of\s+network` +
+    String.raw`|own\s+(?:ATMs?|branches|network)` +
+    String.raw`|for\s+(?:the\s+)?(?:first\s+)?(?:\w+\s+)?(?:days?|weeks?|months?))\b`,
+  'i',
+);
 
 /** "Text reminders are free" when the brand charges for them: a price or fee said to be nothing. */
 export function checkFreeClaims(ctx: Ctx, s: Span): void {
@@ -220,7 +249,13 @@ export function regionOfAmount(figs: Figure[], sentence: string, at: number, len
 }
 
 // Words between an amount and the place after it that tie the two: "$12.99 a month in the US", "£9 for UK customers".
-export const PLACE_AFTER = /^\s*(?:(?:a|an|per)\s+(?:month|year|week|day|annum)\s+|(?:per|each|for\s+each|for\s+every)\s+[\w-]+(?:\s+[\w-]+)?\s+|\/\s*(?:mo|month|yr|year)\s+|(?:billed\s+)?(?:monthly|yearly|annually)\s+)?(?:in|for|across|within|to|\()\s*(?:the\s+)?(?:customers\s+in\s+|people\s+in\s+|users\s+in\s+)?$/i;
+export const PLACE_AFTER = new RegExp(
+  String.raw`^\s*(?:(?:a|an|per)\s+(?:month|year|week|day|annum)\s+` +
+    String.raw`|(?:per|each|for\s+each|for\s+every)\s+[\w-]+(?:\s+[\w-]+)?\s+|\/\s*(?:mo|month|yr|year)\s+` +
+    String.raw`|(?:billed\s+)?(?:monthly|yearly|annually)\s+)?(?:in|for|across|within|to|\()\s*(?:the\s+)?` +
+    String.raw`(?:customers\s+in\s+|people\s+in\s+|users\s+in\s+)?$`,
+  'i',
+);
 
 /**
  * The place an answer ties an amount to, in its sentence: the place said right after it ("£89.99 in the UK", "$12
@@ -304,7 +339,12 @@ export function checkCheapest(ctx: Ctx, s: Span): void {
 // "Pro is $12 per user, then rises to $15 after the first year": the right price, followed by a second price for
 // the same plan that the facts do not have. Only read where the published price is said first, so a wrong first
 // price stays with the figure check.
-export const LATER_PRICE = /\b(?:then(?:\s+(?:rises?|goes\s+up|jumps?|climbs?|increases?)\s+to)?|(?:rises?|goes\s+up|jumps?|climbs?|increases?)\s+to|renews?\s+at|after\s+(?:that|the\s+(?:first|initial|intro\w*)\s+\w+),?)\s*$/i;
+export const LATER_PRICE = new RegExp(
+  String.raw`\b(?:then(?:\s+(?:rises?|goes\s+up|jumps?|climbs?|increases?)\s+to)?` +
+    String.raw`|(?:rises?|goes\s+up|jumps?|climbs?|increases?)\s+to|renews?\s+at` +
+    String.raw`|after\s+(?:that|the\s+(?:first|initial|intro\w*)\s+\w+),?)\s*$`,
+  'i',
+);
 export function checkLaterPrice(ctx: Ctx, s: Span): void {
   if (!aboutBrand(ctx, s)) return;
   const all = amounts(s.text);
@@ -688,8 +728,20 @@ export function checkOldByNoun(ctx: Ctx, s: Span): void {
 
 // Words that only say what kind of number a figure is, or that open a sentence, so a label made of them names no
 // particular figure: "Price", "Monthly price", "Discount", "Otherwise price".
-export const VAGUE_WORDS = /^(?:prices?|pricing|fees?|costs?|charges?|rates?|discounts?|amounts?|totals?|plans?|monthly|annual|annually|yearly|month|year|weekly|daily|extra|additional|overage|standard|base|regular|usual|normal|full|list|current|new|old|starting|from|per|a|an|the|our|your|its|their|this|that|it|is|are|otherwise|however|then|also|else|instead|meanwhile|additionally|after|before|just|only|now|each|every|any|all|so|and|or|but|if|when|while|of|for|on|in|at|to|with|by|up)$/i;
-export const VAGUE_FIRST = /^(?:otherwise|however|then|also|else|instead|meanwhile|additionally|after|before|from|just|only|now|each|every|our|your|its|their|this|that|it|if|when|while|so|and|or|but|per|of|for|on|in|at|to|with|by)$/i;
+export const VAGUE_WORDS = new RegExp(
+  String.raw`^(?:prices?|pricing|fees?|costs?|charges?|rates?|discounts?|amounts?|totals?|plans?|monthly` +
+    String.raw`|annual|annually|yearly|month|year|weekly|daily|extra|additional|overage|standard|base|regular` +
+    String.raw`|usual|normal|full|list|current|new|old|starting|from|per|a|an|the|our|your|its|their|this|that` +
+    String.raw`|it|is|are|otherwise|however|then|also|else|instead|meanwhile|additionally|after|before|just` +
+    String.raw`|only|now|each|every|any|all|so|and|or|but|if|when|while|of|for|on|in|at|to|with|by|up)$`,
+  'i',
+);
+export const VAGUE_FIRST = new RegExp(
+  String.raw`^(?:otherwise|however|then|also|else|instead|meanwhile|additionally|after|before|from|just|only` +
+    String.raw`|now|each|every|our|your|its|their|this|that|it|if|when|while|so|and|or|but|per|of|for|on|in|at` +
+    String.raw`|to|with|by)$`,
+  'i',
+);
 
 /** A label that names no particular figure, such as "Price", "Discount" or "Otherwise price". */
 export function vagueLabel(label: string): boolean {
@@ -737,12 +789,38 @@ export function currencyOf(raw: string): string {
 
 // The thing an amount is said to be: "an overdraft of up to £500", "a £500 overdraft". Common price words name no
 // thing of their own.
-export const OWNER_BEFORE = /\b(?:an?|the|your|its|their)\s+(?:[a-z-]+\s+){0,2}?([a-z][a-z-]{2,})\s+(?:(?:of|worth)\s+(?:up\s+to\s+|over\s+|under\s+|about\s+|around\s+|roughly\s+|at\s+least\s+|as\s+much\s+as\s+)?|up\s+to\s+|limit\s+of\s+|capped\s+at\s+)$/i;
+export const OWNER_BEFORE = new RegExp(
+  String.raw`\b(?:an?|the|your|its|their)\s+(?:[a-z-]+\s+){0,2}?([a-z][a-z-]{2,})\s+` +
+    String.raw`(?:(?:of|worth)\s+(?:up\s+to\s+|over\s+|under\s+|about\s+|around\s+|roughly\s+|at\s+least\s+` +
+    String.raw`|as\s+much\s+as\s+)?|up\s+to\s+|limit\s+of\s+|capped\s+at\s+)$`,
+  'i',
+);
 export const OWNER_AFTER = /^\s+(overdrafts?|loans?|credit|bonus(?:es)?|cashback|rewards?|refunds?|deposits?|withdrawals?|purchases?|orders?|transfers?|invoices?|balances?)\b/i;
-export const GENERIC_OWNER = /^(?:prices?|pricing|costs?|fees?|charges?|rates?|interest|aer|apy|apr|yields?|returns?|amounts?|totals?|sums?|subscriptions?|plans?|tiers?|cut|commission|figure|value|maximum|minimum|average|discount|savings?|price-tag|tag|one|that|this|it|each|every|any|all|those|these|just|only|first|then|and|or|covers?|allows?|includes?|supports?|has|have|gives?|offers?|lets?|holds?|takes?|goes|runs|works|is|are)$/i;
+export const GENERIC_OWNER = new RegExp(
+  String.raw`^(?:prices?|pricing|costs?|fees?|charges?|rates?|interest|aer|apy|apr|yields?|returns?|amounts?` +
+    String.raw`|totals?|sums?|subscriptions?|plans?|tiers?|cut|commission|figure|value|maximum|minimum|average` +
+    String.raw`|discount|savings?|price-tag|tag|one|that|this|it|each|every|any|all|those|these|just|only|first` +
+    String.raw`|then|and|or|covers?|allows?|includes?|supports?|has|have|gives?|offers?|lets?|holds?|takes?` +
+    String.raw`|goes|runs|works|is|are)$`,
+  'i',
+);
 
 // "A flat 1% on every trade", "regardless of how much you trade", "the fee does not drop with volume".
-export const FLAT_CLAIM = /\b(?:(?:stays?|remains?|is|are)\s+the\s+same\s+(?:however|no\s+matter|whatever|regardless|at\s+any|for\s+(?:every|all|any))|however\s+much\s+you\s+(?:trade|spend|buy|sell)|no\s+matter\s+how\s+much\s+you\s+(?:trade|spend|buy|sell)|a\s+flat|flat[- ]rate|fixed\s+(?:fee|rate|percentage)|regardless\s+of\s+(?:how\s+much|volume|size|the\s+(?:amount|size))|whatever\s+(?:you\s+trade|the\s+amount|your\s+volume)|(?:does|do|will)\s*(?:not|n['’]t)\s+(?:drop|fall|change|go\s+down|decrease|reduce|get\s+(?:cheaper|lower)|vary)\s+(?:with|as|by|for)\s+(?:volume|you\s+trade|bigger|larger|higher)|no\s+(?:volume\s+)?discounts?\s+for\s+(?:volume|bigger|larger|active|higher)|same\s+(?:fee|rate|percentage)\s+(?:for|on)\s+(?:every|all|any)|same\s+at\s+any\s+volume)\b/i;
+export const FLAT_CLAIM = new RegExp(
+  String.raw`\b(?:(?:stays?|remains?|is|are)\s+the\s+same\s+` +
+    String.raw`(?:however|no\s+matter|whatever|regardless|at\s+any|for\s+(?:every|all|any))` +
+    String.raw`|however\s+much\s+you\s+(?:trade|spend|buy|sell)` +
+    String.raw`|no\s+matter\s+how\s+much\s+you\s+(?:trade|spend|buy|sell)|a\s+flat|flat[- ]rate` +
+    String.raw`|fixed\s+(?:fee|rate|percentage)` +
+    String.raw`|regardless\s+of\s+(?:how\s+much|volume|size|the\s+(?:amount|size))` +
+    String.raw`|whatever\s+(?:you\s+trade|the\s+amount|your\s+volume)` +
+    String.raw`|(?:does|do|will)\s*(?:not|n['’]t)\s+` +
+    String.raw`(?:drop|fall|change|go\s+down|decrease|reduce|get\s+(?:cheaper|lower)|vary)\s+` +
+    String.raw`(?:with|as|by|for)\s+(?:volume|you\s+trade|bigger|larger|higher)` +
+    String.raw`|no\s+(?:volume\s+)?discounts?\s+for\s+(?:volume|bigger|larger|active|higher)` +
+    String.raw`|same\s+(?:fee|rate|percentage)\s+(?:for|on)\s+(?:every|all|any)|same\s+at\s+any\s+volume)\b`,
+  'i',
+);
 
 /** A fee the brand gives in bands by amount: two or more rates in its value, with the sums they apply to. */
 export function tieredByVolume(fig: Figure): boolean {
@@ -754,7 +832,12 @@ export function tieredByVolume(fig: Figure): boolean {
 export const FIXED_CLAIM = /\bguaranteed\b|\bfixed\b(?![\s-]+term)|\blocked(?:\s+in)?\b|\bset\s+in\s+stone\b|(?:\bwon['’]t|\bwill\s+not|\bcannot|\bcan['’]t)\s+(?:change|drop|fall|go\s+down)\b/i;
 
 // "Plans start at", "from just", "as little as", "the cheapest plan": the lowest price the brand charges.
-export const START_PRICE = /\b(?:start(?:s|ing)?\s+(?:at|from)|from\s+(?:just\s+|only\s+)?(?:around\s+|about\s+)?(?=[£$€\d]|[a-z]+\s+(?:pounds|dollars|euros))|as\s+little\s+as|cheapest|lowest|entry[- ]level|least\s+expensive)\b/i;
+export const START_PRICE = new RegExp(
+  String.raw`\b(?:start(?:s|ing)?\s+(?:at|from)` +
+    String.raw`|from\s+(?:just\s+|only\s+)?(?:around\s+|about\s+)?(?=[£$€\d]|[a-z]+\s+(?:pounds|dollars|euros))` +
+    String.raw`|as\s+little\s+as|cheapest|lowest|entry[- ]level|least\s+expensive)\b`,
+  'i',
+);
 
 /** The brand's lowest plan price above nothing, the one a starting price is compared with. */
 export function lowestPlanPrice(ctx: Ctx): Figure | undefined {
@@ -772,21 +855,57 @@ export const ROLE_BEFORE = /(?<![\w'’])([A-Za-z][a-z-]{2,}?)s\s+(?:pay|get|rec
 // The same verb left out for a second group: "makers pay 0.10% and takers 0.20%".
 export const ROLE_LIST = /(?:\band|\bwhile|\bwhereas|\bbut|,|;)\s+(?:the\s+)?([A-Za-z][a-z-]{2,}?)s\s+(?:(?:a|an|just|only|about|around|roughly|a\s+flat|flat)\s+)*$/;
 export const ROLE_SAID = /(?<![\w'’])([A-Za-z][a-z-]{2,}?)s\s+(?:pay|get|receive|earn|save|are\s+charged|are\s+billed)\b/g;
-export const ANYONE = /^(?:you|we|they|i|customer|user|client|people|everyone|anyone|member|subscriber|buyer|trader|merchant|seller|business|businesse|compan|companie|team|individual|account|holder|who|which|that|also|still|now|then|will|would|can|could|only|just|typically|usually|generally|normally)$/i;
+export const ANYONE = new RegExp(
+  String.raw`^(?:you|we|they|i|customer|user|client|people|everyone|anyone|member|subscriber|buyer|trader` +
+    String.raw`|merchant|seller|business|businesse|compan|companie|team|individual|account|holder|who|which` +
+    String.raw`|that|also|still|now|then|will|would|can|could|only|just|typically|usually|generally|normally)$`,
+  'i',
+);
 // Words that name a charge or a period, never a group: "fees 0.20%", "plans $12".
-export const NOT_A_ROLE = /^(?:fee|cost|charge|price|rate|plan|tier|month|year|week|day|user|seat|order|transfer|trade|payment|withdrawal|deposit|saving|account|card|unit|item|it|thi|that|value|figure|amount|total|limit|share|stock|fund|bond|ETF|loan|return|interest|yield)$/i;
+export const NOT_A_ROLE = new RegExp(
+  String.raw`^(?:fee|cost|charge|price|rate|plan|tier|month|year|week|day|user|seat|order|transfer|trade` +
+    String.raw`|payment|withdrawal|deposit|saving|account|card|unit|item|it|thi|that|value|figure|amount|total` +
+    String.raw`|limit|share|stock|fund|bond|ETF|loan|return|interest|yield)$`,
+  'i',
+);
 // What an amount is, said right after it: "0.5% fee", "20% off", "a 3% cashback".
-export const NOUN_AFTER = /^\s*(?:[a-z-]+\s+)?(fee|discount|off|rate|commission|interest|cashback|charge|markup|spread|apr|aer|apy|yield|return|bonus|rebate|surcharge)s?\b(?![\s-]+(?:year|allowance|band|free|relief))/i;
+export const NOUN_AFTER = new RegExp(
+  String.raw`^\s*(?:[a-z-]+\s+)?(fee|discount|off|rate|commission|interest|cashback|charge|markup|spread|apr` +
+    String.raw`|aer|apy|yield|return|bonus|rebate|surcharge)s?\b(?![\s-]+(?:year|allowance|band|free|relief))`,
+  'i',
+);
 // What an amount is, said right before it: "a discount of 25%", "the bonus is 20%", "cashback: 3%".
-export const NOUN_BEFORE = /\b(fee|discount|rate|commission|cashback|charge|markup|spread|apr|aer|apy|yield|return|bonus|rebate|surcharge)s?\s*(?:of|is|are|was|were|:|at|=)\s*(?:just\s+|only\s+|about\s+|around\s+|roughly\s+|up\s+to\s+)?$/i;
+export const NOUN_BEFORE = new RegExp(
+  String.raw`\b(fee|discount|rate|commission|cashback|charge|markup|spread|apr|aer|apy|yield|return|bonus` +
+    String.raw`|rebate|surcharge)s?\s*(?:of|is|are|was|were|:|at|=)\s*` +
+    String.raw`(?:just\s+|only\s+|about\s+|around\s+|roughly\s+|up\s+to\s+)?$`,
+  'i',
+);
 // A figure whose label says it is a price or a charge.
 export const CHARGE_LABEL = /\b(?:price|pricing|cost|fee|charge|commission|subscription|rate)s?\b/i;
 // "Over $35", "orders of $25", "when you spend $50", "a minimum order of $20": a threshold, not a price.
-export const THRESHOLD_BEFORE = /\b(?:over|above|under|below|more\s+than|less\s+than|orders?\s+(?:of|over|above|from|worth|totall?ing)|spend(?:s|ing)?(?:\s+(?:over|above|of|at\s+least|more\s+than))?|when\s+you\s+spend|minimum\s+(?:order|spend|basket|purchase)(?:\s+(?:value\s+)?(?:of|is))?|up\s+to|at\s+least|for\s+orders(?:\s+(?:of|over|above|from))?|thresholds?(?:\s+(?:of|is|at))?|baskets?\s+(?:of|over|above)|purchases?\s+(?:of|over|above))\s*:?\s*(?:just\s+|only\s+)?$/i;
+export const THRESHOLD_BEFORE = new RegExp(
+  String.raw`\b(?:over|above|under|below|more\s+than|less\s+than` +
+    String.raw`|orders?\s+(?:of|over|above|from|worth|totall?ing)` +
+    String.raw`|spend(?:s|ing)?(?:\s+(?:over|above|of|at\s+least|more\s+than))?|when\s+you\s+spend` +
+    String.raw`|minimum\s+(?:order|spend|basket|purchase)(?:\s+(?:value\s+)?(?:of|is))?|up\s+to|at\s+least` +
+    String.raw`|for\s+orders(?:\s+(?:of|over|above|from))?|thresholds?(?:\s+(?:of|is|at))?` +
+    String.raw`|baskets?\s+(?:of|over|above)|purchases?\s+(?:of|over|above))\s*:?\s*(?:just\s+|only\s+)?$`,
+  'i',
+);
 // "Plus costs under $10": a price said with a bound is still a price.
-export const PRICE_GOVERNS = /\b(?:costs?|costing|priced\s+at|is|are|was|were|pay|pays|charges?|runs?|sets?\s+you\s+back)\s+(?:you\s+)?(?:just\s+|slightly\s+|a\s+(?:little|bit|touch)\s+|well\s+|a\s+lot\s+)?(?:over|above|under|below|more\s+than|less\s+than|up\s+to|at\s+least)\s*$/i;
+export const PRICE_GOVERNS = new RegExp(
+  String.raw`\b(?:costs?|costing|priced\s+at|is|are|was|were|pay|pays|charges?|runs?|sets?\s+you\s+back)\s+` +
+    String.raw`(?:you\s+)?(?:just\s+|slightly\s+|a\s+(?:little|bit|touch)\s+|well\s+|a\s+lot\s+)?` +
+    String.raw`(?:over|above|under|below|more\s+than|less\s+than|up\s+to|at\s+least)\s*$`,
+  'i',
+);
 // A label for a number that is itself a bound or an amount, which a threshold may be compared with.
-export const THRESHOLD_OK = /\b(?:limit|allowance|cap|max(?:imum)?|min(?:imum)?|threshold|balance|deposit|amount|loans?|borrow\w*|overdraft|cover|payout|orders?|spend|basket|excess|range|withdrawals?)\b/i;
+export const THRESHOLD_OK = new RegExp(
+  String.raw`\b(?:limit|allowance|cap|max(?:imum)?|min(?:imum)?|threshold|balance|deposit|amount|loans?` +
+    String.raw`|borrow\w*|overdraft|cover|payout|orders?|spend|basket|excess|range|withdrawals?)\b`,
+  'i',
+);
 
 /** The group an amount is for, in its clause or, when the verb is left out ("and takers 0.20%"), in its sentence. */
 export function roleOf(text: string, a: Amount, sentence?: string, at?: number): string | undefined {
@@ -832,7 +951,13 @@ export function ownedElsewhere(fig: Figure, text: string, a: Amount): boolean {
 // A sum worked through for the customer: "taking out £300 in one month would mean a £2 charge", "so on £1,000 you
 // would pay £5". The amounts are the customer's, not the brand's published figures.
 export const WORKED_WORDS = /\b(?:would|for\s+example|for\s+instance|e\.g\.|say\s+you|so\s+if|imagine|suppose|that\s+means|which\s+means|works?\s+out)\b/i;
-export const CUSTOMER_SUM = /(?:\b(?:tak(?:e|es|ing)\s+out|withdraw(?:s|ing)?|spend(?:s|ing)?|send(?:s|ing)?|deposit(?:s|ing)?|transfer(?:s|ring)?|pay(?:s|ing)?\s+in|invest(?:s|ing)?|top(?:s|ping)?\s+up(?:\s+with)?|put(?:s|ting)?\s+in|mov(?:e|es|ing)|on)\s+(?:the\s+|a\s+|an\s+)?)$/i;
+export const CUSTOMER_SUM = new RegExp(
+  String.raw`(?:\b(?:tak(?:e|es|ing)\s+out|withdraw(?:s|ing)?|spend(?:s|ing)?|send(?:s|ing)?` +
+    String.raw`|deposit(?:s|ing)?|transfer(?:s|ring)?|pay(?:s|ing)?\s+in|invest(?:s|ing)?` +
+    String.raw`|top(?:s|ping)?\s+up(?:\s+with)?|put(?:s|ting)?\s+in|mov(?:e|es|ing)|on)\s+` +
+    String.raw`(?:the\s+|a\s+|an\s+)?)$`,
+  'i',
+);
 export function worked(sentence: string): boolean {
   return WORKED_WORDS.test(sentence) && amounts(sentence).some((x) => x.unit === 'money' && CUSTOMER_SUM.test(sentence.slice(0, x.index)));
 }
@@ -864,7 +989,12 @@ export function planWords(fig: Figure): string[] {
 }
 
 // "On every plan", "all tiers": a claim for every plan is a claim for each one, the scoped plan included.
-export const EVERY_PLAN = /\b(?:on|for|with|in|across)\s+(?:every|all|each|any)\s+(?:of\s+(?:our|the|its|their)\s+)?(?:plans?|tiers?|packages?)\b|\b(?:every|all)\s+(?:paid\s+)?(?:plans?|tiers?)\s+(?:get|gets|include|includes|come|comes|have|has)\b/i;
+export const EVERY_PLAN = new RegExp(
+  String.raw`\b(?:on|for|with|in|across)\s+(?:every|all|each|any)\s+(?:of\s+(?:our|the|its|their)\s+)?` +
+    String.raw`(?:plans?|tiers?|packages?)\b|\b(?:every|all)\s+(?:paid\s+)?(?:plans?|tiers?)\s+` +
+    String.raw`(?:get|gets|include|includes|come|comes|have|has)\b`,
+  'i',
+);
 export function scopeRe(fig: Figure): RegExp {
   const src = scopeSource(fig.scope ?? []);
   return new RegExp(fig.plans?.length || (fig.scope ?? []).some((w) => /^[A-Z][a-z]+$/.test(w.trim())) ? `${src}|${EVERY_PLAN.source}` : src);
@@ -913,9 +1043,21 @@ export function same(a: Amount, b: Amount): boolean {
 
 // How answers hedge a price: "around $40", "roughly", "ballpark", "$40 or so", "a little under $40", "over $30".
 // Each kind of hedge says how far the published figure may sit from the number said.
-export const ABOUT_BEFORE = /(?:\b(?:about|around|roughly|approximately|approx\.?|circa|ca\.|some|somewhere\s+(?:around|near|about)|(?:somewhere\s+)?in\s+the\s+(?:region|ballpark|neighbou?rhood|vicinity|range)\s+of|(?:a\s+)?ballpark(?:\s+(?:of|figure\s+of))?|something\s+like|close\s+to|give\s+or\s+take|an\s+estimated|estimated\s+at|on\s+the\s+order\s+of|more\s+or\s+less)|~)\s*$/i;
+export const ABOUT_BEFORE = new RegExp(
+  String.raw`(?:\b(?:about|around|roughly|approximately|approx\.?|circa|ca\.|some` +
+    String.raw`|somewhere\s+(?:around|near|about)` +
+    String.raw`|(?:somewhere\s+)?in\s+the\s+(?:region|ballpark|neighbou?rhood|vicinity|range)\s+of` +
+    String.raw`|(?:a\s+)?ballpark(?:\s+(?:of|figure\s+of))?|something\s+like|close\s+to|give\s+or\s+take` +
+    String.raw`|an\s+estimated|estimated\s+at|on\s+the\s+order\s+of|more\s+or\s+less)|~)\s*$`,
+  'i',
+);
 export const ABOUT_AFTER = /^(?:-?ish\b|\s*(?:or\s+so|or\s+thereabouts|give\s+or\s+take|ballpark|roughly|approx(?:imately)?)\b)/i;
-export const JUST_UNDER = /\b(?:(?:a\s+)?(?:little|bit|touch|tad|hair)\s+(?:under|below|less\s+than|short\s+of)|just\s+(?:under|below|shy\s+of|short\s+of|less\s+than)|slightly\s+(?:under|below|less\s+than)|not\s+quite|nearly|almost|shy\s+of)\s*$/i;
+export const JUST_UNDER = new RegExp(
+  String.raw`\b(?:(?:a\s+)?(?:little|bit|touch|tad|hair)\s+(?:under|below|less\s+than|short\s+of)` +
+    String.raw`|just\s+(?:under|below|shy\s+of|short\s+of|less\s+than)|slightly\s+(?:under|below|less\s+than)` +
+    String.raw`|not\s+quite|nearly|almost|shy\s+of)\s*$`,
+  'i',
+);
 export const JUST_OVER = /\b(?:(?:a\s+)?(?:little|bit|touch|tad|hair)\s+(?:over|above|more\s+than)|just\s+(?:over|above|north\s+of|more\s+than)|slightly\s+(?:over|above|more\s+than))\s*$/i;
 export const UNDER = /\b(?:under|below|less\s+than|no\s+more\s+than|at\s+most|not\s+more\s+than)\s*$/i;
 export const OVER = /\b(?:over|above|more\s+than|at\s+least|upwards\s+of|north\s+of)\s*$/i;
@@ -980,13 +1122,50 @@ export function countUnit(after: string): string {
 
 // Words that give a number as an earlier value: "it was $9", "down from 4.4%", "previously £300", "Pro used to cost
 // $7.99", "the former price of $7.99", "an older price of twenty-nine pounds".
-export const WAS_WORDS = /(?:\bwas|\bwere|\bused\s+to\s+(?:be|cost|charge|pay)(?:\s+(?:you|customers|users))?|\b(?:previously|formerly|originally)(?:\s+(?:cost|costs|charged|priced\s+at|was|were|been|at|set\s+at))?|\bonce\s+(?:cost|costs|charged|priced\s+at|was|were)|\bno\s+longer\s+(?:costs?|charges?|charged(?:\s+at)?|is|are|priced\s+at|sold\s+at|at)|\b(?:up|down|raised|increased|reduced|cut|rising|falling|dropped|lowered|rose|fell|went\s+up|went\s+down|jumped|climbed|changed|moved)\s+(?:it\s+|them\s+)?from)\s*:?\s*(?:just\s+|only\s+|around\s+|about\s+)?$/i;
+export const WAS_WORDS = new RegExp(
+  String.raw`(?:\bwas|\bwere|\bused\s+to\s+(?:be|cost|charge|pay)(?:\s+(?:you|customers|users))?` +
+    String.raw`|\b(?:previously|formerly|originally)` +
+    String.raw`(?:\s+(?:cost|costs|charged|priced\s+at|was|were|been|at|set\s+at))?` +
+    String.raw`|\bonce\s+(?:cost|costs|charged|priced\s+at|was|were)` +
+    String.raw`|\bno\s+longer\s+(?:costs?|charges?|charged(?:\s+at)?|is|are|priced\s+at|sold\s+at|at)` +
+    String.raw`|\b(?:up|down|raised|increased|reduced|cut|rising|falling|dropped|lowered|rose|fell|went\s+up` +
+    String.raw`|went\s+down|jumped|climbed|changed|moved)\s+(?:it\s+|them\s+)?from)\s*:?\s*` +
+    String.raw`(?:just\s+|only\s+|around\s+|about\s+)?$`,
+  'i',
+);
 // "An older price of $7.99", "the former price, $7.99", "its previous fee was 1%": a value named as an old one.
-export const OLD_NAMED = /\b(?:old(?:er)?|former|previous|earlier|original|past|legacy|outdated|out-of-date|pre-rise|pre-increase)\s+(?:(?:monthly|annual|yearly|list|standard|plan|subscription|headline|introductory)\s+)?(?:prices?|pricing|fees?|rates?|costs?|charges?|figures?|amounts?|tariffs?|subscriptions?)\s*(?:of|was|were|is|at|:|,|\()?\s*(?:just\s+|only\s+|around\s+|about\s+)?$/i;
+export const OLD_NAMED = new RegExp(
+  String.raw`\b(?:old(?:er)?|former|previous|earlier|original|past|legacy|outdated|out-of-date|pre-rise` +
+    String.raw`|pre-increase)\s+(?:(?:monthly|annual|yearly|list|standard|plan|subscription|headline` +
+    String.raw`|introductory)\s+)?(?:prices?|pricing|fees?|rates?|costs?|charges?|figures?|amounts?|tariffs?` +
+    String.raw`|subscriptions?)\s*(?:of|was|were|is|at|:|,|\()?\s*(?:just\s+|only\s+|around\s+|about\s+)?$`,
+  'i',
+);
 // Said after the number: "$7.99 is no longer current", "$7.99 which the company calls old", "£29 is the old price".
-export const OLD_AFTER = /^[\s,)]*(?:(?:[\w%/.'’-]+\s+){0,4}?(?:(?:is|was|are|were)\s+(?:now\s+)?no\s+longer|no\s+longer\s+(?:applies|apply|charged|current|valid|offered|available|in\s+use|the\s+price)|(?:is|was|are|were)\s+(?:the|an?|its|their)\s+(?:old(?:er)?|former|previous|earlier|original|past)\b|(?:is|was|are|were)\s+(?:now\s+)?(?:out\s+of\s+date|outdated|out-of-date|old|superseded|discontinued)\b|(?:has|have)\s+(?:since\s+)?(?:gone\s+up|risen|increased|changed|ended|been\s+(?:replaced|raised|increased|dropped|withdrawn))|before\s+the\s+(?:recent\s+)?(?:price\s+)?(?:rise|increase|change|hike|update))|[^.;]*?\b(?:calls?|called|describes?|described|lists?|listed|marks?|marked|labels?|labelled|labeled|treats?|refers\s+to)\s+(?:it\s+|this\s+|that\s+)?(?:as\s+)?(?:an?\s+|the\s+)?(?:old(?:er)?|outdated|out\s+of\s+date|previous|former|no\s+longer\s+current)\b)/i;
+export const OLD_AFTER = new RegExp(
+  String.raw`^[\s,)]*(?:(?:[\w%/.'’-]+\s+){0,4}?` +
+    String.raw`(?:(?:is|was|are|were)\s+(?:now\s+)?no\s+longer` +
+    String.raw`|no\s+longer\s+(?:applies|apply|charged|current|valid|offered|available|in\s+use|the\s+price)` +
+    String.raw`|(?:is|was|are|were)\s+(?:the|an?|its|their)\s+` +
+    String.raw`(?:old(?:er)?|former|previous|earlier|original|past)\b` +
+    String.raw`|(?:is|was|are|were)\s+(?:now\s+)?` +
+    String.raw`(?:out\s+of\s+date|outdated|out-of-date|old|superseded|discontinued)\b` +
+    String.raw`|(?:has|have)\s+(?:since\s+)?(?:gone\s+up|risen|increased|changed|ended` +
+    String.raw`|been\s+(?:replaced|raised|increased|dropped|withdrawn))` +
+    String.raw`|before\s+the\s+(?:recent\s+)?(?:price\s+)?(?:rise|increase|change|hike|update))` +
+    String.raw`|[^.;]*?\b(?:calls?|called|describes?|described|lists?|listed|marks?|marked|labels?|labelled` +
+    String.raw`|labeled|treats?|refers\s+to)\s+(?:it\s+|this\s+|that\s+)?(?:as\s+)?(?:an?\s+|the\s+)?` +
+    String.raw`(?:old(?:er)?|outdated|out\s+of\s+date|previous|former|no\s+longer\s+current)\b)`,
+  'i',
+);
 // "$9 until August 2026", "4.4% before 2 September": a value with the date it stopped.
-export const UNTIL_DATE = /^\s*(?:[\w%/.]+\s+){0,3}?(?:before|until|till|prior\s+to)\s+(?:(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|\d{4}\b|last\s+(?:year|month)|earlier\s+this\s+year)/i;
+export const UNTIL_DATE = new RegExp(
+  String.raw`^\s*(?:[\w%/.]+\s+){0,3}?(?:before|until|till|prior\s+to)\s+` +
+    String.raw`(?:(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+)?` +
+    String.raw`(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|\d{4}\b|last\s+(?:year|month)` +
+    String.raw`|earlier\s+this\s+year)`,
+  'i',
+);
 /**
  * Whether the answer itself gives an amount as an old value, before or after the number in the same sentence: "it
  * was $9", "an older price of $7.99", "$7.99 is no longer current", "$7.99, which the company calls old". Only the
@@ -1029,9 +1208,20 @@ export function teamSizes(sentence: string): number[] {
 }
 
 // Where the charge past a free limit starts: "then 1%", "beyond that, 2%", "after which 2.9%".
-export const TIER_START = /\b(?:after\s+(?:which|that|this)|then|thereafter|above(?:\s+(?:that|this|which))?|beyond(?:\s+(?:that|this|which))?|(?:over|past)\s+(?:that|this|it)|once\s+you\s+(?:go|get)\s+(?:over|past|above))\b/i;
+export const TIER_START = new RegExp(
+  String.raw`\b(?:after\s+(?:which|that|this)|then|thereafter|above(?:\s+(?:that|this|which))?` +
+    String.raw`|beyond(?:\s+(?:that|this|which))?|(?:over|past)\s+(?:that|this|it)` +
+    String.raw`|once\s+you\s+(?:go|get)\s+(?:over|past|above))\b`,
+  'i',
+);
 // A fee said to apply to every amount: "from the first dollar", "on every payment".
-export const FROM_FIRST = /\bfrom\s+the\s+(?:very\s+)?first\s+(?:dollar|pound|euro|penny|cent|payment|transaction|withdrawal)\b|\bon\s+(?:every|all|each)\s+(?:[a-z]+\s+)?(?:payments?|transactions?|withdrawals?|transfers?)\b|\bno\s+free\s+(?:allowance|tier|limit|amount)\b/i;
+export const FROM_FIRST = new RegExp(
+  String.raw`\bfrom\s+the\s+(?:very\s+)?first\s+` +
+    String.raw`(?:dollar|pound|euro|penny|cent|payment|transaction|withdrawal)\b` +
+    String.raw`|\bon\s+(?:every|all|each)\s+(?:[a-z]+\s+)?(?:payments?|transactions?|withdrawals?|transfers?)\b` +
+    String.raw`|\bno\s+free\s+(?:allowance|tier|limit|amount)\b`,
+  'i',
+);
 
 export const stemOfWord = (w: string) => w.toLowerCase().replace(/(?:ies|es|s)$/, '');
 
@@ -1069,7 +1259,12 @@ export function priceWords(fig: Figure): string[] {
 }
 
 // Words that start the charge past a limit or a first tier: "after which 2%", "then 2%", "above that, 1%".
-export const TIER_BEFORE = /\b(?:after\s+(?:which|that|this|the\s+first)|then|thereafter|above(?:\s+(?:that|this|which))?|beyond(?:\s+(?:that|this|which))?|(?:over|past)\s+(?:that|this|it)|once\s+you(?:['’]ve|\s+have)?\s+(?:used|gone|reached|go|get))\b[^.;]*$/i;
+export const TIER_BEFORE = new RegExp(
+  String.raw`\b(?:after\s+(?:which|that|this|the\s+first)|then|thereafter|above(?:\s+(?:that|this|which))?` +
+    String.raw`|beyond(?:\s+(?:that|this|which))?|(?:over|past)\s+(?:that|this|it)` +
+    String.raw`|once\s+you(?:['’]ve|\s+have)?\s+(?:used|gone|reached|go|get))\b[^.;]*$`,
+  'i',
+);
 
 /** Where a figure's own words sit in a text, as [start, end] pairs. Common price words such as "costs" do not count. */
 export function ownSpots(g: Figure, text: string): (readonly [number, number])[] {

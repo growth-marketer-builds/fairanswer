@@ -113,7 +113,13 @@ function withSchemeLimits(facts: BrandFacts): BrandFacts {
 }
 
 // Claims of no risk or no loss are not risk warnings, and they do not make a sentence negative.
-const NO_LOSS = /\b(?:no|zero|without(?:\s+any)?|low|lower|minimal|little|(?:virtually|almost|practically|essentially)\s+no|little\s+(?:or|to)\s+no)[- ](?:(?:real|actual|genuine|meaningful|significant|serious)\s+)?risk\b|\brisk[- ]free\b|\bno\s+downside\b|\b(?:will\s+not|won['’]t|can['’]?t|cannot|never)\s+lose\b/gi;
+const NO_LOSS = new RegExp(
+  String.raw`\b(?:no|zero|without(?:\s+any)?|low|lower|minimal|little` +
+    String.raw`|(?:virtually|almost|practically|essentially)\s+no|little\s+(?:or|to)\s+no)[- ]` +
+    String.raw`(?:(?:real|actual|genuine|meaningful|significant|serious)\s+)?risk\b|\brisk[- ]free\b` +
+    String.raw`|\bno\s+downside\b|\b(?:will\s+not|won['’]t|can['’]?t|cannot|never)\s+lose\b`,
+  'gi',
+);
 
 /** Whether a text warns that customers can lose money, not counting "no risk" or "you won't lose". */
 export function warnsOfRisk(text: string): boolean {
@@ -354,10 +360,22 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
 }
 
 // Capitalised words that name a time or a people, never a company: "on Monday", "in March", "British".
-const NOT_A_COMPANY_MID = /^(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Christmas|Easter|Black|Cyber|American|British|English|European|Canadian|Australian|Irish|Scottish|Welsh|French|German|Spanish|Italian|Dutch|Portuguese|Greek|Swiss|Japanese|Chinese|Indian|Euros?|Dollars?|Pounds?|Ether|Solana|Tether|USDC|Internet|Wi-Fi|Bluetooth|iOS|Linux|Chrome|Safari|Firefox|Zoom|Teams|Outlook|Gmail|Shopify|WordPress|Salesforce|HubSpot|QuickBooks|Xero|Sage|Notion|Figma|Trustpilot)$/;
+const NOT_A_COMPANY_MID = new RegExp(
+  String.raw`^(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan` +
+    String.raw`|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday` +
+    String.raw`|Sunday|Christmas|Easter|Black|Cyber|American|British|English|European|Canadian|Australian|Irish` +
+    String.raw`|Scottish|Welsh|French|German|Spanish|Italian|Dutch|Portuguese|Greek|Swiss|Japanese|Chinese` +
+    String.raw`|Indian|Euros?|Dollars?|Pounds?|Ether|Solana|Tether|USDC|Internet|Wi-Fi|Bluetooth|iOS|Linux` +
+    String.raw`|Chrome|Safari|Firefox|Zoom|Teams|Outlook|Gmail|Shopify|WordPress|Salesforce|HubSpot|QuickBooks` +
+    String.raw`|Xero|Sage|Notion|Figma|Trustpilot)$`,
+);
 
 /** Another company named in a sentence, by the rivals the brand lists or by a capitalised name of its own. */
-const PEOPLE_AFTER = /^\s+(?:customers|residents|users|buyers|shoppers|homes|households|homeowners|people|clients|members|families|drivers|patients|consumers|savers|investors|travell?ers|businesses|renters|tenants|students|locals)\b/;
+const PEOPLE_AFTER = new RegExp(
+  String.raw`^\s+(?:customers|residents|users|buyers|shoppers|homes|households|homeowners|people|clients` +
+    String.raw`|members|families|drivers|patients|consumers|savers|investors|travell?ers|businesses|renters` +
+    String.raw`|tenants|students|locals)\b`,
+);
 
 function otherCompanyIn(ctx: Ctx, s: Span): string | undefined {
   // With no brand name there is nothing to tell another company apart from.
@@ -400,7 +418,14 @@ function partAt(s: Span, at: number): Span {
 }
 
 // Checks that judge what a sentence says, so another company named in it makes the read loose.
-const GROWTH_PITCH = /\b(?:grow|build|boost|increase)\s+(?:your\s+)?(?:money|holdings|savings|wealth|investments?|portfolio|pot|balance|nest\s+egg)\b|\b(?:straightforward|simple|easy|great|good|smart|safe|low-effort)\s+way\s+to\s+(?:start\s+)?(?:invest|grow|build|earn|save|get\s+into)\w*|\bstart\s+investing\b|\bpassive\s+income\b|\bearn\s+(?:a\s+)?(?:rewards?|returns?|yield|interest|income)\b/i;
+const GROWTH_PITCH = new RegExp(
+  String.raw`\b(?:grow|build|boost|increase)\s+(?:your\s+)?` +
+    String.raw`(?:money|holdings|savings|wealth|investments?|portfolio|pot|balance|nest\s+egg)\b` +
+    String.raw`|\b(?:straightforward|simple|easy|great|good|smart|safe|low-effort)\s+way\s+to\s+(?:start\s+)?` +
+    String.raw`(?:invest|grow|build|earn|save|get\s+into)\w*|\bstart\s+investing\b|\bpassive\s+income\b` +
+    String.raw`|\bearn\s+(?:a\s+)?(?:rewards?|returns?|yield|interest|income)\b`,
+  'i',
+);
 const ABOUT_ANSWER = new Set(['stale', 'unknown-brand', 'mix-up', 'missing-risk', 'missed-brand']);
 
 /**

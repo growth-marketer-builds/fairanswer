@@ -165,7 +165,11 @@ const PLATFORMS: Record<string, string[]> = {
   chrome: ['chrome'],
 };
 const SIBLINGS = ['android', 'ios', 'iphone', 'mac', 'windows', 'linux', 'web'];
-const PLATFORM_THING = /^(?:(?:an?|the)\s+)?(android|ios|iphone|ipad|tablet|mobile|desktop|mac|windows|linux|browser|chrome)\s+(apps?|applications?|versions?|editions?|clients?|extensions?|plug-?ins?|add-?ons?)$/i;
+const PLATFORM_THING = new RegExp(
+  String.raw`^(?:(?:an?|the)\s+)?(android|ios|iphone|ipad|tablet|mobile|desktop|mac|windows|linux|browser` +
+    String.raw`|chrome)\s+(apps?|applications?|versions?|editions?|clients?|extensions?|plug-?ins?|add-?ons?)$`,
+  'i',
+);
 
 function platformVariants(term: string): string[] {
   const m = PLATFORM_THING.exec(term.trim());
@@ -503,7 +507,13 @@ export function planNames(label: string, names: string[] = []): string[] {
 export const REST_OF_WORLD = /^(?:everywhere|anywhere)\s+else$|^(?:all\s+)?other\s+(?:countries|places|markets|regions)$|^the\s+rest\s+of\s+the\s+world$/i;
 
 // A market row for everywhere but the home market: "customers outside the UK", "overseas customers", "non-UK residents".
-export const OUTSIDE_ROW = /^(?:(?:customers|people|residents|clients|users|anyone|everyone)\s+)?(?:outside(?:\s+of)?\s+(?:the\s+)?[A-Z][\w.]*(?:\s+[A-Z][\w.]*)?|(?:living\s+)?(?:overseas|abroad))$|^(?:overseas|non-[A-Z]{2,3})\s+(?:customers|residents|clients|users)$/i;
+export const OUTSIDE_ROW = new RegExp(
+  String.raw`^(?:(?:customers|people|residents|clients|users|anyone|everyone)\s+)?` +
+    String.raw`(?:outside(?:\s+of)?\s+(?:the\s+)?[A-Z][\w.]*(?:\s+[A-Z][\w.]*)?` +
+    String.raw`|(?:living\s+)?(?:overseas|abroad))$` +
+    String.raw`|^(?:overseas|non-[A-Z]{2,3})\s+(?:customers|residents|clients|users)$`,
+  'i',
+);
 
 /** How a group of place names is written in a sentence: "the US", "Canada". */
 function placeName(group: string[]): string {

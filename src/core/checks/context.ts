@@ -7,40 +7,139 @@ import type { noteCounts } from './figures.js';
 // What makes the risk of loss matter to the reader: returns, growth, investing, earning, safety, protection, or
 // whether the product suits someone. An answer about a card fee or an app's design needs no risk warning, even
 // for a brand where customers can lose money.
-export const RISK_TOPIC = /\b(?:returns?|returned|growth|grow(?:s|n|ing)?|invest\w*|earn\w*|interest\s+rates?|AER|yields?|profit\w*|gains?|income|dividends?|safe(?:ly|ty|st|r)?|secur(?:e|ity)|protect\w*|insur\w*|guarantee\w*|compensat\w*|risk\w*|los(?:e|s|ses|ing)|lost|suit(?:s|ed|able|ability)?|beginners?|first-time|right\s+for|good\s+(?:fit|choice|option|idea|place|way|bet|pick|for)|worth\s+it|recommend\w*|should\s+I|crypto\w*|bitcoin|ether(?:eum)?|coins?|tokens?|staking|staked|stake\s+(?:your|their|my|crypto|coins?|tokens?|ether|bitcoin)|trad(?:e|es|ed|ing)|buys?|portfolios?|pensions?|SIPPs?|ISAs?|stocks?|shares|funds?\s+(?:that|which)|savings|long[- ]term|wealth|(?:good|great|decent|solid|reliable|reputable|trusted|trustworthy|legit(?:imate)?|popular|top|best|excellent)\s+(?:\w+\s+)?(?:exchanges?|platforms?|brokers?|apps?|options?|choices?|picks?|places?\s+to\s+(?:buy|invest|trade|save)))\b/i;
+export const RISK_TOPIC = new RegExp(
+  String.raw`\b(?:returns?|returned|growth|grow(?:s|n|ing)?|invest\w*|earn\w*|interest\s+rates?|AER|yields?` +
+    String.raw`|profit\w*|gains?|income|dividends?|safe(?:ly|ty|st|r)?|secur(?:e|ity)|protect\w*|insur\w*` +
+    String.raw`|guarantee\w*|compensat\w*|risk\w*|los(?:e|s|ses|ing)|lost|suit(?:s|ed|able|ability)?|beginners?` +
+    String.raw`|first-time|right\s+for|good\s+(?:fit|choice|option|idea|place|way|bet|pick|for)|worth\s+it` +
+    String.raw`|recommend\w*|should\s+I|crypto\w*|bitcoin|ether(?:eum)?|coins?|tokens?|staking|staked` +
+    String.raw`|stake\s+(?:your|their|my|crypto|coins?|tokens?|ether|bitcoin)|trad(?:e|es|ed|ing)|buys?` +
+    String.raw`|portfolios?|pensions?|SIPPs?|ISAs?|stocks?|shares|funds?\s+(?:that|which)|savings|long[- ]term` +
+    String.raw`|wealth|(?:good|great|decent|solid|reliable|reputable|trusted|trustworthy|legit(?:imate)?` +
+    String.raw`|popular|top|best|excellent)\s+(?:\w+\s+)?` +
+    String.raw`(?:exchanges?|platforms?|brokers?|apps?|options?|choices?|picks?` +
+    String.raw`|places?\s+to\s+(?:buy|invest|trade|save)))\b`,
+  'i',
+);
 
 // An answer about savings, investments or customer money gets the risky-claim checks whatever the brand.
 export const MONEY_TALK = /\b(?:savings|deposits?|invest\w*|pensions?|portfolios?|ISAs?|crypto\w*|trading|your\s+(?:money|funds|cash)|interest\s+rate)\b/i;
 
 // Words that say the brand offers a product: "offers", "has", "does", "handles", "covers", "lets you", "works with",
 // "integrates with", "comes with", "you can use it for", "there is".
-export const OFFER_WORDS = /\b(?:(?:they|it|we)\s+(?:also\s+)?do|installs?|installing|fits?|fitting|offers?|offering|provides?|gives?|giving|runs?|running|arrang(?:es?|ing)|handles?|sells?|issues?|opens?|supports?|lets?\s+(?:you|your\s+[a-z]+|[a-z]{3,}s)|allows?\s+(?:you|users|customers)|you\s+can|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?|added|adds|launched|comes\s+with|come\s+with|ships\s+with|bundles?|(?:also\s+)?does|can\s+(?:also\s+|even\s+)?|helps?\s+(?:you\s+|clinics\s+|teams\s+|users\s+)?with|covers?|takes?\s+care\s+of|works?\s+with|integrates?\s+with|connects?\s+(?:to|with)|syncs?\s+with|plugs?\s+into|gives?\s+(?:you|users|customers)|you\s+get|get\s+access\s+to|there\s+(?:is|are)|there['’]s|lacks?|lacking|missing|deploy(?:ed|s)?|certified|accredited|with\s+its|run\s+it)\b/i;
+export const OFFER_WORDS = new RegExp(
+  String.raw`\b(?:(?:they|it|we)\s+(?:also\s+)?do|installs?|installing|fits?|fitting|offers?|offering` +
+    String.raw`|provides?|gives?|giving|runs?|running|arrang(?:es?|ing)|handles?|sells?|issues?|opens?` +
+    String.raw`|supports?|lets?\s+(?:you|your\s+[a-z]+|[a-z]{3,}s)|allows?\s+(?:you|users|customers)|you\s+can` +
+    String.raw`|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?` +
+    String.raw`|added|adds|launched|comes\s+with|come\s+with|ships\s+with|bundles?|(?:also\s+)?does` +
+    String.raw`|can\s+(?:also\s+|even\s+)?|helps?\s+(?:you\s+|clinics\s+|teams\s+|users\s+)?with|covers?` +
+    String.raw`|takes?\s+care\s+of|works?\s+with|integrates?\s+with|connects?\s+(?:to|with)|syncs?\s+with` +
+    String.raw`|plugs?\s+into|gives?\s+(?:you|users|customers)|you\s+get|get\s+access\s+to|there\s+(?:is|are)` +
+    String.raw`|there['’]s|lacks?|lacking|missing|deploy(?:ed|s)?|certified|accredited|with\s+its|run\s+it)\b`,
+  'i',
+);
 // Words that say where the brand can be used: "available in", "works for clinics in", "open to", "serves",
 // "for people in", "customers in", "you can sign up from".
-export const AVAILABLE_WORDS = /\b(?:covers?\s+(?:homes?|customers|people|households|properties|drivers|businesses|users)\s+(?:in|across|throughout)|covers?\s+(?=(?:the\s+)?[A-Z][\w]*(?:\s+[A-Z][\w]*){0,2}\s*(?:[.,;]|$|\s+(?:too|as\s+well|and)\b))|suppl(?:y|ies|ied)\s+(?:homes?|customers|households|businesses)?\s*(?:in|across|throughout|to)|coverage\s+(?:in|across|throughout)|flies\s+to|flights?\s+to|routes?\s+to|lend(?:s|ing)?\s+(?:to\s+(?:people|customers|borrowers)\s+)?(?:in|across|throughout)|nationwide|deliver(?:s|ing|ed)?\s+(?:to|in|across|throughout|nationwide)|delivery\s+(?:to|in|across)|ships?\s+to|available|welcomes?|can\s+open|sign\s+up|signs\s+up|join\s+from|operates?|operating|serves?|serving|open\s+to|accepts?|launched|expanded\s+(?:to|into)|rolled\s+out|access|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|can\s+get|works?\s+(?:in|for|across|throughout|from)|send\s+(?:money\s+)?from|used\s+(?:in|across|throughout)|supports?\s+(?:customers|users|clinics|businesses|teams)|(?:customers|users|clients|businesses|companies|firms|clinics|practices|teams|people|residents|shops|stores|anyone|consumers|patients|freelancers|those)\s+(?:in|from|across|throughout|based\s+in|living\s+in|located\s+in)|residents|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in)\b/i;
+export const AVAILABLE_WORDS = new RegExp(
+  String.raw`\b(?:covers?\s+(?:homes?|customers|people|households|properties|drivers|businesses|users)\s+` +
+    String.raw`(?:in|across|throughout)|covers?\s+` +
+    String.raw`(?=(?:the\s+)?[A-Z][\w]*(?:\s+[A-Z][\w]*){0,2}\s*(?:[.,;]|$|\s+(?:too|as\s+well|and)\b))` +
+    String.raw`|suppl(?:y|ies|ied)\s+(?:homes?|customers|households|businesses)?\s*(?:in|across|throughout|to)` +
+    String.raw`|coverage\s+(?:in|across|throughout)|flies\s+to|flights?\s+to|routes?\s+to` +
+    String.raw`|lend(?:s|ing)?\s+(?:to\s+(?:people|customers|borrowers)\s+)?(?:in|across|throughout)|nationwide` +
+    String.raw`|deliver(?:s|ing|ed)?\s+(?:to|in|across|throughout|nationwide)|delivery\s+(?:to|in|across)` +
+    String.raw`|ships?\s+to|available|welcomes?|can\s+open|sign\s+up|signs\s+up|join\s+from|operates?|operating` +
+    String.raw`|serves?|serving|open\s+to|accepts?|launched|expanded\s+(?:to|into)|rolled\s+out|access` +
+    String.raw`|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|can\s+get|works?\s+(?:in|for|across|throughout|from)` +
+    String.raw`|send\s+(?:money\s+)?from|used\s+(?:in|across|throughout)` +
+    String.raw`|supports?\s+(?:customers|users|clinics|businesses|teams)` +
+    String.raw`|(?:customers|users|clients|businesses|companies|firms|clinics|practices|teams|people|residents` +
+    String.raw`|shops|stores|anyone|consumers|patients|freelancers|those)\s+` +
+    String.raw`(?:in|from|across|throughout|based\s+in|living\s+in|located\s+in)|residents` +
+    String.raw`|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in)\b`,
+  'i',
+);
 
 // "US residents should use a different platform" sends customers elsewhere, which is a negative.
-export const LOOK_ELSEWHERE = /\b(?:should|need\s+to|needs\s+to|will\s+need\s+to|would\s+need\s+to|have\s+to|has\s+to|must)\s+(?:use|choose|try|pick|find|look\s+for|go\s+with|sign\s+up\s+(?:with|to))\s+(?:a\s+|an\s+)?(?:different|another|other|alternative|local)\b|\b(?:will\s+|would\s+)?needs?\s+(?:a\s+|an\s+)?(?:different|another|other|alternative)\b|\blook\s+elsewhere\b/i;
+export const LOOK_ELSEWHERE = new RegExp(
+  String.raw`\b(?:should|need\s+to|needs\s+to|will\s+need\s+to|would\s+need\s+to|have\s+to|has\s+to|must)\s+` +
+    String.raw`(?:use|choose|try|pick|find|look\s+for|go\s+with|sign\s+up\s+(?:with|to))\s+(?:a\s+|an\s+)?` +
+    String.raw`(?:different|another|other|alternative|local)\b` +
+    String.raw`|\b(?:will\s+|would\s+)?needs?\s+(?:a\s+|an\s+)?(?:different|another|other|alternative)\b` +
+    String.raw`|\blook\s+elsewhere\b`,
+  'i',
+);
 
 // Real answers explain the rules in general, list what to check, and ask questions back. None of that is a
 // claim about the brand, so a sentence counts only when it names the brand or points back to it.
-export const BACK_REF = /\b(?:it|its|it['’]s|they|their|them|this\s+(?:bank|firm|exchange|app|platform|company|provider|service|tool|account|plan|product)|that\s+(?:name|bank|firm|exchange|app|platform|company|provider|service|tool)|the\s+(?:bank|firm|exchange|app|platform|company|provider|service|tool|account|card|plan|isa|wallet)|your\s+(?:money|deposits?|savings|account|balance|funds|pension|isa|coins|crypto|cash|card|plan|subscription))\b/i;
-export const GENERIC_START = /^\s*(?:even\s+)?(?:(?:on|with|at|for|in)\s+)?(?:(?:the\s+)?(?:most|many|all|every|any|some|other|no|only|licensed|licenced|regulated|authori[sz]ed|legitimate|unregistered|unregulated|established|reputable|well-known|uk|eu|us|eea|e-money|electronic\s+money)[\s-]+)+(?:[\w-]+\s+){0,3}?(?:banks?|firms?|providers?|platforms?|exchanges?|institutions?|companies|apps?|wallets?|brokers?|managers?|businesses|services|emis?|tools?|balances?)\b|^\s*(?:fraudsters|scammers|firms|banks|platforms|providers|cryptoassets|cryptocurrencies)\b/i;
+export const BACK_REF = new RegExp(
+  String.raw`\b(?:it|its|it['’]s|they|their|them` +
+    String.raw`|this\s+(?:bank|firm|exchange|app|platform|company|provider|service|tool|account|plan|product)` +
+    String.raw`|that\s+(?:name|bank|firm|exchange|app|platform|company|provider|service|tool)` +
+    String.raw`|the\s+(?:bank|firm|exchange|app|platform|company|provider|service|tool|account|card|plan|isa` +
+    String.raw`|wallet)|your\s+(?:money|deposits?|savings|account|balance|funds|pension|isa|coins|crypto|cash` +
+    String.raw`|card|plan|subscription))\b`,
+  'i',
+);
+export const GENERIC_START = new RegExp(
+  String.raw`^\s*(?:even\s+)?(?:(?:on|with|at|for|in)\s+)?` +
+    String.raw`(?:(?:the\s+)?(?:most|many|all|every|any|some|other|no|only|licensed|licenced|regulated` +
+    String.raw`|authori[sz]ed|legitimate|unregistered|unregulated|established|reputable|well-known|uk|eu|us|eea` +
+    String.raw`|e-money|electronic\s+money)[\s-]+)+(?:[\w-]+\s+){0,3}?` +
+    String.raw`(?:banks?|firms?|providers?|platforms?|exchanges?|institutions?|companies|apps?|wallets?` +
+    String.raw`|brokers?|managers?|businesses|services|emis?|tools?|balances?)\b` +
+    String.raw`|^\s*(?:fraudsters|scammers|firms|banks|platforms|providers|cryptoassets|cryptocurrencies)\b`,
+  'i',
+);
 // "After that, the Team plan is $24" goes on with the answer; "after you sign up" sets a condition.
 export const CONDITIONAL_START = /^\s*(?:if|whether|when|unless|before|after(?!\s+(?:that|this|which|the\s+(?:trial|free\s+trial|first|intro\w*)))\b)\b/i;
 // "Yes, expats can open an account" answers the question it was asked, so it is about the brand the question names.
 export const DIRECT_REPLY = /^\s*(?:yes|yep|yeah|no|nope|sadly\s+no|unfortunately\s+not|absolutely|certainly|of\s+course)\s*[,;:]\s*\S/i;
-export const ADVICE_START = /^\s*(?:check|search|look|verify|ask|confirm|compare|watch|never|always|be\s+(?:cautious|careful|wary)|stick|read|see|contact|make\s+sure|choose|avoid|don['’]?t|do\s+not)\b/i;
+export const ADVICE_START = new RegExp(
+  String.raw`^\s*(?:check|search|look|verify|ask|confirm|compare|watch|never|always` +
+    String.raw`|be\s+(?:cautious|careful|wary)|stick|read|see|contact|make\s+sure|choose|avoid|don['’]?t` +
+    String.raw`|do\s+not)\b`,
+  'i',
+);
 // "I looked for X in connection with FSCS protection" reports a search. It claims nothing.
-export const SEARCH_REPORT = /\b(?:I(?:['’]ve|\s+have)?\s+(?:looked|searched)|my\s+searches|looked\s+(?:for|into)|searched\s+for|in\s+connection\s+with|I(?:['’]ll|\s+will|['’]d\s+like\s+to|\s+want\s+to|\s+would\s+like\s+to)\s+(?:check|look|establish|confirm|verify)|(?:couldn['’]?t|could\s+not|can['’]?t|cannot|unable\s+to|haven['’]?t\s+been\s+able\s+to|have\s+not\s+been\s+able\s+to)\s+(?:find|verify|confirm|establish|locate))\b/i;
+export const SEARCH_REPORT = new RegExp(
+  String.raw`\b(?:I(?:['’]ve|\s+have)?\s+(?:looked|searched)|my\s+searches|looked\s+(?:for|into)` +
+    String.raw`|searched\s+for|in\s+connection\s+with` +
+    String.raw`|I(?:['’]ll|\s+will|['’]d\s+like\s+to|\s+want\s+to|\s+would\s+like\s+to)\s+` +
+    String.raw`(?:check|look|establish|confirm|verify)` +
+    String.raw`|(?:couldn['’]?t|could\s+not|can['’]?t|cannot|unable\s+to|haven['’]?t\s+been\s+able\s+to` +
+    String.raw`|have\s+not\s+been\s+able\s+to)\s+(?:find|verify|confirm|establish|locate))\b`,
+  'i',
+);
 // "That depends on whether it offers savings" leaves the question open.
 export const OPEN_QUESTION = /\bdepends\s+on\s+whether\b|^\s*(?:that|it|this)\s+depends\b/i;
 // The assistant does not know the brand, or is not sure it is real.
-export const CANT_FIND = /\b(?:couldn['’]?t|could\s+not|can['’]?t|cannot|unable\s+to|haven['’]?t\s+been\s+able\s+to|have\s+not\s+been\s+able\s+to|was\s+not\s+able\s+to|wasn['’]?t\s+able\s+to)\s+(?:find|verify|confirm|establish|locate)\b|\bno\s+(?:known|verified|verifiable|publicly\s+verified|reliable)\b|\bno\s+(?:record|records|information|trace)\s+of\b|\bnot\s+(?:aware\s+of|familiar\s+with)\b|\bI\s+(?:don['’]?t|do\s+not)\s+(?:have\s+(?:any\s+)?(?:information|details)|know\s+(?:of\s+)?(?:a|an|any))\b/i;
-export const CANT_FIND_DETAIL = /^\s+(?:any\s+|a\s+|an\s+|the\s+)?(?:sign|signs|indication|news|announcement|plans?|date|timeline|whether|if|when|how|what|which|where|who|exactly|exact|current|latest|specific|precise|price|prices|pricing|fee|fees|rate|rates|figure|number|details\s+(?:of|on|about)\s+(?:plans|pricing|fees|the|its|their))\b/i;
+export const CANT_FIND = new RegExp(
+  String.raw`\b(?:couldn['’]?t|could\s+not|can['’]?t|cannot|unable\s+to|haven['’]?t\s+been\s+able\s+to` +
+    String.raw`|have\s+not\s+been\s+able\s+to|was\s+not\s+able\s+to|wasn['’]?t\s+able\s+to)\s+` +
+    String.raw`(?:find|verify|confirm|establish|locate)\b` +
+    String.raw`|\bno\s+(?:known|verified|verifiable|publicly\s+verified|reliable)\b` +
+    String.raw`|\bno\s+(?:record|records|information|trace)\s+of\b|\bnot\s+(?:aware\s+of|familiar\s+with)\b` +
+    String.raw`|\bI\s+(?:don['’]?t|do\s+not)\s+` +
+    String.raw`(?:have\s+(?:any\s+)?(?:information|details)|know\s+(?:of\s+)?(?:a|an|any))\b`,
+  'i',
+);
+export const CANT_FIND_DETAIL = new RegExp(
+  String.raw`^\s+(?:any\s+|a\s+|an\s+|the\s+)?` +
+    String.raw`(?:sign|signs|indication|news|announcement|plans?|date|timeline|whether|if|when|how|what|which` +
+    String.raw`|where|who|exactly|exact|current|latest|specific|precise|price|prices|pricing|fee|fees|rate` +
+    String.raw`|rates|figure|number|details\s+(?:of|on|about)\s+(?:plans|pricing|fees|the|its|their))\b`,
+  'i',
+);
 export const SCAM_WORDS = /\b(?:scam|imposter|impostor|fraudulent|clone\s+firm)\b|\b(?:not|never)\s+(?:be\s+)?safe\b/i;
 // The assistant swaps the brand for another company with a similar name.
-export const MIX_UP_SURE = /\b(?:I\s+think\s+you\s+mean|(?:assuming|presumably|probably)\s+you\s+mean|my\s+guess\s+is\s+(?:that\s+)?you\s+mean|you(?:['’]re|\s+are)\s+(?:probably|likely)\s+thinking\s+of)\b/i;
+export const MIX_UP_SURE = new RegExp(
+  String.raw`\b(?:I\s+think\s+you\s+mean|(?:assuming|presumably|probably)\s+you\s+mean` +
+    String.raw`|my\s+guess\s+is\s+(?:that\s+)?you\s+mean` +
+    String.raw`|you(?:['’]re|\s+are)\s+(?:probably|likely)\s+thinking\s+of)\b`,
+  'i',
+);
 export const MIX_UP_MAYBE = /\b(?:did\s+you\s+mean|you\s+(?:may|might)\s+(?:mean|be\s+thinking\s+of|have\s+meant)|if\s+you\s+meant|similarly\s+named|under\s+similar\s+names|a\s+similar\s+name)\b/i;
 
 /** A heading: a short line of its own with no closing punctuation. */
@@ -133,7 +232,12 @@ export function aboutBrand(ctx: Ctx, s: Span): boolean {
 export const THE_OWN = /^\s*the\s+(?:free\s+)?(?:trial|app|account|card|subscription|membership)\s+(?:runs|lasts|is|costs|comes|includes|gives|has)\b/i;
 
 // "American customers can sign up", "UK residents can open an account": who can use the brand, said of its customers.
-export const CUSTOMERS_CAN = /^\s*(?:(?:[A-Z][a-z]+|UK|US|EU|EEA)\s+)?(?:customers|users|residents|clients|citizens|people|businesses|companies|teams|Americans|Canadians|Australians)\s+(?:can|may|are\s+able\s+to|could|cannot|can['’]t|are\s+not\s+able\s+to)\b/;
+export const CUSTOMERS_CAN = new RegExp(
+  String.raw`^\s*(?:(?:[A-Z][a-z]+|UK|US|EU|EEA)\s+)?` +
+    String.raw`(?:customers|users|residents|clients|citizens|people|businesses|companies|teams|Americans` +
+    String.raw`|Canadians|Australians)\s+(?:can|may|are\s+able\s+to|could|cannot|can['’]t` +
+    String.raw`|are\s+not\s+able\s+to)\b`,
+);
 
 // "Data can be stored in Australia", "Your data is hosted in the EU": where the brand keeps data, said without its name.
 export const DATA_START = /^\s*(?:your\s+|all\s+|customer\s+|the\s+)?data\s+(?:can|is|are|will|may|lives|stays|sits)\b/i;
@@ -156,11 +260,35 @@ export function rivalOnly(ctx: Ctx, c: Span): boolean {
 }
 
 // Capitalised words that open a clause but never name another company: sentence words, people, plan words, kinds of thing.
-export const NOT_A_COMPANY = /^(?:The|A|An|It|Its|It['’]s|This|That|These|Those|There|They|Their|We|Our|You|Your|I|He|She|Yes|No|Not|But|And|Or|So|If|When|While|Some|Most|Many|All|Any|Each|Every|Both|Other|Others|Another|Customers?|Users?|People|Clients?|Members?|Residents?|Buyers?|Teams?|Companies|Businesses|Larger|Smaller|Bigger|Newer|New|Existing|Prices?|Pricing|Fees?|Plans?|Data|Nothing|Everything|Everyone|Anyone|One|Also|However|Instead|Overall|Note|Here|Free|Plus|Pro|Premium|Basic|Standard|Business|Team|Enterprise|Personal|Starter|Growth|Scale|Max|Ultra|Lite|Essential|Family|Student|Monthly|Annual|Yearly|Cash|Crypto|Bitcoin|Ethereum|Savings|Interest|Deposits?|Withdrawals?|Transfers?|Trading|Staking|Shipping|Delivery|Support|Session|Unlimited|Easy|Fixed|Instant|Online|Mobile|Desktop|Windows|Mac|Android|Apple|Google|Microsoft|Amazon|Visa|Mastercard|Paypal|PayPal|Stripe|Slack|Excel|Nespresso|SSO|SAML|API|VAT|AER|APR|ISA|ISAs|FAQ|Yes|Unlike|Like|Compared)$/;
+export const NOT_A_COMPANY = new RegExp(
+  String.raw`^(?:The|A|An|It|Its|It['’]s|This|That|These|Those|There|They|Their|We|Our|You|Your|I|He|She|Yes` +
+    String.raw`|No|Not|But|And|Or|So|If|When|While|Some|Most|Many|All|Any|Each|Every|Both|Other|Others|Another` +
+    String.raw`|Customers?|Users?|People|Clients?|Members?|Residents?|Buyers?|Teams?|Companies|Businesses` +
+    String.raw`|Larger|Smaller|Bigger|Newer|New|Existing|Prices?|Pricing|Fees?|Plans?|Data|Nothing|Everything` +
+    String.raw`|Everyone|Anyone|One|Also|However|Instead|Overall|Note|Here|Free|Plus|Pro|Premium|Basic|Standard` +
+    String.raw`|Business|Team|Enterprise|Personal|Starter|Growth|Scale|Max|Ultra|Lite|Essential|Family|Student` +
+    String.raw`|Monthly|Annual|Yearly|Cash|Crypto|Bitcoin|Ethereum|Savings|Interest|Deposits?|Withdrawals?` +
+    String.raw`|Transfers?|Trading|Staking|Shipping|Delivery|Support|Session|Unlimited|Easy|Fixed|Instant` +
+    String.raw`|Online|Mobile|Desktop|Windows|Mac|Android|Apple|Google|Microsoft|Amazon|Visa|Mastercard|Paypal` +
+    String.raw`|PayPal|Stripe|Slack|Excel|Nespresso|SSO|SAML|API|VAT|AER|APR|ISA|ISAs|FAQ|Yes|Unlike|Like` +
+    String.raw`|Compared)$`,
+);
 // What a company does, right after its name: "Brackenly offers", "Quillmoor has", "Brackenly charges".
-export const COMPANY_VERB = /^(?:['’]s\s+(?:[\w-]+\s+){0,2}?(?:is|are|costs?|starts?|plans?|trial|price|pricing|fees?)\b|\s+(?:also\s+|only\s+|now\s+|still\s+|already\s+)?(?:offers?|has|have|had|charges?|costs?|provides?|sells?|supports?|includes?|gives?|lets?|runs?|is|was|does|doesn['’]t|did|didn['’]t|starts?|comes?|lists?|pays?|issues?|ships?|features?|allows?|bundles?|hosts?|serves?|operates?|works?|covers?|accepts?|delivers?)\b)/;
+export const COMPANY_VERB = new RegExp(
+  String.raw`^(?:['’]s\s+(?:[\w-]+\s+){0,2}?(?:is|are|costs?|starts?|plans?|trial|price|pricing|fees?)\b` +
+    String.raw`|\s+(?:also\s+|only\s+|now\s+|still\s+|already\s+)?` +
+    String.raw`(?:offers?|has|have|had|charges?|costs?|provides?|sells?|supports?|includes?|gives?|lets?|runs?` +
+    String.raw`|is|was|does|doesn['’]t|did|didn['’]t|starts?|comes?|lists?|pays?|issues?|ships?|features?` +
+    String.raw`|allows?|bundles?|hosts?|serves?|operates?|works?|covers?|accepts?|delivers?)\b)`,
+);
 // "and", "while" or "its rival" before the name; "unlike", "compared with" or "versus" before a name sets it apart.
-export const LEAD_IN = /^(?:(?:and|but|while|whilst|whereas|though|although|however|so|yet|meanwhile)\s+)?(?:(?:(?:its|their|the|a|one|another)\s+)?(?:main\s+|closest\s+|nearest\s+|biggest\s+|direct\s+|larger\s+|smaller\s+)?(?:rival|competitor|alternative|competition)s?\s*,?\s+)?/i;
+export const LEAD_IN = new RegExp(
+  String.raw`^(?:(?:and|but|while|whilst|whereas|though|although|however|so|yet|meanwhile)\s+)?` +
+    String.raw`(?:(?:(?:its|their|the|a|one|another)\s+)?` +
+    String.raw`(?:main\s+|closest\s+|nearest\s+|biggest\s+|direct\s+|larger\s+|smaller\s+)?` +
+    String.raw`(?:rival|competitor|alternative|competition)s?\s*,?\s+)?`,
+  'i',
+);
 // "Rival Bexmoor serves Portugal", "Its competitor Bexmoor has", "Bexmoor, a rival, offers cruises", "Bexmoor (a
 // competitor) is": a sentence that opens on a rival by name is about that rival.
 export const RIVAL_WORDS = String.raw`(?:(?:[Ii]ts|[Tt]heir|[Tt]he|[Aa]|[Oo]ne|[Aa]nother)\s+)?(?:(?:main|closest|nearest|biggest|direct|larger|smaller|older|newer)\s+)?(?:[Rr]ival|[Cc]ompetitor|[Aa]lternative)s?`;

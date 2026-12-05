@@ -69,7 +69,12 @@ export function clauses(s: Span): Span[] {
   return out.length ? out : [s];
 }
 
-const NEG = /\b(?:not|never|no|none|nothing|neither|nor|without|isn['’]t|aren['’]t|wasn['’]t|doesn['’]t|don['’]t|didn['’]t|cannot|can['’]t|won['’]t|unregulated|unlicensed|unavailable|lacks?|no\s+longer|rather\s+than|instead\s+of)\b/i;
+const NEG = new RegExp(
+  String.raw`\b(?:not|never|no|none|nothing|neither|nor|without|isn['’]t|aren['’]t|wasn['’]t|doesn['’]t` +
+    String.raw`|don['’]t|didn['’]t|cannot|can['’]t|won['’]t|unregulated|unlicensed|unavailable|lacks?` +
+    String.raw`|no\s+longer|rather\s+than|instead\s+of)\b`,
+  'i',
+);
 
 /** True when the words before the term in this clause negate it. */
 export function negatedBefore(clause: string, termIndex: number): boolean {
@@ -441,7 +446,12 @@ export function looksEnglish(text: string): boolean {
 }
 
 // First words too common to stand for a brand on their own: "Royal" in "Royal Mint", "First" in "First Direct".
-const COMMON_FIRST = /^(?:The|First|New|Royal|Global|United|National|General|American|British|English|European|International|Open|Smart|Green|Blue|Red|Black|White|Gold|Silver|Bank|Money|Pay|Cash|Card|Capital|Trust|Direct|Digital|Simple|Easy|Fast|Instant|Secure|Safe|Best|Good|Great|Little|Big|Home|Family|Health|Food|Fresh|Kitchen|Coin|Crypto|Wealth|Invest|Save|Plus|Pro|Premium)$/;
+const COMMON_FIRST = new RegExp(
+  String.raw`^(?:The|First|New|Royal|Global|United|National|General|American|British|English|European` +
+    String.raw`|International|Open|Smart|Green|Blue|Red|Black|White|Gold|Silver|Bank|Money|Pay|Cash|Card` +
+    String.raw`|Capital|Trust|Direct|Digital|Simple|Easy|Fast|Instant|Secure|Safe|Best|Good|Great|Little|Big` +
+    String.raw`|Home|Family|Health|Food|Fresh|Kitchen|Coin|Crypto|Wealth|Invest|Save|Plus|Pro|Premium)$`,
+);
 
 /**
  * The first word of a brand's name when that word is its own, so "Bramblecote" stands for "Bramblecote Broadband"
