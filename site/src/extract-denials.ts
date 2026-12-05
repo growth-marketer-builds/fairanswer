@@ -6,7 +6,10 @@ import { COUNTRIES, countryRe } from './extract-places.js';
 import { singular } from './extract-prices.js';
 
 // "Staking is not available to US customers": a product kept from some places, not the brand as a whole.
-export const PRODUCT_NOT_IN = /^(?:The\s+)?([A-Z][\w-]*(?:\s+[a-z][\w-]*){0,3})\s+(?:is|are)(?:\s+not|n['’]t)\s+(?:currently\s+|yet\s+)?(?:available|offered|possible|supported)\b/;
+export const PRODUCT_NOT_IN = new RegExp(
+  String.raw`^(?:The\s+)?([A-Z][\w-]*(?:\s+[a-z][\w-]*){0,3})\s+(?:is|are)(?:\s+not|n['’]t)\s+` +
+    String.raw`(?:currently\s+|yet\s+)?(?:available|offered|possible|supported)\b`,
+);
 
 // What a page says the firm does not offer: "We do not offer loans, overdrafts or crypto", "Pennywick doesn't pay
 // interest on balances", "There is no on-premise version", "We offer no free plan".
@@ -47,7 +50,11 @@ const NOT_AVAILABLE = new RegExp(
   'g',
 );
 // "Elmsworth is not a bank", "we are not a CPA firm": what the firm is not.
-const NOT_A = /\b(?:[A-Z][\w-]*|[Ii]t|[Ww]e)\s+(?:is|are)(?:\s+not|n['’]t)\s+(a|an)\s+([^.;:!?,()]+?)(?=\s*(?:[.;:!?,()]|$)|\s+(?:and|but|so|because|which|while|or|nor)\b)/g;
+const NOT_A = new RegExp(
+  String.raw`\b(?:[A-Z][\w-]*|[Ii]t|[Ww]e)\s+(?:is|are)(?:\s+not|n['’]t)\s+(a|an)\s+([^.;:!?,()]+?)` +
+    String.raw`(?=\s*(?:[.;:!?,()]|$)|\s+(?:and|but|so|because|which|while|or|nor)\b)`,
+  'g',
+);
 
 // Labels for a limit or an allowance, which belong to the product or plan the heading names.
 export const LIMITISH = /\b(?:minimum|maximum|limit|balance|deposit|allowance|included|retention|cap|users?\s+limit)\b/i;

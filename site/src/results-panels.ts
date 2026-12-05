@@ -7,7 +7,7 @@ import { hostOf } from '../../src/core/text.js';
 import { applyFixes, askAgain, fixSource, retest, type SourceFix, type SourceStatus } from './fix-source.js';
 import { methodLines, methodOf } from '../../src/core/method.js';
 import { compareRuns, trend } from '../../src/core/history.js';
-import { tile } from './main.js';
+import { tile } from './results.js';
 import { h, $, icon, SEV, sevIcon, sevRank, sourceOf, sourceLine, plural, MAX_SHOWN, download, copyText } from './ui.js';
 import { state, report, fullyRead, reading, aiChoice, readWith, brand, today } from './state.js';
 import { wholeAnswer, cls, span, markUp, answerDoc, summary } from './marks.js';

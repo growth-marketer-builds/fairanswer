@@ -5,7 +5,7 @@ import { DEMOS } from './demo.js';
 import { emptyForm, FINANCIAL, REGULATORS, SCHEMES, toForm } from './facts.js';
 import { looksEnglish } from '../../src/core/text.js';
 import { extractFacts, mergeFacts, unusedLines } from './extract.js';
-import { goTo, renderStepper } from './main.js';
+import { goTo, renderStepper } from './steps.js';
 import { h, $, icon, CATEGORY_ICON, plural } from './ui.js';
 import { state, brand, persist } from './state.js';
 import { span, summary } from './marks.js';

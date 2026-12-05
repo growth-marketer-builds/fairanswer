@@ -3,7 +3,7 @@ import { check } from '../../src/core/engine.js';
 import { longDate } from '../../src/core/dates.js';
 import { emptyForm, type FactForm } from './facts.js';
 import { addRun, CHANGE_LABELS, compareRuns, nextDue, questionKey, reminderIcs, savedQuestions, trend, type SavedRun } from '../../src/core/history.js';
-import { goTo } from './main.js';
+import { goTo } from './steps.js';
 import { h, $, plural, save, download } from './ui.js';
 import { Brand, state, report, newDraft, brand, persist, today , setReport } from './state.js';
 import { span } from './marks.js';

@@ -196,7 +196,11 @@ const PREPOSITION = /^(?:in|on|at|for|to|from|with|by|of|per|under|over|into|abo
 // A question, such as "Do you offer discounts", is a heading on an FAQ page, never the name of a number.
 const QUESTION = /\?|^(?:do|does|did|is|are|can|could|will|would|should|how|what|why|when|where|which|who)\s/i;
 // One word that says only what kind of number it is, with nothing to say which one.
-const BARE = /^(?:charges?|fees?|prices?|costs?|rates?|amounts?|totals?|plans?|limits?|discounts?|savings?|monthly|annual|yearly|month|year|extra|additional|overage)$/i;
+const BARE = new RegExp(
+  String.raw`^(?:charges?|fees?|prices?|costs?|rates?|amounts?|totals?|plans?|limits?|discounts?|savings?` +
+    String.raw`|monthly|annual|yearly|month|year|extra|additional|overage)$`,
+  'i',
+);
 
 /** Whether a row name is too untidy to show or to ask about: it starts with a mark or a preposition, or is a question. */
 export function junkLabel(label: string): boolean {

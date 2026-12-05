@@ -2,7 +2,7 @@
 import { check } from '../../src/core/engine.js';
 import { CATEGORY_LABELS } from '../../src/core/types.js';
 import { DEMOS } from './demo.js';
-import { loadDemo } from './main.js';
+import { loadDemo } from './results.js';
 import { h, $, icon, CHEVRON, SEV } from './ui.js';
 import { wholeAnswer, cls, span, markUp, answerDoc, summary } from './marks.js';
 

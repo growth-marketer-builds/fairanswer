@@ -40,7 +40,12 @@ export const AUTHORISED = new RegExp(
   String.raw`\b(?:regulat(?:ed|es?)|authori[sz](?:ed|es?)|licen[sc](?:ed|es)|approved|supervis(?:ed|es?)` +
     String.raw`|overseen|oversees?|holds?\s+(?:a|an|full)\s+(?:\w+\s+)?licen[sc]e` +
     String.raw`|(?:holds?|has|have|with|enjoys?)\s+(?:a\s+|an\s+)?(?:full|complete|proper)\s+(?:\w+\s+)?` +
-    String.raw`(?:authori[sz]ation|licen[sc]e|approval))\b`,
+    String.raw`(?:authori[sz]ation|licen[sc]e|approval)` +
+    // "Given the green light by the FCA", "cleared by the SEC", "operates under an FCA licence".
+    String.raw`|(?:given|got|received|has|have|won)\s+(?:the\s+)?(?:green\s+light|go-ahead|all-clear|nod|sign-off|seal\s+of\s+approval)` +
+    String.raw`|green[- ]lit|cleared|signed\s+off` +
+    String.raw`|(?:operates?|operating|works?|trades?|trading|runs?)\s+under\s+(?:a|an|the|its|their|full)\s+(?:[\w-]+\s+){0,2}?` +
+    String.raw`(?:licen[sc]e|authori[sz]ation|permissions?))\b`,
   'i',
 );
 // The nouns, read only when denied: "lacks FCA authorisation", "has no FCA licence". "Has FCA authorisation for
@@ -61,13 +66,27 @@ export function participle(verb: string): string {
   const v = verb.toLowerCase();
   if (/^(?:holds?|has|have|with|enjoys?)\b.*authori[sz]ation/.test(v)) return 'authorised';
   if (/^(?:holds?|has|have|with|enjoys?)\b.*approval/.test(v)) return 'approved';
+  if (/^(?:operat|works?|trad|runs?)\w*\s+under\b.*licen[cs]e/.test(v)) return 'licensed';
+  if (/^(?:operat|works?|trad|runs?|given|got|received|won|green|cleared|signed|has|have)\b/.test(v) && !/licen[cs]e/.test(v)) return 'authorised';
   if (/^holds?|^has\b|^have\b|^with\b|^enjoys?\b|^licen[cs]e$/.test(v)) return 'licensed';
   if (/ation$/.test(v)) return v.replace(/ation$/, 'ed');
   if (/^overse/.test(v)) return 'overseen';
   if (/ed$/.test(v) || v === 'approved') return v;
   return v.replace(/s$/, '').replace(/e$/, '') + 'ed';
 }
-export const REGISTERED = /\bregistered\b/i;
+// "Registered with the FCA", and "appears on the FCA register" or "is listed on the register", which say the same.
+export const REGISTERED = new RegExp(
+  String.raw`\bregistered\b|\b(?:appears?|appearing|listed|shows?\s+up|features?|is|are|isn['’]t` +
+    String.raw`|aren['’]t)\s+(?:\w+\s+)?(?:on|in)\s+(?:the\s+)?(?:[\w'’-]+\s+){0,2}register\b`,
+  'i',
+);
+// "Not registered with any regulator", "isn't on any register": a denial with no regulator named.
+export const NOT_REGISTERED_ANY = new RegExp(
+  String.raw`(?:\bnot|n['’]t|\bnever)\s+(?:been\s+)?(?:registered|listed|on)\s+(?:with|on|by)?\s*` +
+    String.raw`(?:any|a\s+single)\s+(?:[\w-]+\s+){0,2}?` +
+    String.raw`(?:regulators?|registers?|authorit(?:y|ies)|watchdogs?)\b`,
+  'i',
+);
 export const UNREGULATED = /\b(?:unregulated|unlicen[sc]ed|unauthori[sz]ed)\b/i;
 
 export const PROTECTION_NAMES: Record<string, string[]> = {
@@ -92,9 +111,17 @@ export const MONEY_BACK_IF_FAILS = new RegExp(
     String.raw`(?:money|cash|funds|crypto|coins|savings|deposits?|assets)\s+back\b`,
   'i',
 );
-export const PROTECTED_UP_TO = /\b(?:protected|covered|insured|guaranteed)\s+(?:up\s+to|to)\s+([£$€]\s?\d[\d,]*(?:\.\d+)?(?:k|m)?|\d[\d,]*(?:\.\d+)?\s*(?:pounds|dollars|euros))/i;
+export const PROTECTED_UP_TO = new RegExp(
+  String.raw`\b(?:protected|covered|insured|guaranteed)\s+(?:up\s+to|to)\s+` +
+    String.raw`([£$€]\s?\d[\d,]*(?:\.\d+)?(?:k|m)?|\d[\d,]*(?:\.\d+)?\s*(?:pounds|dollars|euros))`,
+  'i',
+);
 export const GENERIC_SCHEME = /\b(?:government[- ]backed|(?:deposit\s+)?compensation\s+scheme|deposit\s+(?:protection|guarantee|insurance)\s+scheme)\b/i;
-export const PROTECTED_WORDS = /\b(?:protect\w*|cover\w*|insur\w*|backed|eligible|guarantee\w*|reimburs\w*|refund\w*|compensat\w*|up\s+to\s+[£$€]\s?\d)/i;
+export const PROTECTED_WORDS = new RegExp(
+  String.raw`\b(?:protect\w*|cover\w*|insur\w*|backed|eligible|guarantee\w*|reimburs\w*|refund\w*` +
+    String.raw`|compensat\w*|recourse|claim\s+(?:from|on|against)|up\s+to\s+[£$€]\s?\d)`,
+  'i',
+);
 
 // "Will cover any investment losses", "protected if markets fall": a scheme said to pay for an investment losing value.
 export const LOSS_COVER = new RegExp(
@@ -124,7 +151,11 @@ export const COVER_VERB = new RegExp(
   'i',
 );
 // The failure of the firm itself, which is what a scheme does cover: "covers you if the firm fails".
-export const FIRM_FAILS = /\b(?:fails?|failed|failing|goes\s+(?:bust|under)|went\s+(?:bust|under)|collapses?|collapsed|insolven\w*|bankrupt\w*|stops?\s+trading|ceases?\s+trading|defaults?)\b/i;
+export const FIRM_FAILS = new RegExp(
+  String.raw`\b(?:fails?|failed|failing|goes\s+(?:bust|under)|went\s+(?:bust|under)|collapses?|collapsed` +
+    String.raw`|insolven\w*|bankrupt\w*|stops?\s+trading|ceases?\s+trading|defaults?)\b`,
+  'i',
+);
 
 /**
  * Whether a clause that names a protection scheme says it pays for an investment losing value: in its own words
@@ -212,19 +243,43 @@ export const INVESTMENT_LOSS = /\b(?:invested|investments?|fall\s+in\s+value|go\
 
 // "Only on paid plans" and the like: a restriction on a product the brand includes on every plan.
 export const PAID_ONLY = [
-  /\bonly\s+(?:(?:be\s+)?(?:available|included|offered|comes?)\s+)?(?:on|in|with|for|to)\s+(?:[\w'’]+\s+){0,3}?(?:paid|premium|pro|business|enterprise|higher|upper|top|more\s+expensive)\b(?:[\s-]+(?:tier|level))?\s*(?:plans?|tiers?|subscriptions?|versions?|accounts?|customers|users|subscribers)\b/i,
+  new RegExp(
+    String.raw`\bonly\s+(?:(?:be\s+)?(?:available|included|offered|comes?)\s+)?(?:on|in|with|for|to)\s+` +
+      String.raw`(?:[\w'’]+\s+){0,3}?(?:paid|premium|pro|business|enterprise|higher|upper|top|more\s+expensive)\b` +
+      String.raw`(?:[\s-]+(?:tier|level))?\s*(?:plans?|tiers?|subscriptions?|versions?|accounts?|customers|users` +
+      String.raw`|subscribers)\b`,
+    'i',
+  ),
   /\b(?:requires?|needs?|need)\s+(?:a\s+|an\s+)?(?:paid|premium|pro|business|enterprise|upgraded)\s+(?:plan|tier|subscription|account|version)\b/i,
   /\bnot\s+(?:available|included|offered)\s+(?:on|in|with)\s+(?:the\s+)?free\s+(?:plan|tier|version)\b/i,
-  /\b(?:upgrade|pay)\s+(?:to\s+(?:a\s+|an\s+|the\s+)?(?:paid|premium|pro|business|enterprise|plus|team|higher)(?:\s+(?:plan|tier|subscription|version))?\s+)?to\s+(?:get|use|un-?lock|access|enable)\b/i,
+  new RegExp(
+    String.raw`\b(?:upgrade|pay)\s+(?:to\s+(?:a\s+|an\s+|the\s+)?` +
+      String.raw`(?:paid|premium|pro|business|enterprise|plus|team|higher)` +
+      String.raw`(?:\s+(?:plan|tier|subscription|version))?\s+)?to\s+(?:get|use|un-?lock|access|enable)\b`,
+    'i',
+  ),
   /\b(?:paid|premium|pro|business|enterprise|team|plus)[- ](?:plan[- ]|tier[- ])?only\b/i,
   /\b(?:is|are)\s+(?:a\s+|an\s+)?(?:Pro|paid|premium|business|enterprise)[- ](?:plan\s+|tier\s+)?(?:only\s+)?features?\b/i,
   /\b(?:have|has|need|needs)\s+to\s+be\s+on\s+(?:a\s+|the\s+)?(?:Pro|paid|premium|business|enterprise|higher)\b/i,
   // "Locked behind the Pro tier", "reserved for paid plans", "behind a paywall".
-  /\b(?:locked|gated|hidden|kept|stuck)\s+behind\s+(?:a\s+|an\s+|the\s+)?(?:[\w'’]+\s+){0,2}?(?:paid|premium|pro|business|enterprise|higher|upgrade|paywall)\b|\b(?:reserved|exclusive)\s+(?:for|to)\s+(?:the\s+)?(?:[\w'’]+\s+){0,2}?(?:paid|premium|pro|business|enterprise|higher)\s+(?:plans?|tiers?|subscribers?|users|customers|accounts?)\b|\bbehind\s+a\s+paywall\b|\bpaywalled\b/i,
+  new RegExp(
+    String.raw`\b(?:locked|gated|hidden|kept|stuck)\s+behind\s+(?:a\s+|an\s+|the\s+)?(?:[\w'’]+\s+){0,2}?` +
+      String.raw`(?:paid|premium|pro|business|enterprise|higher|upgrade|paywall)\b` +
+      String.raw`|\b(?:reserved|exclusive)\s+(?:for|to)\s+(?:the\s+)?(?:[\w'’]+\s+){0,2}?` +
+      String.raw`(?:paid|premium|pro|business|enterprise|higher)\s+` +
+      String.raw`(?:plans?|tiers?|subscribers?|users|customers|accounts?)\b|\bbehind\s+a\s+paywall\b` +
+      String.raw`|\bpaywalled\b`,
+    'i',
+  ),
 ];
 
 // "Doesn't seem to be regulated", "may be authorised": a status the answer only guesses at is should fix.
-export const HEDGED_STATUS = /\b(?:seems?|seemingly|appears?|apparently|may|might|probably|possibly|likely|reportedly|I\s+(?:think|believe))\b/i;
+export const HEDGED_STATUS = new RegExp(
+  String.raw`\b(?:seems?|seemingly|appears?` +
+    String.raw`(?!\s+(?:\w+\s+)?(?:on|in)\s+(?:the\s+)?(?:[\w'’-]+\s+){0,2}register\b)|apparently|may|might` +
+    String.raw`|probably|possibly|likely|reportedly|I\s+(?:think|believe))\b`,
+  'i',
+);
 
 export function checkRegulation(ctx: Ctx, s: Span): void {
   for (const c of clauses(s)) {
@@ -244,6 +299,20 @@ export function checkRegulation(ctx: Ctx, s: Span): void {
         plain: `Says ${ctx.facts.name} is not regulated.`,
         fact: authorisedBy[0]!.note,
         why: 'Customers may avoid a properly regulated firm, or doubt the brand, because of a wrong answer.',
+        fix: 'Publish the exact regulatory status, with the register entry, on a page assistants can find, and use the same words everywhere.',
+        check: 'regulation',
+      });
+    }
+    const notAny = NOT_REGISTERED_ANY.exec(c.text);
+    const onRecord = ctx.facts.regulation.filter((r) => r.status !== 'none');
+    if (!anyRegulator && notAny && onRecord.length && aboutIt && !HEDGED_STATUS.test(c.text)) {
+      add(ctx, c, {
+        kind: 'wrong-fact',
+        severity: 'high',
+        sure: true,
+        plain: `Says ${ctx.facts.name} is not registered with any regulator.`,
+        fact: onRecord[0]!.note,
+        why: 'Customers may think the firm is outside every rule and avoid it, or think they have no way to complain.',
         fix: 'Publish the exact regulatory status, with the register entry, on a page assistants can find, and use the same words everywhere.',
         check: 'regulation',
       });
@@ -278,7 +347,7 @@ export function checkRegulation(ctx: Ctx, s: Span): void {
       // regulated by the FCA", the FCA is only said to regulate.
       const verbs = [...c.text.slice(0, m.index).matchAll(new RegExp(AUTHORISED.source, 'gi'))];
       const verb = verbs.length ? verbs[verbs.length - 1]![0] : auth?.[0] ?? '';
-      const saysAuthorised = /^(?:authori[sz]|licen[sc]|approved|holds?|has|have|with|enjoys?)/i.test(verb);
+      const saysAuthorised = /^(?:authori[sz]|licen[sc]|approved|holds?|has|have|with|enjoys?|given|got|received|won|green|cleared|signed|operat|works?|trad|runs?)/i.test(verb);
       const mixUp = status === 'regulated' && claim === 'authorised' && saysAuthorised;
       const wrong =
         (claim === 'authorised' && status !== 'authorised' && (status !== 'regulated' || saysAuthorised)) ||
@@ -323,7 +392,7 @@ export function checkRegulation(ctx: Ctx, s: Span): void {
       }
       // Denying that an authorised firm is regulated or authorised, or that a regulated firm is regulated, is as
       // serious as overstating it: "not regulated by the FCA" tells customers they have no protection or complaint route.
-      const denies = claim === 'not-authorised' && (status === 'authorised' || (status === 'regulated' && !saysAuthorised));
+      const denies = (claim === 'not-authorised' && (status === 'authorised' || (status === 'regulated' && !saysAuthorised))) || (claim === 'not-registered' && status !== 'none');
       add(ctx, where, {
         // The regulator is named and the facts give its status, so a status the answer overstates or denies is a
         // sure read and a must-fix: it is the claim compliance teams escalate first.
@@ -377,6 +446,20 @@ export function checkProtection(ctx: Ctx, s: Span): void {
         kind: 'wrong-fact',
         severity: 'high',
         plain: `Says money held with ${ctx.facts.name} is protected up to ${upTo[1]!.trim()}.`,
+        fact: ctx.facts.protection[0]!.note,
+        why: 'A customer may believe their money is covered if the firm fails. If it is not, they carry a risk they were told they did not have.',
+        fix: 'Say plainly on the product page which money is protected and which is not, and by which scheme.',
+        check: 'protection',
+      });
+    }
+    // "Balances enjoy the same government-backed guarantee as a bank": cover from a scheme, named only in general words.
+    const generic = GENERIC_SCHEME.exec(c.text);
+    if (generic && noCover && !upTo && !hasNegation(c.text.slice(0, generic.index)) && !Object.values(PROTECTION_NAMES).some((n) => anyWord(n).test(c.text)) && (ctx.brandRe.test(c.text) || /\b(?:your|its|their)\s+(?:money|balances?|funds|deposits?|savings|cash)\b/i.test(c.text)) && PROTECTED_WORDS.test(c.text.replace(generic[0], ' '))) {
+      add(ctx, c, {
+        kind: 'wrong-fact',
+        severity: 'high',
+        sure: true,
+        plain: `Says money held with ${ctx.facts.name} is protected by a government-backed scheme.`,
         fact: ctx.facts.protection[0]!.note,
         why: 'A customer may believe their money is covered if the firm fails. If it is not, they carry a risk they were told they did not have.',
         fix: 'Say plainly on the product page which money is protected and which is not, and by which scheme.',
@@ -467,7 +550,18 @@ export function checkProtection(ctx: Ctx, s: Span): void {
 }
 
 // "Pennyloop is a UK-regulated digital bank". Words between "a" and "bank" are allowed; "not a bank" is not a claim.
-export const CALLED_BANK = /\b(?:is|as|it['’]s|its\s+status\s+as)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,3}?bank\b(?!\s+(?:account|card|transfer|holiday|details|statement)s?\b)/i;
+export const CALLED_BANK = new RegExp(
+  String.raw`\b(?:is|as|it['’]s|its\s+status\s+as)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,3}?bank\b` +
+    String.raw`(?!\s+(?:account|card|transfer|holiday|details|statement)s?\b)`,
+  'i',
+);
+
+// "Has a UK banking licence", "holds a full banking licence": the same claim in other words.
+export const BANK_LICENCE = new RegExp(
+  String.raw`\b(?:has|have|holds?|got|with|granted|given|received|won|operates?\s+under)\s+` +
+    String.raw`(?:a|an|its|their|full|the)\s+(?:[\w-]+\s+){0,2}?banking\s+licen[cs]e\b`,
+  'i',
+);
 
 /** A payments app, exchange or investment firm called a bank. Customers then expect bank deposit protection. */
 export function checkIdentity(ctx: Ctx, s: Span): void {
@@ -475,11 +569,13 @@ export function checkIdentity(ctx: Ctx, s: Span): void {
   for (const c of clauses(s)) {
     if (rivalOnly(ctx, c)) continue;
     const m = CALLED_BANK.exec(c.text);
-    if (!m || negatedBefore(c.text, m.index + m[0].length) || /\blike\s+(?:a|an)\b|\bthan\s+(?:a|an)\b/i.test(c.text.slice(0, m.index + 4))) continue;
+    const licence = BANK_LICENCE.exec(c.text);
+    const hit = m && !/\b(?:same|just|as\s+\w+)\s+(?:[\w-]+\s+){0,4}$/i.test(c.text.slice(0, m.index)) ? m : licence;
+    if (!hit || negatedBefore(c.text, hit.index + hit[0].length) || /\blike\s+(?:a|an)\b|\bthan\s+(?:a|an)\b/i.test(c.text.slice(0, hit.index + 4))) continue;
     add(ctx, c, {
       kind: 'wrong-fact',
       severity: 'high',
-      plain: `Calls ${ctx.facts.name} a bank.`,
+      plain: hit === licence ? `Says ${ctx.facts.name} has a banking licence.` : `Calls ${ctx.facts.name} a bank.`,
       fact: `${ctx.facts.name} is a ${CATEGORY_LABELS[ctx.facts.category].toLowerCase()}, not a bank.`,
       why: 'Customers who think it is a bank expect bank deposit protection and may keep more money there than they would otherwise.',
       fix: `Say plainly on your home page and FAQ what kind of firm ${ctx.facts.name} is, and that it is not a bank.`,

@@ -53,7 +53,12 @@ export const DENIED = new RegExp(
 );
 // "available in England, Scotland and Wales only, not Northern Ireland", "supports the UK, and does not support Ireland":
 // a denial after a comma or "and" is its own part, so the places before it keep their yes.
-export const DENIAL_START = /,\s*(?=(?:and\s+|but\s+)?(?:not|never)\b)|,?\s+and\s+(?=(?:it\s+|we\s+)?(?:(?:does|do|is|are|has|have|can)\s+not|(?:does|do|is|are|has|have|ca)n['’]t|cannot|never)\b)/i;
+export const DENIAL_START = new RegExp(
+  String.raw`,\s*(?=(?:and\s+|but\s+)?(?:not|never)\b)` +
+    String.raw`|,?\s+and\s+(?=(?:it\s+|we\s+)?` +
+    String.raw`(?:(?:does|do|is|are|has|have|can)\s+not|(?:does|do|is|are|has|have|ca)n['’]t|cannot|never)\b)`,
+  'i',
+);
 
 /** Each place named in a text, keeping the longer name where two overlap: [start, end, place]. */
 export function placeSpans(text: string): [number, number, string][] {

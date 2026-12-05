@@ -32,6 +32,8 @@ export function sentences(text: string): Span[] {
       if (/\b(?:e\.g|i\.e|etc|vs|approx|inc|ltd|mr|ms|dr|st)\.$/i.test(before)) continue;
       // "No. 5" is a number; "No. Kestrova is..." is an answer followed by a new sentence.
       if (/\bno\.$/i.test(before) && /^\s*\d/.test(text.slice(i + 1))) continue;
+      // "Three quarters of a percent... no, it is 1%": an ellipsis before a small letter is a pause, not an end.
+      if (/\.{2,}$/.test(before) && /^[ \t]+[a-z]/.test(text.slice(i + 1))) continue;
       push(i + 1);
     }
   }
@@ -362,7 +364,11 @@ export function countsOf(text: string, nouns: string[]): Count[] {
   return out;
 }
 
-const URL_RE = /\bhttps?:\/\/[^\s)\]>"']+|\b(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|co\.uk|org|io|net|gov\.uk|gov|uk|eu|ai|app|finance)(?:\/[^\s)\]>"']*)?/gi;
+const URL_RE = new RegExp(
+  String.raw`\bhttps?:\/\/[^\s)\]>"']+|\b(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.` +
+    String.raw`(?:com|co\.uk|org|io|net|gov\.uk|gov|uk|eu|ai|app|finance)(?:\/[^\s)\]>"']*)?`,
+  'gi',
+);
 
 /** Web addresses in the answer, without trailing punctuation. */
 // Words that make a bare "name.com" a source the answer points to: "according to fernwick.com", "(source: x.io)".
@@ -388,10 +394,17 @@ export function hostOf(u: string): string {
 }
 
 // Plan names that read as names, and places, keep their capital mid-sentence: "the Pro plan price".
-const KEEP_CAPITAL = /^(?:pro|plus|max|ultra|metal|lite|gold|silver|platinum|elite|prime|europe|european|america|american|britain|british|england|scotland|wales|ireland|irish)$/i;
+const KEEP_CAPITAL = new RegExp(
+  String.raw`^(?:pro|plus|max|ultra|metal|lite|gold|silver|platinum|elite|prime|europe|european|america` +
+    String.raw`|american|britain|british|england|scotland|wales|ireland|irish)$`,
+  'i',
+);
 
 /** A label that is one capitalised plan name and its price, such as "Studio price" or "Team plan cost". */
-export const PLAN_PRICE = /^[A-Z][a-z][\w-]*(?:\s+[A-Z0-9][\w-]*){0,2}(?:\s+(?:plan|tier))?\s+(?:price|pricing|cost|subscription)(?:\s+in\s+(?:the\s+)?[A-Z][\w ]*)?$/;
+export const PLAN_PRICE = new RegExp(
+  String.raw`^[A-Z][a-z][\w-]*(?:\s+[A-Z0-9][\w-]*){0,2}(?:\s+(?:plan|tier))?\s+` +
+    String.raw`(?:price|pricing|cost|subscription)(?:\s+in\s+(?:the\s+)?[A-Z][\w ]*)?$`,
+);
 
 /** The brand name or alias a label starts with, as the brand writes it, or nothing. */
 export function nameAtStart(label: string, names: string[]): string | undefined {

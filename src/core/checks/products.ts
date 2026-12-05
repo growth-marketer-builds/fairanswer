@@ -22,9 +22,16 @@ export const NO_CHOICE = new RegExp(
     String.raw`(?:keep|store|host|move|hold|choose|pick)\b` +
     String.raw`|\b(?:no|without\s+(?:an?|any))\s+(?:[\w-]+\s+){0,2}` +
     String.raw`(?:option|choice|alternative|region|hosting)\b` +
-    String.raw`|\b(?:can['’]?t|cannot|unable\s+to)\s+(?:choose|pick|select|change)\s+where\b`,
+    String.raw`|\b(?:can['’]?t|cannot|unable\s+to)\s+(?:choose|pick|select|change)\s+where\b` +
+    // "Cannot keep data in Europe", "won't let you store files in the EU".
+    String.raw`|\b(?:can['’]?t|cannot|unable\s+to|(?:does|do|will)(?:\s+not|n['’]t)(?:\s+let\s+you)?|won['’]t(?:\s+let\s+you)?)\s+` +
+    String.raw`(?:keep|store|host|hold|put|move)\s+(?:your\s+|any\s+|customer\s+|its\s+)?(?:data|files|information|it|them)\s+(?:in|on)\b`,
   'i',
 );
+
+// "A pension provider", "a mortgage lender": the product said through the kind of firm that provides it.
+export const PROVIDER_AFTER = /^[\s-]+(?:providers?|provision|compan(?:y|ies)|firms?|platforms?|lenders?|brokers?|specialists?|business(?:es)?|houses?)\b/i;
+export const IS_A_BEFORE = /\b(?:is|are|isn['’]t|aren['’]t|as)\s+(?:not\s+|never\s+)?(?:a|an)\s+(?:[\w-]+\s+){0,2}$/i;
 
 /** "All data is stored in the US only" denies a hosting choice in another place that the brand does offer. */
 export function checkDataPlace(ctx: Ctx, s: Span, c: Span): void {
@@ -70,13 +77,25 @@ export function checkDataPlace(ctx: Ctx, s: Span, c: Span): void {
 }
 
 // Terms of a contract, not things on sale: "a minimum term", "a contract", "a lock-in". "Has a minimum term" reads better than "offers".
-export const CONDITION = /\b(?:minimum\s+(?:term|contract|commitment|spend|period|balance)|contracts?|lock-?ins?|commitments?|cancellation\s+fees?|notice\s+period)$/i;
+export const CONDITION = new RegExp(
+  String.raw`\b(?:minimum\s+(?:term|contract|commitment|spend|period|balance)|contracts?|lock-?ins?` +
+    String.raw`|commitments?|cancellation\s+fees?|notice\s+period)$`,
+  'i',
+);
 
 // A certification, licence or security standard. Saying the brand lacks one it holds loses deals with buyers who need it.
-export const CREDENTIAL = /\b(?:soc\s*(?:1|2|3|i{1,3})|iso\s*\d{4,5}|pci(?:\s*dss)?|hipaa|fedramp|cyber\s+essentials|gdpr|certif\w*|accredit\w*|licen[cs]e[sd]?|security\s+standards?)\b/i;
+export const CREDENTIAL = new RegExp(
+  String.raw`\b(?:soc\s*(?:1|2|3|i{1,3})|iso\s*\d{4,5}|pci(?:\s*dss)?|hipaa|fedramp|cyber\s+essentials|gdpr` +
+    String.raw`|certif\w*|accredit\w*|licen[cs]e[sd]?|security\s+standards?)\b`,
+  'i',
+);
 
 // A product word said as a verb with its object or helper, as the variants write it: "stake your", "can stake".
-export const VERB_OFFER = /^(?:(?:to|can|you|users|customers|and|or)\s+([a-z]+)|([a-z]+)\s+(?:your|their|my|it|them|crypto|coins?|tokens?|money|funds?|cash|savings|assets?))$/i;
+export const VERB_OFFER = new RegExp(
+  String.raw`^(?:(?:to|can|you|users|customers|and|or)\s+([a-z]+)` +
+    String.raw`|([a-z]+)\s+(?:your|their|my|it|them|crypto|coins?|tokens?|money|funds?|cash|savings|assets?))$`,
+  'i',
+);
 
 // A row for what the firm is not, such as "a bank" or "a CPA firm", from "Elmsworth is not a bank".
 export const ENTITY = /\b(?:bank|firm|broker(?:age)?|lender|adviser|advisor|building\s+society|credit\s+union|insurer|charity)s?$/i;
@@ -88,8 +107,16 @@ export const ONLY_IN = /\bonly\s+(?:available|offered|open|possible)\s+(?:to|in|
 // A row that says who the product is or is not for: "suitable for people with severe nut allergies".
 export const SUITABILITY = /^(?:suitable|safe)\s+for\s+/i;
 // An answer saying the product suits a group: "safe for people with nut allergies", "a good choice if you have coeliac disease".
-export const SUITS = /\b(safe|suitable|fine|okay|ok|good|great|ideal|recommended|a\s+(?:good|safe|great)\s+(?:choice|option|fit|pick))\s+(?:for|if\s+you\s+have|with)\b/gi;
-export const GROUP_STOP = /^(?:people|person|anyone|anybody|those|someone|customers|users|with|who|have|has|having|severe|serious|mild|any|a|an|the|of|and|or|suffer|suffering|from)$/i;
+export const SUITS = new RegExp(
+  String.raw`\b(safe|suitable|fine|okay|ok|good|great|ideal|recommended` +
+    String.raw`|a\s+(?:good|safe|great)\s+(?:choice|option|fit|pick))\s+(?:for|if\s+you\s+have|with)\b`,
+  'gi',
+);
+export const GROUP_STOP = new RegExp(
+  String.raw`^(?:people|person|anyone|anybody|those|someone|customers|users|with|who|have|has|having|severe` +
+    String.raw`|serious|mild|any|a|an|the|of|and|or|suffer|suffering|from)$`,
+  'i',
+);
 
 /** "Safe for people with severe nut allergies" when the facts say the product is not suitable for them, or the reverse. */
 export function checkSuitability(ctx: Ctx, s: Span): void {
@@ -131,7 +158,11 @@ export const OFFERED_SOMEHOW = new RegExp(
     String.raw`|we\s+(?:do\s+|also\s+)?(?:offer|sell|make|provide|do)|comes?\s+as|in\s+some\s+(?:form|cases))\b`,
   'i',
 );
-export const CONTENT_STOP = /^(?:the|and|for|with|your|their|its|our|a|an|of|on|in|to|no|not|any|all|plan|plans|option|options|version|product|service|services)$/i;
+export const CONTENT_STOP = new RegExp(
+  String.raw`^(?:the|and|for|with|your|their|its|our|a|an|of|on|in|to|no|not|any|all|plan|plans|option` +
+    String.raw`|options|version|product|service|services)$`,
+  'i',
+);
 export const productWords = (name: string) => name.toLowerCase().split(/[^a-z0-9-]+/).filter((w) => w.length >= 3 && !CONTENT_STOP.test(w));
 
 /** A row marked not offered whose own note says the brand does offer it in some form: "pre-ground bags available". */
@@ -206,6 +237,10 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         OFFER_WORDS.exec(c.text) ??
         verbOffer ??
         (possessive ? /./.exec(c.text) : null) ??
+        // "Is not a pension provider", "is a mortgage lender": what the firm is, said by the product it provides.
+        (PROVIDER_AFTER.test(c.text.slice(m.index + m[0].length)) && IS_A_BEFORE.test(c.text.slice(0, m.index)) ? /./.exec(c.text) : null) ??
+        // "Doesn't do pensions".
+        (/\b(?:does|do|did)(?:\s+not|n['’]t)\s+(?:even\s+)?do\s+(?:[\w-]+\s+){0,2}$/i.test(c.text.slice(0, m.index)) ? /./.exec(c.text) : null) ??
         (ctx.listIntro && OFFER_WORDS.test(ctx.listIntro) ? OFFER_WORDS.exec(ctx.listIntro) && /./.exec(c.text) : null);
       // "There is no landline, TV or mobile product": the items after the first comma share its "no".
       const priorPart = s.text.slice(0, Math.max(0, c.start - s.start)).split(/[.;:!?]/).pop() ?? '';

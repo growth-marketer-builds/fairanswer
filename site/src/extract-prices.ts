@@ -162,7 +162,11 @@ export const CONTRACT_LENGTH = new RegExp(
 export const TRIAL_LENGTH =
   /\b(\d{1,3})[- ](day|week|month)s?\s+(?:free\s+)?trial\b|\b(?:free\s+)?trial(?:\s+period)?(?:\s+length)?\s*(?::|=|\bis\b|\blasts\b|\bof\b|\bfor\b|\s-\s)\s*(?:a\s+full\s+|just\s+|only\s+)?(\d{1,3})\s+(days?|weeks?|months?)\b|\bfree\s+(?:for\s+)?(?:the\s+first\s+)?(\d{1,3})\s+(days?|weeks?|months?)\b|\b(\d{1,3})\s+(days?|weeks?|months?)\s+free\b(?!\s+(?:delivery|shipping|returns?|cancellation))/i;
 // A zero price is a free plan only when it is the price of a plan or of the service itself.
-export const PLAN_PRICE = /\b(?:plans?|tiers?|subscriptions?|memberships?|versions?|editions?|packages?|bundles?|price|pricing|monthly|per\s+month|a\s+month)\b/i;
+export const PLAN_PRICE = new RegExp(
+  String.raw`\b(?:plans?|tiers?|subscriptions?|memberships?|versions?|editions?|packages?|bundles?|price` +
+    String.raw`|pricing|monthly|per\s+month|a\s+month)\b`,
+  'i',
+);
 // Never a fee, a charge, a deposit or a delivery line: "Setup fee: £0" is a free setup, not a free plan.
 export const NOT_A_PLAN_PRICE = new RegExp(
   String.raw`\b(?:fees?|charges?|deposits?|delivery|deliveries|shipping|postage|setup|set-up|installation` +
@@ -179,10 +183,17 @@ export const mainSign = (text: string) => (['£', '$', '€'].map((c) => [c, tex
 // "Staking is only available to UK customers": a product limited to some places, not where the brand as a whole is.
 export const ONLY_PLACE = /^([A-Z][\w-]*(?:\s+[a-z][\w-]*){0,3})\s+(?:is|are)\s+only\s+(?:available|offered|open|possible)\s+(?:to|in|for|from)\s+(.+?)[.!]?$/;
 // Subjects that are the service itself, whose places are where the brand is: "Delivery is only available in the UK".
-export const SERVICE_SUBJECT = /^(?:it|we|this|delivery|shipping|the\s+service|service|the\s+app|app|accounts?|membership|sign-?ups?|registration|the\s+card|card)$/i;
+export const SERVICE_SUBJECT = new RegExp(
+  String.raw`^(?:it|we|this|delivery|shipping|the\s+service|service|the\s+app|app|accounts?|membership` +
+    String.raw`|sign-?ups?|registration|the\s+card|card)$`,
+  'i',
+);
 
 // "Our boxes are not suitable for people with severe nut allergies": who the product is not for.
-export const NOT_SUITABLE = /\b([A-Za-z][\w-]*(?:\s+[\w-]+){0,3})\s+(?:is|are)\s+not\s+(?:suitable|safe|recommended)\s+for\s+([^.;,]+?)(?=\s+(?:because|as|since|due)\b|[.;,]|$)/;
+export const NOT_SUITABLE = new RegExp(
+  String.raw`\b([A-Za-z][\w-]*(?:\s+[\w-]+){0,3})\s+(?:is|are)\s+not\s+(?:suitable|safe|recommended)\s+for\s+` +
+    String.raw`([^.;,]+?)(?=\s+(?:because|as|since|due)\b|[.;,]|$)`,
+);
 
 /** Other ways answers name a product the page denies: "cat food" is also "a cat range", "cash pickup" is "collect cash". */
 export function alsoCalled(item: string): string {

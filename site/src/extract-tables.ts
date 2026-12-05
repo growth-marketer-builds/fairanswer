@@ -81,7 +81,11 @@ export function placeColumns(t: { head: string[] }): boolean {
 }
 
 // The header over the place column of a table of prices by place: "Region | Free | Plus monthly".
-const PLACE_HEAD = /^(?:regions?|countr(?:y|ies)|markets?|locations?|territor(?:y|ies)|areas?|cit(?:y|ies)|towns?|destinations?|zones?|states?|provinces?|branch(?:es)?)$/i;
+const PLACE_HEAD = new RegExp(
+  String.raw`^(?:regions?|countr(?:y|ies)|markets?|locations?|territor(?:y|ies)|areas?|cit(?:y|ies)|towns?` +
+    String.raw`|destinations?|zones?|states?|provinces?|branch(?:es)?)$`,
+  'i',
+);
 
 /** A table whose rows are places: the header over its name column names places, or every row starts with one. */
 export function placeTable(t: { head: string[]; rows: TableRow[] }): boolean {
@@ -104,7 +108,11 @@ export function placeOnly(label: string): boolean {
 }
 
 // "The old US monthly price of $14.99", "a former Plus price of £9": an old value, with words that say which row.
-export const OLD_LEAD = /\b(?:old|older|former|previous|earlier|original|retired|legacy)\s+((?:[\w-]+\s+){0,4}?)(?:prices?|fees?|rates?|costs?|charges?)\s*(?:of|was|were|is|:)?\s*$/i;
+export const OLD_LEAD = new RegExp(
+  String.raw`\b(?:old|older|former|previous|earlier|original|retired|legacy)\s+((?:[\w-]+\s+){0,4}?)` +
+    String.raw`(?:prices?|fees?|rates?|costs?|charges?)\s*(?:of|was|were|is|:)?\s*$`,
+  'i',
+);
 // "$14.99 has been retired", "£9 is no longer offered": the same, said after the number.
 export const OLD_AFTER = new RegExp(
   String.raw`^\s*(?:[\w-]+\s+){0,3}?(?:(?:has|have|had)\s+been\s+` +
@@ -142,7 +150,11 @@ export function tidyLabel(lab: string): string {
 }
 
 // Things a free allowance counts: "Free ATM withdrawals", "Free transfers".
-const FREE_COUNT = /^free\s+(?:[\w-]+\s+){0,3}?(?:withdrawals?|transfers?|payments?|transactions?|swaps?|exchanges?|trades?|deliveries|returns|top-?ups?|ATM|cash|spending)\b/i;
+const FREE_COUNT = new RegExp(
+  String.raw`^free\s+(?:[\w-]+\s+){0,3}?(?:withdrawals?|transfers?|payments?|transactions?|swaps?|exchanges?` +
+    String.raw`|trades?|deliveries|returns|top-?ups?|ATM|cash|spending)\b`,
+  'i',
+);
 
 export function label(before: string, heading: string, what: string): string {
   let b = tidy(before);

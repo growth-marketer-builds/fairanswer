@@ -1,0 +1,64 @@
+// Counts the brand states in its own notes, such as how many currencies it supports.
+import { type BrandFacts } from '../types.js';
+import { amounts, anyWord, countsOf, clauses, negatedBefore, type Span } from '../text.js';
+import { type Ctx, add, rivalOnly, sub } from './context.js';
+
+// Counts that are lengths of time or shares, which the figures check already reads.
+export const NOT_COUNTED = /^(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|percent|cent|pounds?|dollars?|euros?|times)$/i;
+
+/** Counts the brand states in its own product notes, such as "international transfers in 40 currencies". */
+export function noteCounts(facts: BrandFacts): { nouns: string[]; noun: string; value: number; note: string }[] {
+  const figureValues = facts.figures.flatMap((f) => amounts(f.value)).filter((a) => a.unit === 'number').map((a) => a.value);
+  const out: { nouns: string[]; noun: string; value: number; note: string }[] = [];
+  for (const p of facts.products) {
+    if (!p.offered) continue;
+    for (const m of p.note.matchAll(/(?<![\w.,£$€])(\d[\d,]*)\s+([a-z]{3,}s)\b/gi)) {
+      const value = Number(m[1]!.replace(/,/g, ''));
+      const noun = m[2]!.toLowerCase();
+      // A count the fact sheet already gives as a figure is checked there, and a year is not a count.
+      if (NOT_COUNTED.test(noun) || figureValues.includes(value) || (value >= 1900 && value <= 2100)) continue;
+      const one = /ies$/.test(noun) ? noun.replace(/ies$/, 'y') : /(?:ses|xes|ches|shes)$/.test(noun) ? noun.slice(0, -2) : noun.slice(0, -1);
+      out.push({ nouns: [noun, one], noun, value, note: p.note });
+    }
+  }
+  return out;
+}
+
+/** "It supports 12 currencies" when the brand's own note says 40. */
+export function checkCounts(ctx: Ctx, s: Span): void {
+  for (const c of clauses(s)) {
+    if (rivalOnly(ctx, c)) continue;
+    for (const n of ctx.counts) {
+      for (const said of countsOf(c.text, n.nouns)) {
+        const v = said.value;
+        const fine =
+          said.qualifier === 'exact' ? v === n.value : said.qualifier === 'more' ? n.value > v || (n.value === v && /least/i.test(said.raw)) : said.qualifier === 'less' ? n.value < v : said.qualifier === 'atMost' ? n.value <= v : Math.abs(n.value - v) <= 0.15 * n.value;
+        if (fine || negatedBefore(c.text, said.index)) continue;
+        add(ctx, sub(c, said.index, said.index + said.raw.length), {
+          kind: 'wrong-fact',
+          severity: 'medium',
+          plain: `Gives the number of ${n.noun} as ${said.raw.replace(anyWord(n.nouns), '').replace(/\s+/g, ' ').trim()}.`,
+          fact: n.note,
+          why: 'A wrong number changes the decision a customer makes. Buyers who need more than the answer says go to a rival.',
+          fix: `Publish the current number of ${n.noun} on the product page, with the date it applies from.`,
+          check: 'figure',
+        });
+      }
+    }
+  }
+}
+
+export const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+
+/** How many times a year the period named in the text comes round: 12 for "per month", 1 for "a year". */
+export function perYear(text: string): number | undefined {
+  const unit = /\b(?:per|a|an|each|every)\s+(?:(?:user|seat|person|member)\s+(?:per\s+|a\s+)?)?(day|week|month|quarter|year|annum)\b|\/\s*(day|week|mo|month|yr|year)\b/i.exec(text);
+  const adj = /\b(daily|weekly|monthly|quarterly|annual|annually|yearly)\b/i.exec(text);
+  const w = (unit?.[1] ?? unit?.[2] ?? adj?.[1] ?? '').toLowerCase();
+  if (!w) return undefined;
+  if (/^(?:day|daily)$/.test(w)) return 365;
+  if (/^(?:week|weekly)$/.test(w)) return 52;
+  if (/^(?:mo|month|monthly)$/.test(w)) return 12;
+  if (/^(?:quarter|quarterly)$/.test(w)) return 4;
+  return 1;
+}

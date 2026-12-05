@@ -142,6 +142,12 @@ const SAME: string[][] = [
   ['version', 'edition'],
   ['additional', 'extra'],
   ['text', 'sms', 'text message', 'texts'],
+  // The same product in the words people use for it.
+  ['mortgage', 'home loan', 'borrow against your home', 'borrowing against your home', 'loan secured on your home', 'remortgage'],
+  ['mortgages', 'home loans', 'borrow against your home', 'borrowing against your home', 'loans secured on your home', 'remortgages'],
+  ['stocks and shares isa', 'investment isa', 'investing isa', 's&s isa', 'stocks & shares isa'],
+  ['free plan', 'free option', 'free account', 'free version', 'free tier', 'free level', 'free edition', 'free forever plan'],
+  ['savings rate', 'competitive rate', 'rate on your balance', 'rate on balances', 'rate on your money', 'interest rate'],
   ['sending money abroad', 'send money abroad', 'international transfers', 'international transfer', 'international payments', 'overseas transfers', 'transfers abroad'],
 ];
 
@@ -191,7 +197,11 @@ function platformVariants(term: string): string[] {
 }
 
 /** Trailing words that add nothing to what a product is: "on-premise version" is found as "on-premise". */
-const FILLER_END = /\s+(?:version|versions|edition|editions|option|options|feature|features|service|services|product|products|offering|support|certification|certificate|compliance|report)$/i;
+const FILLER_END = new RegExp(
+  String.raw`\s+(?:version|versions|edition|editions|option|options|feature|features|service|services|product` +
+    String.raw`|products|offering|support|certification|certificate|compliance|report)$`,
+  'i',
+);
 /** A cut-down name must still say something: never a lone word such as "free" or "growth". */
 const TOO_VAGUE = /^(?:free|basic|pro|plus|premium|business|standard|growth|starter|team|enterprise|personal|instant|easy|fast|new|full)$/i;
 /** Words in a number's label that answers often leave out: "Growth plan price" is often just "Growth plan is $39". */
@@ -580,6 +590,10 @@ export function withVariants(facts: BrandFacts): BrandFacts {
       if (word.length === 1 && word[0]!.length >= 4 && amounts(f.value)[0]?.time) extra.push(word[0]!);
       // "Try it free for 30 days" names the free trial without the word "trial".
       if (/\btrial\b/i.test(f.label) && amounts(f.value)[0]?.time) extra.push('try it free', 'try it for free', 'try free', 'try for free', 'test it free', 'free for');
+      // "Skims 1% off each transfer", "takes a 1% cut": a fee named by what it does, when the value is a share.
+      if (/\b(?:fee|charge|commission)s?\b/i.test(f.label) && amounts(f.value)[0]?.unit === 'percent' && f.terms.some((t) => /^(?:fees?|charges?|commission)$/i.test(t))) {
+        extra.push('skims', 'skim', 'takes a cut of', 'takes a cut', 'a cut of', 'deducts', 'knocks off', 'shaves off', 'keeps', 'pockets');
+      }
       const plans = planNames(f.label, names);
       return { ...f, terms: [...figureVariants(f.terms, names), ...extra], ...(plans.length ? { plans } : {}) };
     }),

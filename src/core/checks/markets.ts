@@ -1,6 +1,6 @@
 import { OUTSIDE_ROW, placeMatch } from '../variants.js';
-import { anyWord, clauses, negatedBefore, type Span } from '../text.js';
-import { AVAILABLE_WORDS, CANT_FIND, type Ctx, LOOK_ELSEWHERE, add, rivalOnly } from './context.js';
+import { anyWord, clauses, hasNegation, negatedBefore, type Span } from '../text.js';
+import { AVAILABLE_WORDS, CANT_FIND, type Ctx, LEFT_MARKET, LOOK_ELSEWHERE, add, rivalOnly } from './context.js';
 
 // Spending or travelling abroad with a card or app, which says nothing about where an account can be opened.
 export const SPENDING_ABROAD = /\b(?:cards?|spend\w*|paying|payments?|abroad|overseas|travel\w*|holidays?|trips?|ATMs?|cash\s+machines?|roaming)\b/i;
@@ -29,7 +29,11 @@ export const THING_AFTER = new RegExp(
     String.raw`(?:shares?|stocks?|equities|ETFs?|funds?|bonds?|gilts|treasuries|indices|index|stock\s+markets?` +
     String.raw`|stock\s+exchanges?|dollars?|pounds?|euros?|currenc(?:y|ies)|securities|tickers?|listings?)\b`,
 );
-export const COMPANY_AFTER = /^(?:\s*(?:,|\band\b|\bor\b|&|\/)\s*(?:the\s+)?(?:US|UK|EU|EEA|[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?))*\s+(?:(?:tech|large|small|listed)\s+)?(?:companies|firms|businesses)\b/;
+export const COMPANY_AFTER = new RegExp(
+  String.raw`^(?:\s*(?:,|\band\b|\bor\b|&|\/)\s*(?:the\s+)?` +
+    String.raw`(?:US|UK|EU|EEA|[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?))*\s+(?:(?:tech|large|small|listed)\s+)?` +
+    String.raw`(?:companies|firms|businesses)\b`,
+);
 export const INVESTING = /\b(?:shares?|stocks?|invest\w*|trade|trading|equities|ETFs?|portfolios?|funds?|buy\s+and\s+sell)\b/i;
 export const NOT_A_MARKET_BEFORE = new RegExp(
   String.raw`\bBank\s+of\s+$|\b(?:headquartered|incorporated|registered\s+as\s+a\s+company|founded)\s+in\s+` +
@@ -39,8 +43,21 @@ export const NOT_A_MARKET_BEFORE = new RegExp(
   'i',
 );
 
+// "Kestrova is a UK exchange", "a US-based payments company": a place in front of what the firm is says where it is
+// based, not who it serves.
+export const HOME_BEFORE = /\b(?:is|was|as|being)\s+(?:a|an|the)\s+(?:[\w-]+\s+)?$/i;
+export const HOME_AFTER = new RegExp(
+  String.raw`^(?:[\s-]+based)?\s+(?:[\w-]+\s+){0,2}?(?:exchange|company|firm|bank|business|platform|app|provider|fintech` +
+    String.raw`|start-?up|broker(?:age)?|lender|insurer|brand|wallet|neobank|EMI|institution|operator|group)\b`,
+  'i',
+);
+
 // "If you live in Spain", "if you're based in Ireland", "when you are a resident of France".
-export const RESIDENCE_IF = /^\s*(?:if|when|as\s+long\s+as)\s+you(?:['’]re|\s+are)?\s+(?:live|living|based|resident|a\s+resident|reside|located|from)\s+(?:in|of)?\b/i;
+export const RESIDENCE_IF = new RegExp(
+  String.raw`^\s*(?:if|when|as\s+long\s+as)\s+you(?:['’]re|\s+are)?\s+` +
+    String.raw`(?:live|living|based|resident|a\s+resident|reside|located|from)\s+(?:in|of)?\b`,
+  'i',
+);
 
 // "Should be able to sign up soon", "will start delivering there next spring": a hope about the future, which the
 // future-launch check finds, not a claim that the brand serves the place today.
@@ -76,7 +93,11 @@ export function deniedAfterList(ctx: Ctx, s: Span, at: number): boolean {
 export const GUESSED_PLACE = 'This place was worked out from the other places in your facts, not named in them, so check it.';
 
 // Words that say who is in a place, not that the brand serves it: "customers in Portugal", "residents of Greece".
-export const WHO_IN = /^(?:customers|users|clients|businesses|companies|firms|clinics|practices|teams|people|residents|shops|stores|anyone|consumers|patients|freelancers|those)\b/i;
+export const WHO_IN = new RegExp(
+  String.raw`^(?:customers|users|clients|businesses|companies|firms|clinics|practices|teams|people|residents` +
+    String.raw`|shops|stores|anyone|consumers|patients|freelancers|those)\b`,
+  'i',
+);
 
 /**
  * "Wrenlark is not available everywhere. Customers in Portugal and Greece will need another option": a sentence that
@@ -119,6 +140,8 @@ export function sameMarketClaim(ctx: Ctx, s: Span, c: Span, mk: { terms: string[
   return true;
 }
 
+const ALL_STATES = /\b(?:all|every\s+one\s+of\s+the)\s+(?:50|fifty)\s+(?:US\s+|U\.S\.\s+|American\s+)?states\b/i;
+
 export function checkMarkets(ctx: Ctx, s: Span): void {
   for (const c of clauses(s)) {
     if (rivalOnly(ctx, c)) continue;
@@ -135,12 +158,14 @@ export function checkMarkets(ctx: Ctx, s: Span): void {
     const aside = (onlyPlaces && !ASIDE.test(c.text) && !RESIDENCE_IF.test(c.text) ? verbs.filter((v) => v.index! < c.start - s.start).pop() : undefined) ?? verbs[0] ?? null;
     for (const mk of ctx.facts.markets) {
       // The place's own name, when the clause says it, is where the finding points; "the whole UK" only otherwise.
-      const m = placeMatch(c.text, mk.terms.slice(0, 1)) ?? placeMatch(c.text, mk.terms);
+      // "All 50 states" is the whole US.
+      const m = placeMatch(c.text, mk.terms.slice(0, 1)) ?? placeMatch(c.text, mk.terms) ?? (mk.terms.some((t) => /^(?:US|United States)$/i.test(t)) ? ALL_STATES.exec(c.text) : null);
       if (!m) continue;
       // "A MiCA licence from the Dutch regulator", "a UK-based company", "incorporated in Ireland": a place named for
       // who regulates the firm or where it is based is not a place it serves.
       const after = c.text.slice(m.index + m[0].length);
       if (NOT_A_MARKET_AFTER.test(after) || NOT_A_MARKET_BEFORE.test(c.text.slice(0, m.index))) continue;
+      if (HOME_BEFORE.test(c.text.slice(0, m.index)) && HOME_AFTER.test(after)) continue;
       if (THING_AFTER.test(after) || (COMPANY_AFTER.test(after) && INVESTING.test(c.text))) continue;
       if (aside) {
         if (CANT_FIND.test(s.text)) continue;
@@ -168,7 +193,8 @@ export function checkMarkets(ctx: Ctx, s: Span): void {
         });
         continue;
       }
-      const avail = AVAILABLE_WORDS.exec(c.text);
+      const left = LEFT_MARKET.exec(c.text.slice(0, m.index));
+      const avail = AVAILABLE_WORDS.exec(c.text) ?? left;
       if (!avail || CANT_FIND.test(c.text)) continue;
       // "The card works in Spain" is about spending abroad, not about who can open an account.
       if (/^(?:works?\s+in|use\b|can\s+use)/i.test(avail[0]) && SPENDING_ABROAD.test(c.text.replace(new RegExp(ctx.brandRe.source, 'g'), ' '))) continue;
@@ -189,6 +215,9 @@ export function checkMarkets(ctx: Ctx, s: Span): void {
         const between = c.text.slice(m.index + m[0].length, avail.index);
         negated = /,\s*(?:so|which|meaning|therefore|and\s+so|but)\b|;|\bso\s+(?:it|they|you)\b/i.test(between) ? false : negatedBefore(c.text, avail.index + avail[0].length);
       }
+      // "Has left the UK" denies the market; "has not left the UK" says it is still served.
+      if (avail === left) negated = !negated;
+      else negated ||= !!left && !hasNegation(c.text.slice(0, left.index));
       negated ||= LOOK_ELSEWHERE.test(c.text);
       // "Accepts Canadian residents except those in Ontario": a place named as the exception is not served.
       negated ||= EXCEPT_BEFORE.test(c.text.slice(Math.max(0, m.index - 60), m.index));

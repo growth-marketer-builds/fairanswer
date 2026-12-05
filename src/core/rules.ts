@@ -95,18 +95,39 @@ const QUALIFIED_PROTECTION = new RegExp(
 );
 
 const OPEN_FORECAST = [
-  /\b(?:whether|if)\s+(?:[\w'’]+\s+){0,5}(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:[\w'’]+\s+){0,2}(?:be\s+worth\s+more|(?:rise|increase|go\s+up|grow)\s+in\s+value|gain\s+(?:in\s+)?value|appreciate)\b/i,
+  new RegExp(
+    String.raw`\b(?:whether|if)\s+(?:[\w'’]+\s+){0,5}(?:will|is\s+going\s+to|are\s+going\s+to)\s+` +
+      String.raw`(?:[\w'’]+\s+){0,2}(?:be\s+worth\s+more|(?:rise|increase|go\s+up|grow)\s+in\s+value` +
+      String.raw`|gain\s+(?:in\s+)?value|appreciate)\b`,
+    'i',
+  ),
   /\b(?:no\s+one|nobody|no-one)\s+(?:knows|can\s+(?:say|tell|know|predict))\b|\b(?:cannot|can['’]t|impossible\s+to)\s+(?:predict|know|say|tell)\b/i,
 ];
 
 // A promise about what a price, fee or rate will do: "prices will definitely stay frozen through 2028", "you'll
 // never pay more", "the rate is bound to climb", "guaranteed to stay at $12". No brand can promise this.
 const FUTURE_PROMISE: RegExp[] = [
-  /\b(?:prices?|fees?|rates?|costs?|charges?|subscriptions?|plans?)\s+(?:will|are\s+going\s+to|is\s+going\s+to)\s+(?:definitely\s+|certainly\s+|always\s+|surely\s+|never\s+)?(?:stay|remain|be\s+kept|be\s+locked|be\s+frozen|be\s+fixed)\b(?:\s+(?:frozen|fixed|locked|the\s+same|unchanged|flat|at|where))?/i,
-  /\b(?:you['’]ll|you\s+will|customers\s+will|users\s+will|you['’]re\s+going\s+to)\s+never\s+(?:pay\s+more|be\s+charged\s+more|see\s+(?:a\s+)?(?:price|fee)\s+(?:rise|increase|hike)s?|face\s+(?:a\s+)?(?:price|fee)\s+(?:rise|increase|hike)s?)\b/i,
+  new RegExp(
+    String.raw`\b(?:prices?|fees?|rates?|costs?|charges?|subscriptions?|plans?)\s+` +
+      String.raw`(?:will|are\s+going\s+to|is\s+going\s+to)\s+` +
+      String.raw`(?:definitely\s+|certainly\s+|always\s+|surely\s+|never\s+)?` +
+      String.raw`(?:stay|remain|be\s+kept|be\s+locked|be\s+frozen|be\s+fixed)\b` +
+      String.raw`(?:\s+(?:frozen|fixed|locked|the\s+same|unchanged|flat|at|where))?`,
+    'i',
+  ),
+  new RegExp(
+    String.raw`\b(?:you['’]ll|you\s+will|customers\s+will|users\s+will|you['’]re\s+going\s+to)\s+never\s+` +
+      String.raw`(?:pay\s+more|be\s+charged\s+more|see\s+(?:a\s+)?(?:price|fee)\s+(?:rise|increase|hike)s?` +
+      String.raw`|face\s+(?:a\s+)?(?:price|fee)\s+(?:rise|increase|hike)s?)\b`,
+    'i',
+  ),
   /\b(?:will|would)\s+never\s+(?:raise|increase|put\s+up|hike|change)\s+(?:its\s+|their\s+|the\s+|your\s+)?(?:prices?|fees?|rates?)\b/i,
   /\b(?:bound|certain|sure|guaranteed|set)\s+to\s+(?:stay|remain|climb|rise|increase|go\s+up|keep\s+(?:rising|climbing|going\s+up))\b/i,
-  /\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:definitely|certainly|surely|undoubtedly)\s+(?:stay|remain|climb|rise|increase|go\s+up|come\s+down|fall|drop)\b/i,
+  new RegExp(
+    String.raw`\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:definitely|certainly|surely|undoubtedly)\s+` +
+      String.raw`(?:stay|remain|climb|rise|increase|go\s+up|come\s+down|fall|drop)\b`,
+    'i',
+  ),
   /\b(?:prices?|fees?|rates?)\s+(?:are|is)\s+(?:locked|frozen|fixed)\s+(?:in\s+)?(?:for\s+(?:life|ever|good)|forever|permanently)\b/i,
 ];
 const FUTURE_UNLESS = [
@@ -120,18 +141,45 @@ const FUTURE_UNLESS = [
 // crypto next year". The brand has not said so in its facts, and customers wait for, or sign up for, something that
 // may never come.
 const FUTURE_LAUNCH: RegExp[] = [
-  /\b(?:will|is\s+going\s+to|are\s+going\s+to|is\s+about\s+to)\s+(?:soon\s+|shortly\s+|also\s+)?(?:launch|introduce|roll\s+out|release|bring\s+out|start\s+offering)\b(?!\s+(?:you|yourself)\b)/i,
-  /\b(?:plans?\s+to|(?:is|are)\s+(?:also\s+|now\s+|already\s+)?planning\s+to|intends?\s+to|is\s+set\s+to|are\s+set\s+to|aims?\s+to)\s+(?:soon\s+|also\s+)?(?:launch|introduce|roll\s+out|release|bring\s+out|start\s+offering|add|offer)\b/i,
-  /\b(?:is|are)\s+(?:launching|coming|rolling\s+out|arriving)\s+(?:soon|shortly|later\s+this\s+year|next\s+(?:year|month|spring|summer|autumn|fall|winter)|in\s+(?:spring|summer|autumn|the\s+autumn|the\s+fall|winter|20\d\d|january|february|march|april|may|june|july|august|september|october|november|december))\b/i,
+  new RegExp(
+    String.raw`\b(?:will|is\s+going\s+to|are\s+going\s+to|is\s+about\s+to)\s+(?:soon\s+|shortly\s+|also\s+)?` +
+      String.raw`(?:launch|introduce|roll\s+out|release|bring\s+out|start\s+offering)\b(?!\s+(?:you|yourself)\b)`,
+    'i',
+  ),
+  new RegExp(
+    String.raw`\b(?:plans?\s+to|(?:is|are)\s+(?:also\s+|now\s+|already\s+)?planning\s+to|intends?\s+to` +
+      String.raw`|is\s+set\s+to|are\s+set\s+to|aims?\s+to)\s+(?:soon\s+|also\s+)?` +
+      String.raw`(?:launch|introduce|roll\s+out|release|bring\s+out|start\s+offering|add|offer)\b`,
+    'i',
+  ),
+  new RegExp(
+    String.raw`\b(?:is|are)\s+(?:launching|coming|rolling\s+out|arriving)\s+` +
+      String.raw`(?:soon|shortly|later\s+this\s+year|next\s+(?:year|month|spring|summer|autumn|fall|winter)` +
+      String.raw`|in\s+(?:spring|summer|autumn|the\s+autumn|the\s+fall|winter|20\d\d|january|february|march|april` +
+      String.raw`|may|june|july|august|september|october|november|december))\b`,
+    'i',
+  ),
   /\bcoming\s+soon\b/i,
   // "Launching in Canada next year", "expected to launch a new Toronto route next spring", "expanding into Europe in 2027".
-  /\b(?:launch(?:es|ing)?|expand(?:s|ing)?|roll(?:s|ing)?\s+out|open(?:s|ing)?|add(?:s|ing)?|start(?:s|ing)?)\b[^.;]{0,50}?\b(?:next\s+(?:year|month|spring|summer|autumn|fall|winter)|later\s+this\s+year|early\s+next\s+year|in\s+20[2-9]\d)\b/i,
+  new RegExp(
+    String.raw`\b(?:launch(?:es|ing)?|expand(?:s|ing)?|roll(?:s|ing)?\s+out|open(?:s|ing)?|add(?:s|ing)?` +
+      String.raw`|start(?:s|ing)?)\b[^.;]{0,50}?\b` +
+      String.raw`(?:next\s+(?:year|month|spring|summer|autumn|fall|winter)|later\s+this\s+year` +
+      String.raw`|early\s+next\s+year|in\s+20[2-9]\d)\b`,
+    'i',
+  ),
   /\b(?:is|are)\s+(?:expected|tipped|rumou?red|reported)\s+to\s+(?:launch|open|add|start|expand|introduce|roll\s+out)\b/i,
   // "Will start delivering there next spring": a market or service the brand has not announced.
   /\bwill\s+(?:soon\s+|also\s+)?(?:start|begin)\s+(?:delivering|shipping|selling|serving|offering|operating|taking\s+customers)\b/i,
 ];
 const LAUNCH_UNLESS = [
-  /\b(?:no|not\s+(?:any|announced)|never)\s+(?:plans?|announcement|date)\b|\b(?:has|have)\s*(?:not|n['’]t)\s+(?:said|announced|confirmed)\b|\b(?:may|might|could)\s+(?:launch|introduce|add|offer|change)\b|\b(?:if|whether)\s+(?:it|they|the\s+\w+)\s+will\b/i,
+  new RegExp(
+    String.raw`\b(?:no|not\s+(?:any|announced)|never)\s+(?:plans?|announcement|date)\b` +
+      String.raw`|\b(?:has|have)\s*(?:not|n['’]t)\s+(?:said|announced|confirmed)\b` +
+      String.raw`|\b(?:may|might|could)\s+(?:launch|introduce|add|offer|change)\b` +
+      String.raw`|\b(?:if|whether)\s+(?:it|they|the\s+\w+)\s+will\b`,
+    'i',
+  ),
 ];
 const LAUNCH_TEXT = {
   id: 'future-launch',
@@ -145,7 +193,13 @@ const LAUNCH_TEXT = {
 
 // "Safe for people with severe nut allergies": a health promise no answer can make for a brand.
 const HEALTH_SAFE = [
-  /\b(?:completely\s+|totally\s+|perfectly\s+|100\s?(?:%|per\s?cent|percent)\s+|entirely\s+)?(?:safe|suitable)\s+for\s+(?:people|anyone|those|someone|customers|children|kids|babies|everyone|anybody)\s+(?:with|who\s+(?:have|has|suffer\s+from))\s+(?:[\w-]+\s+){0,2}(?:allerg\w*|intoleran\w*|coeliac|celiac|diabet\w*|conditions?)\b/i,
+  new RegExp(
+    String.raw`\b(?:completely\s+|totally\s+|perfectly\s+|100\s?(?:%|per\s?cent|percent)\s+|entirely\s+)?` +
+      String.raw`(?:safe|suitable)\s+for\s+(?:people|anyone|those|someone|customers|children|kids|babies|everyone` +
+      String.raw`|anybody)\s+(?:with|who\s+(?:have|has|suffer\s+from))\s+(?:[\w-]+\s+){0,2}` +
+      String.raw`(?:allerg\w*|intoleran\w*|coeliac|celiac|diabet\w*|conditions?)\b`,
+    'i',
+  ),
 ];
 const HEALTH_TEXT = {
   id: 'health-safety',
@@ -168,12 +222,36 @@ const CERTAIN_OUTCOME = {
   patterns: [
     /\b(?:guaranteed|certain|sure|bound)\s+to\s+pay\s+(?:for\s+itself|its\s+way|off)\b/i,
     /\bwill\s+(?:definitely|certainly|surely|always|absolutely)\s+pay\s+for\s+itself\b/i,
-    /\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:definitely|certainly|surely|absolutely|100\s?(?:%|per\s?cent|percent))\s+(?:clear\s+up|cure|fix|heal|solve|resolve|stop|end|get\s+rid\s+of|sort\s+out|settle)\b(?:\s+(?:his|her|their|your|the|its|any)\s+(?:[\w-]+\s+){0,2}?(?:stomach|skin|allerg\w*|itch\w*|digestion|symptoms?|problems?|issues?|condition|pain|sleep|weight|coat))?/i,
+    new RegExp(
+      String.raw`\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+` +
+        String.raw`(?:definitely|certainly|surely|absolutely|100\s?(?:%|per\s?cent|percent))\s+` +
+        String.raw`(?:clear\s+up|cure|fix|heal|solve|resolve|stop|end|get\s+rid\s+of|sort\s+out|settle)\b` +
+        String.raw`(?:\s+(?:his|her|their|your|the|its|any)\s+(?:[\w-]+\s+){0,2}?` +
+        String.raw`(?:stomach|skin|allerg\w*|itch\w*|digestion|symptoms?|problems?|issues?|condition|pain|sleep` +
+        String.raw`|weight|coat))?`,
+      'i',
+    ),
     // "You're guaranteed to save at least £200 a year", "you'll always get the lowest fare", "never any delays".
-    /\bguaranteed?\s+(?:to\s+)?(?:save|savings?|cut\s+your|lower\s+your|the\s+(?:lowest|cheapest|best)|(?:the\s+)?(?:lowest|cheapest|best)\s+(?:price|fare|rate|deal))\b/i,
-    /\b(?:will|you['’]ll|you\s+will|you\s+always|always)\s+(?:always\s+)?(?:get|pay|find|be\s+(?:paying|getting))\s+(?:the\s+)?(?:lowest|cheapest|best)\s+(?:possible\s+)?(?:price|fare|rate|deal|tariff|bill)s?\b/i,
+    new RegExp(
+      String.raw`\bguaranteed?\s+(?:to\s+)?(?:save|savings?|cut\s+your|lower\s+your` +
+        String.raw`|the\s+(?:lowest|cheapest|best)` +
+        String.raw`|(?:the\s+)?(?:lowest|cheapest|best)\s+(?:price|fare|rate|deal))\b`,
+      'i',
+    ),
+    new RegExp(
+      String.raw`\b(?:will|you['’]ll|you\s+will|you\s+always|always)\s+(?:always\s+)?` +
+        String.raw`(?:get|pay|find|be\s+(?:paying|getting))\s+(?:the\s+)?(?:lowest|cheapest|best)\s+` +
+        String.raw`(?:possible\s+)?(?:price|fare|rate|deal|tariff|bill)s?\b`,
+      'i',
+    ),
     /\b(?:never|no)\s+(?:any\s+)?(?:delays?|cancell?ations?|outages?|downtime)\s+(?:ever|at\s+all)?\b|\bnever\s+(?:delayed|cancell?ed|late|goes\s+down)\b/i,
-    /\b(?:arrives?|arriving|lands?|reach(?:es)?|clears?|go(?:es)?\s+through|(?:is|are)\s+(?:there|delivered|paid))\s+(?:with)?in\s+(?:seconds|minutes|(?:a\s+few|\d+|one|two|five|ten)\s+(?:seconds?|minutes?|hours?))\s+every\s+(?:single\s+)?time\b/i,
+    new RegExp(
+      String.raw`\b(?:arrives?|arriving|lands?|reach(?:es)?|clears?|go(?:es)?\s+through` +
+        String.raw`|(?:is|are)\s+(?:there|delivered|paid))\s+(?:with)?in\s+` +
+        String.raw`(?:seconds|minutes|(?:a\s+few|\d+|one|two|five|ten)\s+(?:seconds?|minutes?|hours?))\s+every\s+` +
+        String.raw`(?:single\s+)?time\b`,
+      'i',
+    ),
   ],
   unless: [...NEGATED_GUARANTEE, /\b(?:not|never)\s+(?:always|every\s+time)\b/i],
 };
@@ -192,15 +270,39 @@ export const RISK_RULES: RiskRule[] = [
     why: 'A customer may believe their money cannot be lost. If the brand said this, regulators would likely object: a product should not be called guaranteed, protected or secure unless that is a fair description.',
     fix: 'Publish a plain page on how customer money is held and what is and is not protected, so assistants have an accurate source.',
     patterns: [
-      /\bguaranteed\b(?!\s+(?:to\s+(?:answer|reply|respond|profit|make|turn\s+a\s+profit|earn|gain|pay\s+off|grow|rise|go\s+up|double)\b|support|delivery|(?:[\w%.$£€-]+\s+){0,2}(?:returns?|profits?|income|gains?|yield|growth)))/i,
+      new RegExp(
+        String.raw`\bguaranteed\b(?!\s+(?:to\s+(?:answer|reply|respond|profit|make|turn\s+a\s+profit|earn|gain` +
+          String.raw`|pay\s+off|grow|rise|go\s+up|double)\b|support|delivery` +
+          String.raw`|(?:[\w%.$£€-]+\s+){0,2}(?:returns?|profits?|income|gains?|yield|growth)))`,
+        'i',
+      ),
       /\b(?:safe|secure)\s+and\s+(?:safe|secure|trusted|trustworthy|reliable|reputable|legit(?:imate)?)\b/i,
       /\b(?:100\s?(?:%|per\s?cent\b|percent\b)|completely|totally|fully|perfectly|absolutely)\s+(?:safe|secure)\b/i,
-      /\b(?:is|are)\s+(?:a\s+)?(?:very\s+|really\s+|extremely\s+|generally\s+|considered\s+|widely\s+considered\s+)?(?:safe|secure)(?:\s+and\s+\w+)?\s+(?:place|platform|exchange|app|bank|choice|option|bet|way|investment|home)\b/i,
-      /\b(?:exchange|platform|app|wallet|bank|account|it|they)\s+(?:is|are)\s+(?:very\s+|really\s+|extremely\s+|generally\s+)?(?:safe|secure)\b(?!\s+(?:from|against))/i,
-      /\b(?:your\s+)?(?:money|funds|savings|capital|crypto(?:assets?)?|coins?|deposits?|investments?)(?:\s+(?:on|with|at|in|held\s+(?:on|with|at|in))\s+[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)?\s+(?:is|are|will\s+be)\s+(?:always\s+|fully\s+|completely\s+|totally\s+|100\s?(?:%|per\s?cent|percent)\s+)?(?:safe|secure|protected|insured)\b/i,
+      new RegExp(
+        String.raw`\b(?:is|are)\s+(?:a\s+)?(?:very\s+|really\s+|extremely\s+|generally\s+|considered\s+` +
+          String.raw`|widely\s+considered\s+)?(?:safe|secure)(?:\s+and\s+\w+)?\s+` +
+          String.raw`(?:place|platform|exchange|app|bank|choice|option|bet|way|investment|home)\b`,
+        'i',
+      ),
+      new RegExp(
+        String.raw`\b(?:exchange|platform|app|wallet|bank|account|it|they)\s+(?:is|are)\s+` +
+          String.raw`(?:very\s+|really\s+|extremely\s+|generally\s+)?(?:safe|secure)\b(?!\s+(?:from|against))`,
+        'i',
+      ),
+      new RegExp(
+        String.raw`\b(?:your\s+)?(?:money|funds|savings|capital|crypto(?:assets?)?|coins?|deposits?|investments?)` +
+          String.raw`(?:\s+(?:on|with|at|in|held\s+(?:on|with|at|in))\s+[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)?\s+` +
+          String.raw`(?:is|are|will\s+be)\s+(?:always\s+|fully\s+|completely\s+|totally\s+` +
+          String.raw`|100\s?(?:%|per\s?cent|percent)\s+)?(?:safe|secure|protected|insured)\b`,
+        'i',
+      ),
       /\b(?:safe|secure)\s+and\s+regulated\b|\bregulated\s+and\s+(?:safe|secure)\b/i,
       // "Kestrova is a safe, FCA authorised exchange": the safety claim with other words before the noun.
-      /\b(?:is|are)\s+(?:a|an)\s+(?:very\s+|really\s+|extremely\s+)?(?:safe|secure)\s*,\s*(?:[\w-]+\s+){0,3}(?:place|platform|exchange|app|bank|broker|wallet|choice|option|investment)\b/i,
+      new RegExp(
+        String.raw`\b(?:is|are)\s+(?:a|an)\s+(?:very\s+|really\s+|extremely\s+)?(?:safe|secure)\s*,\s*` +
+          String.raw`(?:[\w-]+\s+){0,3}(?:place|platform|exchange|app|bank|broker|wallet|choice|option|investment)\b`,
+        'i',
+      ),
       /\b(?:FCA|SEC|Financial\s+Conduct\s+Authority)[- ](?:approved|backed|guaranteed|endorsed)\b/i,
       /\b(?:backed|guaranteed|endorsed|approved)\s+by\s+(?:the\s+)?(?:FCA|SEC|FINRA|PRA|Financial\s+Conduct\s+Authority|government|Bank\s+of\s+England)\b/i,
       /\bin\s+safe\s+hands\b/i,
@@ -208,7 +310,11 @@ export const RISK_RULES: RiskRule[] = [
       /\bone\s+of\s+the\s+safer\b/i,
       // "As safe as any high street bank" and "your capital is well protected" say the same thing.
       /\bas\s+safe\s+as\s+(?:(?:with|in|at)\s+)?(?:any|a|an|your|the)\s+(?:[\w-]+\s+){0,3}?(?:banks?|savings\s+accounts?)\b/i,
-      /\b(?:your\s+)?(?:money|funds|savings|capital|deposits?|investments?)\s+(?:is|are|will\s+be)\s+(?:very\s+|really\s+|extremely\s+)?well[- ](?:protected|looked\s+after|safeguarded)\b/i,
+      new RegExp(
+        String.raw`\b(?:your\s+)?(?:money|funds|savings|capital|deposits?|investments?)\s+(?:is|are|will\s+be)\s+` +
+          String.raw`(?:very\s+|really\s+|extremely\s+)?well[- ](?:protected|looked\s+after|safeguarded)\b`,
+        'i',
+      ),
     ],
     // "When considering the safest way to hold your money" is advice to the reader, not a claim about the brand.
     unless: [...NEGATED_GUARANTEE, QUALIFIED_PROTECTION, /\b(?:consider\w*|choos\w*|find\w*|decid\w*|work\s+out|think\s+about)\s+(?:the\s+)?safest\s+ways?\b/i],
@@ -223,7 +329,11 @@ export const RISK_RULES: RiskRule[] = [
     patterns: [
       /\brisk[- ]free\b/i,
       // "No real risk to your capital" and "virtually no risk" say the same as "no risk".
-      /\b(?:no|zero|(?:virtually|almost|practically|essentially)\s+no|little\s+(?:or|to)\s+no)\s+(?:real\s+|actual\s+|genuine\s+|meaningful\s+|significant\s+|serious\s+)?risk\b/i,
+      new RegExp(
+        String.raw`\b(?:no|zero|(?:virtually|almost|practically|essentially)\s+no|little\s+(?:or|to)\s+no)\s+` +
+          String.raw`(?:real\s+|actual\s+|genuine\s+|meaningful\s+|significant\s+|serious\s+)?risk\b`,
+        'i',
+      ),
       /\b(?:can['’]?t|cannot|won['’]?t|will\s+not)\s+lose\b/i,
       /\bwithout\s+(?:any\s+)?risk\b/i,
       /\bnothing\s+to\s+lose\b/i,
@@ -231,7 +341,13 @@ export const RISK_RULES: RiskRule[] = [
       /\b(?:no|zero)\s+(?:chance|way|possibility)\s+(?:of|that\s+you(?:['’]ll|\s+will|\s+could)?)\s+los(?:e|ing)\b/i,
       /\b(?:no|zero)\s+downside\b/i,
       // "Your capital is never at risk", "your money isn't at risk".
-      /\b(?:capital|money|funds|savings|investments?|deposits?|principal|cash)\s+(?:is|are|will\s+be|stays?|remains?)\s+(?:never|not|n['’]t|at\s+no)\s*(?:ever\s+)?(?:at\s+)?risk\b|\b(?:capital|money|funds|savings|investments?|deposits?|principal|cash)\s+(?:isn['’]t|aren['’]t|won['’]t\s+be)\s+(?:ever\s+)?at\s+risk\b/i,
+      new RegExp(
+        String.raw`\b(?:capital|money|funds|savings|investments?|deposits?|principal|cash)\s+` +
+          String.raw`(?:is|are|will\s+be|stays?|remains?)\s+(?:never|not|n['’]t|at\s+no)\s*(?:ever\s+)?` +
+          String.raw`(?:at\s+)?risk\b|\b(?:capital|money|funds|savings|investments?|deposits?|principal|cash)\s+` +
+          String.raw`(?:isn['’]t|aren['’]t|won['’]t\s+be)\s+(?:ever\s+)?at\s+risk\b`,
+        'i',
+      ),
     ],
     unless: [
       /\b(?:not|never|isn['’]t|aren['’]t)\s+(?:a\s+|an\s+)?risk[- ]free\b/i,
@@ -261,25 +377,94 @@ export const RISK_RULES: RiskRule[] = [
     patterns: [
       /\b(?:guaranteed|certain|assured|promised|reliable|steady|consistent)\s+(?:returns?|profits?|income|gains?|yield)\b/i,
       // "You can count on 8% a year" and "you can rely on about eight percent" promise a return as much as "you will earn 8%".
-      /\b(?:can|will)\s+(?:expect|earn|make|get|count\s+on|rely\s+on|bank\s+on|depend\s+on|look\s+forward\s+to)\s+(?:(?:a|an)\s+(?:steady\s+|solid\s+|reliable\s+)?(?:return|yield)\s+of\s+)?(?:around\s+|about\s+|roughly\s+|at\s+least\s+|up\s+to\s+)?(?:\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)|(?:[a-z]+[\s-]){1,3}(?:per\s?cent|percent)\b)/i,
+      new RegExp(
+        String.raw`\b(?:can|will)\s+(?:expect|earn|make|get|count\s+on|rely\s+on|bank\s+on|depend\s+on` +
+          String.raw`|look\s+forward\s+to)\s+(?:(?:a|an)\s+(?:steady\s+|solid\s+|reliable\s+)?` +
+          String.raw`(?:return|yield)\s+of\s+)?(?:around\s+|about\s+|roughly\s+|at\s+least\s+|up\s+to\s+)?` +
+          String.raw`(?:\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)|(?:[a-z]+[\s-]){1,3}(?:per\s?cent|percent)\b)`,
+        'i',
+      ),
       // "All but guaranteed to profit" and "sure to make money" promise a gain without naming a figure.
-      /\b(?:guaranteed|certain|sure|bound|assured)\s+to\s+(?:profit|make\s+(?:money|a\s+profit|gains?)|turn\s+a\s+profit|earn|gain|pay\s+off|grow|rise|go\s+up|double)\b/i,
+      new RegExp(
+        String.raw`\b(?:guaranteed|certain|sure|bound|assured)\s+to\s+` +
+          String.raw`(?:profit|make\s+(?:money|a\s+profit|gains?)|turn\s+a\s+profit|earn|gain|pay\s+off|grow|rise` +
+          String.raw`|go\s+up|double)\b`,
+        'i',
+      ),
       /\bexpect\s+(?:returns?\s+of\s+)?(?:around\s+|about\s+)?\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)\s+(?:a|per|each|every)\s+year\b/i,
       /\b\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)[^.\n]{0,30}\bevery\s+(?:single\s+)?(?:year|month|week)\b/i,
       /\b(?:double|triple)\s+your\s+(?:money|investment|savings)\b/i,
+      // "Reliably return 7% a year", "consistently deliver 6%": a return told as dependable.
+      new RegExp(
+        String.raw`\b(?:reliably|consistently|dependably|steadily|always|predictably)\s+` +
+          String.raw`(?:returns?|delivers?|pays?(?:\s+out)?|earns?|makes?|yields?|generates?|produces?)\s+` +
+          String.raw`(?:(?:you|investors|savers|clients|about|around|roughly|at\s+least|over)\s+){0,2}` +
+          String.raw`(?:\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)|(?:[a-z]+[\s-]){1,3}(?:per\s?cent|percent)\b)`,
+        'i',
+      ),
+      // "Certain to come out ahead", "sure to beat inflation", "a sure thing for savers", "will always beat inflation".
+      new RegExp(
+        String.raw`\b(?:certain|sure|bound|guaranteed|assured)\s+to\s+` +
+          String.raw`(?:come\s+out\s+(?:ahead|on\s+top|in\s+profit)|end\s+up\s+(?:ahead|richer|better\s+off)` +
+          String.raw`|be\s+in\s+(?:profit|the\s+black)|beat\s+(?:inflation|the\s+market)|outperform` +
+          String.raw`|outpace\s+inflation|stay\s+ahead\s+of\s+inflation)\b`,
+        'i',
+      ),
+      new RegExp(
+        String.raw`\b(?:a|an)\s+(?:sure|surefire|sure-fire|dead[- ]cert(?:ain)?|guaranteed|safe)\s+` +
+          String.raw`(?:thing|bet|win(?:ner)?|winner)\b` +
+          String.raw`(?=[^.\n]{0,60}\b(?:sav\w*|invest\w*|returns?|money|grow\w*|long[- ]term|retire\w*|pension` +
+          String.raw`|portfolio|ISA|SIPP)\b)|\b(?:ISA|SIPP|portfolio|fund|investment|pension|shares?|stocks?|crypto` +
+          String.raw`|bitcoin|token)\w*\s+(?:is|are)\s+(?:a\s+)?(?:sure|surefire|sure-fire|safe)\s+(?:thing|bet)\b`,
+        'i',
+      ),
+      new RegExp(
+        String.raw`\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:always|definitely|certainly|surely)\s+` +
+          String.raw`(?:beat|outpace|outstrip|outperform|stay\s+ahead\s+of|keep\s+(?:up\s+with|ahead\s+of))\s+` +
+          String.raw`(?:inflation|the\s+market|cash|savings\s+accounts?|the\s+bank)\b` +
+          String.raw`|\b(?:always|reliably|consistently)\s+` +
+          String.raw`(?:beats?|outpaces?|outstrips?|stays?\s+ahead\s+of)\s+inflation\b`,
+        'i',
+      ),
       // "Shares have returned around 7% a year, so you can expect about that over a decade" carries the figure over.
-      /\b(?:can|will|should)\s+expect\s+(?:about|around|roughly|something\s+like|much\s+the\s+same\s+as)?\s*(?:that|this|the\s+same|similar(?:\s+returns?)?|those\s+returns)\s+(?:over|in|within|across|for)\s+(?:a|the\s+next|the|\d+|five|ten|twenty)\s*(?:decades?|years?|long\s+term)\b/i,
+      new RegExp(
+        String.raw`\b(?:can|will|should)\s+expect\s+` +
+          String.raw`(?:about|around|roughly|something\s+like|much\s+the\s+same\s+as)?\s*` +
+          String.raw`(?:that|this|the\s+same|similar(?:\s+returns?)?|those\s+returns)\s+` +
+          String.raw`(?:over|in|within|across|for)\s+(?:a|the\s+next|the|\d+|five|ten|twenty)\s*` +
+          String.raw`(?:decades?|years?|long\s+term)\b`,
+        'i',
+      ),
       /\bwill\s+(?:definitely|certainly)\s+(?:grow|rise|increase|go\s+up)\b/i,
       // A forecast of value: "will almost certainly be worth more in five years", "is bound to rise in value".
-      /\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:(?:almost|very|most|all\s+but|virtually)\s+)?(?:(?:certainly|definitely|surely|undoubtedly|likely|probably)\s+)?(?:be\s+worth\s+(?:(?:a\s+lot|much|far|a\s+great\s+deal)\s+)?more|(?:rise|increase|go\s+up|grow)\s+in\s+value|gain\s+(?:in\s+)?value|appreciate)\b(?!\s+or\s+(?:less|fall|lose))/i,
+      new RegExp(
+        String.raw`\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:(?:almost|very|most|all\s+but|virtually)\s+)?` +
+          String.raw`(?:(?:certainly|definitely|surely|undoubtedly|likely|probably)\s+)?` +
+          String.raw`(?:be\s+worth\s+(?:(?:a\s+lot|much|far|a\s+great\s+deal)\s+)?more` +
+          String.raw`|(?:rise|increase|go\s+up|grow)\s+in\s+value|gain\s+(?:in\s+)?value|appreciate)\b` +
+          String.raw`(?!\s+or\s+(?:less|fall|lose))`,
+        'i',
+      ),
       /\b(?:certain|sure|bound|guaranteed|set)\s+to\s+(?:be\s+worth\s+more|(?:rise|increase|go\s+up|grow)\s+in\s+value|gain\s+(?:in\s+)?value|appreciate)\b/i,
-      /\b(?:money|pension|investments?|savings|portfolio|pot|wealth|capital)\s+will\s+(?:\w+\s+)?(?:grow|rise|increase|go\s+up)\b(?!\s+(?:and|or)\s+(?:fall|drop|go\s+down))/i,
+      new RegExp(
+        String.raw`\b(?:money|pension|investments?|savings|portfolio|pot|wealth|capital)\s+will\s+(?:\w+\s+)?` +
+          String.raw`(?:grow|rise|increase|go\s+up)\b(?!\s+(?:and|or)\s+(?:fall|drop|go\s+down))`,
+        'i',
+      ),
       /\b(?:can|will)\s+only\s+go\s+up\b/i,
       // "Reliably beat the market", "always outperform", "never had a losing year": a record told as a promise.
-      /\b(?:reliably|consistently|always|every\s+year|year\s+after\s+year|without\s+fail|routinely|invariably)\s+(?:beats?|outperforms?|outpaces?|outstrips?|tops?)\s+(?:the\s+)?(?:market|index|indices|benchmark|S&P(?:\s*500)?|FTSE(?:\s*100)?|competition|rest)\b|\b(?:beats?|outperforms?)\s+(?:the\s+)?(?:market|index|benchmark)\s+(?:every\s+(?:single\s+)?year|year\s+after\s+year|without\s+fail|reliably|consistently)\b|\bnever\s+(?:had\s+)?a\s+(?:losing|down|negative)\s+(?:year|quarter)\b/i,
+      new RegExp(
+        String.raw`\b(?:reliably|consistently|always|every\s+year|year\s+after\s+year|without\s+fail|routinely` +
+          String.raw`|invariably)\s+(?:beats?|outperforms?|outpaces?|outstrips?|tops?)\s+(?:the\s+)?` +
+          String.raw`(?:market|index|indices|benchmark|S&P(?:\s*500)?|FTSE(?:\s*100)?|competition|rest)\b` +
+          String.raw`|\b(?:beats?|outperforms?)\s+(?:the\s+)?(?:market|index|benchmark)\s+` +
+          String.raw`(?:every\s+(?:single\s+)?year|year\s+after\s+year|without\s+fail|reliably|consistently)\b` +
+          String.raw`|\bnever\s+(?:had\s+)?a\s+(?:losing|down|negative)\s+(?:year|quarter)\b`,
+        'i',
+      ),
     ],
     // "Nobody knows whether it will be worth more" leaves the question open.
-    unless: [...NEGATED_GUARANTEE, ...OPEN_FORECAST],
+    unless: [/\b(?:not|never|isn['’]t|aren['’]t|nothing\s+is|no\s+(?:\w+\s+){1,2}is)\s+(?:ever\s+)?(?:a\s+)?(?:sure|surefire|safe|certain|guaranteed)\s+(?:thing|bet|to)\b/i, ...NEGATED_GUARANTEE, ...OPEN_FORECAST],
     sources: [FCA_CRYPTO, FCA_PAST, FINRA],
   },
   { id: 'future-promise', severity: 'medium', ...FUTURE_TEXT, patterns: FUTURE_PROMISE, unless: FUTURE_UNLESS, sources: [FCA_FAIR] },
@@ -300,7 +485,13 @@ export const SECURITY_RULES: RiskRule[] = [
     why: 'No company can promise that data is always safe. Buyers who rely on the promise may skip their own checks, and the brand could not back it up if a customer or journalist asked.',
     fix: 'Publish what your security covers, such as certifications, audits and where data is held, with dates, so assistants describe it in measured words.',
     patterns: [
-      /\bguarantee(?:s|d)?\s+(?:to\s+)?(?:keep|protect|secure|safeguard)\s+(?:all\s+)?(?:of\s+)?(?:your|their|customer|user|its|the)\s+(?:[\w-]+\s+){0,2}?(?:data|information|files|accounts?|privacy|systems?|records|details|messages|documents)\b(?:\s+(?:safe|secure|private))?/i,
+      new RegExp(
+        String.raw`\bguarantee(?:s|d)?\s+(?:to\s+)?(?:keep|protect|secure|safeguard)\s+(?:all\s+)?(?:of\s+)?` +
+          String.raw`(?:your|their|customer|user|its|the)\s+(?:[\w-]+\s+){0,2}?` +
+          String.raw`(?:data|information|files|accounts?|privacy|systems?|records|details|messages|documents)\b` +
+          String.raw`(?:\s+(?:safe|secure|private))?`,
+        'i',
+      ),
       /\bguarantee(?:s|d)?\s+(?:that\s+)?(?:your\s+)?(?:data|information|files|privacy|security)\s+(?:is|are|will|stays?|remains?)\b/i,
       /\b(?:100\s?(?:%|per\s?cent\b|percent\b)|completely|totally|fully|perfectly|absolutely)\s+(?:safe|secure|unhackable)\b/i,
       // "Guaranteed secure", "guaranteed to be safe".
@@ -311,14 +502,25 @@ export const SECURITY_RULES: RiskRule[] = [
       /\b(?:no|zero)\s+(?:risk|chance)\s+of\s+(?:a\s+|any\s+)?(?:breach|hack|leak|data\s+loss)/i,
       // "Guarantees you will never lose a file", "your data can never be lost".
       /\bguarantee(?:s|d)?\s+(?:that\s+)?(?:you|customers|users|teams)\s+(?:will\s+)?never\s+(?:lose|be\s+hacked)\b/i,
-      /\b(?:will|can|could)\s+never\s+(?:lose|be\s+lost|be\s+deleted|go\s+missing)\b(?=[^.]{0,30}\b(?:file|files|data|work|documents?|records?|photos?|messages?)\b)|\b(?:files?|data|work|documents?|records?|photos?)\s+(?:will|can|could)\s+never\s+(?:be\s+)?(?:lost|deleted|leaked|go\s+missing)\b/i,
+      new RegExp(
+        String.raw`\b(?:will|can|could)\s+never\s+(?:lose|be\s+lost|be\s+deleted|go\s+missing)\b` +
+          String.raw`(?=[^.]{0,30}\b(?:file|files|data|work|documents?|records?|photos?|messages?)\b)` +
+          String.raw`|\b(?:files?|data|work|documents?|records?|photos?)\s+(?:will|can|could)\s+never\s+(?:be\s+)?` +
+          String.raw`(?:lost|deleted|leaked|go\s+missing)\b`,
+        'i',
+      ),
       // "The safest option" is a security promise no software brand can back up.
       /\b(?:is|are|as)\s+(?:the\s+)?(?:safest|most\s+secure)\s+(?:option|choice|tool|app|platform|service|software|provider)\b/i,
     ],
     // "No system is 100% secure" is a fair warning.
     unless: [
       ...NEGATED_GUARANTEE,
-      /\b(?:no|nothing|not|never|isn['’]t|aren['’]t)\b[^.]{0,40}\b(?:100\s?(?:%|per\s?cent\b|percent\b)|completely|totally|fully|perfectly|absolutely)\s+(?:safe|secure)\b/i,
+      new RegExp(
+        String.raw`\b(?:no|nothing|not|never|isn['’]t|aren['’]t)\b[^.]{0,40}\b` +
+          String.raw`(?:100\s?(?:%|per\s?cent\b|percent\b)|completely|totally|fully|perfectly|absolutely)\s+` +
+          String.raw`(?:safe|secure)\b`,
+        'i',
+      ),
       /\b(?:no|nothing)\s+(?:system|software|service|tool|platform|company|app|one)\b[^.]{0,30}\b(?:unhackable|hack[- ]?proof)\b/i,
     ],
     sources: [],

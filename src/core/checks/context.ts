@@ -57,7 +57,17 @@ export const AVAILABLE_WORDS = new RegExp(
     String.raw`|(?:customers|users|clients|businesses|companies|firms|clinics|practices|teams|people|residents` +
     String.raw`|shops|stores|anyone|consumers|patients|freelancers|those)\s+` +
     String.raw`(?:in|from|across|throughout|based\s+in|living\s+in|located\s+in)|residents` +
-    String.raw`|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in)\b`,
+    String.raw`|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in` +
+    // "Not sold in the UK", "popular with American traders".
+    String.raw`|sold\s+(?:in|across|throughout|to)|sells?\s+(?:in|across|throughout|to)|popular\s+(?:with|among|in))\b`,
+  'i',
+);
+// "Has pulled out of Britain", "left the UK market", "stopped serving US customers": a market the brand has left.
+export const LEFT_MARKET = new RegExp(
+  String.raw`\b(?:pulled\s+out\s+of|pull(?:s|ing)?\s+out\s+of|withdr[ae]wn?\s+from|withdraw(?:s|ing)?\s+from|exit(?:ed|s|ing)?` +
+    String.raw`|left|leaves|leaving|quit|abandoned|retreated\s+from|closed\s+(?:down\s+)?(?:in|its)|shut\s+(?:down\s+)?(?:in|its)` +
+    String.raw`|stopped\s+(?:serving|operating\s+in|trading\s+in|accepting)|ceased\s+(?:operating|trading)\s+in` +
+    String.raw`|no\s+longer\s+(?:serves?|operates?\s+in|trades?\s+in|accepts?))\s+(?:the\s+|its\s+)?(?:[\w-]+\s+)?$`,
   'i',
 );
 
@@ -140,7 +150,11 @@ export const MIX_UP_SURE = new RegExp(
     String.raw`|you(?:['’]re|\s+are)\s+(?:probably|likely)\s+thinking\s+of)\b`,
   'i',
 );
-export const MIX_UP_MAYBE = /\b(?:did\s+you\s+mean|you\s+(?:may|might)\s+(?:mean|be\s+thinking\s+of|have\s+meant)|if\s+you\s+meant|similarly\s+named|under\s+similar\s+names|a\s+similar\s+name)\b/i;
+export const MIX_UP_MAYBE = new RegExp(
+  String.raw`\b(?:did\s+you\s+mean|you\s+(?:may|might)\s+(?:mean|be\s+thinking\s+of|have\s+meant)` +
+    String.raw`|if\s+you\s+meant|similarly\s+named|under\s+similar\s+names|a\s+similar\s+name)\b`,
+  'i',
+);
 
 /** A heading: a short line of its own with no closing punctuation. */
 export function isHeading(text: string, s: Span): boolean {
