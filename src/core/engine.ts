@@ -2542,14 +2542,14 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     const aboutIt = (x: Span) => brandRe.test(x.text) || (ctx.questionNamesBrand && !GENERIC_START.test(x.text) && (BACK_REF.test(x.text) || SEARCH_REPORT.test(x.text)));
     // "I couldn't find any sign that bundles are planned" or "I couldn't confirm the exact date" is about one detail,
     // not about whether the brand exists.
-    // "I could not find a setup fee for Varnholt" is about the fee: the thing not found comes before "for", and it
+    // "I could not find a setup fee for Varnholt" or "I could not verify the current price of Tallowpine Pro" is about the fee: the thing not found comes before "for", and it
     // is a price, a fee or one of the brand's own figures, so the brand named after it is only whose fee it is.
     const detailWords = new RegExp(`\\b(?:fee|fees|price|prices|pricing|cost|costs|charge|charges|rate|rates|plan|plans|limit|limits|speed|speeds|contract|trial|discount|deal|deals|guarantee|bundle|minimum|maximum|date|figure${facts.figures.flatMap((f) => f.terms).filter((t) => t.trim()).map((t) => `|${escapeRe(t.trim())}`).join('')})\\b`, 'i');
     const aboutDetail = (x: Span) => {
       const m = CANT_FIND.exec(x.text);
       if (!m) return false;
       const after = x.text.slice(m.index + m[0].length);
-      const object = after.split(/\b(?:for|from|at|about|on|with|by)\b|[;,.:!?]/i)[0] ?? '';
+      const object = after.split(/\b(?:for|from|at|about|on|with|by|of)\b|[;,.:!?]/i)[0] ?? '';
       if (detailWords.test(object) && !brandRe.test(object)) return true;
       return CANT_FIND_DETAIL.test(after) && !brandRe.test(after.slice(0, 40));
     };
@@ -2654,6 +2654,20 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   const competitorsNamed = names.filter((n) => n.name !== facts.name).map((n) => n.name);
   const rank = mentioned ? names.findIndex((n) => n.name === facts.name) + 1 : undefined;
 
+  // "How long is the free trial at Ledgerloom?" answered only with rivals' trials: the customer asked about the
+  // brand and heard about others. It may be a fair comparison, so it is one to check, not a mistake.
+  if (!mentioned && ctx.questionNamesBrand && competitorsNamed.length && !ctx.out.length && !all.some((x) => aboutBrand(ctx, x))) {
+    const first = all[0] ?? { text: answer.text.slice(0, 80), start: 0, end: Math.min(80, answer.text.length) };
+    add(ctx, first, {
+      kind: 'missed-brand',
+      severity: 'low',
+      plain: `Answers a question about ${facts.name} with ${listOf(competitorsNamed)} only.`,
+      why: `The customer asked about ${facts.name} and heard about rivals instead, so they may go to one of them.`,
+      fix: `Publish a page that answers this question about ${facts.name} directly, with facts assistants can quote.`,
+      check: 'missed-brand',
+    });
+  }
+
   if (!mentioned && !ctx.questionNamesBrand) {
     const first = all[0] ?? { text: answer.text.slice(0, 80), start: 0, end: Math.min(80, answer.text.length) };
     add(ctx, first, {
@@ -2748,7 +2762,10 @@ function settle(ctx: Ctx, all: Span[]): void {
       continue;
     }
     f.confidence = 'high';
-    if (f.severity === 'high' && !ctx.sure.has(f)) f.severity = 'medium';
+    if (f.severity === 'high' && !ctx.sure.has(f)) {
+      f.severity = 'medium';
+      f.tierNote = 'Should fix, not must fix: the answer does not word this the way your facts do, so read it once before you act. If it means the same thing, treat it as must fix.';
+    }
   }
 }
 
@@ -2804,7 +2821,13 @@ function aboutText(facts: BrandFacts): string {
   const offered = facts.products.filter((p) => p.offered && !ENTITY.test(p.name) && !SUITABILITY.test(p.name)).map((p) => p.name);
   // A savings provider filed as a bank that says it is not a bank is described by what it says it is not.
   const notBank = facts.category === 'bank' && facts.products.some((p) => !p.offered && /\bbanks?$/i.test(p.name));
-  const parts = [notBank ? `${facts.name} is a savings provider${facts.domain ? ` at ${facts.domain}` : ''}, not a bank.` : `${facts.name} is a ${kind}${facts.domain ? ` at ${facts.domain}` : ''}.`];
+  const parts = [
+    notBank
+      ? `${facts.name} is a savings provider${facts.domain ? ` at ${facts.domain}` : ''}, not a bank.`
+      : facts.about
+        ? `${facts.name} is ${facts.about}${facts.domain ? `, at ${facts.domain}` : ''}.`
+        : `${facts.name} is a ${kind}${facts.domain ? ` at ${facts.domain}` : ''}.`,
+  ];
   if (facts.regulation.length) parts.push(facts.regulation[0]!.note);
   if (offered.length) parts.push(`${facts.name} offers ${listOf(offered)}.`);
   return parts.join(' ');

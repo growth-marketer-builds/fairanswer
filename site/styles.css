@@ -3255,6 +3255,11 @@ section.step.dropping {
   letter-spacing: 0.02em;
 }
 
+.note-body .tier-note {
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
 .vis-table {
   width: 100%;
   border-collapse: collapse;

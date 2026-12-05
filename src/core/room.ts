@@ -128,8 +128,8 @@ export function verifyChallenge(c: Challenge, r: Report): Checked {
     case 'pattern': {
       const n = answersWith(r, e.problem);
       return n === e.count && n > 0
-        ? { ...c, status: 'checked', why: `${n} of ${r.results.length} ${n === 1 ? 'answer has' : 'answers have'} ${HAVE[e.problem]}.` }
-        : drop(`It gives the wrong count: ${n} of ${r.results.length} ${n === 1 ? 'answer has' : 'answers have'} this, not ${e.count}.`);
+        ? { ...c, status: 'checked', why: `${n} of ${r.results.length} ${n === 1 ? 'answers has' : 'answers have'} ${HAVE[e.problem]}.` }
+        : drop(`It gives the wrong count: ${n} of ${r.results.length} ${n === 1 ? 'answers has' : 'answers have'} this, not ${e.count}.`);
     }
     case 'quote': {
       const res = inAnswer(e.quote);
@@ -180,7 +180,15 @@ export function fixedChallenges(r: Report): Challenge[] {
       ? { persona: 'sceptic', says: `Only 1 of ${all} answers has ${HAVE[top.k]}. Is it a pattern or a one-off?`, ask: 'Ask the same question two or three more times before you rewrite anything.', evidence: { kind: 'pattern', problem: top.k, count: 1 } }
       : all < 5
         ? { persona: 'sceptic', says: `${top.n} of ${all} answers have ${HAVE[top.k]}. That is worth fixing, but ${all} answers is a small sample to call it a pattern.`, ask: 'Ask the same questions two or three more times, then fix the page if it keeps happening.', evidence: { kind: 'pattern', problem: top.k, count: top.n } }
-        : { persona: 'sceptic', says: `${top.n} of ${all} answers have ${HAVE[top.k]}. That is a pattern, not a slip.`, ask: 'Fix the page the assistants read, then ask the same questions again next week.', evidence: { kind: 'pattern', problem: top.k, count: top.n } });
+        : (() => {
+            // Four different mistakes are four facts to fix, not a pattern; the same mistake in several answers is one.
+            const seen = new Map<string, number>();
+            for (const x of r.results) for (const key of new Set(x.findings.filter((f) => f.kind === top.k).map((f) => `${f.check}|${f.fact ?? f.plain}`))) seen.set(key, (seen.get(key) ?? 0) + 1);
+            const most = Math.max(0, ...seen.values());
+            return most > 1
+              ? { persona: 'sceptic' as const, says: `${top.n} of ${all} answers have ${HAVE[top.k]}, and the same one comes up in ${most} of them. That is a pattern, not a slip.`, ask: 'Fix the page the assistants read, then ask the same questions again next week.', evidence: { kind: 'pattern' as const, problem: top.k, count: top.n } }
+              : { persona: 'sceptic' as const, says: `${top.n} of ${all} answers have ${HAVE[top.k]}, but each is a different one. That is several facts to fix, not one pattern.`, ask: 'Take them one at a time, starting with the must-fix ones.', evidence: { kind: 'pattern' as const, problem: top.k, count: top.n } };
+          })());
   }
   return out;
 }

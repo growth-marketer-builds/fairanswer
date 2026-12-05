@@ -19,6 +19,8 @@ export interface FactForm {
   name: string;
   aliases: string;
   domain: string;
+  /** What the brand is, in its own words, after "is": "invoicing software for freelancers". */
+  about?: string;
   rivals: string;
   category: Category;
   risky: boolean;
@@ -48,6 +50,7 @@ export function emptyForm(): FactForm {
     name: '',
     aliases: '',
     domain: '',
+    about: '',
     rivals: '',
     category: 'software',
     risky: false,
@@ -65,6 +68,7 @@ export function toForm(f: BrandFacts): FactForm {
     name: f.name,
     aliases: f.aliases.join(', '),
     domain: f.domain,
+    about: f.about ?? '',
     rivals: f.competitors.join(', '),
     category: f.category,
     risky: f.risky,
@@ -86,6 +90,7 @@ export function toFacts(form: FactForm): BrandFacts {
     name: n,
     aliases: list(form.aliases),
     domain: form.domain.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, ''),
+    ...(form.about?.trim() ? { about: form.about.trim().replace(/[.!]+$/, '') } : {}),
     category: form.category,
     risky: form.risky,
     riskNote: form.riskNote.trim() || (form.risky ? 'Yes. You can lose money, and you may get back less than you put in.' : ''),
@@ -265,7 +270,8 @@ function place(m: string): string {
   return /^(?:UK|US|USA|EU|UAE|EEA|United\s+(?:Kingdom|States|Arab\s+Emirates)|Netherlands|Philippines)$/i.test(m.trim()) ? `the ${m.trim()}` : m.trim();
 }
 
-function unbranded(f: BrandFacts): string | undefined {
+/** A question that does not name the brand, asked the way a new customer in its market would. */
+export function unbranded(f: BrandFacts): string | undefined {
   const where = f.markets.find((m) => m.available)?.market;
   const inPlace = where ? ` in ${place(where)}` : '';
   // A real product or service, not "a free plan" or "an on-premise version".

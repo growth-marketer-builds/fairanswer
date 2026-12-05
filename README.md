@@ -73,8 +73,11 @@ a colour (Must fix, Should fix, To check), the exact words, your fact beside the
 - **Rules first, not a second AI judging the first.** The quick check is free, private, gives the same
   result every time and can say exactly why it flagged something. An AI read is optional, with your own
   key, and it can never set aside a must-fix: it can only mark it disputed, with its reason.
-- **Must fix only on a sure read.** A different price for the same named plan, a product your facts say
-  you do not offer, an overstated regulator status. Anything resting on a looser read is "to check".
+- **Three levels, and each says why.** Must fix is a serious problem on a sure read: a different price
+  for the plan the answer names in your words, a product your facts say you do not offer, an overstated
+  regulator status. Should fix is the same kind of problem where the answer words it differently from
+  your facts, and the card says so. To check is a loose read, such as a sentence that also names a rival,
+  with the reason shown.
 - **Never "correct".** It says "nothing flagged against your facts", because it only knows the facts you
   give it. A person still reads every answer before acting on it.
 - **Private by default.** Nothing leaves the browser unless you use your own key, and then only to the
@@ -106,8 +109,6 @@ npm run check:demo  # the demo in a real browser at phone, laptop and desktop si
   project management app, plus the weekly workflow.
 - [`src/core`](src/core) holds the checks, [`src/export`](src/export) the Word report, spreadsheet and FAQ
   page, [`src/cli`](src/cli) the command line tool and [`site`](site) the demo page.
-
-FairAnswer was called AnswerProof until December 2026.
 
 ## Licence
 

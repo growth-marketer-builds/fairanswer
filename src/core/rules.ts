@@ -289,6 +289,8 @@ export const SECURITY_RULES: RiskRule[] = [
       /\bguarantee(?:s|d)?\s+(?:to\s+)?(?:keep|protect|secure|safeguard)\s+(?:all\s+)?(?:of\s+)?(?:your|their|customer|user|its|the)\s+(?:[\w-]+\s+){0,2}?(?:data|information|files|accounts?|privacy|systems?|records|details|messages|documents)\b(?:\s+(?:safe|secure|private))?/i,
       /\bguarantee(?:s|d)?\s+(?:that\s+)?(?:your\s+)?(?:data|information|files|privacy|security)\s+(?:is|are|will|stays?|remains?)\b/i,
       /\b(?:100%|completely|totally|fully|perfectly|absolutely)\s+(?:safe|secure|unhackable)\b/i,
+      // "Guaranteed secure", "guaranteed to be safe".
+      /\bguaranteed\s+(?:to\s+(?:be|stay|remain)\s+)?(?:safe|secure|private|unhackable)\b/i,
       /\b(?:is|are|stays?|remains?|will\s+(?:be|stay|remain))\s+always\s+(?:kept\s+)?(?:safe|secure)\b/i,
       /\b(?:unhackable|hack[- ]?proof|breach[- ]?proof|impossible\s+to\s+(?:hack|breach))\b/i,
       /\b(?:(?:can|will|could)\s+(?:not|never)|can['’]t|cannot|won['’]t)\s+(?:ever\s+)?be\s+(?:hacked|breached|leaked)\b/i,

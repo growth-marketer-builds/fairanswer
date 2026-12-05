@@ -139,7 +139,7 @@ node dist/cli.js ask --facts examples/software/facts.json --questions examples/s
 node dist/cli.js check --facts examples/software/facts.json --answers answers.json --out report --fail-on high
 ```
 
-[`examples/software`](../examples/software) is a made-up project management app and [`examples`](examples)
+[`examples/software`](../examples/software) is a made-up project management app and [`examples`](../examples)
 holds the same files for a made-up crypto exchange, each with sample answers to try `check` without a key.
 
 [`examples/weekly-check.yml`](../examples/weekly-check.yml) is a GitHub Actions workflow that does this

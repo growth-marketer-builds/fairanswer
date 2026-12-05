@@ -103,7 +103,7 @@ export function placeMatch(text: string, terms: string[], others: string[] = ALL
 
 /** Words that mean the same thing in product and number names. Each group is tried in place of the others. */
 const SAME: string[][] = [
-  ['on-premise', 'on-premises', 'on premise', 'on premises', 'on-prem', 'on prem', 'self-hosted', 'self hosted', 'self-host', 'self host', 'self-hosting', 'host it yourself'],
+  ['on-premise', 'on-premises', 'on premise', 'on premises', 'on-prem', 'on prem', 'self-hosted', 'self hosted', 'self-host', 'self host', 'self-hosting', 'host it yourself', 'self-managed', 'your own servers', 'your own server', 'your own infrastructure', 'your own hardware', 'your own data centre', 'your own data center', 'their own servers', 'their own infrastructure', 'run it yourself'],
   ['soc 2', 'soc2', 'soc ii'],
   ['crypto', 'cryptocurrency', 'cryptocurrencies', 'bitcoin', 'ethereum', 'crypto-assets', 'cryptoassets'],
   ['trading', 'trade', 'buy and sell', 'buying and selling', 'buy'],

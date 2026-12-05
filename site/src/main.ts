@@ -3,12 +3,12 @@ import { CATEGORY_LABELS, DISCLAIMER, KIND_LABELS, RISKY_CATEGORIES } from '../.
 import type { Answer, AnswerResult, BrandFacts, Category, Finding, Report, Severity } from '../../src/core/types.js';
 import { DEMOS } from './demo.js';
 import { longDate } from '../../src/core/dates.js';
-import { emptyForm, FINANCIAL, REGULATORS, SCHEMES, suggestQuestions, toFacts, toForm } from './facts.js';
+import { emptyForm, FINANCIAL, REGULATORS, SCHEMES, suggestQuestions, toFacts, toForm, unbranded } from './facts.js';
 import type { FactForm } from './facts.js';
 import { PROVIDERS } from '../../src/ask.js';
 import { splitReply } from '../../src/core/split.js';
 import { hostOf, looksEnglish } from '../../src/core/text.js';
-import { extractFacts, mergeFacts } from './extract.js';
+import { extractFacts, mergeFacts, unusedLines } from './extract.js';
 import { applyFixes, askAgain, fixSource, retest } from './fix-source.js';
 import { ROOM, ROOM_SCHEMA, fixedChallenges, parseRoom, replyPrompt, roomPrompt, verifyChallenge } from '../../src/core/room.js';
 import type { Challenge, Checked } from '../../src/core/room.js';
@@ -74,6 +74,8 @@ const sevIcon = (s: Severity, cls = 'sev-icon') => icon(SEV[s].shape, `${cls} se
 const sevRank = (s: Severity) => (s === 'high' ? 3 : s === 'medium' ? 2 : 1);
 /** Which source fix, by its place in the list, covers each finding. */
 const sourceOf = new Map<string, number>();
+/** Whether that fix points at a line on the page (true) or is a line to add (false). */
+const sourceLine = new Map<string, boolean>();
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 // One answer is checked up to this many characters; a longer paste is cut, and the person is told.
 const MAX_ANSWER = 20000;
@@ -694,9 +696,9 @@ function renderRows(set: RowSet) {
 
 function syncForm() {
   const f = state.form;
-  const bind = (id: string, key: 'name' | 'aliases' | 'domain' | 'rivals' | 'riskNote') => {
+  const bind = (id: string, key: 'name' | 'aliases' | 'domain' | 'about' | 'rivals' | 'riskNote') => {
     const el = $<HTMLInputElement | HTMLTextAreaElement>(id);
-    el.value = f[key];
+    el.value = f[key] ?? '';
     el.oninput = () => {
       f[key] = el.value;
       if (key === 'name') clearNameError();
@@ -720,6 +722,7 @@ function syncForm() {
   if (f.name.trim()) clearNameError();
   bind('f-aliases', 'aliases');
   bind('f-domain', 'domain');
+  bind('f-about', 'about');
   bind('f-rivals', 'rivals');
   bind('f-risk', 'riskNote');
   document.querySelectorAll<HTMLInputElement>('input[name=category]').forEach((r) => (r.checked = r.value === f.category));
@@ -819,7 +822,9 @@ function setupFacts() {
     const guess = guessedCategory ? ` Guessed the company type: ${CATEGORY_LABELS[guessedCategory].toLowerCase()}. Please confirm it in question 2.` : '';
     const noName = state.form.name.trim() ? '' : ' FairAnswer could not tell the brand name, so please add it in question 1.';
     const risk = form.risky && !wasRisky ? ' Ticked "Customers can lose money", so answers that leave out a risk warning are flagged. Untick it if that is wrong.' : '';
-    status.textContent = `Filled in ${found.length ? found.join(', ') : 'your website'}. Check each one below, and add anything people often get wrong.${guess}${risk}${noName}${foreign}`;
+    const left = unusedLines(text, x);
+    const leftOut = left.length ? ` These lines were not turned into rows, so add them by hand if they matter: ${left.map((l) => `"${l.replace(/[.!]$/, '')}"`).join('; ')}.` : '';
+    status.textContent = `Filled in ${found.length ? found.join(', ') : 'your website'}. Check each one below, and add anything people often get wrong.${guess}${risk}${noName}${leftOut}${foreign}`;
   });
   const starter = $<HTMLSelectElement>('starter');
   starter.replaceChildren(
@@ -1319,7 +1324,9 @@ function renderResults() {
   // Each finding with a line on the pasted page behind it links straight to that line's fix.
   const fixesNow = fixSource($<HTMLTextAreaElement>('fill-text').value, r.brand, r);
   sourceOf.clear();
-  if ($<HTMLTextAreaElement>('fill-text').value.trim()) fixesNow.forEach((f, i) => { if (f.line) for (const id of f.findings) sourceOf.set(id, i); });
+  // A fact the page never states links to the line to add, so every finding Fix the source covers has a way there.
+  sourceLine.clear();
+  if ($<HTMLTextAreaElement>('fill-text').value.trim()) fixesNow.forEach((f, i) => { for (const id of f.findings) { sourceOf.set(id, i); sourceLine.set(id, !!f.line); } });
   $('result-answers').replaceChildren(...ordered.map(resultCard));
   renderVisibility(r);
   $('faq').replaceChildren(
@@ -1514,6 +1521,11 @@ function showView(id: string, focus = false) {
   if (focus) panel?.querySelector<HTMLElement>('h2')?.focus();
   // The buttons are drawn again, so keep the focus on the one just pressed.
   else document.querySelector<HTMLElement>(`.view-tab[data-view="${id}"]`)?.focus();
+  // On a phone the part may start below the fold, so a tap would seem to do nothing: bring its top into view.
+  const tabs = $('view-tabs');
+  if (!focus && panel && tabs.offsetParent && panel.getBoundingClientRect().top > window.innerHeight * 0.6) {
+    panel.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
 }
 // A link to a part that is out of view on a phone, such as "See the line on your page", shows that part first.
 document.addEventListener('click', (e) => {
@@ -1535,7 +1547,7 @@ function renderSourceFix(r: Report, fixes?: SourceFix[], checked = false) {
   const allStated = !!page.trim() && list.every((f) => f.status === 'stated');
   const sites = [...new Set(r.results.flatMap((x) => x.citations.map(hostOf)).filter((x) => x && !(r.brand.domain && x.endsWith(r.brand.domain.toLowerCase().replace(/^www\./, '')))))];
   $('source-hint').textContent = allStated
-    ? `Your page is right: it states ${list.length === 1 ? 'this fact' : `all ${list.length} facts`}, and nothing on it says otherwise, so the mistakes are coming from somewhere else.${sites.length ? ` The answers point to ${sites.slice(0, 3).join(', ')}: start there.` : ' Look at review and comparison sites that list you.'} The lines below are for your FAQ, to say each fact more plainly.`
+    ? `This page states ${list.length === 1 ? 'this fact' : `all ${list.length} facts`}, and nothing on it says otherwise. Check your other pages and the sites that list you next.${sites.length ? ` The answers point to ${sites.slice(0, 3).join(', ')}: start there.` : ' Review and comparison sites are a good place to start.'} The lines below are for your FAQ, to say each fact more plainly.`
     : page.trim()
     ? 'Your own page is one place assistants read. For each mistake, here is the line on your page that could be read the same wrong way, why, and a line to put there instead. The same checks that read the answers read every sentence of your page.'
     : 'Your own page is one place assistants read. Paste your page in step 2 to see the line on it behind each mistake and to re-test the fixes. Until then, these are lines to add.';
@@ -1692,11 +1704,12 @@ function resultCard(all: AnswerResult): HTMLLIElement {
                 { class: 'note-body' },
                 h('p', { class: 'note-title' }, h('span', { class: 'visually-hidden' }, `${i + 1}. `), f.plain, ' ', h('span', { class: `tag ${cls(f)}` }, sevIcon(f.severity, 'icon'), SEV[f.severity].word), f.check === 'ai-read' ? h('span', { class: 'tag ai' }, 'AI read') : null, f.disputed ? h('span', { class: 'tag ai' }, 'Disputed by the AI read') : null),
                 h('p', { class: 'kind' }, KIND_LABELS[f.kind]),
+                f.tierNote ? h('p', { class: 'tier-note' }, f.tierNote) : null,
                 // A must-fix is a sure read of the facts, so the AI read cannot set it aside; its doubt is shown here.
                 f.disputed ? h('p', { class: 'disputed' }, h('b', {}, `The AI read (${f.disputed.by}) thinks this is fine: `), f.disputed.reason, ' It stays on the list because the quick check read your facts plainly here. Check it against your page.') : null,
                 f.fact ? h('p', { class: 'fact' }, h('b', {}, 'Your facts: '), f.fact) : null,
                 h('p', {}, h('b', {}, 'What to do: '), f.fix),
-                sourceOf.has(f.id) ? h('p', {}, h('a', { href: `#source-item-${sourceOf.get(f.id)}`, class: 'source-link' }, 'See the line on your page that could be read this way, and its fix')) : null,
+                sourceOf.has(f.id) ? h('p', {}, h('a', { href: `#source-item-${sourceOf.get(f.id)}`, class: 'source-link' }, sourceLine.get(f.id) === false ? 'Your page does not say this yet: see the line to add' : 'See the line on your page that could be read this way, and its fix')) : null,
                 // The reason and the rule sit one tap away, so each card leads with what to do.
                 h(
                   'details',
@@ -1802,7 +1815,7 @@ function renderVisibility(r: Report) {
     : fullyRead.has(r) || state.demo || reading === r
       ? ''
       : 'Quick check only: exact numbers and named products, not read for meaning.';
-  $('method').replaceChildren(...[...methodLines(m, n), ...(how ? [how] : [])].map((l) => h('li', {}, l)));
+  $('method').replaceChildren(...[...methodLines(m, n, unbranded(r.brand)), ...(how ? [how] : [])].map((l) => h('li', {}, l)));
 }
 
 function fileBase() {
@@ -2224,7 +2237,8 @@ setupExportsAndFixes();
 syncForm();
 setupBrands();
 // Back where they were after a reload. Results are worked out again from the saved answers, without saving a new check.
-goTo(canReach(state.step) ? state.step : 1, false, false, false);
+// A sample opened to look around is not where anyone expects to land on the next visit: that starts on the front page.
+goTo(!state.demo && canReach(state.step) ? state.step : 1, false, false, false);
 // A result brought back after a reload is worked out again by the quick check only: the key was never kept, so the
 // full check has to be run again to read for meaning.
 if (state.step === 4 && report && !state.demo) {

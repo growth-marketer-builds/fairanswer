@@ -129,6 +129,8 @@ export interface BrandFacts {
   aliases: string[];
   /** The brand's own website, such as "kestrova.com", to see whether answers cite it. */
   domain: string;
+  /** What the brand is, in its own words, such as "invoicing software for freelancers and small agencies". */
+  about?: string;
   category: Category;
   /** True when customers can lose money, such as crypto or investments. */
   risky: boolean;
@@ -193,6 +195,8 @@ export interface Finding {
    * another company. A low read is never must fix: it is shown as to check.
    */
   confidence?: 'high' | 'low';
+  /** Why a serious problem is should fix and not must fix, in a sentence for the person. */
+  tierNote?: string;
   /**
    * A must-fix finding the AI read says the facts do not support. A sure read is never set aside by the AI read: it
    * stays a problem and is counted, with the AI read's reason shown beside it for the person to judge.

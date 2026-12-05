@@ -25,6 +25,8 @@ export interface Extracted {
   domain?: string;
   /** The brand's name, when the text names it clearly. */
   name?: string;
+  /** What the brand says it is, after "is": "invoicing software for freelancers and small agencies". */
+  about?: string;
   /** The page warns that customers can lose money, or the firm is a kind where they can: tick "Customers can lose money". */
   risky?: boolean;
   /** The page's own risk warning, for the risk sentence. */
@@ -1697,6 +1699,31 @@ export function extractFacts(text: string): Extracted {
       if (/\bfree(?:[\s-]+[\w-]+)?\s+(?:plan|tier|version)$/i.test(item) && out.products.some((p) => p.name === 'a free plan' && !p.yes)) continue;
       if (!out.products.some((p) => bareName(p.name) === bareName(item))) out.products.push({ name: item, words: alsoCalled(item), yes: false, note: '' });
     }
+    // "Starter costs $9 a month. Up to 3 users." and "Pro costs $29 a month for up to 10 users": a plan's limit, said
+    // on the line that prices it.
+    if (!(upTo && heading && productHeading(heading))) {
+      const inline = /\bup\s+to\s+(\d[\d,]*)\s+(users|seats|members|people|editors|agents)\b/i.exec(line);
+      const plan = inline ? [...plans].find((p) => new RegExp(`(?<![\\w-])${p}(?![\\w-])`).test(line.slice(0, inline.index))) : undefined;
+      if (inline && plan) {
+        const noun = singular(inline[2]!.toLowerCase()).replace(/^people$/, 'person');
+        addFigure(`${plan} ${noun} limit`, `${inline[1]} ${inline[2]!.toLowerCase()}`, '', '', plan);
+      }
+    }
+    // "Ledgerloom integrates with Stripe and QuickBooks": each tool it connects to is something it offers.
+    const joins = /\b(?:integrates?|connects?|syncs?|works)\s+with\s+((?:[A-Z][\w.]*(?:\s+[A-Z][\w.]*)?)(?:\s*,\s*(?:and\s+)?[A-Z][\w.]*(?:\s+[A-Z][\w.]*)?|\s+(?:and|or)\s+[A-Z][\w.]*(?:\s+[A-Z][\w.]*)?)*)/.exec(line);
+    if (joins && !/\b(?:not|never|no)\b/i.test(line.slice(0, joins.index))) {
+      for (const tool of joins[1]!.split(/\s*,\s*(?:and\s+)?|\s+(?:and|or)\s+/).map((t) => t.trim().replace(/\.+$/, '')).filter(Boolean)) {
+        if (isBrand(tool) || words(tool) > 2) continue;
+        const name = `${tool} integration`;
+        if (!out.products.some((p) => bareName(p.name) === bareName(name))) out.products.push({ name, words: `integrates with ${tool}, connects to ${tool}, ${tool} integration`, yes: true, note: '' });
+      }
+    }
+    // "SOC 2 Type II certified", "ISO 27001 certified": a certification the brand holds.
+    const cert = /\b(SOC\s?2(?:\s+Type\s+(?:II|I|2|1))?|ISO\s?27001|ISO\s?27701|PCI\s?DSS(?:\s+Level\s+1)?|HIPAA|Cyber\s+Essentials(?:\s+Plus)?)\b[^.;]{0,30}?\b(?:certified|certification|compl[i]ant|accredited|audited|report)\b/i.exec(line);
+    if (cert && !/\b(?:not|never|no|working\s+towards|in\s+progress|pending)\b/i.test(line)) {
+      const name = cert[1]!.replace(/\s+/g, ' ');
+      if (!out.products.some((p) => bareName(p.name) === bareName(name))) out.products.push({ name, words: '', yes: true, note: line.replace(/^\w/, (c) => c.toUpperCase()) });
+    }
     const site = /\b(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|co\.uk|io|ai|app|co|net|org|uk|eu))\b/i.exec(line);
     if (site && !out.domain && !/@/.test(line)) out.domain = site[1]!.toLowerCase();
     if (isHeading(line)) {
@@ -1716,6 +1743,11 @@ export function extractFacts(text: string): Extracted {
   if (euNo && !euNo.words && !out.markets.some((m) => /^the (?:EU|EEA)$/.test(m.name) && m.yes)) euNo.words = 'the whole EU, the whole of the EU, all of the EU, anywhere in the EU, across the EU, every EU country, all EU countries, EU-wide, the whole of Europe, all of Europe, anywhere in Europe, across Europe';
   const name = brandName(text, out.domain);
   if (name) out.name = name;
+  // "Ledgerloom is invoicing software for freelancers and small agencies." says what the brand is, in its words.
+  if (name) {
+    const said = new RegExp(`(?:^|[.!?]\\s+|\\n)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+is\\s+((?:a|an|the)?\\s*[a-z][^.!?\\n]{8,100}?)[.!?\\n]`).exec(`\n${text}`);
+    if (said && !/\b(?:not|regulated|authori[sz]ed|registered|licensed|licenced|covered|protected|available|free|certified|compliant|SOC|ISO)\b/i.test(said[1]!)) out.about = said[1]!.trim();
+  }
   // "No payroll (coming soon)", "no ISA, on our roadmap": the hedge is not part of the product's name, and left in it
   // would stop an answer that says "offers payroll" from matching.
   for (const p of out.products) {
@@ -1811,7 +1843,7 @@ function brandNameOf(given: string, domain?: string): string | undefined {
   };
   // Where each sentence starts, so a common word that only ever opens a sentence ("Delivery is included") is not a name.
   const starts = new Set([0, ...[...text.matchAll(/[.!?;:]\s+|\n\s*/g)].map((m) => m.index! + m[0].length)]);
-  const cands = [...text.matchAll(/(?<![\w@./-])([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*){0,2})/g)]
+  const cands = [...text.matchAll(/(?<![\w@./-])([A-Z][a-z][\w-]*(?:[ \t]+[A-Z][a-z][\w-]*){0,2})/g)]
     .map((m) => ({ name: trim(m[1]!), raw: m[1]!, index: m.index! }))
     .filter((x) => !NOT_A_NAME.has(x.name.split(/\s+/)[0]!.toLowerCase()) && !REGULATORS.includes(x.name) && !SCHEMES.includes(x.name))
     // "United States" or "New Zealand" is a place the page names, never the brand.
@@ -1830,7 +1862,7 @@ function brandNameOf(given: string, domain?: string): string | undefined {
     /^\s*([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*)?)\s+(?:pricing|plans?|prices|fees|rates|plans\s+and\s+pricing)\b/.exec(text);
   if (head && !PLACE_START.test(text.trimStart()) && !NOT_A_NAME.has(head[1]!.split(/\s+/)[0]!.toLowerCase()) && !GENERIC_WORD.test(head[1]!.split(/\s+/)[0]!)) return trim(head[1]!);
   // A first line that is only a name ("Hollowfield Bank") is the brand.
-  const only = /^\s*([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*){0,2})\s*(?:\n|$)/.exec(text);
+  const only = /^\s*([A-Z][a-z][\w-]*(?:[ \t]+[A-Z][a-z][\w-]*){0,2})[ \t]*(?:\n|$)/.exec(text);
   if (only && !PLACE_START.test(text.trimStart()) && !NOT_A_NAME.has(only[1]!.split(/\s+/)[0]!.toLowerCase()) && !GENERIC_WORD.test(only[1]!.split(/\s+/)[0]!) && !/^(?:Pricing|Plans|Fees|Rates|Home|About|Features|Overview)\b/.test(only[1]!)) return trim(only[1]!);
   const stem = domain?.split('.')[0]?.toLowerCase();
   if (stem) {
@@ -1905,6 +1937,7 @@ export function mergeFacts(form: FactForm, x: Extracted): { form: FactForm; adde
     // The brand's name is filled only when the person has not typed one.
     name: form.name.trim() || x.name || form.name,
     domain: form.domain.trim() || x.domain || '',
+    about: form.about?.trim() || x.about || '',
     rivals: x.rivals?.length ? [...new Set([...form.rivals.split(',').map((r) => r.trim()).filter(Boolean), ...x.rivals])].join(', ') : form.rivals,
     figures: figures.length ? figures : form.figures,
     products: products.length ? products : form.products,
@@ -1922,4 +1955,29 @@ export function mergeFacts(form: FactForm, x: Extracted): { form: FactForm; adde
     if (!next.riskNote.trim() && x.riskNote) next.riskNote = x.riskNote;
   }
   return guessed ? { form: next, added, guessedCategory: guessed } : { form: next, added };
+}
+
+/**
+ * Sentences on the page that state something concrete (a number, where data is held, what it works with) but gave
+ * no row, so the person can add them by hand: "Customer data is hosted in the US".
+ */
+export function unusedLines(text: string, x: Extracted, max = 3): string[] {
+  const nums = (t: string) => (t.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/[,.]+$/, ''));
+  const usedNums = new Set(x.figures.flatMap((f) => nums(`${f.value} ${f.label}`)));
+  const names = [...x.products.map((p) => p.name.replace(/\s+integration$/, '')), ...x.markets.map((m) => m.name), ...x.regulation.map((r) => r.regulator), ...x.protection.map((p) => p.scheme)]
+    .map((n) => n.toLowerCase().replace(/^(?:a|an|the)\s+/, ''))
+    .filter((n) => n.length > 2);
+  const concrete = /\d|\b(?:hosted|stored|data\s+(?:is|are|lives|stays)|certified|integrates?|available\s+in|supports?|only\s+(?:on|in|for))\b/i;
+  const out: string[] = [];
+  for (const raw of plainText(text).split(/(?<=[.!?])\s+|\n+/)) {
+    const s = raw.trim();
+    if (s.length < 12 || s.length > 200 || !concrete.test(s)) continue;
+    const ns = nums(s);
+    const usedNum = ns.length > 0 && ns.every((n) => usedNums.has(n));
+    const usedName = names.some((n) => s.toLowerCase().includes(n));
+    if (usedNum || usedName) continue;
+    out.push(s);
+    if (out.length >= max) break;
+  }
+  return out;
 }

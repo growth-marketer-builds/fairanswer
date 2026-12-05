@@ -65,13 +65,13 @@ const listAnd = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')
 const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
 
 /** The method as plain sentences, the same on the page, in the Word report and in the spreadsheet. */
-export function methodLines(m: Method, brand: string): string[] {
+export function methodLines(m: Method, brand: string, example?: string): string[] {
   const lines = [
     `Checked ${n(m.answers, 'answer', 'answers')} to ${n(m.questions, 'question', 'questions')} from ${listAnd(m.assistants.filter(Boolean)) || 'no assistant'}. Facts as of ${longDate(m.factsAsOf)}.`,
   ];
   if (m.open.answers)
     lines.push(`Questions that do not name ${brand}: named in ${m.open.mentioned} of ${n(m.open.answers, 'answer', 'answers')}. This is the fair test of whether assistants recommend you.`);
-  else lines.push(`Every question named ${brand}, so this check shows what assistants say about you, not whether they recommend you. Add a question that does not name you, such as "best savings app in the UK", to test that.`);
+  else lines.push(`Every question named ${brand}, so this check shows what assistants say about you, not whether they recommend you. Add a question that does not name you, ${example ? `such as "${example}"` : 'the way a new customer would ask it'}, to test that.`);
   if (m.named.answers) lines.push(`Questions that name ${brand}: ${n(m.named.answers, 'answer', 'answers')}, with ${n(m.named.problems, 'problem', 'problems')} to fix.`);
   for (const s of m.spread) lines.push(`"${s.question}" was asked ${s.answers} times and named ${brand} in ${s.mentioned} of them.`);
   lines.push('Assistants can give a different answer each time, so each answer is one sample. Ask the same question two or three times to see the spread.');
