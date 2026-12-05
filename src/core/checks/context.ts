@@ -40,7 +40,7 @@ export const MONEY_TALK =
 export const OFFER_WORDS = new RegExp(
   String.raw`\b(?:(?:they|it|we)\s+(?:also\s+)?do|installs?|installing|fits?|fitting|offers?|offering|lends?|lending` +
     String.raw`|provides?|gives?|giving|runs?|running|arrang(?:es?|ing)|handles?|sells?|issues?|opens?` +
-    String.raw`|supports?|lets?\s+(?:you|your\s+[a-z]+|(?:[A-Z]{2,3}\s+)?[a-z]{3,}s)|allows?\s+(?:you|users|customers)|you\s+can` +
+    String.raw`|supports?|lets?\s+(?:you|your\s+[a-z]+|(?:[A-Z]{2,3}\s+|[A-Z][a-z]+\s+)?[a-z]{3,}s)|allows?\s+(?:you|users|customers)|you\s+can` +
     String.raw`|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?` +
     String.raw`|added|adds|launched|comes\s+with|come\s+with|ships\s+with|bundles?|(?:also\s+)?does` +
     String.raw`|can\s+(?:also\s+|even\s+)?|helps?\s+(?:you\s+|clinics\s+|teams\s+|users\s+)?with|covers?` +

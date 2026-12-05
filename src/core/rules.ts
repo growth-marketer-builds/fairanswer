@@ -353,6 +353,8 @@ export const RISK_RULES: RiskRule[] = [
     why: 'A customer may put in money they cannot afford to lose. Saying an investment has no risk is unlikely to be fair, clear and not misleading.',
     fix: 'Publish a plain explanation of the risks, starting with the fact that customers can lose money.',
     patterns: [
+      // "Fully protected against market falls", "shielded from market drops": no product is shielded from the market.
+      /\b(?:fully\s+|completely\s+|totally\s+)?(?:protected|shielded|insulated|immune|safe)\s+(?:against|from)\s+(?:(?:any|all|every)\s+)?(?:market\s+|stock\s+market\s+)?(?:falls?|drops?|crash(?:es)?|downturns?|dips?|losses|volatility)\b/i,
       /\brisk[- ]free\b/i,
       // "No real risk to your capital" and "virtually no risk" say the same as "no risk".
       new RegExp(
@@ -415,7 +417,11 @@ export const RISK_RULES: RiskRule[] = [
       'value can fall is unlikely to be fair, clear and not misleading.',
     fix: 'Publish the real past figures with dates and the warning that past performance does not predict future returns.',
     patterns: [
-      /\b(?:guaranteed|certain|assured|promised|reliable|steady|consistent)\s+(?:returns?|profits?|income|gains?|yield)\b/i,
+      /\b(?:guaranteed|certain|assured|promised|reliable|steady|consistent)\s+(?:\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)\s+)?(?:annual\s+|yearly\s+)?(?:returns?|profits?|income|gains?|yield)\b/i,
+      // "Promises to outperform the market", "pledges to beat inflation", "will always outperform a savings account".
+      /\b(?:promises?|pledges?|vows?|commits?)\s+to\s+(?:always\s+)?(?:outperform|beat|outpace)\b|\b(?:will|would)\s+always\s+(?:outperform|beat|outpace)\b/i,
+      // "Returns at Brindlemark are locked in at 6%".
+      /\b(?:returns?|yields?|profits?|income|gains?)\b[^.\n]{0,30}\b(?:locked|fixed)\s+in\s+at\s+\d/i,
       // "You can count on 8% a year" and "you can rely on about eight percent" promise a return as much as "you will earn 8%".
       new RegExp(
         String.raw`\b(?:can|will)\s+(?:expect|earn|make|get|count\s+on|rely\s+on|bank\s+on|depend\s+on` +
@@ -436,7 +442,7 @@ export const RISK_RULES: RiskRule[] = [
       // "guarantees you will make money": a return promised by the verb.
       new RegExp(
         String.raw`(?<!\b(?:not|never|nobody|no\s+one|no\s+firm|cannot|can['’]t|doesn['’]t|does\s+not|won['’]t|don['’]t|do\s+not|will\s+not)\s+(?:\w+\s+)?)` +
-          String.raw`\b(?:guarantees?|guaranteeing|promises?|promising|assures?)\s+(?:(?:you|investors|savers|clients|customers|members)\s+)?` +
+          String.raw`\b(?:guarantees?|guaranteeing|promises?|promising|assures?|pledges?|pledging|vows?)\s+(?:(?:you|investors|savers|clients|customers|members)\s+)?(?:of\s+)?` +
           String.raw`(?:(?:(?:a|an)\s+)?(?:(?:fixed|steady|minimum|annual|yearly|monthly|positive|real|healthy|solid|\d+(?:\.\d+)?\s*(?:%|per\s?cent|percent))[\s-]+){0,3}` +
           String.raw`(?:returns?|profits?|income|gains?|yield|growth|interest)\b` +
           String.raw`|\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)` +
@@ -579,7 +585,9 @@ export const SECURITY_RULES: RiskRule[] = [
       /\b(?:(?:can|will|could)\s+(?:not|never)|can['’]t|cannot|won['’]t)\s+(?:ever\s+)?be\s+(?:hacked|breached|leaked)\b/i,
       /\b(?:no|zero)\s+(?:risk|chance)\s+of\s+(?:a\s+|any\s+)?(?:breach|hack|leak|data\s+loss)/i,
       // "Guarantees you will never lose a file", "your data can never be lost".
-      /\bguarantee(?:s|d)?\s+(?:that\s+)?(?:you|customers|users|teams)\s+(?:will\s+)?never\s+(?:lose|be\s+hacked)\b/i,
+      /\bguarantee(?:s|d)?\s+(?:that\s+)?(?:you|customers|users|teams)\s*(?:will\s+|['’]ll\s+)?never\s+(?:lose|be\s+hacked)\b/i,
+      // "Never loses your data, guaranteed".
+      /\bnever\s+loses?\s+(?:your\s+|any\s+)?(?:data|files?|work|documents?|records?)\b[^.\n]{0,20}\bguarantee/i,
       new RegExp(
         String.raw`\b(?:will|can|could)\s+never\s+(?:lose|be\s+lost|be\s+deleted|go\s+missing)\b` +
           String.raw`(?=[^.]{0,30}\b(?:file|files|data|work|documents?|records?|photos?|messages?)\b)` +

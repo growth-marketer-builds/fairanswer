@@ -55,7 +55,7 @@ To run it locally: `npm ci && npm run demo`, then open http://localhost:4173.
 
 | Check | What it finds | Example |
 | --- | --- | --- |
-| Wrong facts | Products you do not offer, markets you do not serve, wrong prices, fees and limits | "Tallowpine offers a self-hosted edition" when it is cloud only |
+| Wrong facts | Products you do not offer, markets you do not serve, wrong prices, fees and limits, and sums worked out wrong from your own rates | "Tallowpine offers a self-hosted edition" when it is cloud only |
 | Old figures | A price or fee you used to charge | "$10 per user" when it is now $12 |
 | Dated answer | The assistant says its information may be old | "As of my last update" |
 | Regulation | Saying a firm is authorised, approved or unregulated when it is not | "authorised by the FCA" for a firm that is only registered |

@@ -266,6 +266,8 @@ export const PAID_ONLY = [
     'i',
   ),
   /\b(?:paid|premium|pro|business|enterprise|team|plus)[- ](?:plan[- ]|tier[- ])?only\b/i,
+  // "A paid add-on", "cost extra", "a paid extra", "an extra charge": a feature sold on top of the plan.
+  /\b(?:(?:a|an)\s+)?paid[- ](?:add[- ]?ons?|extras?|upgrades?)\b|\bcosts?\s+extra\b|\b(?:at\s+)?(?:an\s+)?extra\s+(?:cost|charge)\b|\bcharged\s+(?:separately|extra)\b/i,
   // "You need the Pro plan to get Gantt charts", "you have to be on Pro to use it".
   /\b(?:need|needs|must\s+(?:be\s+on|have|buy)|have\s+to\s+(?:be\s+on|buy|pay\s+for))\s+(?:the\s+|a\s+|an\s+)?(?:Pro|paid|premium|business|enterprise|higher|plus|team)\s+(?:plan|tier|subscription|version)?\s*(?:or\s+(?:above|higher)\s+)?to\s+(?:get|use|access|un-?lock|have|see)\b/i,
   // "Free users don't get Gantt charts", "the free plan can't use them".
@@ -504,7 +506,10 @@ export function checkProtection(ctx: Ctx, s: Span): void {
         String.raw`|(?:\bnot|\bnever|n['’]t)\s+(?:be\s+)?(?:covered|protected|insured)\s+(?:by|under)\s+(?:any` +
         String.raw`|a)\s+(?:(?:compensation|protection|deposit|government|guarantee|insurance` +
         String.raw`|investor)\s+)*(?:scheme|fund|programme|program)s?\b|(?:\bnot|\bnever` +
-        String.raw`|n['’]t)\s+(?:be\s+)?(?:covered|protected)\s+at\s+all\b`,
+        String.raw`|n['’]t)\s+(?:be\s+)?(?:covered|protected)\s+at\s+all\b` +
+        // "Not part of any deposit protection scheme", "outside every compensation scheme".
+        String.raw`|(?:\bnot|n['’]t)\s+(?:a\s+)?(?:part|member)\s+of\s+(?:any|a)\s+(?:(?:compensation|protection|deposit|government|guarantee|insurance|investor)\s+)*(?:scheme|fund)s?\b` +
+        String.raw`|\boutside\s+(?:any|every|all)\s+(?:(?:compensation|protection|deposit|government|guarantee|insurance|investor)\s+)*(?:scheme|fund)s?\b`,
       'i',
     ).exec(c.text);
     const covered = ctx.facts.protection.find((p) => p.covers);
@@ -641,18 +646,45 @@ export function checkProtection(ctx: Ctx, s: Span): void {
         continue;
       }
       if (!fact) continue;
+      // "FSCS cover is unlimited", "every penny is covered, whatever the amount": a scheme with a limit said to have none.
+      const unlimited =
+        /\b(?:unlimited|limitless|no\s+(?:upper\s+)?(?:limit|cap|ceiling|maximum))\b|\bwhatever\s+(?:the\s+)?(?:amount|sum|balance)\b|\bhowever\s+much\b|\bevery\s+(?:single\s+)?(?:penny|pound|cent|dollar)\b|\bin\s+full\b/i.exec(
+          c.text,
+        );
+      if (
+        unlimited &&
+        fact.covers &&
+        !hasNegation(c.text.slice(0, unlimited.index)) &&
+        !/\b(?:up\s+to|limit\s+of|stops?\s+at|capped\s+at)\s+[£$€]\s?\d/i.test(s.text) &&
+        ctx.facts.figures.some((f) => f.label.toLowerCase().includes(scheme.toLowerCase()))
+      ) {
+        add(ctx, c, {
+          kind: 'wrong-fact',
+          severity: 'high',
+          sure: true,
+          plain: `Says ${scheme} cover has no limit.`,
+          fact: fact.note,
+          why: 'A customer with more than the limit may keep it all in one place, believing every pound is covered. It is not.',
+          fix: `Say the ${scheme} limit next to every mention of cover, with who it applies to.`,
+          check: 'protection',
+        });
+        continue;
+      }
       // "Banks have to be in deposit schemes like the FSCS" names the scheme as an example, not as cover for the brand.
       if (/\bschemes?\s+(?:like|such\s+as)\s+(?:the\s+)?$/i.test(c.text.slice(0, m.index))) continue;
       const word = PROTECTED_WORDS.exec(c.text);
       // "Is not part of the FSCS", "a member of the FSCS", "no safety net": membership said in other words.
       if (
         !word &&
-        !/\b(?:is|are)\s+(?:an?\s+)?\w*\s*(?:member|participant)\b|\b(?:part|members?)\s+of\b|\bsafety\s+net\b/i.test(
+        !/\b(?:is|are)\s+(?:an?\s+)?\w*\s*(?:member|participant)\b|\b(?:part|members?)\s+of\b|\bsafety\s+net\b|\boutside\b/i.test(
           s.text,
         )
       )
         continue;
-      const negated = hasNegation(c.text);
+      // "Outside the FSCS" says the brand is not in it; "not unlimited" says there is a limit, which is no denial of cover.
+      const negated =
+        hasNegation(c.text.replace(/\b(?:not|isn['’]t|aren['’]t)\s+(?:unlimited|limitless|infinite)\b/gi, 'limited')) ||
+        /\b(?:outside|beyond)\s+(?:of\s+)?(?:the\s+)?$/i.test(c.text.slice(0, m.index));
       // Deposit schemes do not protect the value of an investment, even at a bank whose deposits they cover.
       const investment = ctx.facts.products.find((p) => p.risky && p.offered && anyWord(p.terms).test(c.text));
       const losses = lossSaidCovered(s, c) || lossSaidCoveredNext(s, c);

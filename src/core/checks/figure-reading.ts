@@ -609,13 +609,13 @@ export function annualOnly(value: string, a: Amount): boolean {
 
 // "A team of 10", "ten users", "a 12-person team", "for 25 seats": how many people a total price is for.
 export const TEAM_SIZE = new RegExp(
-  `\\bteam\\s+of\\s+(\\d+|${NUMBER_WORDS_RE})\\b|\\b(\\d+|${NUMBER_WORDS_RE})[\\s-]+(?:people|persons?|person|users?|seats?|members?|employees|staff|agents?|editors?)\\b`,
+  `\\b(?:team\\s+of|group\\s+of)\\s+(\\d+|${NUMBER_WORDS_RE})\\b|\\b(\\d+|${NUMBER_WORDS_RE})\\s+of\\s+(?:you|us|them)\\b|\\b(\\d+|${NUMBER_WORDS_RE})(?:[\\s-]+(?:(?!(?:of|percent|per|in|for|than|more|less|out|to|and|or|a|an|the|our|your|their|is|are|was|were|at|on|by|with|from|times)\\b)[A-Za-z][\\w-]*\\s+){0,3}(?:people|persons?|person|users?|seats?|members?|employees|staff|agents?|editors?)|-(?:person|people|seat|user))\\b`,
   'gi',
 );
 export function teamSizes(sentence: string): number[] {
   const out: number[] = [];
   for (const m of sentence.matchAll(TEAM_SIZE)) {
-    const raw = m[1] ?? m[2] ?? '';
+    const raw = m[1] ?? m[2] ?? m[3] ?? '';
     const n = /^\d/.test(raw) ? Number(raw) : numberFromWords(raw);
     if (n && n > 1 && n < 100000) out.push(n);
   }

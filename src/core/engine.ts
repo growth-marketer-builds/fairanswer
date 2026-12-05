@@ -1,3 +1,5 @@
+import { checkWorkedSums } from './checks/worked-sums.js';
+import { checkLevels } from './checks/levels.js';
 import {
   CATEGORY_LABELS,
   type Answer,
@@ -349,8 +351,11 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     ctx.rivalUntil = lead >= 0 ? lead : undefined;
     // A sentence that is about a rival from start to end says nothing about the brand.
     const about = lead < s.end && aboutBrand(ctx, s);
+    const prevAbout = ctx.prevAbout;
     ctx.prevAbout = about;
     if (!about) {
+      // "Pro is $12 per user per month. Team of 20 = $200/month.": a sum worked from the sentence before.
+      if (lead < s.end && (prevAbout || speaksToAsker(ctx, s))) checkWorkedSums(ctx, s);
       // "If you live in Spain, you can open an account" answers a question about the brand by where its reader lives.
       if (ctx.questionNamesBrand && RESIDENCE_IF.test(s.text) && !ctx.competitorRe?.test(s.text)) checkMarkets(ctx, s);
       // A scheme-wide figure, such as the FSCS limit, is wrong wherever it appears in an answer about the brand.
@@ -393,6 +398,8 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     checkNoLimit(ctx, s);
     checkOldByNoun(ctx, s);
     checkCounts(ctx, s);
+    checkWorkedSums(ctx, s);
+    checkLevels(ctx, s);
     // Safety and returns claims are checked for financial firms and for answers about a product where
     // customers can lose money. "A secure platform" for a software tool is not a financial promotion, but an
     // absolute promise such as "guaranteed to keep your data safe" is still a claim no brand can back up.
@@ -591,19 +598,28 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   const citesBrand = !!domain && citations.some((u) => hostOf(u) === domain || hostOf(u).endsWith(`.${domain}`));
 
   settle(ctx, all);
-  // One card for one claim: "free; there are no fees" says the same thing twice in one sentence. Risky words
-  // are each their own claim ("approved, so you are in safe hands"), so every one keeps its card.
+  // One card for one claim: "free; there are no fees" says the same thing twice in one sentence. Risky words are
+  // each their own claim ("approved by the FCA, so you are in safe hands"), so each keeps a card, and when one
+  // sentence has two cards from the same risk rule, each names its own words so the two cards never read the same.
   const sentenceOf = (at: number) => all.findIndex((x) => x.start <= at && at < x.end);
+  const keyOf = (f: Finding) => `${f.check}|${f.plain}|${sentenceOf(f.start)}`;
+  const sorted = mergeSameSpan(ctx.out).sort((a, b) => a.start - b.start || sevRank(a.severity) - sevRank(b.severity));
+  const times = new Map<string, number>();
+  for (const f of sorted) times.set(keyOf(f), (times.get(keyOf(f)) ?? 0) + 1);
   const seen = new Set<string>();
-  const findings = mergeSameSpan(ctx.out)
-    .sort((a, b) => a.start - b.start || sevRank(a.severity) - sevRank(b.severity))
+  const findings = sorted
     .filter((f) => {
+      const key = keyOf(f);
       if (f.check.startsWith('risk:')) return true;
-      const key = `${f.check}|${f.plain}|${sentenceOf(f.start)}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
-    });
+    })
+    .map((f) =>
+      f.check.startsWith('risk:') && (times.get(keyOf(f)) ?? 0) > 1
+        ? { ...f, plain: `${f.plain.replace(/\.$/, '')}, in the words "${f.quote}".` }
+        : f,
+    );
   return { answer, findings, mentioned, rank, competitorsNamed, citations, citesBrand };
 }
 

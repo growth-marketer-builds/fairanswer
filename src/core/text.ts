@@ -326,6 +326,29 @@ export function amounts(text: string): Amount[] {
     extra.push({ value: Number((c[1] ?? c[2])!.replace(/,/g, '')), unit: 'money', raw: c[0].trim(), index: c.index! });
   for (const c of text.matchAll(/(?<![\w.£$€])(\d{1,4}(?:\.\d+)?)p\b(?![\w-])/g))
     extra.push({ value: Math.round(Number(c[1]) * 100) / 10000, unit: 'money', raw: c[0], index: c.index! });
+  // "A quarter of a percent", "one tenth of a percent", "half of one percent", "three quarters of a per cent".
+  const PART: Record<string, number> = {
+    half: 0.5,
+    third: 1 / 3,
+    quarter: 0.25,
+    fifth: 0.2,
+    tenth: 0.1,
+    quarters: 0.75,
+  };
+  for (const c of text.matchAll(
+    /\b(?:(?:a|one)\s+(half|third|quarter|fifth|tenth)|three\s+(quarters)|(half))\s+of\s+(?:a|one|1)\s+(?:per\s?cent|percent)\b/gi,
+  ))
+    extra.push({
+      value: Math.round(PART[(c[1] ?? c[2] ?? c[3])!.toLowerCase()]! * 1000) / 1000,
+      unit: 'percent',
+      raw: c[0],
+      index: c.index!,
+    });
+  // "A dozen users", "half a dozen seats", "a single user", "solo users": counts of people said in words.
+  for (const c of text.matchAll(
+    /\b(?:(half\s+a\s+dozen)|(a\s+dozen)|(?:a\s+)?(single|solo|lone|one\s+single))\s+(?:users?|people|persons?|seats?|members?|accounts?)\b/gi,
+  ))
+    extra.push({ value: c[1] ? 6 : c[2] ? 12 : 1, unit: 'number', raw: c[0], index: c.index! });
   const inside = (a: Amount) => extra.some((e) => a.index >= e.index && a.index < e.index + e.raw.length);
   const kept = out.filter((a) => !inside(a));
   kept.push(...extra, ...wordAmounts(text).filter((a) => !inside(a)));

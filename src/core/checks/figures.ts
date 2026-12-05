@@ -591,7 +591,7 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         }
         continue;
       }
-      if (!found.length || (!others && inClause.some(right))) continue;
+      if (!found.length || (!others && !takenBack && inClause.some(right))) continue;
       // "Smaller loans carry a representative APR of 24.9%" gives another published row of the same kind, not a
       // wrong one: a number that is the value of a sibling row, named with the same words, is right.
       const kin = (g: (typeof ctx.facts.figures)[number]) => {
