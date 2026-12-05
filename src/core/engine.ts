@@ -65,6 +65,8 @@ import {
   checkCounts,
   checkFigures,
   checkLaterPrice,
+  checkPriceUnit,
+  checkNoLimit,
   checkOldByNoun,
   noteCounts,
   planSource,
@@ -87,6 +89,24 @@ function pickSource(rule: RiskRule, facts: BrandFacts): Source | undefined {
 }
 
 const ANY_SPEAKER_RULES = new Set(['certain-outcome', 'promised-returns']);
+
+/** Words that report what others believe: "Some people think", "you may have heard", "a common belief is". */
+const REPORTED_BELIEF = new RegExp(
+  String.raw`^\W*(?:(?:some|many|lots\s+of)\s+(?:people|users|customers|investors|sites|articles)\s+(?:think|believe|say|assume|claim|still\s+think)` +
+    String.raw`|(?:it\s+is|it['’]s)\s+(?:often|commonly|widely|sometimes)\s+(?:said|claimed|thought|believed|assumed)` +
+    String.raw`|you\s+(?:may|might)\s+(?:have\s+)?(?:heard|read|seen)|a\s+common\s+(?:belief|claim|myth|mistake|misconception)\s+is)\b`,
+  'i',
+);
+/** A sentence that says the one before it is wrong: "It is not.", "That is a myth.", "Not true." */
+const REBUTTAL =
+  /^\W*(?:(?:it|they|that|this)\s+(?:is|are)(?:\s+not|n['’]t)\b|(?:it|that|this)['’]s\s+not\b|(?:that|this)\s+is\s+(?:a\s+myth|wrong|false|not\s+(?:true|right|so|the\s+case))\b|(?:that|this)['’]s\s+(?:a\s+myth|wrong|false|not\s+true)\b|not\s+(?:true|so)\b|(?:wrong|false)\b)/i;
+const rebutted = (text: string, next: string | undefined) =>
+  !!next &&
+  REBUTTAL.test(next) &&
+  (REPORTED_BELIEF.test(text) ||
+    /^\W*(?:that|this)\s+is\s+(?:a\s+myth|wrong|false)|^\W*(?:not\s+true|wrong|false)\b|^\W*(?:that|this)['’]s\s+(?:a\s+myth|wrong|false)/i.test(
+      next,
+    ));
 
 function checkRisk(ctx: Ctx, s: Span, rules: RiskRule[] = RISK_RULES): void {
   for (const rule of rules) {
@@ -317,7 +337,9 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     MONEY_TALK.test(answer.text) ||
     facts.products.some((p) => p.risky && p.offered && anyWord(p.terms).test(answer.text));
 
-  for (const s of all) {
+  for (const [i, s] of all.entries()) {
+    // "Some people think Kestrova is FCA authorised. It is not." A belief the next sentence rebuts is not a claim.
+    if (rebutted(s.text, all[i + 1]?.text)) continue;
     const line = answer.text.slice(answer.text.lastIndexOf('\n', s.start - 1) + 1, s.start);
     const marker = /^(?:[-*\u2022]|\d+[.)])(?:\s|$)/;
     const isItem = /^\s*(?:[-*\u2022]|\d+[.)])\s*$/.test(line) || marker.test(s.text.trim());
@@ -367,6 +389,8 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     checkFigures(ctx, s);
     checkCheapest(ctx, s);
     checkLaterPrice(ctx, s);
+    checkPriceUnit(ctx, s);
+    checkNoLimit(ctx, s);
     checkOldByNoun(ctx, s);
     checkCounts(ctx, s);
     // Safety and returns claims are checked for financial firms and for answers about a product where
@@ -567,9 +591,19 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   const citesBrand = !!domain && citations.some((u) => hostOf(u) === domain || hostOf(u).endsWith(`.${domain}`));
 
   settle(ctx, all);
-  const findings = mergeSameSpan(ctx.out).sort(
-    (a, b) => a.start - b.start || sevRank(a.severity) - sevRank(b.severity),
-  );
+  // One card for one claim: "free; there are no fees" says the same thing twice in one sentence. Risky words
+  // are each their own claim ("approved, so you are in safe hands"), so every one keeps its card.
+  const sentenceOf = (at: number) => all.findIndex((x) => x.start <= at && at < x.end);
+  const seen = new Set<string>();
+  const findings = mergeSameSpan(ctx.out)
+    .sort((a, b) => a.start - b.start || sevRank(a.severity) - sevRank(b.severity))
+    .filter((f) => {
+      if (f.check.startsWith('risk:')) return true;
+      const key = `${f.check}|${f.plain}|${sentenceOf(f.start)}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   return { answer, findings, mentioned, rank, competitorsNamed, citations, citesBrand };
 }
 

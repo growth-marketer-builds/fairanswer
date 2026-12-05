@@ -156,6 +156,93 @@ export function checkLaterPrice(ctx: Ctx, s: Span): void {
   }
 }
 
+const CURRENCY_NAME: Record<string, string> = { $: 'dollars', '£': 'pounds', '€': 'euros' };
+/** "About £9.50", "roughly €11": a conversion said as one, not a price. */
+const CONVERTED =
+  /\b(?:about|around|roughly|approximately|approx\.?|circa|or|equivalent\s+to|converts?\s+to|in\s+(?:pounds|euros|dollars))\s*$/i;
+/** "A flat $12 for the whole team": a price per user given as one price for everyone. */
+const WHOLE_TEAM =
+  /\b(?:flat|for\s+the\s+whole\s+(?:team|company|organi[sz]ation)|for\s+everyone|for\s+all\s+(?:your\s+)?users|per\s+(?:team|company|workspace|account))\b/i;
+
+/**
+ * A plan's price said in another currency or for another period: "Pro costs £15 per user per month" for a plan priced
+ * only in dollars, "$12 per user per week" for $12 a month, or "a flat $12 for the whole team" for $12 per user.
+ * The main figure check compares amounts in the figure's own currency and period, so these would pass unread.
+ */
+export function checkPriceUnit(ctx: Ctx, s: Span): void {
+  if (!aboutBrand(ctx, s)) return;
+  const all = amounts(s.text);
+  for (const fig of ctx.facts.figures) {
+    if (fig.needs?.length || placed(fig) || (fig.scope?.length && !scopeRe(fig).test(s.text))) continue;
+    const values = amounts(fig.value).filter((a) => a.unit === 'money');
+    const want = values[0];
+    if (!want || !ownHits(fig, s.text).length) continue;
+    const cur = currencyOf(want.raw);
+    if (!cur || values.some((v) => currencyOf(v.raw) !== cur)) continue;
+    const named = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases, ...planWords(fig)]);
+    const taken = (a: Amount) => ctx.out.some((f) => f.start <= s.start + a.index && s.start + a.index < f.end);
+    const right = all.some((a) => a.unit === 'money' && currencyOf(a.raw) === cur && same(a, want));
+    const figPer = perYear(fig.note) ?? perYear(fig.value);
+    const perHead = /\bper\s+(?:user|seat|person|member)\b/i.test(`${fig.note} ${fig.value}`);
+    for (const a of all) {
+      if (a.unit !== 'money' || taken(a) || negatedBefore(s.text, a.index)) continue;
+      const other = currencyOf(a.raw);
+      const tail = s.text.slice(a.index + a.raw.length, a.index + a.raw.length + 40);
+      let plain: string | undefined;
+      if (other && other !== cur) {
+        if (right || CONVERTED.test(s.text.slice(0, a.index))) continue;
+        plain = `Gives the ${named} as ${a.raw}, in ${CURRENCY_NAME[other] ?? other}.`;
+      } else if (other === cur && same(a, want)) {
+        const phrase = `${a.raw}${tail.split(/[,;.]/)[0] ?? ''}`.trim();
+        const saidPer = perYear(phrase);
+        if (figPer && saidPer && saidPer !== figPer) plain = `Gives the ${named} as ${phrase}.`;
+        else if (perHead && WHOLE_TEAM.test(s.text) && !/\bper\s+(?:user|seat|person|member)\b/i.test(s.text))
+          plain = `Gives the ${named} as ${a.raw} for the whole team.`;
+      }
+      if (!plain) continue;
+      add(ctx, sub(s, a.index, a.index + a.raw.length + (tail.match(/^[^,;.]*/)?.[0].length ?? 0)), {
+        kind: 'wrong-fact',
+        severity: 'medium',
+        plain,
+        fact: fig.note,
+        why: 'A buyer budgets on the wrong price, then feels misled at checkout.',
+        fix: 'Show the price on the pricing page with its currency and period in the same line, such as "$12 per user per month".',
+        check: 'figure',
+      });
+      break;
+    }
+  }
+}
+
+/** "Free for unlimited users", "unlimited seats on the free plan": a limit the brand sets, said to be none. */
+const NO_LIMIT = new RegExp(
+  String.raw`\bfree\s+(?:for|with)\s+(?:unlimited|any\s+number\s+of|as\s+many)\s+(?:users|people|members|seats|team\s+members)\b` +
+    String.raw`|\bunlimited\s+(?:users|people|members|seats)\s+(?:on|in|with)\s+(?:the\s+|its\s+)?free\b` +
+    String.raw`|\bfree\s+(?:plan|tier|version)\s+(?:has|have|comes\s+with)\s+no\s+(?:user|seat|member)\s+limit\b`,
+  'i',
+);
+export function checkNoLimit(ctx: Ctx, s: Span): void {
+  if (!aboutBrand(ctx, s)) return;
+  const m = NO_LIMIT.exec(s.text);
+  if (!m || negatedBefore(s.text, m.index)) return;
+  const fig = ctx.facts.figures.find(
+    (f) =>
+      /\blimit\b/i.test(f.label) &&
+      f.terms.some((t) => /^free\b/i.test(t)) &&
+      amounts(f.value).some((a) => a.unit === 'number'),
+  );
+  if (!fig || ctx.out.some((f) => f.start <= s.start + m.index && s.start + m.index < f.end)) return;
+  add(ctx, sub(s, m.index, m.index + m[0].length), {
+    kind: 'wrong-fact',
+    severity: 'medium',
+    plain: `Says the free plan has no user limit.`,
+    fact: fig.note,
+    why: 'A team plans around a free plan it will outgrow, then feels misled when it has to pay.',
+    fix: 'Say the free plan limit on the pricing page in one plain line.',
+    check: 'figure',
+  });
+}
+
 // "0.75%... no, it is 1%": a figure taken back in the words that follow is read with the clause it corrects.
 const CORRECTION_WORD = String.raw`(?:no|sorry|actually|correction|wait|oops|rather|I\s+mean|make\s+that|scratch\s+that)`;
 const CORRECTION_NEXT = new RegExp(String.raw`^\s*(?:\.{2,}|…|,|;|:|-)?\s*${CORRECTION_WORD}\b`, 'i');
@@ -550,7 +637,8 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // "$12 per user per month" written as "$144 per user per year", or "$1,440 a year for ten users", is the
       // published price in another period or for a team, not a different price.
       const figPer = perYear(fig.note) ?? perYear(fig.value);
-      const saidPer = perYear(c.text);
+      // "A year of Pro costs $100" names a stretch, not a rate, so the stretch is left out when reading the period.
+      const saidPer = perYear(c.text.replace(/\b(?:a|one)\s+(?:full\s+|whole\s+)?(?:year|month)\s+of\b/gi, ' '));
       // "A team of 10 on the Team plan would pay $120 a month in total": the price times the number of people.
       const team = teamSizes(s.text);
       if (
@@ -563,6 +651,18 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
                 0.005 * Math.max(1, a.value),
             ),
           ),
+        )
+      )
+        continue;
+      // "A joint account is covered up to £240,000": a protection limit counted once for each holder.
+      if (
+        /\b(?:limit|protection|cover|compensation|guarantee)\b/i.test(fig.label) &&
+        /\b(?:joint|couples?|each\s+(?:holder|person|of\s+you|account\s+holder)|two\s+(?:people|holders|names|of\s+you)|both\s+(?:of\s+you|holders))\b/i.test(
+          s.text,
+        ) &&
+        found.every(
+          (a) =>
+            Math.abs(a.value - 2 * want.value) < 0.005 * Math.max(1, a.value) || Math.abs(a.value - want.value) < 1e-9,
         )
       )
         continue;
@@ -653,23 +753,35 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // "Six months of Plus costs £36": a total over a stretch of time is reported as a total, with the right sum.
       const total =
         figPer && years && figPer * years > 1 && !saidPer && a.unit === 'money' ? want.value * figPer * years : 0;
+      // "A team of ten on Pro pays $100 a month": the price for a team, with the right sum for that team.
+      const teamOf =
+        !total &&
+        team.length === 1 &&
+        a.unit === 'money' &&
+        (!saidPer || saidPer === figPer) &&
+        /\bper\s+(?:user|seat|person|member)\b/i.test(fig.note)
+          ? team[0]!
+          : 0;
+      const teamSum = want.raw.replace(/\d[\d,]*(?:\.\d+)?/, (want.value * teamOf).toLocaleString('en-GB'));
       const sum = want.raw.replace(
         /\d[\d,]*(?:\.\d+)?/,
         Number.isInteger(total) ? total.toLocaleString('en-GB') : total.toFixed(2),
       );
       const plain = total
         ? `Gives the total for the ${named.replace(/\s+(?:price|fee|cost|charge)$/i, '')} as ${said}; at the published price it comes to ${sum}.`
-        : old
-          ? `Gives the old ${named} of ${said}.`
-          : want.value === 0 && want.unit === 'money' && thing
-            ? `Says ${thing} costs ${said}.`
-            : flatToo
-              ? `Gives the ${named} as a flat ${said}, though it falls with volume.`
-              : limit && FROM_FIRST.test(s.text)
-                ? `Gives the ${named} as ${said}, with no free allowance.`
-                : !ownHere && START_PRICE.test(c.text) && lowestPlanPrice(ctx) === fig
-                  ? `Gives the lowest price, the ${named}, as ${said}.`
-                  : `Gives the ${named} as ${said}.`;
+        : teamOf
+          ? `Gives the price for a team of ${teamOf} on the ${named.replace(/\s+(?:price|fee|cost|charge)$/i, '')} as ${said}; at the published price it comes to ${teamSum}.`
+          : old
+            ? `Gives the old ${named} of ${said}.`
+            : want.value === 0 && want.unit === 'money' && thing
+              ? `Says ${thing} costs ${said}.`
+              : flatToo
+                ? `Gives the ${named} as a flat ${said}, though it falls with volume.`
+                : limit && FROM_FIRST.test(s.text)
+                  ? `Gives the ${named} as ${said}, with no free allowance.`
+                  : !ownHere && START_PRICE.test(c.text) && lowestPlanPrice(ctx) === fig
+                    ? `Gives the lowest price, the ${named}, as ${said}.`
+                    : `Gives the ${named} as ${said}.`;
       // Must fix only on a clean read: an exact old figure the page marks as old, or a price in the same currency as
       // the brand's own for a plan the clause names in the brand's words.
       const named1 = !byUnit && !tier && ownHits(fig, c.text).length > 0;

@@ -436,7 +436,7 @@ export interface Count {
   index: number;
 }
 
-const COUNT_NUMBER = `(\\d[\\d,]*|(?:${Object.keys(TENS).join('|')}|${Object.keys(ONES).join('|')})(?:[\\s-]+${NUM_WORD})*)`;
+const COUNT_NUMBER = `(\\d[\\d,]*|(?:half\\s+)?a\\s+dozen|(?:${Object.keys(TENS).join('|')}|${Object.keys(ONES).join('|')})(?:[\\s-]+${NUM_WORD})*)`;
 const COUNT_HEDGE =
   '(more\\s+than|over|at\\s+least|upwards\\s+of|fewer\\s+than|less\\s+than|under|up\\s+to' +
   '|as\\s+many\\s+as|around|about|roughly|nearly|almost|approximately|some)';
@@ -451,7 +451,13 @@ export function countsOf(text: string, nouns: string[]): Count[] {
   );
   const out: Count[] = [];
   for (const m of text.matchAll(re)) {
-    const value = /^\d/.test(m[2]!) ? Number(m[2]!.replace(/,/g, '')) : numberFromWords(m[2]!);
+    const value = /^\d/.test(m[2]!)
+      ? Number(m[2]!.replace(/,/g, ''))
+      : /dozen$/i.test(m[2]!)
+        ? /^half/i.test(m[2]!)
+          ? 6
+          : 12
+        : numberFromWords(m[2]!);
     if (value === undefined || !Number.isFinite(value)) continue;
     const h = (m[1] ?? '').toLowerCase().replace(/\s+/g, ' ');
     const qualifier = !h

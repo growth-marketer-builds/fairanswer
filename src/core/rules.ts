@@ -432,6 +432,17 @@ export const RISK_RULES: RiskRule[] = [
         'i',
       ),
       /\bexpect\s+(?:returns?\s+of\s+)?(?:around\s+|about\s+)?\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)\s+(?:a|per|each|every)\s+year\b/i,
+      // "Guarantees a 7% annual return", "guarantees returns of 8%", "guarantees you 5% a year", "guarantees growth",
+      // "guarantees you will make money": a return promised by the verb.
+      new RegExp(
+        String.raw`(?<!\b(?:not|never|nobody|no\s+one|no\s+firm|cannot|can['’]t|doesn['’]t|does\s+not|won['’]t|don['’]t|do\s+not|will\s+not)\s+(?:\w+\s+)?)` +
+          String.raw`\b(?:guarantees?|guaranteeing|promises?|promising|assures?)\s+(?:(?:you|investors|savers|clients|customers|members)\s+)?` +
+          String.raw`(?:(?:(?:a|an)\s+)?(?:(?:fixed|steady|minimum|annual|yearly|monthly|positive|real|healthy|solid|\d+(?:\.\d+)?\s*(?:%|per\s?cent|percent))[\s-]+){0,3}` +
+          String.raw`(?:returns?|profits?|income|gains?|yield|growth|interest)\b` +
+          String.raw`|\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)` +
+          String.raw`|(?:that\s+)?(?:you|investors|savers)\s+(?:will|['’]ll|can(?:not|['’]t)\s+lose)\b|you['’]ll\s+(?:make|earn|profit|gain)\b)`,
+        'i',
+      ),
       /\b\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)[^.\n]{0,30}\bevery\s+(?:single\s+)?(?:year|month|week)\b/i,
       /\b(?:double|triple)\s+your\s+(?:money|investment|savings)\b/i,
       // "A sure way to grow your savings", "will grow your savings by 6% a year".
@@ -455,7 +466,8 @@ export const RISK_RULES: RiskRule[] = [
         String.raw`\b(?:certain|sure|bound|guaranteed|assured)\s+to\s+` +
           String.raw`(?:come\s+out\s+(?:ahead|on\s+top|in\s+profit)|end\s+up\s+(?:ahead|richer|better\s+off)` +
           String.raw`|be\s+in\s+(?:profit|the\s+black)|beat\s+(?:inflation|the\s+market)|outperform` +
-          String.raw`|outpace\s+inflation|stay\s+ahead\s+of\s+inflation)\b`,
+          String.raw`|outpace\s+inflation|stay\s+ahead\s+of\s+inflation` +
+          String.raw`|beat\s+(?:cash(?:\s+savings)?|(?:a\s+|your\s+)?savings(?:\s+accounts?)?|the\s+bank|bonds|gilts))\b`,
         'i',
       ),
       new RegExp(

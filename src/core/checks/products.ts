@@ -85,12 +85,21 @@ export function checkDataPlace(ctx: Ctx, s: Span, c: Span): void {
     const said = namedPlaces(c.text)
       .filter((x) => !negatedBefore(c.text, x.at))
       .flatMap((x) => [x.index, ...(x.partOf !== undefined ? [x.partOf] : [])]);
-    if (!own.length || said.some((x) => own.includes(x))) continue;
-    const only =
-      named.length > 0 && ONLY_THERE.test(c.text) && !hasNegation(c.text.slice(0, ONLY_THERE.exec(c.text)!.index));
-    if (!only && !NO_CHOICE.test(c.text)) continue;
-    // "There is no option to keep it elsewhere" only denies the choice after a sentence that names one place.
-    if (!only && !placesIn(s.text).some((x) => !own.includes(x))) continue;
+    if (!own.length) continue;
+    // "Cannot keep your data in the EU" denies the very place the brand offers.
+    const deniedOwn =
+      NO_CHOICE.test(c.text) &&
+      namedPlaces(c.text).some(
+        (x) => negatedBefore(c.text, x.at) && (own.includes(x.index) || own.includes(x.partOf ?? -1)),
+      );
+    if (!deniedOwn) {
+      if (said.some((x) => own.includes(x))) continue;
+      const only =
+        named.length > 0 && ONLY_THERE.test(c.text) && !hasNegation(c.text.slice(0, ONLY_THERE.exec(c.text)!.index));
+      if (!only && !NO_CHOICE.test(c.text)) continue;
+      // "There is no option to keep it elsewhere" only denies the choice after a sentence that names one place.
+      if (!only && !placesIn(s.text).some((x) => !own.includes(x))) continue;
+    }
     addOrWiden(ctx, s, c, {
       kind: 'wrong-fact',
       severity: 'medium',
@@ -238,7 +247,7 @@ const NO_FREE =
 
 /** A product denied after it is named: "Gantt charts are not available in Tallowpine", "aren't part of it". */
 const DENIED_AFTER =
-  /^\s*(?:[\w-]+\s+)?(?:(?:is|are)\s+(?:not|never)|isn['’]t|aren['’]t)\s+(?:(?:yet|currently|actually)\s+)?(?:available|offered|included|supported|on\s+offer|part\s+of|provided|possible)\b/i;
+  /^\s*(?:[\w-]+\s+)?(?:(?:is|are)\s+(?:not|never)|isn['’]t|aren['’]t)\s+(?:(?:yet|currently|actually)\s+)?(?:available|offered|included|supported|on\s+offer|part\s+of|provided|possible|something\s+(?:[\w'’]+\s+){0,2}(?:supports?|offers?|provides?|has|does|includes?))\b/i;
 /** How a certificate is held: "has completed", "hasn't passed", "never obtained". */
 const CREDENTIAL_VERB =
   /\b(?:has|have|had|hasn['’]t|haven['’]t|has\s+not|have\s+not|never|not\s+yet)\s+(?:yet\s+|ever\s+)?(?:completed|passed|achieved|obtained|got|gotten|earned|received|been\s+(?:granted|issued|awarded))\s+(?:an?\s+|its\s+|the\s+|any\s+)?(?:[\w-]+\s+)?$/i;
@@ -321,6 +330,7 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         });
         continue;
       }
+      const listed = !OFFER_WORDS.test(c.text.slice(0, m.index)) && listOffer(ctx, s, c, m.index);
       // The offer word that governs this product is the last one before it: in "arranges mortgages and you can open
       // an ISA", the ISA is governed by "you can".
       const offerBefore = [...c.text.slice(0, m.index).matchAll(new RegExp(OFFER_WORDS.source, 'gi'))].pop();
@@ -351,7 +361,11 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         (CREDENTIAL.test(`${p.name} ${p.terms.join(' ')}`) && CREDENTIAL_VERB.test(c.text.slice(0, m.index))
           ? /./.exec(c.text)
           : null) ??
-        (ctx.listIntro && OFFER_WORDS.test(ctx.listIntro) ? OFFER_WORDS.exec(ctx.listIntro) && /./.exec(c.text) : null);
+        (ctx.listIntro && OFFER_WORDS.test(ctx.listIntro)
+          ? OFFER_WORDS.exec(ctx.listIntro) && /./.exec(c.text)
+          : null) ??
+        // "Offers spot trading, recurring buys and futures": the later items of a list share the first item's offer word.
+        (listed ? /./.exec(c.text) : null);
       // "There is no landline, TV or mobile product": the items after the first comma share its "no".
       const priorPart = priorOf(s, c);
       const listNo =
@@ -375,6 +389,15 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         const neg = [...before.matchAll(/\b(?:not|never|no\s+longer)\b|n['’]t\b/gi)].pop();
         if (neg && OTHER_VERB.test(before.slice(neg.index! + neg[0].length))) continue;
       }
+      // "The FSCS does not cover a fall in the value of the ISA": a scheme said not to cover the product, which is about
+      // the scheme, not a denial that the brand offers it.
+      if (
+        negated &&
+        /\b(?:FSCS|FDIC|compensation\s+scheme|deposit\s+(?:protection|guarantee|insurance)|protection|the\s+scheme)\b[^.;]*?\b(?:not|never|n['’]t)\b[^.;]*?\bcover/i.test(
+          c.text.slice(0, m.index),
+        )
+      )
+        continue;
       // "The current account doesn't automatically earn interest" says it is not automatic, not that it is missing.
       if (negated && /\b(?:automatically|by\s+default|on\s+its\s+own)\b/i.test(c.text)) continue;
       // "No platform fee on the Stocks and Shares ISA" denies a fee on the product, not the product itself.
@@ -407,7 +430,9 @@ export function checkProducts(ctx: Ctx, s: Span): void {
       )
         continue;
       const paidOnly =
-        p.offered && p.everyPlan && !negated
+        p.offered &&
+        p.everyPlan &&
+        (!negated || /\bfree\s+(?:plan\s+)?(?:users|accounts?|plan|tier|version|members|customers)\b/i.test(c.text))
           ? PAID_ONLY.map((re) => re.exec(c.text)).find((x) => x && !negatedBefore(c.text, x.index))
           : undefined;
       if (paidOnly) {
@@ -518,9 +543,10 @@ export function checkProducts(ctx: Ctx, s: Span): void {
           /\binterest\b|\bA(?:ER|PY)\b/i.test([given.name, ...given.terms].join(' ')) &&
           /\b(?:pays?|earns?|gives?|offers?)\s+(?:you\s+)?(?:up\s+to\s+)?\d+(?:\.\d+)?\s*%/i.test(c.text);
         const itself =
-          (ctx.brandRe.test(c.text) || possessive) &&
-          !!offerBefore &&
-          !/^(?:there|available|you\s+can|users\s+can|customers\s+can|lacks?|lacking|missing)/i.test(offerBefore[0]);
+          listed ||
+          ((ctx.brandRe.test(c.text) || possessive) &&
+            !!offerBefore &&
+            !/^(?:there|available|you\s+can|users\s+can|customers\s+can|lacks?|lacking|missing)/i.test(offerBefore[0]));
         addOrWiden(ctx, s, where, {
           sure: (verbatim || rateSaid) && itself && !sibling,
           ...(sibling
@@ -575,6 +601,28 @@ export function checkProducts(ctx: Ctx, s: Span): void {
       }
     }
   }
+}
+
+/** Words that start a clause of its own, so it is not one more item of a list. */
+const CLAUSE_VERB =
+  /\b(?:is|are|was|were|be|been|has|have|had|can|could|will|would|should|may|might|must|does|do|did|so|which|that|who|because|if|when|unless|but|though|although|while|whereas|then)\b/i;
+
+/**
+ * True when this clause is a later item in a list whose first item follows an offer word in the same sentence:
+ * "Kestrova offers spot trading, recurring buys and futures". The list must not be denied, and the items in it must
+ * be plain names, with no verb of their own.
+ */
+function listOffer(ctx: Ctx, s: Span, c: Span, at: number): boolean {
+  const prior = priorOf(s, c);
+  if (!/,\s*$/.test(prior)) return false;
+  const offers = [...prior.matchAll(new RegExp(OFFER_WORDS.source, 'gi'))];
+  const last = offers.pop();
+  if (!last || /^(?:lacks?|lacking|missing)$/i.test(last[0])) return false;
+  const items = prior.slice(last.index! + last[0].length);
+  const head = c.text.slice(0, at);
+  if (hasNegation(prior) || hasNegation(head) || CLAUSE_VERB.test(items) || CLAUSE_VERB.test(head)) return false;
+  if (head.split(/\s+/).filter(Boolean).length > 6) return false;
+  return ctx.brandRe.test(prior.slice(0, last.index)) || /^\W*(?:it|they)\b/i.test(prior) || aboutBrand(ctx, s);
 }
 
 /** The rest of the sentence before this clause, back to the last full stop or semicolon. */

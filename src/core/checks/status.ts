@@ -24,8 +24,10 @@ export const NOT_REGULATED = new RegExp(
   String.raw`(?:\bnot|n['’]t|\bnever)\s+(?:(?:appear|seem)\s+to\s+(?:be\s+|have\s+been\s+)?|been\s+` +
     String.raw`|currently\s+|properly\s+|actually\s+)?` +
     String.raw`(?:regulated|authori[sz]ed|licen[sc]ed|overseen|supervised)\b` +
-    String.raw`|\b(?:lacks?|without|has\s+no|holds\s+no)\s+(?:any\s+|a\s+)?` +
-    String.raw`(?:regulat(?:ion|ory\s+(?:approval|licen[cs]e|status))|authori[sz]ation|licen[cs]e)\b`,
+    String.raw`|\b(?:lacks?|without|has\s+no|holds\s+no)\s+(?:any\s+|a\s+)?(?:banking\s+)?` +
+    String.raw`(?:regulat(?:ion|ory\s+(?:approval|licen[cs]e|status))|authori[sz]ation|licen[cs]e)\b` +
+    // "Is not a licensed bank", "isn't an authorised bank".
+    String.raw`|(?:\bnot|n['’]t)\s+(?:a|an)\s+(?:licen[sc]ed|authori[sz]ed|regulated)\s+(?:bank|firm|lender|broker)\b`,
   'i',
 );
 
@@ -264,6 +266,10 @@ export const PAID_ONLY = [
     'i',
   ),
   /\b(?:paid|premium|pro|business|enterprise|team|plus)[- ](?:plan[- ]|tier[- ])?only\b/i,
+  // "You need the Pro plan to get Gantt charts", "you have to be on Pro to use it".
+  /\b(?:need|needs|must\s+(?:be\s+on|have|buy)|have\s+to\s+(?:be\s+on|buy|pay\s+for))\s+(?:the\s+|a\s+|an\s+)?(?:Pro|paid|premium|business|enterprise|higher|plus|team)\s+(?:plan|tier|subscription|version)?\s*(?:or\s+(?:above|higher)\s+)?to\s+(?:get|use|access|un-?lock|have|see)\b/i,
+  // "Free users don't get Gantt charts", "the free plan can't use them".
+  /\bfree\s+(?:plan\s+)?(?:users|accounts?|plan|tier|version|members|customers)\b(?:\s+of\s+[\w'’]+)?\s+(?:don['’]t|do\s+not|doesn['’]t|does\s+not|can['’]t|cannot|won['’]t)\s+(?:get|have|use|access|include|see|come\s+with)\b/i,
   /\b(?:is|are)\s+(?:a\s+|an\s+)?(?:Pro|paid|premium|business|enterprise)[- ](?:plan\s+|tier\s+)?(?:only\s+)?features?\b/i,
   /\b(?:have|has|need|needs)\s+to\s+be\s+on\s+(?:a\s+|the\s+)?(?:Pro|paid|premium|business|enterprise|higher)\b/i,
   // "Locked behind the Pro tier", "reserved for paid plans", "behind a paywall".
@@ -297,7 +303,14 @@ export function checkRegulation(ctx: Ctx, s: Span): void {
     const aboutIt =
       ctx.brandRe.test(c.text) ||
       /\b(?:it|they)\s+(?:is|are|has|have|isn['’]t|aren['’]t|hasn['’]t|haven['’]t)\b/i.test(c.text);
-    if (!anyRegulator && unregAlone && authorisedBy.length && aboutIt) {
+    // "Brindlemark isn't unregulated" says it is regulated.
+    const doubleNot =
+      !!unregAlone &&
+      UNREGULATED.test(unregAlone[0]) &&
+      /\b(?:not|never|isn['’]t|aren['’]t|far\s+from|hardly|by\s+no\s+means)\s+(?:\w+\s+)?$/i.test(
+        c.text.slice(0, unregAlone.index),
+      );
+    if (!anyRegulator && unregAlone && !doubleNot && authorisedBy.length && aboutIt) {
       // Telling customers an authorised firm is not regulated is a must-fix: they lose the reason to trust it, and
       // may think they have no right to complain or to compensation.
       add(ctx, c, {
@@ -485,9 +498,12 @@ export function checkProtection(ctx: Ctx, s: Span): void {
     // "No protection", "not covered by any compensation scheme", "isn't protected by any scheme at all".
     const none = new RegExp(
       String.raw`\b(?:no|zero)\s+(?:(?:deposit|investor|customer)\s+)?(?:protection|compensation)\b` +
-        String.raw`|\b(?:not|never|n['’]t)\s+(?:be\s+)?(?:covered|protected|insured)\s+(?:by|under)\s+(?:any` +
+        // "Deposits are unprotected", "no deposit guarantee", "no deposit insurance".
+        String.raw`|\b(?:deposits?|savings|money|balances?|accounts?)\s+(?:(?:at|with|in)\s+[\w\s'’]{1,30}?\s+)?(?:is|are)\s+(?:completely\s+|entirely\s+)?unprotected\b` +
+        String.raw`|\bno\s+(?:deposit\s+)?(?:guarantee|insurance)\s+(?:on|for)\b` +
+        String.raw`|(?:\bnot|\bnever|n['’]t)\s+(?:be\s+)?(?:covered|protected|insured)\s+(?:by|under)\s+(?:any` +
         String.raw`|a)\s+(?:(?:compensation|protection|deposit|government|guarantee|insurance` +
-        String.raw`|investor)\s+)*(?:scheme|fund|programme|program)s?\b|\b(?:not|never` +
+        String.raw`|investor)\s+)*(?:scheme|fund|programme|program)s?\b|(?:\bnot|\bnever` +
         String.raw`|n['’]t)\s+(?:be\s+)?(?:covered|protected)\s+at\s+all\b`,
       'i',
     ).exec(c.text);

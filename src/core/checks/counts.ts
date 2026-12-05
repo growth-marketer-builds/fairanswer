@@ -108,7 +108,12 @@ export function spanYears(text: string): number | undefined {
     /\b(?:over|for|across|during|in|of)\s+(?:the\s+|a\s+|an\s+)?(?:first\s+|full\s+|whole\s+)?(\d+|[a-z]+)[\s-]+(week|month|year)s?\b/i.exec(
       text,
     ) ?? /\b(\d+|[a-z]+)[\s-]+(week|month|year)s?\s+of\b/i.exec(text);
-  if (!m) return undefined;
+  // "A year of Pro", "one full year of Pro".
+  if (!m || (m[1]!.toLowerCase() === 'a' && /^(?:a|an)$/i.test(m[1]!))) {
+    const one = /\b(?:a|one)\s+(?:full\s+|whole\s+)?(week|month|year)\s+of\b/i.exec(text);
+    if (one) return one[1]!.toLowerCase() === 'week' ? 1 / 52 : one[1]!.toLowerCase() === 'month' ? 1 / 12 : 1;
+    if (!m) return undefined;
+  }
   const n = /^\d+$/.test(m[1]!) ? Number(m[1]) : NUMBER_WORDS.indexOf(m[1]!.toLowerCase());
   if (!(n > 0)) return undefined;
   const unit = m[2]!.toLowerCase();
