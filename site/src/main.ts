@@ -72,6 +72,8 @@ const SEV: Record<Severity, { word: string; cls: string; shape: string[] }> = {
 };
 const sevIcon = (s: Severity, cls = 'sev-icon') => icon(SEV[s].shape, `${cls} sev-${SEV[s].cls}`, true);
 const sevRank = (s: Severity) => (s === 'high' ? 3 : s === 'medium' ? 2 : 1);
+/** Which source fix, by its place in the list, covers each finding. */
+const sourceOf = new Map<string, number>();
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 // One answer is checked up to this many characters; a longer paste is cut, and the person is told.
 const MAX_ANSWER = 20000;
@@ -1022,11 +1024,12 @@ function setupAnswers() {
     showProvider();
   });
   showProvider();
-  // The full check is the recommended way, and the choice is remembered on this device. The key fields sit with it.
+  // The quick check is the default, since it needs no key and sends nothing anywhere. The choice is remembered on this
+  // device, and the key fields sit with the full check.
   const syncMode = () => {
     $('key-box').hidden = !fullChosen();
   };
-  $<HTMLInputElement>(store<string>('mode', 'full') === 'quick' ? 'quick-check' : 'ai-read').checked = true;
+  $<HTMLInputElement>(store<string>('mode', 'quick') === 'full' ? 'ai-read' : 'quick-check').checked = true;
   for (const id of ['ai-read', 'quick-check'])
     $(id).addEventListener('change', () => {
       save('mode', fullChosen() ? 'full' : 'quick');
@@ -1292,6 +1295,10 @@ function renderResults() {
 
   const weight = (res: AnswerResult) => res.findings.reduce((s, f) => s + 10 ** sevRank(f.severity), 0);
   const ordered = [...r.results].sort((a, b) => weight(b) - weight(a));
+  // Each finding with a line on the pasted page behind it links straight to that line's fix.
+  const fixesNow = fixSource($<HTMLTextAreaElement>('fill-text').value, r.brand, r);
+  sourceOf.clear();
+  if ($<HTMLTextAreaElement>('fill-text').value.trim()) fixesNow.forEach((f, i) => { if (f.line) for (const id of f.findings) sourceOf.set(id, i); });
   $('result-answers').replaceChildren(...ordered.map(resultCard));
   renderVisibility(r);
   $('faq').replaceChildren(
@@ -1301,7 +1308,7 @@ function renderResults() {
   );
   $<HTMLButtonElement>('copy-faq').disabled = !r.faq.length;
   $<HTMLButtonElement>('download-faq').disabled = !r.faq.length;
-  renderSourceFix(r);
+  renderSourceFix(r, fixesNow);
   renderRoom(r);
 }
 
@@ -1322,10 +1329,17 @@ function showAnswer(id: string) {
 function renderRoom(r: Report) {
   const fromAi = !!aiRoom && aiRoom.report === r;
   let checked: Checked[] = (fromAi ? aiRoom!.challenges : fixedChallenges(r)).map((c) => verifyChallenge(c, r));
+  // Points built from the checks restate the report, so they carry no badge; only an AI point earns "Quote found".
+  const fromChecks = new Set<Checked>(fromAi ? [] : checked);
   if (fromAi) {
     // A reader the AI gave nothing that checks out falls back to the point built from the checks.
     const built = fixedChallenges(r).map((c) => verifyChallenge(c, r));
-    for (const p of ROOM) if (!checked.some((c) => c.persona === p.id && c.status !== 'dropped')) checked.push(...built.filter((c) => c.persona === p.id).slice(0, 1));
+    for (const p of ROOM) {
+      if (checked.some((c) => c.persona === p.id && c.status !== 'dropped')) continue;
+      const fallback = built.filter((c) => c.persona === p.id).slice(0, 1);
+      for (const c of fallback) fromChecks.add(c);
+      checked.push(...fallback);
+    }
   }
   const order = (c: Checked) => ROOM.findIndex((p) => p.id === c.persona);
   const kept = checked.filter((c) => c.status !== 'dropped').sort((a, b) => order(a) - order(b));
@@ -1341,7 +1355,7 @@ function renderRoom(r: Report) {
       reply ? 'div' : 'li',
       { class: `room-card ${c.status}${reply ? ' reply' : ''}` },
       h('p', { class: 'room-who' }, h('span', { class: 'room-avatar', 'aria-hidden': 'true' }, who.short), ' ', h('strong', {}, reply ? `${who.name} replies` : who.name), ' ',
-        h('span', { class: `room-badge ${c.status}` }, c.status === 'checked' ? 'Checked' : 'Opinion')),
+        fromChecks.has(c) && !reply ? h('span', { class: 'room-badge built' }, 'From the checks') : h('span', { class: `room-badge ${c.status}` }, c.status === 'checked' ? 'Quote found' : 'Opinion')),
       h('p', { class: 'says' }, c.says),
       c.ask ? h('p', {}, h('strong', {}, 'What would settle it: '), c.ask) : null,
       h('p', { class: 'hint' }, c.why),
@@ -1350,6 +1364,8 @@ function renderRoom(r: Report) {
     );
     return li;
   };
+  const voices = new Set(kept.map((c) => c.persona)).size;
+  $('room-h').textContent = voices ? `${['No', 'One', 'Two', 'Three', 'Four', 'Five'][voices] ?? voices} ${voices === 1 ? 'reader pushes' : 'readers push'} back` : 'Readers push back';
   $('room-list').replaceChildren(...(kept.length ? kept.map((c, i) => card(c, i)) : [h('li', { class: 'room-card' }, h('p', {}, 'Nobody has anything to push on: no answer has a problem to fix.'))]));
   $('room-dropped').replaceChildren(
     dropped.length
@@ -1432,6 +1448,7 @@ setupRoom();
 // ---------- Fix the source ----------
 
 const SOURCE_TAGS: Record<SourceStatus, [string, string]> = {
+  contradicts: ['Your page says otherwise', 'must'],
   'old-value': ['Old figure on your page', 'must'],
   unclear: ['Easy to misread', 'should'],
   'table-only': ['Only in a table', 'should'],
@@ -1441,6 +1458,13 @@ const SOURCE_TAGS: Record<SourceStatus, [string, string]> = {
 /** The fixes shown for the current report, with the re-test results once it has run. */
 let sourceFixes: { report: Report; page: string; fixes: SourceFix[]; checked: boolean } | null = null;
 
+/** A page line with the words a fix replaces marked, so it is plain which part goes. */
+function quoteWithMark(text: string, part?: string): (string | HTMLElement)[] {
+  const at = part ? text.indexOf(part) : -1;
+  if (!part || at < 0 || part === text) return [text.length > 320 ? `${text.slice(0, 320)}…` : text];
+  return [text.slice(0, at), h('mark', {}, part), text.slice(at + part.length)];
+}
+
 function renderSourceFix(r: Report, fixes?: SourceFix[], checked = false) {
   const page = $<HTMLTextAreaElement>('fill-text').value;
   const list = fixes ?? fixSource(page, r.brand, r);
@@ -1449,24 +1473,26 @@ function renderSourceFix(r: Report, fixes?: SourceFix[], checked = false) {
   panel.hidden = !list.length;
   if (!list.length) return;
   $('source-hint').textContent = page.trim()
-    ? 'Assistants learn from your own page first. For each mistake, here is the line on your page behind it, why it may mislead, and a line to put there instead.'
-    : 'Assistants learn from your own page first. Paste your page in step 2 to see the line behind each mistake. Until then, these are lines to add.';
+    ? 'Your own page is one place assistants read. For each mistake, here is the line on your page that could be read the same wrong way, why, and a line to put there instead. The same checks that read the answers read every sentence of your page.'
+    : 'Your own page is one place assistants read. Paste your page in step 2 to see the line on it behind each mistake and to re-test the fixes. Until then, these are lines to add.';
+  $<HTMLButtonElement>('source-check').disabled = !page.trim();
+  $<HTMLButtonElement>('source-download').disabled = !page.trim();
   $('source-list').replaceChildren(
-    ...list.map((f) => {
+    ...list.map((f, i) => {
       const [tagText, tagClass] = SOURCE_TAGS[f.status];
       const copy = h('button', { type: 'button', class: 'button link small' }, 'Copy this line');
       copy.addEventListener('click', () => copyText(f.draft, $('source-status'), 'Copied. Paste it into your page.'));
       return h(
         'li',
-        {},
+        { id: `source-item-${i}`, tabindex: '-1' },
         h('h3', {}, h('span', { class: `tag ${tagClass}` }, tagText), f.fact),
         h('p', {}, `Behind ${plural(f.findings.length, 'problem', 'problems')} in the answers.`),
         f.line ? h('p', {}, h('span', { class: 'label' }, 'On your page:')) : null,
-        f.line ? h('p', { class: 'quote' }, f.line.text.length > 320 ? `${f.line.text.slice(0, 320)}…` : f.line.text) : null,
+        f.line ? h('p', { class: 'quote' }, ...quoteWithMark(f.line.text, f.status === 'stated' ? undefined : f.replaces)) : null,
         h('p', {}, f.why),
-        h('p', {}, h('span', { class: 'label' }, f.status === 'stated' ? 'Add to your FAQ:' : f.replaces ? 'Put this in its place:' : 'Add this line:')),
+        h('p', {}, h('span', { class: 'label' }, f.status === 'stated' ? 'Add to your FAQ:' : f.replaces ? (f.line && f.replaces !== f.line.text.trim() && f.line.text.includes(f.replaces) ? 'Put this in place of the marked words:' : 'Put this in its place:') : 'Add this line:')),
         h('p', { class: 'draft' }, f.draft),
-        checked ? h('p', { class: `result ${f.confirmed ? 'ok' : 'no'}` }, f.confirmed ? 'Re-test passed: the fixed page now states this so it can be read.' : 'Re-test did not pass: the fixed page still does not state this plainly. Reword the line in your own words and check again.') : null,
+        checked && f.reason ? h('p', { class: `result ${f.result === 'fixed' ? 'ok' : f.result === 'clearer' ? 'same' : 'no'}` }, f.reason) : null,
         h('p', {}, copy),
       );
     }),
@@ -1478,10 +1504,23 @@ function setupSourceFix() {
   $('source-check').addEventListener('click', () => {
     if (!sourceFixes) return;
     const { report: r, page, fixes } = sourceFixes;
+    if (!page.trim()) {
+      status.textContent = 'There is no page to re-test yet. Paste your page in step 2, and the re-test reads it before and after the fixes.';
+      return;
+    }
     const t = retest(page, r.brand, fixes);
     renderSourceFix(r, t.fixes, true);
-    const ok = t.fixes.filter((f) => f.confirmed).length;
-    status.textContent = `${ok} of ${t.fixes.length} fixes pass the re-test.${t.lost.length ? ` The fixed page no longer gives: ${t.lost.join('; ')}. Check those lines before you publish.` : ' Nothing else on the page changed.'}`;
+    const count = (x: string) => t.fixes.filter((f) => f.result === x).length;
+    const [fixed, clearer, failed] = [count('fixed'), count('clearer'), count('failed')];
+    const parts = [
+      `${plural(fixed, 'fix', 'fixes')} ${fixed === 1 ? 'passes' : 'pass'}: no sentence on the fixed page says otherwise, and it states the fact.`,
+      clearer ? `${clearer} ${clearer === 1 ? 'line makes' : 'lines make'} a fact your page already stated clearer, which is not counted as a fix.` : '',
+      failed ? `${failed} did not pass.` : '',
+      t.added.length ? `The checks now flag a sentence they did not flag before: "${t.added[0]}". Check it before you publish.` : '',
+      t.lost.length ? `The fixed page no longer gives: ${t.lost.join('; ')}. Check those lines before you publish.` : '',
+      !t.added.length && !t.lost.length ? 'Nothing else on the page changed.' : '',
+    ];
+    status.textContent = parts.filter(Boolean).join(' ');
   });
   $('source-download').addEventListener('click', () => {
     if (!sourceFixes) return;
@@ -1581,6 +1620,7 @@ function resultCard(all: AnswerResult): HTMLLIElement {
                 f.disputed ? h('p', { class: 'disputed' }, h('b', {}, `The AI read (${f.disputed.by}) thinks this is fine: `), f.disputed.reason, ' It stays on the list because the quick check read your facts plainly here. Check it against your page.') : null,
                 f.fact ? h('p', { class: 'fact' }, h('b', {}, 'Your facts: '), f.fact) : null,
                 h('p', {}, h('b', {}, 'What to do: '), f.fix),
+                sourceOf.has(f.id) ? h('p', {}, h('a', { href: `#source-item-${sourceOf.get(f.id)}`, class: 'source-link' }, 'See the line on your page that could be read this way, and its fix')) : null,
                 // The reason and the rule sit one tap away, so each card leads with what to do.
                 h(
                   'details',

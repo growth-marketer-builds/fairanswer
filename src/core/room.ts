@@ -40,7 +40,22 @@ export interface Checked extends Challenge {
 
 const squash = (s: string) => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
 const numKey = (n: string) => n.replace(/,/g, '').replace(/\.0+$/, '');
-const numbersIn = (s: string) => (s.match(/\d+(?:[.,]\d+)*/g) ?? []).map(numKey);
+// Numbers written as words count as numbers, so "we lost three deals" cannot slip past the digit check.
+const WORD_NUMBERS: Record<string, string> = {
+  one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10', eleven: '11', twelve: '12',
+  thirteen: '13', fourteen: '14', fifteen: '15', sixteen: '16', seventeen: '17', eighteen: '18', nineteen: '19', twenty: '20', thirty: '30',
+  forty: '40', fifty: '50', sixty: '60', seventy: '70', eighty: '80', ninety: '90', hundred: '100', thousand: '1000', million: '1000000',
+  billion: '1000000000', half: '0.5', twice: '2', double: '2', triple: '3', dozen: '12', dozens: '12', hundreds: '100', thousands: '1000', millions: '1000000',
+};
+const NUMBER_RE = new RegExp(`\\d+(?:[.,]\\d+)*|\\b(?:${Object.keys(WORD_NUMBERS).join('|')})\\b`, 'gi');
+/** Each number in a text with the words after it, so a count can be told apart from a claim. */
+const numberSpots = (s: string) => [...s.matchAll(NUMBER_RE)].map((m) => ({ n: WORD_NUMBERS[m[0].toLowerCase()] ?? numKey(m[0]), after: s.slice(m.index! + m[0].length, m.index! + m[0].length + 24) }));
+const numbersIn = (s: string) => numberSpots(s).map((x) => x.n);
+// "2 of 3 answers", "in 2 answers": a count of the report's own answers.
+// "two or three more times": how often to ask again, not a claim.
+const COUNT_AFTER = /^\s*(?:of\s+(?:\d+|[a-z]+)\b|out\s+of\b|(?:or\s+[a-z]+\s+)?(?:more\s+)?(?:answers?|assistants?|questions?|times?)\b)/i;
+/** A quote has to be real words from an answer: at least two words or six letters, so "is" or "coins" proves nothing. */
+const realQuote = (q: string) => q.trim().split(/\s+/).length >= 2 || q.trim().replace(/\W/g, '').length >= 6;
 /** Each kind of problem as it reads after "answers have". */
 const HAVE: Record<Kind, string> = {
   'wrong-fact': 'a wrong fact',
@@ -69,25 +84,29 @@ function allowedNumbers(r: Report): Set<string> {
   for (const x of r.results) for (const n of numbersIn(`${x.answer.text} ${x.answer.question}`)) ok.add(n);
   for (const f of r.results.flatMap((x) => x.findings)) for (const n of numbersIn(`${f.fact ?? ''} ${f.plain} ${f.fix} ${f.source?.citation ?? ''}`)) ok.add(n);
   for (const n of numbersIn(JSON.stringify(r.brand.figures))) ok.add(n);
-  for (let i = 0; i <= Math.max(r.results.length, 1); i++) ok.add(String(i));
-  for (const v of Object.values(r.totals)) if (typeof v === 'number') ok.add(String(v));
   return ok;
+}
+
+/** Numbers in a point that nothing in the report has. A small number counts only as a count of the answers. */
+function madeUp(text: string, r: Report): string[] {
+  const ok = allowedNumbers(r);
+  const counts = new Set([...Array.from({ length: Math.max(r.results.length, 1) + 1 }, (_, i) => String(i)), ...Object.values(r.totals).filter((v): v is number => typeof v === 'number').map(String)]);
+  return numberSpots(text).filter((x) => !ok.has(x.n) && !(counts.has(x.n) && COUNT_AFTER.test(x.after))).map((x) => x.n);
 }
 
 export function verifyChallenge(c: Challenge, r: Report): Checked {
   const drop = (why: string): Checked => ({ ...c, status: 'dropped', why });
   if (!ROOM.some((p) => p.id === c.persona)) return drop('It came from a reader who is not in the room.');
   if (!c.says.trim()) return drop('It was empty.');
-  const ok = allowedNumbers(r);
-  const made = [...new Set([...numbersIn(c.says), ...numbersIn(c.ask)].filter((n) => !ok.has(n)))];
+  const made = [...new Set([...madeUp(c.says, r), ...madeUp(c.ask, r)])];
   if (made.length) return drop(`It quotes ${made.length === 1 ? 'a number' : 'numbers'} the answers and your facts do not have (${made.join(', ')}).`);
   const e = c.evidence;
   if (!e) return { ...c, status: 'opinion', why: 'It does not point at anything in the report, so it is one reader’s view.' };
-  const inAnswer = (q: string): AnswerResult | undefined => (q.trim() ? r.results.find((x) => squash(x.answer.text).includes(squash(q))) : undefined);
+  const inAnswer = (q: string): AnswerResult | undefined => (realQuote(q) ? r.results.find((x) => squash(x.answer.text).includes(squash(q))) : undefined);
   switch (e.kind) {
     case 'finding': {
       const res = inAnswer(e.quote);
-      if (!res) return drop(`It quotes words no answer has ("${e.quote}").`);
+      if (!res) return drop(realQuote(e.quote) ? `It quotes words no answer has ("${e.quote}").` : `Its quote ("${e.quote}") is too short to point at anything.`);
       const q = squash(e.quote);
       for (const x of r.results) {
         const f = x.findings.find((y) => squash(y.quote).includes(q) || q.includes(squash(y.quote)));
@@ -111,14 +130,17 @@ export function verifyChallenge(c: Challenge, r: Report): Checked {
       const res = inAnswer(e.quote);
       return res
         ? { ...c, status: 'opinion', why: 'The words are in an answer. No check covers this point, so it is one reader’s view.', answerId: res.answer.id }
-        : drop(`It quotes words no answer has ("${e.quote}").`);
+        : drop(realQuote(e.quote) ? `It quotes words no answer has ("${e.quote}").` : `Its quote ("${e.quote}") is too short to point at anything.`);
     }
   }
 }
 
 const rank = (f: Finding) => (f.severity === 'high' ? 0 : f.severity === 'medium' ? 1 : 2);
 
-/** Points built from the report alone, so the room works with no key. Each one checks out by construction. */
+/**
+ * Points built from the report alone, so the room works with no key. Each one restates a finding, a rival or a count in
+ * one reader's words, so they agree with the report by construction and are shown as built from the checks, not as checked.
+ */
 export function fixedChallenges(r: Report): Challenge[] {
   const all = r.results.flatMap((x) => x.findings.map((f) => ({ f, x }))).sort((a, b) => rank(a.f) - rank(b.f));
   // Each reader takes different words where there are any, so the room does not repeat itself.
@@ -147,9 +169,13 @@ export function fixedChallenges(r: Report): Challenge[] {
   const kinds = (Object.keys(KIND_LABELS) as Kind[]).map((k) => ({ k, n: answersWith(r, k) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
   const top = kinds[0];
   if (top) {
-    out.push(top.n > 1
-      ? { persona: 'sceptic', says: `${top.n} of ${r.results.length} answers have ${HAVE[top.k]}. That is a pattern, not a slip.`, ask: 'Fix the page the assistants read, then ask the same questions again next week.', evidence: { kind: 'pattern', problem: top.k, count: top.n } }
-      : { persona: 'sceptic', says: `Only 1 of ${r.results.length} answers has ${HAVE[top.k]}. Is it a pattern or a one-off?`, ask: 'Ask the same question two or three more times before you rewrite anything.', evidence: { kind: 'pattern', problem: top.k, count: 1 } });
+    const all = r.results.length;
+    // Below five answers a repeat can still be chance, so the sceptic asks for more before calling it a pattern.
+    out.push(top.n === 1
+      ? { persona: 'sceptic', says: `Only 1 of ${all} answers has ${HAVE[top.k]}. Is it a pattern or a one-off?`, ask: 'Ask the same question two or three more times before you rewrite anything.', evidence: { kind: 'pattern', problem: top.k, count: 1 } }
+      : all < 5
+        ? { persona: 'sceptic', says: `${top.n} of ${all} answers have ${HAVE[top.k]}. That is worth fixing, but ${all} answers is a small sample to call it a pattern.`, ask: 'Ask the same questions two or three more times, then fix the page if it keeps happening.', evidence: { kind: 'pattern', problem: top.k, count: top.n } }
+        : { persona: 'sceptic', says: `${top.n} of ${all} answers have ${HAVE[top.k]}. That is a pattern, not a slip.`, ask: 'Fix the page the assistants read, then ask the same questions again next week.', evidence: { kind: 'pattern', problem: top.k, count: top.n } });
   }
   return out;
 }

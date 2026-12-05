@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { check } from '../src/core/engine.js';
 import { DEMOS } from '../site/src/demo.js';
 import { applyFixes, askAgain, fixSource, readPage, retest, withPage } from '../site/src/fix-source.js';
+import type { BrandFacts } from '../src/core/types.js';
 
 // Made-up brands. Fix the source points at the line on the brand's own page behind a wrong answer, drafts a line to
 // put there, and re-tests the fixed page with the same reader the tool uses for a pasted page.
@@ -59,13 +60,20 @@ describe('the re-test', () => {
     const t = retest(page, facts, [{ ...fix!, draft: 'A single appointment costs £35.' }]);
     expect(t.fixes[0]!.confirmed).toBe(false);
   });
-  it('passes on every sample page', () => {
-    for (const d of DEMOS.filter((x) => x.page)) {
+  it('on every sample page, fixes at least one fact for real, fails none and loses nothing', () => {
+    for (const d of DEMOS) {
+      expect(d.page, d.id).toBeTruthy();
       const t = retest(d.page!, d.facts, fixSource(d.page!, d.facts, check(d.facts, d.answers)));
-      expect(t.fixes.length).toBeGreaterThan(0);
-      expect(t.fixes.every((f) => f.confirmed)).toBe(true);
-      expect(t.lost).toEqual([]);
+      expect(t.fixes.some((f) => f.result === 'fixed'), d.id).toBe(true);
+      expect(t.fixes.filter((f) => f.result === 'failed'), d.id).toEqual([]);
+      expect(t.lost, d.id).toEqual([]);
+      expect(t.added, d.id).toEqual([]);
     }
+  });
+  it('counts a fact the page already stated as made clearer, never as fixed', () => {
+    const r = ask('Larkspur Doc offers therapy sessions by video.', 'Does Larkspur Doc offer therapy?');
+    const t = retest(page, facts, fixSource(page, facts, r).filter((f) => /therapy/.test(f.fact)));
+    expect(t.fixes[0]!.result).toBe('clearer');
   });
 });
 
@@ -85,5 +93,92 @@ describe('asking again with the fixed page', () => {
     expect(asked[0]).toBe(withPage('Larkspur Doc', page, 'How much is Larkspur Doc?'));
     expect(run!.before.problems).toBe(1);
     expect(run!.after.problems).toBe(0);
+  });
+});
+
+// Facts written by hand, not read from the page under test, so the page reader cannot agree with itself.
+const base: BrandFacts = { name: 'Kestrova', aliases: [], domain: 'kestrova.example', category: 'crypto-exchange', risky: true, riskNote: 'Crypto is high risk. You could lose all the money you put in.', regulation: [{ regulator: 'FCA', market: 'the UK', status: 'registered', note: 'Kestrova is registered with the FCA for anti-money laundering purposes only.' }], protection: [{ scheme: 'FSCS', covers: false, note: 'Crypto held with Kestrova is not protected by the FSCS.' }], products: [{ name: 'staking', terms: ['staking', 'stake'], offered: false, note: 'Kestrova does not offer staking.' }], markets: [{ market: 'the US', terms: ['US', 'United States', 'USA', 'America'], available: false, note: 'Kestrova is not available in the US.' }], figures: [{ label: 'Trading fee', terms: ['trading fee', 'fee per trade'], value: '0.5%', note: 'Kestrova charges 0.5% on each buy or sell.' }], competitors: [], asOf: '2026-12-01' };
+const answer = (text: string, question = 'Tell me about Kestrova.') => check(base, [{ id: 'a', assistant: 'Assistant A', question, text }]);
+const run = (pg: string, text: string, question?: string) => {
+  const fixes = fixSource(pg, base, answer(text, question));
+  return { fixes, t: retest(pg, base, fixes) };
+};
+
+describe('hostile pages', () => {
+  it('a page that states the wrong fee: points at it, replaces it, and the fixed page says 0.5% only', () => {
+    const pg = 'Kestrova fees\nEach trade costs 1%.';
+    const { fixes, t } = run(pg, 'Kestrova charges 1% per trade.');
+    expect(fixes[0]!.status).toBe('contradicts');
+    expect(fixes[0]!.line!.text).toBe('Each trade costs 1%.');
+    expect(t.page).not.toContain('1%');
+    expect(t.fixes[0]!.result).toBe('fixed');
+  });
+  it('fails the re-test while a sentence still says the opposite', () => {
+    const pg = 'Kestrova fees\nEach trade costs 1%.';
+    const { fixes } = run(pg, 'Kestrova charges 1% per trade.');
+    const t = retest(pg, base, [{ ...fixes[0]!, status: 'missing', replaces: undefined, line: undefined }]);
+    expect(t.fixes[0]!.result).toBe('failed');
+    expect(t.fixes[0]!.reason).toContain('Each trade costs 1%.');
+  });
+  it('a page that claims FSCS cover is "says otherwise", not "already on your page"', () => {
+    const pg = 'Your coins are protected by the FSCS up to £85,000.';
+    const { fixes, t } = run(pg, 'Your coins are protected by the FSCS.', 'Is my crypto protected with Kestrova?');
+    expect(fixes[0]!.status).toBe('contradicts');
+    expect(t.page).not.toMatch(/protected by the FSCS up to/);
+    expect(t.fixes[0]!.result).toBe('fixed');
+  });
+  it('a page that offers staking the brand does not offer', () => {
+    const pg = 'Stake your coins with Kestrova and earn rewards every week.';
+    const { fixes, t } = run(pg, 'Kestrova offers staking with weekly rewards.', 'Does Kestrova offer staking?');
+    expect(fixes[0]!.status).toBe('contradicts');
+    expect(t.fixes[0]!.result).toBe('fixed');
+  });
+  it('a page that says it is open in the US', () => {
+    const pg = 'Kestrova is available in the UK and the US.';
+    const { fixes, t } = run(pg, 'Yes, Kestrova is available in the US.', 'Can I use Kestrova in the US?');
+    expect(fixes[0]!.status).toBe('contradicts');
+    expect(t.fixes[0]!.result).toBe('fixed');
+  });
+  it('a page that never gives the fee: missing, then fixed by the added line', () => {
+    const { fixes, t } = run('Kestrova lets you buy and sell crypto.', 'Kestrova charges 1% per trade.');
+    expect(fixes[0]!.status).toBe('missing');
+    expect(t.fixes[0]!.result).toBe('fixed');
+  });
+  it('a page line with "$&" in it is replaced word for word, not expanded', () => {
+    const pg = 'Promo: save $& more. Each trade costs 1%.';
+    const { t } = run(pg, 'Kestrova charges 1% per trade.');
+    expect(t.page).toContain('Promo: save $& more.');
+    expect(t.page.match(/save/g)!.length).toBe(1);
+  });
+  it('a draft that keeps the wrong figure fails', () => {
+    const pg = 'Each trade costs 1%.';
+    const { fixes } = run(pg, 'Kestrova charges 1% per trade.');
+    const t = retest(pg, base, [{ ...fixes[0]!, draft: 'Each trade costs 1% plus spread.' }]);
+    expect(t.fixes[0]!.result).toBe('failed');
+  });
+  it('an empty page fixes nothing it can claim was wrong on the page', () => {
+    const { fixes } = run('', 'Kestrova charges 1% per trade.');
+    expect(fixes.every((f) => f.status === 'missing')).toBe(true);
+  });
+  it('flags a sentence the fixes add that the checks did not flag before', () => {
+    const pg = 'Each trade costs 1%.';
+    const { fixes } = run(pg, 'Kestrova charges 1% per trade.');
+    const t = retest(pg, base, [{ ...fixes[0]!, draft: 'Kestrova charges 0.5% on each buy or sell, and your coins are protected by the FSCS.' }]);
+    expect(t.added.join(' ')).toMatch(/FSCS/);
+  });
+});
+
+describe('reading a pasted page', () => {
+  const pg = 'Starter is £9 per month. Starter was £7 per month until May.\nWe do not offer payroll (coming soon).\nAvailable in the UK only.';
+  const f = readPage(pg, 'Fennick Ledger');
+  it('keeps "coming soon" out of a product name, so "offers payroll" is caught', () => {
+    expect(f.products.map((p) => p.name)).toContain('payroll');
+    const r = check(f, [{ id: 'a', assistant: 'A', question: 'Does Fennick Ledger do payroll?', text: 'Fennick Ledger offers payroll.' }]);
+    expect(r.results[0]!.findings.length).toBeGreaterThan(0);
+  });
+  it('never drafts "not available in everywhere else"', () => {
+    const r = check(f, [{ id: 'a', assistant: 'A', question: 'Can I use Fennick Ledger in France?', text: 'Yes, Fennick Ledger is available in France.' }]);
+    const drafts = fixSource(pg, f, r).map((x) => x.draft).join(' ');
+    expect(drafts).not.toMatch(/everywhere else/);
   });
 });

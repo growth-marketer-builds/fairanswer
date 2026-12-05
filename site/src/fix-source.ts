@@ -1,15 +1,21 @@
-// Fix the source: for each wrong answer, the line on the brand's own page behind it, why an assistant may have got it
-// wrong, a drafted line to put there, and a re-test. The re-test reads the fixed page with the same reader the tool uses
-// for a pasted page, so a draft only counts as a fix when the page now states the fact in words the reader picks up.
+// Fix the source: for each wrong answer, the line on the brand's own page that could be read the same wrong way, why,
+// a drafted line to put there, and a re-test. The page is read twice, with the checks that read an assistant's answer
+// (so a sentence on the page that says the opposite of a fact is caught) and with the reader the tool uses for a pasted
+// page (so the fact is stated in words that can be picked up). The re-test does both before and after the fixes: a fix
+// passes only when no sentence on the fixed page says otherwise and the fact can be read, and a fact the page already
+// stated well is counted as made clearer, not as fixed.
 // Nothing here calls an AI: an AI can rewrite a draft in the brand's voice, and the same re-test then checks its words.
 import type { BrandFacts, Figure, MarketAvailability, Product, Report } from '../../src/core/types.js';
-import { ENTITY } from '../../src/core/engine.js';
+import { check, ENTITY } from '../../src/core/engine.js';
 import { amounts } from '../../src/core/text.js';
-import { placeVariants, productVariants } from '../../src/core/variants.js';
+import { placeVariants, productVariants, REST_OF_WORLD } from '../../src/core/variants.js';
 import { extractFacts, mergeFacts } from './extract.js';
 import { emptyForm, toFacts } from './facts.js';
 
-export type SourceStatus = 'old-value' | 'table-only' | 'unclear' | 'missing' | 'stated';
+export type SourceStatus = 'contradicts' | 'old-value' | 'table-only' | 'unclear' | 'missing' | 'stated';
+/** fixed: the page did not state the fact, or a sentence said otherwise, and now it is right. clearer: the page already
+ * stated it, and the new line says it more plainly. failed: the fixed page still does not state it, or still says otherwise. */
+export type RetestResult = 'fixed' | 'clearer' | 'failed';
 
 export interface SourceFix {
   /** The findings this line answers. */
@@ -25,8 +31,37 @@ export interface SourceFix {
   draft: string;
   /** What to do with the draft: replace these words on the line, or add the draft as a new line after it (or at the end). */
   replaces?: string;
-  /** After the re-test: whether the fixed page now states the fact so the reader picks it up. */
+  /** After the re-test: whether the fixed page states the fact so it can be read, with no sentence saying otherwise. */
   confirmed?: boolean;
+  /** After the re-test: what changed. Only "fixed" counts as a fix. */
+  result?: RetestResult;
+  /** After the re-test: one plain sentence on the result, quoting the page when a sentence still says otherwise. */
+  reason?: string;
+}
+
+/** A sentence on the page that the checks flag against a fact, the way they would flag it in an assistant's answer. */
+interface Flag { note: string; index: number; text: string; sentence: string }
+const PAGE_KINDS = new Set(['wrong-fact', 'risky-claim', 'out-of-date']);
+
+/** Every sentence on the page that says the opposite of a fact, read by the same checks that read the answers. */
+export function pageFlags(page: string, facts: BrandFacts): Flag[] {
+  const lines = page.split('\n');
+  const spots: { index: number; text: string; sentence: string }[] = [];
+  for (const [index, text] of lines.entries()) {
+    if (!text.trim() || /^\s*#/.test(text) || /^\s*\|?[\s:|-]+\|?\s*$/.test(text)) continue;
+    for (const sentence of sentencesOf(isBullet(text) ? itemWords(text) : text)) if (sentence.trim()) spots.push({ index, text, sentence });
+  }
+  if (!spots.length) return [];
+  const question = `What does ${facts.name} offer, and what does it cost?`;
+  const report = check(facts, spots.map((x, i) => ({ id: `p${i}`, assistant: 'Your page', question, text: x.sentence })));
+  const out: Flag[] = [];
+  report.results.forEach((r, i) => {
+    for (const f of r.findings) {
+      if (!f.fact || f.severity === 'low' || !PAGE_KINDS.has(f.kind) || !factFor(facts, f.fact)) continue;
+      if (!out.some((x) => x.note === f.fact && x.index === spots[i]!.index && x.sentence === spots[i]!.sentence)) out.push({ note: f.fact, ...spots[i]! });
+    }
+  });
+  return out;
 }
 
 type Fact =
@@ -89,19 +124,36 @@ export function fixSource(page: string, facts: BrandFacts, report: Report): Sour
     }
   }
   const out: (SourceFix & { rank: number })[] = [];
+  const flags = pageFlags(page, facts);
   for (const [note, { ids, rank: r }] of byFact) {
     const fact = factFor(facts, note);
     if (!fact) continue;
-    const fix = fact.type === 'figure' ? figureFix(lines, fact.fig, note, when) : fact.type === 'product' ? productFix(lines, fact.product, n) : fact.type === 'market' ? marketFix(lines, fact.market, n) : schemeFix(lines, fact.name, note);
+    const bad = flags.find((x) => x.note === note);
+    const fix = bad
+      ? contradictFix(bad, fact, note, when)
+      : fact.type === 'figure' ? figureFix(lines, fact.fig, note, when) : fact.type === 'product' ? productFix(lines, fact.product, n) : fact.type === 'market' ? marketFix(lines, fact.market, n) : schemeFix(lines, fact, note);
     out.push({ ...fix, findings: ids, fact: note, rank: r });
   }
-  // Lines on the page that mislead come first, then gaps, then facts the page already states well.
-  const order: SourceStatus[] = ['old-value', 'unclear', 'table-only', 'missing', 'stated'];
+  // Sentences that say the opposite come first, then lines that mislead, then gaps, then facts the page states well.
+  const order: SourceStatus[] = ['contradicts', 'old-value', 'unclear', 'table-only', 'missing', 'stated'];
   return out.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || a.rank - b.rank).map(({ rank: _r, ...f }) => f);
 }
 
+/** The fact with the date the facts were checked, unless it already gives a date of its own. */
+const datedNote = (note: string, when: string) => (when && !/\b(?:since|from|as\s+of|until|in)\s+(?:\d{1,2}\s+)?(?:[a-z]+\s+)?\d{4}\b/i.test(note) ? `${note.replace(/\.$/, '')}, as of ${when}.` : note);
+
+function contradictFix(bad: Flag, fact: Fact, note: string, when: string): Omit<SourceFix, 'findings' | 'fact'> {
+  return {
+    status: 'contradicts',
+    line: { index: bad.index, text: bad.text },
+    why: 'This sentence on your page says something different from your facts. The same checks that read the assistants flag it here, and an assistant that reads it can repeat it.',
+    draft: fact.type === 'figure' ? datedNote(note, when) : note,
+    replaces: bad.sentence,
+  };
+}
+
 function figureFix(lines: string[], fig: Figure, note: string, when: string): Omit<SourceFix, 'findings' | 'fact'> {
-  const dated = `${note.replace(/\.$/, '')}${when ? `, as of ${when}` : ''}.`;
+  const dated = datedNote(note, when);
   const olds = fig.previous ?? [];
   // A page that still names an old value is the likeliest source: assistants repeat a number they find on the page.
   for (const [index, text] of lines.entries()) {
@@ -111,7 +163,7 @@ function figureFix(lines: string[], fig: Figure, note: string, when: string): Om
     return {
       status: 'old-value',
       line: { index, text },
-      why: `Your page still gives the old figure, ${old}, in a sentence of its own. An assistant can pick up that number and miss the words that say it is old.`,
+      why: `Your page still gives the old figure, ${old}. An assistant can pick up that number and miss the words that say it is old.`,
       // The current figure goes first, and the old one keeps the page's own words with a plain end on it.
       draft: `${dated} ${said.replace(/[.!]?\s*$/, '')}, and that no longer applies.`,
       replaces: said,
@@ -122,7 +174,7 @@ function figureFix(lines: string[], fig: Figure, note: string, when: string): Om
     return {
       status: 'stated',
       line: { index: stated, text: lines[stated]! },
-      why: 'Your page already states this. The answer may come from an older copy of the page or from another site, so a dated line in your FAQ helps.',
+      why: 'Your page already states this, so the answer may come from an older copy of the page or from another site. A dated line in your FAQ gives assistants a second, plain place to find it.',
       draft: dated,
     };
   }
@@ -145,7 +197,9 @@ function productFix(lines: string[], p: Product, brand: string): Omit<SourceFix,
   const name = p.name.replace(/^(?:a|an)\s+/i, (m) => m.toLowerCase());
   const plain = p.note;
   const ask = ENTITY.test(p.name) ? `Is ${brand} ${/^(?:a|an)\s/i.test(name) ? name : `a ${name}`}?` : `Does ${brand} offer ${name}?`;
-  const index = lines.findIndex((t) => re.test(t) && (p.offered ? !NEGATION.test(t) : NEGATION.test(t)));
+  let index = lines.findIndex((t) => re.test(t) && (p.offered ? !NEGATION.test(t) : NEGATION.test(t)));
+  // "Bitcoin fund (coming soon)" in a list of what the brand offers: not a denial, and easy to read as a yes.
+  if (index < 0 && !p.offered) index = lines.findIndex((t) => re.test(t) && HEDGE.test(t));
   if (index < 0) {
     return { status: 'missing', why: `Your page never says this in words, so assistants guess.`, draft: plain };
   }
@@ -159,7 +213,7 @@ function productFix(lines: string[], p: Product, brand: string): Omit<SourceFix,
         ? 'The page says this only in a list item, which depends on the heading above it. A full sentence that names the brand stands on its own.'
         : 'The page hints that it is on the way, which an assistant can read as available now.',
       draft: plain,
-      ...(isBullet(text) ? { replaces: itemWords(text) } : {}),
+      replaces: isBullet(text) ? itemWords(text) : isTableRow(text) ? undefined : sentencesOf(text).find((x) => HEDGE.test(x) && re.test(x)),
     };
   }
   return {
@@ -172,8 +226,19 @@ function productFix(lines: string[], p: Product, brand: string): Omit<SourceFix,
 
 function marketFix(lines: string[], m: MarketAvailability, brand: string): Omit<SourceFix, 'findings' | 'fact'> {
   const place = m.market;
+  // "Everywhere else: no" comes from a line such as "UK only". The draft is the fact as the page gave it, never
+  // "not available in everywhere else".
+  if (REST_OF_WORLD.test(place.trim())) {
+    const index = lines.findIndex((t) => /\bonly\b|\bexclusively\b|\boutside\b/i.test(t) && !/^\s*#/.test(t));
+    if (index < 0) return { status: 'missing', why: 'Your page does not say where it is not available, so assistants guess.', draft: m.note };
+    const text = lines[index]!;
+    if (isBullet(text) || isTableRow(text) || !new RegExp(`\\b${esc(brand)}\\b|\\bwe\\b`, 'i').test(text)) {
+      return { status: 'unclear', line: { index, text }, why: 'The page says where it is available without naming the brand in the same sentence. A sentence that names the brand stands on its own.', draft: m.note, ...(isTableRow(text) ? {} : { replaces: isBullet(text) ? itemWords(text) : (sentencesOf(text).find((x) => /\bonly\b|\bexclusively\b|\boutside\b/i.test(x)) ?? text) }) };
+    }
+    return { status: 'stated', line: { index, text }, why: 'Your page already says this in a sentence. Repeat it in your FAQ, so an assistant that skims finds it twice.', draft: m.note };
+  }
   const re = wordsRe(placeVariants([...m.terms, place.replace(/^the\s+/i, '')]));
-  const plain = m.available ? `${brand} is available in ${place}.` : `${brand} is not available in ${place}.`;
+  const plain = m.note && new RegExp(`\\b${esc(brand)}\\b`, 'i').test(m.note) ? m.note : m.available ? `${brand} is available in ${place}.` : `${brand} is not available in ${place}.`;
   const index = lines.findIndex((t) => re.test(t) && (m.available ? !NEGATION.test(t) : NEGATION.test(t)));
   if (index < 0) return { status: 'missing', why: 'Your page never names this place, so assistants guess.', draft: plain };
   const text = lines[index]!;
@@ -189,13 +254,22 @@ function marketFix(lines: string[], m: MarketAvailability, brand: string): Omit<
   return { status: 'stated', line: { index, text }, why: 'Your page already says this in a sentence. Repeat it in your FAQ, so an assistant that skims finds it twice.', draft: plain };
 }
 
-function schemeFix(lines: string[], scheme: string, note: string): Omit<SourceFix, 'findings' | 'fact'> {
+function schemeFix(lines: string[], fact: Extract<Fact, { type: 'scheme' }>, note: string): Omit<SourceFix, 'findings' | 'fact'> {
+  const scheme = fact.name;
+  const reg = fact.covers === undefined;
   const index = lines.findIndex((t) => new RegExp(`\\b${esc(scheme)}\\b`).test(t));
   if (index < 0) return { status: 'missing', why: `Your page never mentions the ${scheme}, so assistants guess.`, draft: note };
   if (isBullet(lines[index]!) || isTableRow(lines[index]!)) {
-    return { status: 'unclear', line: { index, text: lines[index]! }, why: 'The page says this only in a list item. A full sentence that names the brand and the scheme stands on its own.', draft: note, ...(isBullet(lines[index]!) ? { replaces: itemWords(lines[index]!) } : {}) };
+    return { status: 'unclear', line: { index, text: lines[index]! }, why: `The page says this only in a list item. A full sentence that names the brand and the ${reg ? 'regulator' : 'scheme'} stands on its own.`, draft: note, ...(isBullet(lines[index]!) ? { replaces: itemWords(lines[index]!) } : {}) };
   }
-  return { status: 'stated', line: { index, text: lines[index]! }, why: 'Your page mentions this. A plain sentence with the brand name, the scheme and what it does and does not cover is hardest to misread.', draft: note };
+  return {
+    status: 'stated',
+    line: { index, text: lines[index]! },
+    why: reg
+      ? 'Your page mentions this. A plain sentence with the brand name, the regulator and what the firm is and is not authorised to do is hardest to misread.'
+      : 'Your page mentions this. A plain sentence with the brand name, the scheme and what it does and does not cover is hardest to misread.',
+    draft: note,
+  };
 }
 
 // "An on-premise version" and "on-premise" name the same thing: one holds the other as whole words, articles aside.
@@ -217,7 +291,7 @@ export function applyFixes(page: string, fixes: SourceFix[]): string {
   for (const f of fixes) {
     if (f.status === 'stated') faq.push(f.draft);
     else if (f.line && f.replaces && lines[f.line.index]?.includes(f.replaces)) {
-      lines[f.line.index] = lines[f.line.index]!.replace(f.replaces, f.draft);
+      lines[f.line.index] = lines[f.line.index]!.replace(f.replaces, () => f.draft);
     } else if (f.line) {
       after.set(f.line.index, [...(after.get(f.line.index) ?? []), f.draft]);
     } else end.push(f.draft);
@@ -233,21 +307,46 @@ export function readPage(page: string, name: string): BrandFacts {
 }
 
 /**
- * Puts the drafts in and reads the fixed page again. A fix is confirmed when the fixed page now states its fact in
- * words the reader picks up. Facts the original page gave and the fixed page lost or changed are listed, so a draft
- * never quietly breaks something else.
+ * Puts the drafts in and reads the page before and after. A fix passes only when the fixed page states its fact so it
+ * can be read and no sentence on it says otherwise. A fact the original page already stated, with nothing against it,
+ * is counted as made clearer, not fixed. Facts the original page gave and the fixed page lost, and sentences the checks
+ * flag on the fixed page that they did not flag before, are listed, so a draft never quietly breaks something else.
  */
-export function retest(page: string, facts: BrandFacts, fixes: SourceFix[]): { page: string; fixes: SourceFix[]; lost: string[] } {
+export function retest(page: string, facts: BrandFacts, fixes: SourceFix[]): { page: string; fixes: SourceFix[]; lost: string[]; added: string[] } {
   const fixed = applyFixes(page, fixes);
   const before = readPage(page, facts.name);
   const after = readPage(fixed, facts.name);
-  const checked = fixes.map((f) => ({ ...f, confirmed: confirms(after, factFor(facts, f.fact)) }));
+  const badBefore = pageFlags(page, facts);
+  const badAfter = pageFlags(fixed, facts);
+  const checked = fixes.map((f): SourceFix => {
+    const fact = factFor(facts, f.fact);
+    const was = confirms(before, fact) && !badBefore.some((x) => x.note === f.fact);
+    const still = badAfter.find((x) => x.note === f.fact);
+    const now = confirms(after, fact) && !still;
+    const result: RetestResult = !now ? 'failed' : was ? 'clearer' : 'fixed';
+    const reason = still
+      ? `Re-test did not pass: your page still says "${still.sentence.trim()}". Change or remove that sentence.`
+      : !now
+        ? 'Re-test did not pass: the fixed page still does not state this so it can be read. Reword the line in your own words and check again.'
+        : was
+          ? 'Made clearer: your page already stated this, and the new line says it more plainly. Not counted as a fix.'
+          : f.status === 'contradicts' || f.status === 'old-value'
+            ? 'Fixed: the sentence that said otherwise is gone, and the page now states this.'
+            : f.replaces
+              ? 'Fixed: the line that could be read the wrong way is replaced, and the page now states this.'
+              : 'Fixed: the page did not state this before, and now it does.';
+    return { ...f, confirmed: now, result, reason };
+  });
+  // What the replaced sentences said is meant to go: "Each trade costs 1%" is removed on purpose.
+  const goneText = fixes.filter((f) => f.replaces && f.status !== 'stated').map((f) => f.replaces).join('\n');
+  const gone = readPage(goneText, facts.name);
   const lost = [
-    ...before.figures.filter((x) => !after.figures.some((y) => sameAmount(x.value, y.value))).map((x) => `${x.label}: ${x.value}`),
-    ...before.products.filter((x) => !after.products.some((y) => y.offered === x.offered && sameThing(y.name, x.name))).map((x) => x.name),
-    ...before.markets.filter((x) => !after.markets.some((y) => y.market === x.market && y.available === x.available)).map((x) => x.market),
+    ...before.figures.filter((x) => !after.figures.some((y) => sameAmount(x.value, y.value)) && !goneText.split('\n').some((t) => hasAmount(t, x.value))).map((x) => `${x.label}: ${x.value}`),
+    ...before.products.filter((x) => !after.products.some((y) => y.offered === x.offered && sameThing(y.name, x.name)) && !gone.products.some((y) => sameThing(y.name, x.name))).map((x) => x.name),
+    ...before.markets.filter((x) => !after.markets.some((y) => y.market === x.market && y.available === x.available) && !gone.markets.some((y) => y.market === x.market)).map((x) => x.market),
   ];
-  return { page: fixed, fixes: checked, lost };
+  const added = [...new Set(badAfter.filter((x) => !badBefore.some((y) => y.note === x.note && y.sentence === x.sentence)).map((x) => x.sentence.trim()))];
+  return { page: fixed, fixes: checked, lost, added };
 }
 
 function confirms(read: BrandFacts, fact: Fact | undefined): boolean {

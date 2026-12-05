@@ -4,9 +4,11 @@ See what AI assistants tell your customers about you, and fix what they get wron
 
 **In 30 seconds, with a made-up crypto exchange:**
 
-1. **The answer.** A customer asks an assistant "Is Kestrova safe for beginners?" and is told "your coins are protected by the FSCS".
-2. **FairAnswer.** Must fix: Kestrova's own facts say crypto held with it is not covered by the FSCS. On Kestrova's FAQ page it finds the line the assistant most likely picked up, a bare "FSCS: no" in a list.
-3. **The fix.** It drafts the line to put there instead, "Crypto held with Kestrova is not protected by the Financial Services Compensation Scheme (FSCS).", reads the fixed page again, and confirms the fact now comes through.
+1. **The answer.** A customer asks an assistant "Kestrova or Moorvane?" and is told "Kestrova charges 1% per trade". Kestrova's own facts say 0.5%.
+2. **The source.** FairAnswer reads every sentence of Kestrova's own help page with the same checks it uses on the answer, and finds an old help line that still says "Each trade costs 1%".
+3. **The fix, tested.** It drafts the line to put in its place, "Kestrova charges 0.5% on each buy or sell, as of December 2026.", then reads the page before and after. Before, a sentence says 1%. After, no sentence says otherwise and 0.5% is stated, so the fix passes. A fact the page already stated well is counted as made clearer, never as fixed.
+
+![Fix the source for the made-up crypto exchange: the old help line "Each trade costs 1%" on its own page, flagged because it says something different from the brand's facts, the drafted line to put in its place, and the re-test result after checking the fixed page](docs/images/fix-source.png)
 
 **[Try the live demo](https://growth-marketer-builds.github.io/fairanswer/)**. No sign-up, and nothing you type leaves your browser unless you choose to use your own AI key. The Ask in buttons open that assistant's own site with your question in it, so the question goes to that assistant.
 
@@ -19,29 +21,11 @@ Claude or Gemini with your own key and web search, or paste an answer from any a
 - **Checks every answer against your own facts:** wrong facts, risky claims such as "safe" or "guaranteed", missing risk warnings, out-of-date prices and fees, and answers that recommend a rival without naming you.
 - **Works for any brand:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings).
 - **Numbers you can repeat:** questions that name you are counted apart from questions that don't, because asking "Is Kestrova safe?" always gets Kestrova named. Ask the same question a few times and it shows the spread ("named in 2 of 5 answers"), and every report says how it was checked: which assistants, how many answers, and the date of your facts.
-- **Writes the fix:** an FAQ in your words with the markup assistants and search engines read, plus a Word report and a spreadsheet for the team.
+- **Writes the fix:** the line on your own page to change, tested before and after, plus plain questions and answers for your FAQ (with optional FAQPage markup), a Word report and a spreadsheet for the team.
 - **Tested in the open:** four regression sets the rules were built and tuned against, kept as permanent tests so a later change cannot lose what the checks catch today. They show what the rules were tuned to catch, not accuracy on answers the rules have never seen. 29 real answers from ChatGPT, Claude and Gemini were also labelled by hand. [How it was tested](docs/results.md).
 
-**Two ways to check.** Step 3 asks how to check.
-
-- **Full check (recommended):** reads for meaning. Needs your own Anthropic, OpenAI or Google key,
-  which is never stored. An AI model reads the answers for meaning, so it catches the same wrong thing
-  said in words no rule expects, such as a two-rate price given as one "roughly 20p a unit", or a fee
-  written out in words. It also reviews what the quick check flagged: a should-fix or to-check flag it
-  thinks your facts do not support moves to a small "The AI read thinks this is fine" note under the
-  answer, with its reason, and drops out of the counts. A must-fix rests on a sure read of your facts,
-  so it is never set aside: it stays on the list and in the counts, marked "Disputed by the AI read"
-  with the reason. Nothing is hidden, and "How this was checked" names the provider and model used. It sends your facts, any page you pasted and
-  the answers to the provider you chose, nothing else. Every quote it returns is checked against the
-  answer before it is shown, it never repeats something the quick check already found, and what it
-  finds is marked "AI read" so you can tell the two apart.
-- **Quick check:** exact numbers and named products only. It runs in your browser for free and
-  catches what your facts spell out: the same product, place, price or claim in the words your page
-  uses and the common ways of saying it. It marks a problem "Must fix" only when the read is sure: an
-  old figure your page marks as old, a different price for the same named plan in the same currency, a
-  product your page names as not offered, a risky claim, or a protection scheme the brand is not in.
-  Anything that rests on a looser read, such as a fact name guessed from your page's layout or a place
-  read from a list, is marked "To check" with a note to check it against your page.
+**Two ways to check.** The quick check is free, needs no key and sends nothing anywhere. The full check
+also reads for meaning with your own AI key. [More on both](#two-ways-to-check).
 
 It never says an answer is "correct". It says "nothing flagged against your facts", because it only
 knows the facts you give it. It is free to use at work under the [PolyForm Shield licence](LICENSE),
@@ -134,36 +118,67 @@ a colour (Must fix, Should fix, To check), the exact words, your fact beside the
 
 The "Who gets recommended" table shows, for each assistant, how often it named you and cited your
 website and how many problems its answers had, then which rivals were named and how often. The FAQ fix kit turns every problem into a plain question and answer from your facts,
-ready to paste into your site as a page or as FAQPage markup.
+ready to paste into your site as a plain page, with FAQPage markup if you want it. Plain text is the part
+that matters: Google shows FAQ rich results only for a few kinds of site, and no assistant has said it reads the markup.
 
 ## Fix the source
 
-Assistants repeat what your own pages say. Paste the page that should answer the question (a pricing
-page, an FAQ, a help article) and FairAnswer reads it with the same checks it uses on answers:
+Your own page is one of the places assistants read. Paste the page that should answer the question (a
+pricing page, an FAQ, a help article), and FairAnswer reads every sentence of it with the same checks it
+uses on the answers:
 
-1. For each problem it shows the line on your page that the assistant most likely picked up: an old
-   price still in a sentence, a product named in a "coming soon" list, a fact only in a table, or a fact
-   that is not on the page at all.
+1. For each problem it shows the line on your page that could be read the same wrong way: a sentence
+   that says the opposite of your facts, an old price, a product in a "coming soon" list, a fact only
+   in a table, or a fact that is not on the page at all. It cannot know which source an assistant used,
+   so it says "could be read this way", not "this is where it came from".
 2. It drafts a replacement line from your fact sheet, and says what it replaces.
-3. "Check the fixed page" applies the drafts and reads the page again. Each fact is marked as now
-   stated or still missing, and any fact the edit removed by accident is listed.
+3. "Check the fixed page" reads the page before and after the drafts go in. A fix passes only when no
+   sentence on the fixed page says otherwise and the fact is stated so it can be read. A fact the page
+   already stated well is counted as made clearer, not as a fix. A fix fails, quoting the sentence,
+   while a line still says the opposite. Any fact the edit removed by accident, and any new sentence the
+   checks flag, is listed. With no page pasted there is nothing to re-test, and it says so.
 4. With your own AI key, "Ask again" puts the question to the model twice, with only the old page and
    then only the fixed page as its source, and checks both answers the same way.
 
 You download the fixed page as text and decide what goes live.
 
-## Five readers push back
+## Readers push back
 
-Under the results, five readers push on the report: your head of comms, your compliance lead, a
-customer who asked, your head of growth and a sceptical board member. With no key, their points are
-built from the report, so each one is tied to a finding in an answer, a rival named where you were not,
-or a count of answers with the same problem. With your own key an AI writes the points and you can
-answer back, and every line it writes goes through the same check:
+Under the results, up to five readers push on the report: your head of comms, your compliance lead, a
+customer who asked, your head of growth and a sceptical board member. A reader speaks only when the
+report gives them something to push on, and the heading says how many did. With no key, each point
+restates a finding, a rival named where you were not, or a count of answers, in that reader's words,
+and is marked "From the checks". With your own key an AI writes the points and you can answer back, and
+every line it writes goes through the same check:
 
-- **Checked** points match something in the report, and **Show the answer** takes you to it.
+- **Quote found** points quote at least two words from an answer that the checks also flag, and **Show
+  the answer** takes you to it.
 - **Opinion** points quote an answer but no check covers them, so they are one reader's view.
-- **Dropped** points quote words or numbers the answers and your facts do not have, or get a count
-  wrong, and are listed with the reason.
+- **Dropped** points quote words no answer has, a quote too short to mean anything, a number the
+  answers and your facts do not have (in digits or words), or a wrong count. They are listed with the reason.
+
+With fewer than five answers, the sceptic will not call a repeat a pattern.
+
+## Two ways to check
+
+- **Quick check (the default):** exact numbers and named products only. It runs in your browser for free and
+  catches what your facts spell out: the same product, place, price or claim in the words your page
+  uses and the common ways of saying it. It marks a problem "Must fix" only when the read is sure: an
+  old figure your page marks as old, a different price for the same named plan in the same currency, a
+  product your page names as not offered, a risky claim, or a protection scheme the brand is not in.
+  Anything that rests on a looser read, such as a fact name guessed from your page's layout or a place
+  read from a list, is marked "To check" with a note to check it against your page.
+- **Full check:** reads for meaning. Needs your own Anthropic, OpenAI or Google key,
+  which is never stored. An AI model reads the answers for meaning, so it catches the same wrong thing
+  said in words no rule expects, such as a two-rate price given as one "roughly 20p a unit", or a fee
+  written out in words. It also reviews what the quick check flagged: a should-fix or to-check flag it
+  thinks your facts do not support moves to a small "The AI read thinks this is fine" note under the
+  answer, with its reason, and drops out of the counts. A must-fix rests on a sure read of your facts,
+  so it is never set aside: it stays on the list and in the counts, marked "Disputed by the AI read"
+  with the reason. Nothing is hidden, and "How this was checked" names the provider and model used. It sends your facts, any page you pasted and
+  the answers to the provider you chose, nothing else. Every quote it returns is checked against the
+  answer before it is shown, it never repeats something the quick check already found, and what it
+  finds is marked "AI read" so you can tell the two apart.
 
 ## How it works
 

@@ -3990,3 +3990,24 @@ section.step.dropping {
 .room-drop {
   margin-top: 12px;
 }
+
+.room-badge.built {
+  color: var(--ink-2);
+}
+
+.main-col {
+  display: grid;
+  gap: 28px;
+  min-width: 0;
+}
+
+/* The words a fix replaces, struck through with the must-fix pen so the change does not rest on colour alone. */
+.source-list .quote mark {
+  color: inherit;
+  background: var(--must-bg);
+  text-decoration-line: line-through;
+  text-decoration-color: var(--must);
+  text-decoration-thickness: 2px;
+  border-radius: 2px;
+  padding: 0 2px;
+}

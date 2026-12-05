@@ -431,6 +431,8 @@ const DENIAL = /\b(?:[Ww]e|[Ii]t|[Tt]hey|(?!(?:You|Customers?|Users?|People|If|W
 const NOT_A_PRODUCT = /\b(?:fees?|charges?|costs?|interest|commission|minimums?|minimum\s+balance|limits?|contracts?|commitments?|lock-?in|credit\s+card|card\s+required|setup|paperwork|catch|hidden|surprises?|need|way|time|reason|guarantee|risk|data|information|details)\b|^(?:your|our|this|that|these|those|it|them|one|anything|everything)\b/i;
 
 /** "an on-premise version" and "on-premise version" are the same product. */
+// A hedge at the end of a product name: "(coming soon)", ", on our roadmap", "yet".
+const HEDGE_TAIL = /\s*(?:\((?:[^)]*\b(?:coming|soon|roadmap|planned|later|future|beta|waitlist|not\s+yet)\b[^)]*)\)|[,;:]?\s*\b(?:coming\s+soon|on\s+(?:our|the)\s+roadmap|planned(?:\s+for\s+later)?|not\s+yet|yet|for\s+now|at\s+the\s+moment|right\s+now|today)\b)\s*[.!]?\s*$/i;
 const bareName = (s: string) => s.trim().toLowerCase().replace(/^(?:a|an|the|any)\s+/, '');
 
 // "Stocks and shares ISAs aren't available", "Crypto is not offered": a product named before the denial.
@@ -1714,6 +1716,12 @@ export function extractFacts(text: string): Extracted {
   if (euNo && !euNo.words && !out.markets.some((m) => /^the (?:EU|EEA)$/.test(m.name) && m.yes)) euNo.words = 'the whole EU, the whole of the EU, all of the EU, anywhere in the EU, across the EU, every EU country, all EU countries, EU-wide, the whole of Europe, all of Europe, anywhere in Europe, across Europe';
   const name = brandName(text, out.domain);
   if (name) out.name = name;
+  // "No payroll (coming soon)", "no ISA, on our roadmap": the hedge is not part of the product's name, and left in it
+  // would stop an answer that says "offers payroll" from matching.
+  for (const p of out.products) {
+    const clean = p.name.replace(HEDGE_TAIL, '').trim();
+    if (clean && clean !== p.name) p.name = clean;
+  }
 
   const kind = guessCategory(text, out.regulation.length > 0 || out.protection.length > 0);
   // "Quendle Pay is not a bank" on a payments, crypto or investment page: the checks already know such a firm is not

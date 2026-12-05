@@ -55,3 +55,24 @@ describe('the room', () => {
     expect(() => parseRoom('nope')).toThrow('could not be read');
   });
 });
+
+describe('what the room will not let through', () => {
+  const d = DEMOS.find((x) => x.id === 'kestrova')!;
+  const r = check(d.facts, d.answers);
+  const f = r.results.flatMap((x) => x.findings).find((x) => x.quote.trim().split(/\s+/).length >= 3)!;
+  it('drops a number written in words that nothing in the report has', () => {
+    expect(verifyChallenge({ persona: 'growth', says: 'We lost thirty deals to this last quarter.', ask: '', evidence: { kind: 'finding', quote: f.quote } }, r).status).toBe('dropped');
+    expect(verifyChallenge({ persona: 'growth', says: 'We lost three deals to this.', ask: '', evidence: { kind: 'finding', quote: f.quote } }, r).status).toBe('dropped');
+  });
+  it('keeps a count of the answers, written either way', () => {
+    expect(verifyChallenge({ persona: 'sceptic', says: 'Two of three answers get this wrong.', ask: 'Ask two or three more times.', evidence: { kind: 'finding', quote: f.quote } }, r).status).not.toBe('dropped');
+  });
+  it('drops a quote too short to point at anything', () => {
+    expect(verifyChallenge({ persona: 'comms', says: 'Look at this.', ask: '', evidence: { kind: 'finding', quote: 'is' } }, r).status).toBe('dropped');
+    expect(verifyChallenge({ persona: 'comms', says: 'Look at this.', ask: '', evidence: { kind: 'quote', quote: 'coins' } }, r).status).toBe('dropped');
+  });
+  it('does not call a repeat a pattern with fewer than five answers', () => {
+    const says = fixedChallenges(r).map((c) => c.says).join(' ');
+    expect(says).not.toMatch(/a pattern, not a slip/);
+  });
+});

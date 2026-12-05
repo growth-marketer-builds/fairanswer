@@ -220,13 +220,13 @@
         <p id="check-note" class="note" hidden></p>
         <fieldset class="mode" id="mode" aria-describedby="mode-hint">
           <legend>How to check</legend>
-          <label class="mode-option" for="ai-read">
-            <input type="radio" name="mode" id="ai-read" value="full" checked />
-            <span><span class="mode-name"><b>Full check:</b> reads for meaning. Needs your own AI key, which is never stored.</span> <span class="tag rec">Recommended</span></span>
-          </label>
           <label class="mode-option" for="quick-check">
-            <input type="radio" name="mode" id="quick-check" value="quick" />
-            <span class="mode-name"><b>Quick check:</b> exact numbers and named products only.</span>
+            <input type="radio" name="mode" id="quick-check" value="quick" checked />
+            <span><span class="mode-name"><b>Quick check:</b> exact numbers and named products. Free, and nothing leaves your browser.</span></span>
+          </label>
+          <label class="mode-option" for="ai-read">
+            <input type="radio" name="mode" id="ai-read" value="full" />
+            <span class="mode-name"><b>Full check:</b> also reads for meaning. Needs your own AI key, which is never stored, and sends your facts and the answers to that AI company.</span>
           </label>
           <div id="key-box" class="key-box">
             <p class="key-title">Your AI key</p>
@@ -288,7 +288,7 @@
         <section class="score" aria-labelledby="score-h">
           <h2 id="score-h" class="visually-hidden">Scorecard</h2>
           <ul id="tiles" class="tiles"></ul>
-          <nav class="jump" aria-label="On this page"><a href="#ans-h">Answers</a><a href="#vis-h">Who gets recommended</a><a href="#faq-h">FAQ fix kit</a></nav>
+          <nav class="jump" aria-label="On this page"><a href="#ans-h">Answers</a><a href="#source-h">Fix the source</a><a href="#vis-h">Who gets recommended</a><a href="#faq-h">FAQ fix kit</a></nav>
         </section>
         <section class="panel history" id="history" aria-labelledby="history-h" hidden>
           <h2 id="history-h"></h2>
@@ -304,10 +304,24 @@
           </div>
         </section>
         <div class="results-grid">
-          <section class="panel" aria-labelledby="ans-h">
-            <h2 id="ans-h" tabindex="-1">Fix these, most serious first</h2>
-            <ol id="result-answers" class="result-answers"></ol>
-          </section>
+          <div class="main-col">
+            <section class="panel" aria-labelledby="ans-h">
+              <h2 id="ans-h" tabindex="-1">Fix these, most serious first</h2>
+              <ol id="result-answers" class="result-answers"></ol>
+            </section>
+            <section class="panel source-fix" id="source-fix" aria-labelledby="source-h" hidden>
+              <h2 id="source-h" tabindex="-1">Fix the source</h2>
+              <p class="hint" id="source-hint"></p>
+              <ol id="source-list" class="source-list"></ol>
+              <div class="actions-row">
+                <button id="source-check" type="button" class="button secondary small">Check the fixed page</button>
+                <button id="source-ask" type="button" class="button ghost small">Ask again with the fixed page</button>
+                <button id="source-download" type="button" class="button ghost small">Download the fixed page</button>
+              </div>
+              <p id="source-status" class="status" role="status" aria-live="polite"></p>
+              <div id="source-again"></div>
+            </section>
+          </div>
           <aside class="side">
             <section class="panel" aria-labelledby="vis-h">
               <h2 id="vis-h" tabindex="-1">Who gets recommended</h2>
@@ -329,21 +343,9 @@
             </section>
           </aside>
         </div>
-        <section class="panel source-fix" id="source-fix" aria-labelledby="source-h" hidden>
-          <h2 id="source-h" tabindex="-1">Fix the source</h2>
-          <p class="hint" id="source-hint">Assistants learn from your own page first. For each mistake, here is the line on your page behind it, why it may mislead, and a line to put there instead.</p>
-          <ol id="source-list" class="source-list"></ol>
-          <div class="actions-row">
-            <button id="source-check" type="button" class="button secondary small">Check the fixed page</button>
-            <button id="source-ask" type="button" class="button ghost small">Ask again with the fixed page</button>
-            <button id="source-download" type="button" class="button ghost small">Download the fixed page</button>
-          </div>
-          <p id="source-status" class="status" role="status" aria-live="polite"></p>
-          <div id="source-again"></div>
-        </section>
         <section class="panel room" id="room" aria-labelledby="room-h">
-          <h2 id="room-h" tabindex="-1">Five readers push back</h2>
-          <p class="hint">Your head of comms, your compliance lead, a customer who asked, your head of growth and a sceptical board member each push on this report. Every point is tied to something in it. A point that is not tied to anything is marked as one reader's view, and anything that quotes words or numbers the answers and your facts do not have is dropped.</p>
+          <h2 id="room-h" tabindex="-1">Readers push back</h2>
+          <p class="hint">Up to five readers push on this report: your head of comms, your compliance lead, a customer who asked, your head of growth and a sceptical board member. A reader speaks only when the report gives them something to push on. With no key, each point restates a finding, a rival or a count in that reader's words. With your own key, an AI writes the points: one whose quote is in an answer is marked "Quote found", one tied to nothing is marked as one reader's view, and one that quotes words or numbers the answers and your facts do not have is dropped.</p>
           <ol id="room-list" class="room-list"></ol>
           <div id="room-dropped"></div>
           <div class="actions-row">
