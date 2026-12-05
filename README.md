@@ -1,6 +1,10 @@
 # FairAnswer
 
+[![Tests](https://github.com/growth-marketer-builds/fairanswer/actions/workflows/ci.yml/badge.svg)](https://github.com/growth-marketer-builds/fairanswer/actions/workflows/ci.yml) [![Licence: PolyForm Shield 1.0.0](https://img.shields.io/badge/licence-PolyForm%20Shield%201.0.0-1f3a8a)](LICENSE)
+
 See what AI assistants tell your customers about you, and fix what they get wrong.
+
+**Contents:** [Why it matters](#why-it-matters) · [Try it](#try-it) · [What it checks](#what-it-checks) · [What I decided, and why](#what-i-decided-and-why) · [Tested on every change](#tested-on-every-change) · [More](#more) · [Licence](#licence)
 
 **In 30 seconds, with a made-up crypto exchange:**
 
@@ -13,7 +17,6 @@ See what AI assistants tell your customers about you, and fix what they get wron
 **[Try the live demo](https://growth-marketer-builds.github.io/fairanswer/)**. No sign-up, and nothing you type leaves your browser unless you choose to use your own AI key. The Ask in buttons open that assistant's own site with your question in it, so the question goes to that assistant.
 
 ![The front page stepping through five made-up brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts. Beside it, the list of assistants it checks answers from](docs/images/showcase.gif)
-
 
 **Paste answers from:** ChatGPT · Claude · Perplexity · Gemini · Copilot · Google AI Overviews · Meta AI ·
 Grok · any other assistant.
