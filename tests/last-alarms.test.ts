@@ -169,7 +169,7 @@ describe('a scheme said to cover investment losses', () => {
   it('says plainly what the scheme protects and that it does not cover losses', () => {
     const facts = fromPage('Torvale is an investing app. Cash in your account is protected by the FSCS up to £85,000. Capital at risk.', 'Torvale');
     const f = findings(facts, 'Torvale is safe: if your investments fall in value, the FSCS will cover your losses.', 'Is my money safe with Torvale?').find((x) => x.plain === 'Says the FSCS covers investment losses.');
-    expect(f?.fact).toBe('The FSCS protects eligible deposits with Torvale if the firm fails, up to £85,000, but it does not cover investment losses.');
+    expect(f?.fact).toBe('The FSCS protects eligible investments and cash held with Torvale if the firm fails, up to £85,000, but it does not cover investment losses.');
   });
 
   it('keeps a note the brand wrote, with the part about losses added', () => {

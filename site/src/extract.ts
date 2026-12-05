@@ -885,7 +885,9 @@ export function extractFacts(text: string): Extracted {
         const hasNoun = /^[a-z]/i.test(rest) && !/^per\b/i.test(rest);
         value = `${n[0]}${!hasNoun && noun ? ` ${noun.toLowerCase()}` : ''}${rest ? ` ${rest}` : ''}`.replace(/\s+/g, ' ').trim();
       }
-      addFigure(label, value, '', '', scope);
+      // A column headed by a place ("UK | Ireland | US") holds that place's price: "Max 100GB price in the US".
+      const place = amount && MONEY.test(amount[0]) ? placeLabel(header) : undefined;
+      addFigure(place ? `${name} price in ${place}` : label, value, '', '', scope);
     }
     return said;
   };
@@ -1588,7 +1590,9 @@ export function brandName(given: string, domain?: string): string | undefined {
   const starts = new Set([0, ...[...text.matchAll(/[.!?;:]\s+|\n\s*/g)].map((m) => m.index! + m[0].length)]);
   const cands = [...text.matchAll(/(?<![\w@./-])([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*){0,2})/g)]
     .map((m) => ({ name: trim(m[1]!), raw: m[1]!, index: m.index! }))
-    .filter((x) => !NOT_A_NAME.has(x.name.split(/\s+/)[0]!.toLowerCase()) && !REGULATORS.includes(x.name) && !SCHEMES.includes(x.name));
+    .filter((x) => !NOT_A_NAME.has(x.name.split(/\s+/)[0]!.toLowerCase()) && !REGULATORS.includes(x.name) && !SCHEMES.includes(x.name))
+    // "United States" or "New Zealand" is a place the page names, never the brand.
+    .filter((x) => !COUNTRIES.some((c) => new RegExp(`^(?:${countryRe(c).source.replace(/^\\b|\\b$/g, '')})$`, 'i').test(x.raw.trim())));
   // "About Harrowgate Pay" as a heading names the brand, whole: an about page is about the company.
   const about = /^\s*About\s+([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*){0,2})\s*(?:\n|$)/.exec(text);
   if (about && !NOT_A_NAME.has(about[1]!.split(/\s+/)[0]!.toLowerCase()) && !GENERIC_WORD.test(about[1]!.split(/\s+/)[0]!)) {
@@ -1597,7 +1601,9 @@ export function brandName(given: string, domain?: string): string | undefined {
     return (cut > 0 ? ws.slice(0, cut) : ws).join(' ');
   }
   // "Tindrel pricing" or "Loomwell plans" as the first line names the brand.
-  const head = /^\s*([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*)?)\s+(?:pricing|plans?|prices|fees|rates|plans\s+and\s+pricing)\b/.exec(text);
+  // "Osterley Mobile SIM plans" and "Pennywren Audio speaker plans" name what the plans are for in between.
+  const head = /^\s*([A-Z][a-z][\w-]*(?:[ \t]+[A-Z][a-z][\w-]*)?)[ \t]+(?:[\w-]+[ \t]+){0,2}?(?:pricing|plans?|prices|fees|rates|plans[ \t]+and[ \t]+pricing)[ \t]*(?:\n|$)/.exec(text) ??
+    /^\s*([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*)?)\s+(?:pricing|plans?|prices|fees|rates|plans\s+and\s+pricing)\b/.exec(text);
   if (head && !NOT_A_NAME.has(head[1]!.split(/\s+/)[0]!.toLowerCase()) && !GENERIC_WORD.test(head[1]!.split(/\s+/)[0]!)) return trim(head[1]!);
   // A first line that is only a name ("Hollowfield Bank") is the brand.
   const only = /^\s*([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*){0,2})\s*(?:\n|$)/.exec(text);

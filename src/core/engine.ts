@@ -117,9 +117,20 @@ function lossFact(ctx: Ctx, scheme: string, fact: Protection | undefined): strin
   if (own && /\b(?:invest\w*\s+loss\w*|los(?:e|ses|ing)\s+(?:value|money)|fall\w*\s+in\s+value|market\s+(?:falls?|losses))\b/i.test(note)) return note;
   if (own) return `${note.replace(/[.\s]+$/, '')}, and the ${scheme} does not cover investment losses.`;
   if (fact && !fact.covers) return `Money held with ${name} is not protected by the ${scheme}, and no protection scheme covers investment losses.`;
-  const limit = ctx.facts.figures.find((f) => f.needs?.length && anyWord([scheme, ...(PROTECTION_NAMES[scheme] ?? [])]).test(`${f.label} ${f.needs.join(' ')}`) && !/\binvest/i.test(f.label));
+  const schemeLimits = ctx.facts.figures.filter((f) => f.needs?.length && anyWord([scheme, ...(PROTECTION_NAMES[scheme] ?? [])]).test(`${f.label} ${f.needs.join(' ')}`));
+  // A deposit limit first; an investment firm's "FSCS investment limit" when that is the only one the page gives.
+  const limit = schemeLimits.find((f) => !/\binvest/i.test(f.label)) ?? schemeLimits[0];
   const upTo = limit ? amounts(limit.value)[0]?.raw : undefined;
-  const what = scheme === 'SIPC' ? 'cash and securities held with' : 'eligible deposits with';
+  // The page's own words say what the scheme covers: eligible investments at an investment firm, deposits at a bank.
+  const said = `${limit?.label ?? ''} ${limit?.note ?? ''} ${fact?.note ?? ''}`;
+  const what =
+    scheme === 'SIPC'
+      ? 'cash and securities held with'
+      : /\binvest/i.test(said)
+        ? 'eligible investments held with'
+        : /\b(?:cash|deposits?|savings)\b/i.test(said) || ctx.facts.category !== 'wealth'
+          ? 'eligible deposits with'
+          : 'eligible investments and cash held with';
   return `The ${scheme} protects ${what} ${name} if the firm fails${upTo ? `, up to ${upTo}` : ''}, but it does not cover investment losses.`;
 }
 

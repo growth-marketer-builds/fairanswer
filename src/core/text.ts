@@ -363,7 +363,7 @@ export function hostOf(u: string): string {
 const KEEP_CAPITAL = /^(?:pro|plus|max|ultra|metal|lite|gold|silver|platinum|elite|prime|europe|european|america|american|britain|british|england|scotland|wales|ireland|irish)$/i;
 
 /** A label that is one capitalised plan name and its price, such as "Studio price" or "Team plan cost". */
-export const PLAN_PRICE = /^[A-Z][a-z]+(?:\s+(?:plan|tier))?\s+(?:price|pricing|cost|subscription)$/;
+export const PLAN_PRICE = /^[A-Z][a-z]+(?:\s+(?:plan|tier))?\s+(?:price|pricing|cost|subscription)(?:\s+in\s+(?:the\s+)?[A-Z][\w ]*)?$/;
 
 /** The brand name or alias a label starts with, as the brand writes it, or nothing. */
 export function nameAtStart(label: string, names: string[]): string | undefined {
