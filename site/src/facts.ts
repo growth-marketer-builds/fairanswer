@@ -196,7 +196,7 @@ const BARE = /^(?:charges?|fees?|prices?|costs?|rates?|amounts?|totals?|plans?|l
 /** Whether a row name is too untidy to show or to ask about: it starts with a mark or a preposition, or is a question. */
 export function junkLabel(label: string): boolean {
   const l = label.trim();
-  return !l || /^[^A-Za-z0-9£$€]/.test(l) || PREPOSITION.test(l) || QUESTION.test(l) || BARE.test(l) || /[|\\]/.test(l) || l.split(/\s+/).length > 7;
+  return !l || /^[^A-Za-z0-9£$€]/.test(l) || PREPOSITION.test(l) || QUESTION.test(l) || BARE.test(l) || /[|\\]/.test(l) || l.split(/\s+/).length > (/\sin\s/.test(l) ? 10 : 7);
 }
 
 export function suggestQuestions(f: BrandFacts): string[] {

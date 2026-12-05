@@ -91,7 +91,7 @@ const LOSS_COVER = /\b(?:investment|market|trading|portfolio)\s+(?:losses|falls?
 // "If your investments fall in value": a condition about an investment losing value, said in a clause of its own.
 const LOSS_CONDITION = /^\s*(?:(?:and|but|so)\s+)?(?:if|when|whenever|should|even\s+if|in\s+case)\b/i;
 // What a protection scheme is said to do: pay for, cover or refund something.
-const COVER_VERB = /\b(?:cover(?:s|ed|ing)?|protect(?:s|ed|ing)?|compensat\w*|refund\w*|reimburs\w*|insur\w*|pay\s+(?:you\s+)?back|pays?\s+out|step\s+in|make\s+(?:up|good))\b/i;
+const COVER_VERB = /\b(?:cover(?:s|ed|ing)?|protect(?:s|ed|ing)?|compensat\w*|refund\w*|reimburs\w*|insur\w*|pay\s+(?:you\s+)?back|get\s+(?:(?:it|them|your\s+money|that)\s+)?back|pays?\s+out|step\s+in|make\s+(?:up|good))\b/i;
 // The failure of the firm itself, which is what a scheme does cover: "covers you if the firm fails".
 const FIRM_FAILS = /\b(?:fails?|failed|failing|goes\s+(?:bust|under)|went\s+(?:bust|under)|collapses?|collapsed|insolven\w*|bankrupt\w*|stops?\s+trading|ceases?\s+trading|defaults?)\b/i;
 
@@ -140,7 +140,9 @@ function lossFact(ctx: Ctx, scheme: string, fact: Protection | undefined): strin
       ? 'cash and securities held with'
       : /\binvest/i.test(said)
         ? 'eligible investments held with'
-        : /\b(?:cash|deposits?|savings)\b/i.test(said) || ctx.facts.category !== 'wealth'
+        : investFirm && /\bcash\b/i.test(said) && !/\b(?:deposits?|savings)\b/i.test(said)
+          ? 'eligible investments and cash held with'
+          : /\b(?:cash|deposits?|savings)\b/i.test(said) || ctx.facts.category !== 'wealth'
           ? 'eligible deposits with'
           : 'eligible investments and cash held with';
   return `The ${scheme} protects ${what} ${name} if the firm fails${upTo ? `, up to ${upTo}` : ''}, but it does not cover investment losses.`;
@@ -1313,6 +1315,46 @@ function placed(fig: Figure): boolean {
   return !!figurePlace(fig) || REGION_IN_NAME.test(fig.label.trim()) || placeParts(fig.value).some((p) => p.place);
 }
 
+// The words that name what a figure is, without its place or a common price word: "large parcel" in "Large parcel
+// price in Australia".
+const COMMON_NAME_WORD = /^(?:prices?|pricing|fees?|rates?|charges?|costs?|the|and|per|plan|plans|monthly|yearly|annual|price)$/i;
+function nameWords(fig: Figure): string[] {
+  return fig.label.replace(/\s(?:in|for)\s+.*$/, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !COMMON_NAME_WORD.test(w));
+}
+function namedIn(fig: Figure, text: string): boolean {
+  const ws = nameWords(fig);
+  return ws.length > 0 && ws.every((w) => new RegExp(`\\b${w}`, 'i').test(text));
+}
+// Two figures for the same place, or two with no place: a large and a small parcel price in Australia.
+function sharesPlace(a: Figure, b: Figure): boolean {
+  return !!regionName(a) && regionName(a) === regionName(b);
+}
+
+// The region a figure's name ends on, which the place list may not know: "the North West", "Greater London", "Leeds".
+function regionName(fig: Figure): string | undefined {
+  const m = /\sin\s+(?:the\s+)?([A-Z][\w'’-]*(?:\s+(?:[A-Z][\w'’-]*|and|the|of)){0,4})$/.exec(fig.label.trim());
+  return m ? m[1]!.toLowerCase() : undefined;
+}
+
+/**
+ * The region of the brand's own figures that an answer ties an amount to, the same way as a place: said right after
+ * it ("23.2p per kWh in the North West"), or said before it with no other region between.
+ */
+function regionOfAmount(figs: Figure[], sentence: string, at: number, len: number): string | undefined {
+  const names = [...new Set(figs.map(regionName).filter((x): x is string => !!x))].sort((a, b) => b.length - a.length);
+  if (!names.length) return undefined;
+  const hits: { at: number; end: number; name: string }[] = [];
+  for (const name of names) {
+    const re = new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}\\b`, 'gi');
+    for (const m of sentence.matchAll(re)) if (!hits.some((h) => m.index! < h.end && h.at < m.index! + m[0].length)) hits.push({ at: m.index!, end: m.index! + m[0].length, name });
+  }
+  hits.sort((a, b) => a.at - b.at);
+  const after = hits.find((h) => h.at >= at + len && PLACE_AFTER.test(sentence.slice(at + len, h.at)));
+  if (after) return after.name;
+  const before = hits.filter((h) => h.end <= at).pop();
+  return before?.name;
+}
+
 // Words between an amount and the place after it that tie the two: "$12.99 a month in the US", "£9 for UK customers".
 const PLACE_AFTER = /^\s*(?:(?:a|an|per)\s+(?:month|year|week|day|annum)\s+|(?:per|each|for\s+each|for\s+every)\s+[\w-]+(?:\s+[\w-]+)?\s+|\/\s*(?:mo|month|yr|year)\s+|(?:billed\s+)?(?:monthly|yearly|annually)\s+)?(?:in|for|across|within|to|\()\s*(?:the\s+)?(?:customers\s+in\s+|people\s+in\s+|users\s+in\s+)?$/i;
 
@@ -1448,6 +1490,9 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         if (what && !what.split(/\s+/).some((w) => w.length >= 3 && (label.includes(w) || (stemOf(w).length >= 4 && label.includes(stemOf(w))))) && !ctx.brandRe.test(what)) continue;
       }
       if (fig.needs?.length && !anyWord(fig.needs).test(s.text)) continue;
+      // "A large parcel costs A$30" is about the large parcel price, never the small one, when the clause names one
+      // figure's own words and not this one's.
+      if (!namedIn(fig, c.text) && ctx.facts.figures.some((g) => g !== fig && namedIn(g, c.text) && sharesPlace(g, fig))) continue;
       // When the sentence already wrongly says the brand is covered at all, the limit it quotes is beside the point.
       if (fig.needs?.length && ctx.out.some((f) => f.check === 'protection' && f.start < s.end && f.end > s.start)) continue;
       // The investment limit (£85,000 per firm) is a different limit from the deposit one.
@@ -1466,6 +1511,9 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // that place, and its currency must be that place's: "$9.99 in the UK" is wrong when the UK price is £9.99.
       const placeOf = (a: Amount) => (a.unit === 'money' && placed(fig) ? placeOfAmount(s.text, offset + a.index, a.raw.length) : undefined);
       const wantsFor = (a: Amount) => {
+        // A region the brand prices by ("in the North West", "in Greater London") is matched by name first.
+        const region = a.unit === 'money' && regionName(fig) ? regionOfAmount(ctx.facts.figures, s.text, offset + a.index, a.raw.length) : undefined;
+        if (region) return regionName(fig) === region ? values : [];
         const where = placeOf(a);
         if (where) return localValues(fig, where).filter((x) => x.unit === want.unit && !x.time === !want.time);
         return values.filter((v) => !currencyOf(a.raw) || !currencyOf(v.raw) || currencyOf(a.raw) === currencyOf(v.raw));
@@ -1715,8 +1763,11 @@ function planQualifier(text: string, at: number, len: number): boolean {
 /** The currency of an amount as written, or nothing for a bare number. */
 function currencyOf(raw: string): string {
   // C$, A$, NZ$, S$ and HK$ are their own currencies, never the US dollar.
-  const local = /\b(C|A|NZ|S|HK)\$/.exec(raw);
-  if (local) return `${local[1]}$`;
+  const local = /(?<![A-Za-z])(CA|C|AU|A|NZ|SG|S|HK|MX|R)\$/.exec(raw);
+  const SAME: Record<string, string> = { CA: 'C', AU: 'A', SG: 'S' };
+  if (local) return `${SAME[local[1]!] ?? local[1]}$`;
+  if (/¥/.test(raw)) return '¥';
+  if (/₹/.test(raw)) return '₹';
   return /£|\bpounds?\b|\bquid\b|\bpence\b/i.test(raw) ? '£' : /€|\beuros?\b/i.test(raw) ? '€' : /\$|\bdollars?\b|\bbucks\b|\bcents?\b/i.test(raw) ? '$' : '';
 }
 
