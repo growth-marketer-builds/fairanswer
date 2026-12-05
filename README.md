@@ -22,9 +22,9 @@ See what AI assistants tell your customers about you, and fix what they get wron
 Grok · any other assistant.
 
 - **Checks every answer against your own facts:** wrong facts, risky claims such as "safe" or "guaranteed", missing risk warnings, out-of-date prices and fees, and answers that recommend a rival without naming you.
-- **Works for any brand:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings).
+- **Works for any brand with answers in English:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings). That layer knows the UK best, and also reads the main US and Canadian schemes such as the FDIC, SIPC and CDIC.
 - **Writes the fix:** the line on your own page to change, tested before and after, plus plain questions and answers for your FAQ, a Word report and a spreadsheet for the team.
-- **Tracks it:** a command line tool and a GitHub Actions workflow ask the same questions every week or month and fail the run on a must-fix answer.
+- **Tracks it:** with your own AI keys, a command line tool and a GitHub Actions workflow ask the same questions every week or month and fail the run on a must-fix answer.
 
 ## Why it matters
 
@@ -39,7 +39,7 @@ Most marketing teams never see these answers.
 ## Try it
 
 Open the [live demo](https://growth-marketer-builds.github.io/fairanswer/) and pick one of five made-up
-brands, or check your own in about 10 minutes with nothing to install:
+brands, or check your own with nothing to install:
 
 1. **Add your facts.** Paste your pricing or about page and FairAnswer fills in your prices, plans,
    regulators and markets for you to check.
@@ -99,8 +99,8 @@ not accuracy on answers the rules have never seen.
 | --- | ---: | ---: | --- | --- |
 | Practice | 56 | 21 | The maintainer, while building the checks | `npm run bench` |
 | Held back | 24 | 9 | The maintainer, after the checks were built | `npm run bench -- holdout` |
-| Reviewer set 1 | 30 | 12 | A fresh Claude session that saw only the brand facts | `npm run bench -- blind` |
-| Reviewer set 2 | 50 | 18 | A second fresh session, same rule, 4 December 2026 | `npm run bench -- blind2` |
+| Reviewer set 1 | 30 | 12 | A fresh Claude session that saw only the brand facts | `npm run bench -- reviewer1` |
+| Reviewer set 2 | 50 | 18 | A second fresh session, same rule, 4 December 2026 | `npm run bench -- reviewer2` |
 
 Every set also runs re-worded (`npm run bench:reworded -- <set>`): verbs swapped, numbers written as
 words and "%" written as "percent", so a rule that only matches one phrasing shows up. The quick check

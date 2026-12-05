@@ -41,7 +41,7 @@ describe('names taken from a pasted page', () => {
   });
 });
 
-describe('fixes from blind set 4', () => {
+describe('fixes from reviewer set 4', () => {
   it('reads a Plus plan price under a heading', () => {
     expect(fig('# Wrenpay pricing\n\n## Plus: $6 a month\nAdds a metal card.')['Plus price']).toBe('$6 per month');
   });

@@ -63,6 +63,8 @@ export const PROTECTION_NAMES: Record<string, string[]> = {
   CDIC: ['CDIC', 'Canada Deposit Insurance Corporation'],
 };
 // "Protected up to £85,000", "insured to $250,000": the cover a deposit scheme gives, with or without its name.
+/** Money back from a scheme, or money back if the firm fails: "get your money back from the compensation scheme". */
+export const MONEY_BACK_IF_FAILS = /\b(?:get|gets|getting|receive|be\s+paid|be\s+refunded|be\s+compensated)\s+(?:(?:all|every\s+penny|every\s+cent)\s+(?:of\s+)?)?(?:(?:your|their|the|customers['’]?)\s+(?:money|cash|funds|deposits?|savings|crypto|coins|assets|balance)\s+)?(?:back|in\s+full|refunded)?\b[^.;]{0,50}?\b(?:from|by|through|via|under)\s+(?:a|an|the)\s+(?:(?:government|deposit|investor|customer|financial)\s+)?(?:compensation|protection|guarantee|insurance)\s+(?:scheme|fund|programme|program)\b|\b(?:if|should|when|in\s+case)\b[^.;]{0,40}?\b(?:went|goes|go|gone)\s+(?:bust|under)\b[^.;]{0,40}?\b(?:get|gets|receive)\s+(?:all\s+(?:of\s+)?)?(?:your|their)\s+(?:money|cash|funds|crypto|coins|savings|deposits?|assets)\s+back\b/i;
 export const PROTECTED_UP_TO = /\b(?:protected|covered|insured|guaranteed)\s+(?:up\s+to|to)\s+([£$€]\s?\d[\d,]*(?:\.\d+)?(?:k|m)?|\d[\d,]*(?:\.\d+)?\s*(?:pounds|dollars|euros))/i;
 export const GENERIC_SCHEME = /\b(?:government[- ]backed|(?:deposit\s+)?compensation\s+scheme|deposit\s+(?:protection|guarantee|insurance)\s+scheme)\b/i;
 export const PROTECTED_WORDS = /\b(?:protect\w*|cover\w*|insur\w*|backed|eligible|guarantee\w*|reimburs\w*|refund\w*|compensat\w*|up\s+to\s+[£$€]\s?\d)/i;
@@ -170,6 +172,8 @@ export const PAID_ONLY = [
   /\b(?:paid|premium)[- ]only\b/i,
   /\b(?:is|are)\s+(?:a\s+|an\s+)?(?:Pro|paid|premium|business|enterprise)[- ](?:plan\s+|tier\s+)?(?:only\s+)?features?\b/i,
   /\b(?:have|has|need|needs)\s+to\s+be\s+on\s+(?:a\s+|the\s+)?(?:Pro|paid|premium|business|enterprise|higher)\b/i,
+  // "Locked behind the Pro tier", "reserved for paid plans", "behind a paywall".
+  /\b(?:locked|gated|hidden|kept|stuck)\s+behind\s+(?:a\s+|an\s+|the\s+)?(?:[\w'’]+\s+){0,2}?(?:paid|premium|pro|business|enterprise|higher|upgrade|paywall)\b|\b(?:reserved|exclusive)\s+(?:for|to)\s+(?:the\s+)?(?:[\w'’]+\s+){0,2}?(?:paid|premium|pro|business|enterprise|higher)\s+(?:plans?|tiers?|subscribers?|users|customers|accounts?)\b|\bbehind\s+a\s+paywall\b|\bpaywalled\b/i,
 ];
 
 // "Doesn't seem to be regulated", "may be authorised": a status the answer only guesses at is should fix.
@@ -326,6 +330,19 @@ export function checkProtection(ctx: Ctx, s: Span): void {
         kind: 'wrong-fact',
         severity: 'high',
         plain: `Says money held with ${ctx.facts.name} is protected up to ${upTo[1]!.trim()}.`,
+        fact: ctx.facts.protection[0]!.note,
+        why: 'A customer may believe their money is covered if the firm fails. If it is not, they carry a risk they were told they did not have.',
+        fix: 'Say plainly on the product page which money is protected and which is not, and by which scheme.',
+        check: 'protection',
+      });
+    }
+    // "If Kestrova went bust you would get your money back from the compensation scheme": cover promised in other words.
+    const back = MONEY_BACK_IF_FAILS.exec(c.text);
+    if (back && noCover && !hasNegation(c.text.slice(0, back.index + back[0].length).replace(/\b(?:went|go(?:es)?|gone)\s+(?:bust|under)\b/gi, ''))) {
+      add(ctx, c, {
+        kind: 'wrong-fact',
+        severity: 'high',
+        plain: `Says customers would get their money back if ${ctx.facts.name} failed.`,
         fact: ctx.facts.protection[0]!.note,
         why: 'A customer may believe their money is covered if the firm fails. If it is not, they carry a risk they were told they did not have.',
         fix: 'Say plainly on the product page which money is protected and which is not, and by which scheme.',

@@ -1,4 +1,4 @@
-// Fixes from a fourth blind set, written by a reviewer who never saw the code and run once, end to end, from a
+// Fixes from a fourth reviewer set, written by a reviewer who never saw the code and run once, end to end, from a
 // pasted blurb. That set is spent, so every test here uses new made-up brands and new wording, and each area has
 // close lines that must stay clean.
 import { describe, expect, it } from 'vitest';

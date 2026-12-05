@@ -250,4 +250,4 @@ export interface Report {
 }
 
 export const DISCLAIMER =
-  'FairAnswer is a pre-check, not legal advice. It compares AI answers with the facts you entered and flags likely problems. It can miss things and can be wrong. "Nothing flagged by FairAnswer" does not mean an answer is correct or that any content meets the rules.';
+  'FairAnswer is a pre-check, not legal advice. It compares AI answers with the facts you entered and flags likely problems. It can miss things and can be wrong. "Nothing flagged against your facts" does not mean an answer is correct or that any content meets the rules.';

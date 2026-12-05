@@ -19,6 +19,8 @@ jobs:
       - run: npm run scan
       - run: npm run lint
       - run: npm test
+      # All four regression sets, as written and re-worded. Any miss or false alarm fails the run.
+      - run: npm run bench:all
       - run: npm run build
   demo:
     # Opens the built demo in Chromium at desktop and phone sizes, light and dark, and runs axe for WCAG 2.2 AA.

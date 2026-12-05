@@ -16,6 +16,7 @@
     "test": "vitest run",
     "bench": "tsx scripts/bench.ts",
     "bench:reworded": "tsx scripts/bench.ts --mutate",
+    "bench:all": "for s in dev holdout reviewer1 reviewer2; do tsx scripts/bench.ts $s && tsx scripts/bench.ts $s --mutate || exit 1; done",
     "scan": "bash scripts/scan.sh",
     "lint": "tsc --noEmit && node scripts/lint-copy.mjs",
     "check:demo": "npm run build:site && node scripts/check-demo.mjs",

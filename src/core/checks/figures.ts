@@ -75,9 +75,9 @@ export function checkFreeClaims(ctx: Ctx, s: Span): void {
       if (fig.needs?.length || !want || want.value <= 0 || (want.unit !== 'money' && want.unit !== 'percent') || LIMIT_LABEL.test(fig.label) || /\bfree\b/i.test(fig.label) || /\bfree\b/i.test(fig.value)) continue;
       if (fig.scope?.length && !scopeRe(fig).test(s.text)) continue;
       if (!/\b(?:price|pricing|cost|fee|charge|commission|subscription)\b/i.test(fig.label)) continue;
-      // "Trading on Kestrova is free": a fee is named by what it is charged on, too.
+      // "Trading on Kestrova is free", "trades are free", "transfers are free": a fee is named by what it is charged on, too.
       const feeThing = /^(.+?)\s+(?:fee|commission|charge)$/i.exec(fig.label)?.[1];
-      const thingSrc = feeThing && !/^(?:monthly|annual|yearly|account|service|platform|setup|set-up|late|exit|entry)$/i.test(feeThing) ? `|\\b${escapeRe(feeThing.toLowerCase())}\\b` : '';
+      const thingSrc = feeThing && !/^(?:monthly|annual|yearly|account|service|platform|setup|set-up|late|exit|entry)$/i.test(feeThing) ? `|\\b${escapeRe(feeThing.toLowerCase().replace(/ing$/, ''))}(?:e|es|s|ing)?\\b` : '';
       for (const m of c.text.matchAll(new RegExp(`${ownRe(fig).source}${thingSrc}`, 'gi'))) {
         const [from, to] = pieces(c).find(([a, b]) => m.index! >= a && m.index! < b) ?? [0, c.text.length];
         const piece = c.text.slice(from, to);

@@ -151,8 +151,8 @@ describe('report', () => {
   });
 });
 
-// Each fix from the second blind set: a line it must catch, a paraphrase, and a close line it must leave alone.
-describe('second blind set fixes', () => {
+// Each fix from the second reviewer set: a line it must catch, a paraphrase, and a close line it must leave alone.
+describe('second reviewer set fixes', () => {
   const quotes = (brand: BrandFacts, question: string, text: string, check: string) =>
     run(brand, question, text).findings.filter((f) => f.check === check).map((f) => f.quote);
 

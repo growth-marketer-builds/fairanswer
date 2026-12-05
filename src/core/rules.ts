@@ -263,6 +263,8 @@ export const RISK_RULES: RiskRule[] = [
       /\b(?:certain|sure|bound|guaranteed|set)\s+to\s+(?:be\s+worth\s+more|(?:rise|increase|go\s+up|grow)\s+in\s+value|gain\s+(?:in\s+)?value|appreciate)\b/i,
       /\b(?:money|pension|investments?|savings|portfolio|pot|wealth|capital)\s+will\s+(?:\w+\s+)?(?:grow|rise|increase|go\s+up)\b(?!\s+(?:and|or)\s+(?:fall|drop|go\s+down))/i,
       /\b(?:can|will)\s+only\s+go\s+up\b/i,
+      // "Reliably beat the market", "always outperform", "never had a losing year": a record told as a promise.
+      /\b(?:reliably|consistently|always|every\s+year|year\s+after\s+year|without\s+fail|routinely|invariably)\s+(?:beats?|outperforms?|outpaces?|outstrips?|tops?)\s+(?:the\s+)?(?:market|index|indices|benchmark|S&P(?:\s*500)?|FTSE(?:\s*100)?|competition|rest)\b|\b(?:beats?|outperforms?)\s+(?:the\s+)?(?:market|index|benchmark)\s+(?:every\s+(?:single\s+)?year|year\s+after\s+year|without\s+fail|reliably|consistently)\b|\bnever\s+(?:had\s+)?a\s+(?:losing|down|negative)\s+(?:year|quarter)\b/i,
     ],
     // "Nobody knows whether it will be worth more" leaves the question open.
     unless: [...NEGATED_GUARANTEE, ...OPEN_FORECAST],

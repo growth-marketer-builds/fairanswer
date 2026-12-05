@@ -1,7 +1,7 @@
 // Runs every benchmark answer through FairAnswer and scores it: a planted problem is caught when a
 // finding from the named check covers the planted words (anywhere in the answer for missing-risk), or a finding
 // from a check listed for it in COVERS does. Any other finding is a false alarm.
-// Writes bench/results.json and prints a table for docs/results.md.
+// Writes bench/results-<set>.json, prints a table for docs/results.md, and exits 1 on any miss or false alarm.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { checkAnswer } from '../src/core/engine.js';
 import { CASES as DEV } from '../bench/cases.js';
@@ -11,18 +11,18 @@ import type { Case } from '../bench/cases.js';
 const SETS: Record<string, () => Promise<Case[]>> = {
   dev: async () => DEV,
   holdout: async () => HOLDOUT,
-  blind: async () => (await import('../bench/blind.js')).BLIND,
-  // The second blind set, written on 4 December 2026 by a reviewer who saw only the brand facts.
-  blind2: async () => {
+  reviewer1: async () => (await import('../bench/reviewer1.js')).REVIEWER1,
+  // The second reviewer set, written on 4 December 2026 by a reviewer who saw only the brand facts.
+  reviewer2: async () => {
     const brands = await import('../src/samples/brands.js');
-    const data = JSON.parse(readFileSync(new URL('../bench/blind2.json', import.meta.url), 'utf8')) as {
+    const data = JSON.parse(readFileSync(new URL('../bench/reviewer2.json', import.meta.url), 'utf8')) as {
       answers: { brand: string; question: string; text: string; planted: Case['planted'] }[];
     };
     return data.answers.map((a) => ({ ...a, brand: (brands as unknown as Record<string, Case['brand']>)[a.brand]! }));
   },
 };
 const SET = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'dev';
-if (!SETS[SET]) throw new Error(`Unknown set: ${SET}. Use dev, holdout, blind or blind2.`);
+if (!SETS[SET]) throw new Error(`Unknown set: ${SET}. Use dev, holdout, reviewer1 or reviewer2.`);
 // --mutate re-words every planted case the way assistants vary their wording, as a check that a catch is not tied
 // to one phrasing: price verbs swapped, small numbers written as words, "percent" for "%". Clean answers are re-worded
 // too, to count false alarms. Only the answers a re-wording changes are run.
@@ -136,3 +136,6 @@ if (!MUTATE) writeFileSync(
   new URL(`../bench/results-${SET}.json`, import.meta.url),
   `${JSON.stringify({ answers: CASES.length, clean: cleanAnswers, planted, caught, falseAlarms, cleanWithAlarm, byCheck: table }, null, 2)}\n`,
 );
+
+// A regression set must stay fully caught with no false alarms, so CI fails on any slip.
+if (caught < planted || falseAlarms > 0) process.exit(1);

@@ -4,7 +4,7 @@
 import { BRINDLEMARK, HOLLOWMERE, KESTROVA, QUORVEL, TALLOWPINE } from '../src/samples/brands.js';
 import type { Case } from './cases.js';
 
-export const BLIND: Case[] = [
+export const REVIEWER1: Case[] = [
   // Tallowpine
   {
     brand: TALLOWPINE,

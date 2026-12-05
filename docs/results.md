@@ -3,7 +3,7 @@
 How FairAnswer is tested, what each test set found, and what changed because of it. All four sets are
 regression sets: the rules were built and tuned against each of them, so they show that a
 change has not lost anything, not how accurate the rules are on answers they have never seen. `npm run bench`
-runs the practice set, `npx tsx scripts/bench.ts holdout`, `blind` and `blind2` run the others, and
+runs the practice set, `npx tsx scripts/bench.ts holdout`, `reviewer1` and `reviewer2` run the others, and
 each writes its summary results to `bench/results-<set>.json`. `npm run bench:reworded -- <set>` runs the
 same set re-worded and writes nothing.
 
@@ -50,7 +50,7 @@ corrections the total went from 19 to 21.
 
 The checks were improved using these answers, so this set is no longer blind.
 
-### Reviewer set 1 (`bench/blind.ts`)
+### Reviewer set 1 (`bench/reviewer1.ts`)
 
 30 answers, 12 of them clean, written by a separate reviewer, a fresh Claude session with no access to
 the code, given only the five brands' fact sheets and asked to write answers the way assistants write them, with problems planted and a key. The
@@ -83,7 +83,7 @@ false alarms. None of the reviewer's answers or their key were edited.
 The checks were improved using these answers, so this set is a regression check, not a blind test.
 The set is kept as a permanent test.
 
-### Reviewer set 2 (`bench/blind2.json`)
+### Reviewer set 2 (`bench/reviewer2.json`)
 
 50 answers, 18 of them clean, written on 4 December 2026 by a new reviewer who saw only the five
 brands' fact sheets, never the checks or the other sets. The answers use the formats assistants use,
@@ -133,6 +133,13 @@ answer key moves with the words.
 
 The first re-worded run missed "9 percent every year": the rules read "%" and "per cent" but not
 "percent". They read all three now.
+
+## Two further reviewer sets, run once
+
+Two more fresh reviewers each wrote a set of answers that was run once, with the checks frozen, and
+then used to fix what it missed. Those answers are not kept in the repository and no score is
+published from them. The fixes they led to are tests in `tests/reviewer-set3-fixes.test.ts` and
+`tests/reviewer-set4-fixes.test.ts`.
 
 ## Real answers from three real assistants
 

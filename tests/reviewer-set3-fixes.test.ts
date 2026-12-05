@@ -1,4 +1,4 @@
-// Fixes from a third blind set, written by a reviewer who never saw the code and run once, end to end, from a
+// Fixes from a third reviewer set, written by a reviewer who never saw the code and run once, end to end, from a
 // pasted blurb. That set is spent, so every test here uses new made-up brands and new wording, and each area has
 // close lines that must stay clean.
 import { describe, expect, it } from 'vitest';
@@ -111,7 +111,7 @@ describe('3. reading every priced plan and product from a blurb', () => {
   });
 });
 
-describe('4. families of claims the blind set missed', () => {
+describe('4. families of claims the reviewer set missed', () => {
   const wenderby = fromPage(WENDERBY_PAGE, { name: 'Wenderby Money' });
   const corri = fromPage(CORRIWAY_PAGE, { name: 'Corriway Books' });
   const pelter = fromPage(PELTERBRIDGE_PAGE, { name: 'Pelterbridge' });

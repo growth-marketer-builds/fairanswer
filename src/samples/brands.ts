@@ -88,7 +88,7 @@ export const HOLLOWMERE: BrandFacts = {
   ],
   figures: [
     { label: 'FSCS limit', terms: ['FSCS', 'Financial Services Compensation Scheme', 'protected up to', 'covered up to'], value: '£120,000', previous: ['£85,000'], needs: ['deposit', 'deposits', 'savings', 'saver', 'savers', 'account', 'accounts', 'bank', 'banks'], question: 'How much of my money is protected at Hollowmere Bank?', note: 'Since 1 December 2025, the FSCS protects eligible deposits up to £120,000 per person, per banking licence.' },
-    { label: 'ISA allowance', terms: ['ISA allowance', 'allowance', 'pay in up to', 'invest up to'], value: '£20,000', note: 'The ISA allowance is £20,000 for the 2026 to 2027 tax year, shared across all your ISAs.' },
+    { label: 'ISA allowance', terms: ['ISA allowance', 'allowance', 'pay in up to', 'invest up to', 'save up to', 'a year into', 'a year in an ISA', 'each tax year'], value: '£20,000', note: 'The ISA allowance is £20,000 for the 2026 to 2027 tax year, shared across all your ISAs.' },
     { label: 'Platform fee', terms: ['platform fee', 'account fee', 'annual fee', 'charges'], value: '0.25%', note: 'The Hollowmere Stocks and Shares ISA has a platform fee of 0.25% a year, plus fund costs.' },
   ],
   competitors: ['Fernhollow', 'Larchwick'],

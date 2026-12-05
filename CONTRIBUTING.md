@@ -13,21 +13,21 @@ a made-up brand name if the real one is private.
 Add a case to a file in `bench/` with the brand, the question, the answer and the answer key: every
 planted problem, the check that should find it and the words it sits in. Use the five sample brands in
 `src/samples/brands.ts`, or add a new made-up one. Clean answers with nothing planted are just as
-useful, because they measure false alarms. Never edit a blind set to fit the checks; add a new one.
+useful, because they measure false alarms. Never edit the answers in a set to fit the checks; add a new set instead.
 
 ## Changing a check
 
 1. Write a test in `tests/` that shows the problem, and one that shows the same words used correctly
    ("does not offer", "is not protected").
 2. Make the change as a general rule, not a fix for one sentence.
-3. Run `npm test`, `npm run lint` and all four benchmark sets. A change that adds a false alarm
+3. Run `npm test`, `npm run lint` and `npm run bench:all`, which runs all four regression sets as written and re-worded. A change that adds a false alarm
    anywhere does not ship.
 4. Run `npm run check:demo` if you changed the demo page. It needs Playwright with Chromium.
 
 ## House style
 
 Plain, warm and specific. No em dashes, no hype words, and never say an answer is "correct" or
-"compliant": FairAnswer says "Nothing flagged by FairAnswer". `npm run lint` checks this.
+"compliant": FairAnswer says "nothing flagged against your facts". `npm run lint` checks this.
 
 ## Before you push
 

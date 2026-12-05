@@ -62,9 +62,26 @@ const PLACES: string[][] = [
   ['Alberta', 'Calgary', 'Edmonton'],
   // Named so "New Jersey" is never read as Jersey in the Channel Islands.
   ['New Jersey'],
+  // The biggest US states, so "residents of New York and California" is read as the US. Named so "New Mexico" is
+  // never read as Mexico.
+  ['California', 'Californian', 'Californians', 'Los Angeles', 'San Francisco'],
+  ['New York', 'New Yorkers', 'NYC'],
+  ['Texas', 'Texan', 'Texans', 'Houston', 'Dallas', 'Austin'],
+  ['Florida', 'Floridians', 'Miami'],
+  ['Illinois', 'Chicago'],
+  ['Massachusetts', 'Boston'],
+  ['Pennsylvania', 'Philadelphia'],
+  ['Ohio'],
+  ['Michigan', 'Detroit'],
+  ['Arizona', 'Phoenix'],
+  ['Colorado', 'Denver'],
+  ['Nevada', 'Las Vegas'],
+  ['New Mexico'],
 ];
 /** Places inside a bigger one, which take its answer only when the bigger place is not served. */
-const INSIDE_UNSERVED: Record<string, string> = { Alaska: 'US', Hawaii: 'US', 'Puerto Rico': 'US', 'New Jersey': 'US', Quebec: 'Canada', Ontario: 'Canada', 'British Columbia': 'Canada', Alberta: 'Canada' };
+const INSIDE_UNSERVED: Record<string, string> = { Alaska: 'US', Hawaii: 'US', 'Puerto Rico': 'US', 'New Jersey': 'US', California: 'US', 'New York': 'US', Texas: 'US', Florida: 'US', Illinois: 'US', Massachusetts: 'US', Pennsylvania: 'US', Ohio: 'US', Michigan: 'US', Arizona: 'US', Colorado: 'US', Nevada: 'US', 'New Mexico': 'US', Quebec: 'Canada', Ontario: 'Canada', 'British Columbia': 'Canada', Alberta: 'Canada' };
+/** Places in INSIDE_UNSERVED that are states of the US, not territories. */
+const US_STATES = new Set(['Alaska', 'Hawaii', 'New Jersey', 'California', 'New York', 'Texas', 'Florida', 'Illinois', 'Massachusetts', 'Pennsylvania', 'Ohio', 'Michigan', 'Arizona', 'Colorado', 'Nevada', 'New Mexico']);
 /** The place a part belongs to when the facts leave it out: England and Northern Ireland take the UK's answer. */
 const PART_OF: Record<string, string> = { England: 'UK', Scotland: 'UK', Wales: 'UK', 'Northern Ireland': 'UK', 'Scottish Islands': 'UK', 'Channel Islands': 'UK', 'Isle of Man': 'UK' };
 /** EU members, which take the EU's answer when the facts do not name them. */
@@ -456,6 +473,9 @@ export function productRe(terms: string[]): { exec(text: string): RegExpExecArra
     const word = `(?!${stop}\\b)[a-z]+(?:-[a-z]+)*`;
     res.push(new RegExp(`(?<![a-z0-9])free(?:-[a-z]+){0,3}(?:\\s+${word}){0,2}[\\s-]+(?:${gapped.join('|')})(?![a-z0-9])`, 'i'));
   }
+  // "Pays 3% on your balance" is interest, said without the word.
+  if (terms.some((t) => /^interest$/i.test(t.trim())))
+    res.push(/\b(?:pays?|paying|paid|earns?|earning|gives?|giving|offers?|offering|gets?|getting)\s+(?:you\s+)?(?:up\s+to\s+|about\s+|around\s+|roughly\s+)?\d+(?:\.\d+)?\s?%\s+(?:a\s+year\s+|p\.?a\.?\s+|annually\s+|a\s+month\s+)?on\s+(?:your\s+|the\s+|any\s+|all\s+|its\s+)?(?:\w+\s+)?(?:balances?|savings|money|deposits?|cash|funds)\b/i);
   const exec = (text: string) =>
     res
       .map((r) => r.exec(text))
@@ -526,7 +546,8 @@ export function withVariants(facts: BrandFacts): BrandFacts {
     named.add(i);
     const w = PLACES.findIndex((g) => g[0] === whole);
     const row = rowFor(whole) ?? (rest && !named.has(w) ? rest : undefined);
-    if (row && !row.available) parts.push({ market: placeName(PLACES[i]!), terms: PLACES[i]!, available: false, note: row.note, guessed: true });
+    // A US state is part of the US for certain, so it is a sure read; a territory or a province is only a guess.
+    if (row && !row.available) parts.push({ market: placeName(PLACES[i]!), terms: PLACES[i]!, available: false, note: row.note, guessed: !US_STATES.has(inner) });
   }
   const others = rest ? PLACES.flatMap((g, i) => (named.has(i) ? [] : [{ market: placeName(g), terms: g, available: rest.available, note: rest.note, guessed: true }])) : [];
   return {
