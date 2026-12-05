@@ -119,9 +119,13 @@ async function runCheck(opts: Record<string, string>) {
   all.sort((a, b) => rank[a.f.severity] - rank[b.f.severity]);
   for (const { res, f } of all) {
     console.log(
-      `[${SEVERITY_LABELS[f.severity]}] ${res.answer.assistant} | ${res.answer.question}\n  ${f.plain}${f.fact ? `\n  Your facts: ${f.fact}` : ''}\n`,
+      `[${SEVERITY_LABELS[f.severity]}] ${res.answer.assistant} | ${res.answer.question}\n  ${f.plain}${f.fact ? `\n  Your facts: ${f.fact}` : ''}${f.fix ? `\n  Fix: ${f.fix}` : ''}\n`,
     );
   }
+  // Lines no fact covers are named, never passed as fine.
+  for (const res of r.results)
+    for (const t of res.unchecked ?? [])
+      console.log(`[Not checked] ${res.answer.assistant} | ${res.answer.question}\n  No fact covers this line: ${t}\n`);
   if (opts.out) {
     const dir = opts.out;
     mkdirSync(dir, { recursive: true });

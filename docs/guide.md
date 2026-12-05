@@ -91,10 +91,11 @@ With fewer than five answers, the sceptic will not call a repeat a pattern.
 
 - **Quick check (the default):** exact numbers and named products only. It runs in your browser for free and
   catches what your facts spell out: the same product, place, price or claim in the words your page
-  uses and the common ways of saying it. It marks a problem "Must fix" only when the read is sure: an
-  old figure your page marks as old, a different price for the same named plan in the same currency, a
-  product your page names as not offered, a risky claim, a regulator's status overstated or denied, or a
-  protection scheme the brand is not in.
+  uses and the common ways of saying it. It marks a problem "Must fix" only when the read is sure, which means
+  the answer names the fact in your page's words or a set phrase for it. For example: an old figure your
+  page marks as old, a different figure for a fee or plan the answer names, a fee your page lists said to
+  be nothing, a product your page names as not offered, a risky claim, a regulator's status overstated or
+  denied, a protection scheme the brand is not in, or the scheme's limit given wrong.
   Anything that rests on a looser read, such as a fact name guessed from your page's layout or a place
   read from a list, is marked "To check" with a note to check it against your page.
 - **Full check:** reads for meaning. Needs your own Anthropic, OpenAI or Google key,

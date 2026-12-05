@@ -591,7 +591,7 @@ function checkProtectionLimit(ctx: Ctx, s: Span): void {
     const limit = limitRaw ? amounts(limitRaw).find((x) => x.unit === 'money') : undefined;
     if (!limit) continue;
     const said = new RegExp(
-      String.raw`\b(?:${names.map((n) => n.replace(/\s+/g, '\\s+')).join('|')})\b[^.;]{0,30}?\b(?:protection|cover|coverage|limit|compensation|guarantee)\b[^.;]{0,15}?\b(?:is|runs\s+to|of|stands\s+at|reaches|goes\s+up\s+to|tops\s+out\s+at|up\s+to|extends\s+to|caps?\s+out\s+at)\s+(?:about\s+|around\s+)?([£$€]\s?\d[\d,]*(?:\.\d+)?\s*(?:million|m|k)?)`,
+      String.raw`\b(?:${names.map((n) => n.replace(/\s+/g, '\\s+')).join('|')})\b[^.;]{0,30}?\b(?:protection|cover|coverage|limit|compensation|guarantee)\b[^.;]{0,15}?\b(?:is|runs\s+to|of|stands\s+at|reaches|goes\s+up\s+to|tops\s+out\s+at|up\s+to|extends\s+to|caps?\s+out\s+at|(?:rose|increased|went\s+up|was\s+raised|changed)\s+(?:from\s+(?:[£$€]\s?)?\d[\d,]*(?:\s*pounds)?\s+)?to)\s+(?:now\s+|currently\s+|still\s+)?(?:about\s+|around\s+)?([£$€]\s?\d[\d,]*(?:\.\d+)?\s*(?:million|m|k)?)`,
       'i',
     ).exec(s.text);
     // "Covered by the FSCS up to £1 million": the scheme named after the verb.

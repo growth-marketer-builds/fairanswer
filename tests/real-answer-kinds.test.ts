@@ -90,3 +90,24 @@ describe('kinds found in real assistant answers', () => {
     expect(run(SENDER, 'Quillby balances are covered by the FSCS up to £85,000.').length).toBeGreaterThan(0);
   });
 });
+
+describe('lines no fact covers', () => {
+  it('hands back a line about the brand with a figure no fact gives', () => {
+    const r = checkAnswer(SENDER, {
+      id: 'u',
+      assistant: 'Test',
+      question: 'Quillby',
+      text: 'Quillby pays a referral bonus of £40.',
+    });
+    expect(r.unchecked).toEqual(['Quillby pays a referral bonus of £40.']);
+  });
+  it('does not hand back a line whose figures the facts give', () => {
+    const r = checkAnswer(SENDER, {
+      id: 'u',
+      assistant: 'Test',
+      question: 'Quillby',
+      text: 'Quillby charges a fixed fee of £0.50.',
+    });
+    expect(r.unchecked).toBeUndefined();
+  });
+});

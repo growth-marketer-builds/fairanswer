@@ -597,7 +597,16 @@ export function historical(text: string, a: Amount, all: Amount[] = amounts(text
   const next = all.find((b) => b.index >= a.index + a.raw.length);
   const before = text.slice(prev ? prev.index + prev.raw.length : 0, a.index);
   const after = text.slice(a.index + a.raw.length, next ? next.index : text.length);
-  return OLD_NAMED.test(before) || OLD_AFTER.test(after);
+  // "The old 85,000 limit rose to 120,000": a value called old, or one that rose or fell to the next, is the earlier one.
+  return (
+    OLD_NAMED.test(before) ||
+    OLD_AFTER.test(after) ||
+    /\b(?:old|former|previous|earlier|original)\s*$/i.test(lead) ||
+    (!!next &&
+      /\b(?:rose|went\s+up|increased|was\s+raised|climbed|jumped|fell|dropped|went\s+down|was\s+cut|changed|moved)\s+(?:up\s+)?to\s*(?:[£$€]\s?)?$/i.test(
+        after,
+      ))
+  );
 }
 
 // Words that say a price is the one paid by the year: "if you pay annually", "billed yearly", "on annual billing".
