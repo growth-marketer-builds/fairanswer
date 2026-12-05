@@ -107,9 +107,11 @@ words and "%" written as "percent", so a rule that only matches one phrasing sho
 catches a mistake in the words your facts use and the common ways of saying it; the full check reads for
 meaning. Every run, and every answer key correction, is in [the results](docs/results.md).
 
-Fresh reviewers who write their own answers still find gaps. The latest one's first pass left 26 of 176 false
-answers with no finding on the claim, and flagged 4 of 116 correct ones. Each line found is fixed and kept as
-a test, but new wording will keep getting past the quick check, which is what the full check is for.
+Fresh reviewers who write their own answers still find gaps. The latest one's first pass left 24 of 176 false
+answers with no finding on the claim, and flagged 5 of 116 correct ones. Across all of that review's lines it
+was 55 of 257 false answers missed and 20 of 172 correct ones flagged. The flagged correct lines are fixed and
+kept as tests; some of the missed false ones (free and fee-free claims, plan gates, fee periods) are still open.
+New wording will keep getting past the quick check, which is what the full check is for.
 
 ```sh
 npm test                 # unit tests

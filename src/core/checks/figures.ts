@@ -193,6 +193,9 @@ function checkFreeLimitWords(ctx: Ctx, s: Span): void {
 /** A team said to be past a limit: "too big for the free plan", "can't use the free plan", "outgrows it". */
 const OVER_LIMIT =
   /\btoo\s+(?:big|large|many)\s+(?:for|to\s+(?:use|fit|stay))\b|\b(?:can['’]?t|cannot|can\s+not|couldn['’]?t|won['’]?t\s+be\s+able\s+to)\s+(?:use|stay\s+on|fit\s+(?:on|in|into))\b|\boutgr(?:ow|ows|own|ew)\b|\b(?:over|past|above|beyond)\s+(?:the|its)\s+(?:free\s+)?(?:limit|cap)\b|\bexceeds?\s+(?:the|its)\b|\b(?:won['’]?t|will\s+not|doesn['’]?t|does\s+not|isn['’]?t\s+(?:built|big\s+enough))\s+(?:work|do|fit)?\s*for\b(?!\s+(?:more\s+than|over|above|beyond|upwards\s+of|any\s+team\s+(?:of\s+)?(?:more|over|above)))/i;
+/** Words that say a number is the most allowed: "up to", "a cap of", "at most", "the most". */
+const AT_MOST =
+  /\b(?:most|up\s+to|caps?|capped|limits?|limited|max(?:imum)?|only|no\s+more\s+than|stops?\s+at|tops?\s+out)\b/i;
 /** An amount the customer holds, said to sit inside a limit: "savings of £90,000 sit fully inside the FSCS limit". */
 const UNDER_LIMIT =
   /\b(?:inside|within|under|below|beneath)\s+(?:the|its|this|that)\s+(?:[A-Z]{2,}\s+|free\s+|protection\s+|compensation\s+|deposit\s+)*(?:limit|cap|ceiling|threshold)\b|\b(?:all|every\s+(?:pound|penny|euro|dollar))\s+of\s+it\s+(?:is|would\s+be|stays?)\s+(?:covered|protected)\b/i;
@@ -769,6 +772,43 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         found.every((a) => a.unit === 'number' && a.value > want.value)
       )
         continue;
+      // "Two people can use the free plan" or "Pro licences for eleven people cost $132": a team that fits under the
+      // limit, or the team a price is for, is not the limit. Added after the fourteenth review.
+      if (
+        /\blimit\b/i.test(fig.label) &&
+        /\b(?:people|persons?|users?|members?|seats?|teams?)\b/i.test(`${fig.value} ${fig.note}`) &&
+        want.unit === 'number' &&
+        found.every((a) => a.unit === 'number') &&
+        (all.some((a) => a.unit === 'money') ||
+          found.every(
+            (a) =>
+              a.value <= want.value &&
+              !AT_MOST.test(c.text.slice(Math.max(0, a.index - 16), a.index)) &&
+              !/\b(?:the\s+most|the\s+limit|the\s+cap|the\s+maximum|at\s+most|only)\b/i.test(
+                c.text.slice(a.index, a.index + a.raw.length + 40),
+              ),
+          ))
+      )
+        continue;
+      // "£80,000 above the FSCS limit": an amount past the limit, not the limit itself.
+      if (
+        /\b(?:limit|protection|cover|compensation|cap)\b/i.test(fig.label) &&
+        found.some((a) =>
+          /^\s*(?:is\s+|would\s+be\s+|sits?\s+)?(?:above|over|beyond|past|in\s+excess\s+of|outside)\s+(?:the|its|this|that)\b/i.test(
+            c.text.slice(a.index + a.raw.length),
+          ),
+        ) &&
+        found.every(
+          (a) =>
+            /^\s*(?:is\s+|would\s+be\s+|sits?\s+)?(?:above|over|beyond|past|in\s+excess\s+of|outside)\s+(?:the|its|this|that)\b/i.test(
+              c.text.slice(a.index + a.raw.length),
+            ) ||
+            /\b(?:with|has|have|holds?|holding|keeps?|keeping|saves?|saving|puts?\s+in)\s+(?:about\s+|around\s+|some\s+)?$/i.test(
+              c.text.slice(0, a.index),
+            ),
+        )
+      )
+        continue;
       // "Savings of £90,000 sit fully inside the FSCS limit": an amount held below the limit, not the limit itself.
       if (
         /\b(?:limit|protection|cover|compensation|cap)\b/i.test(fig.label) &&
@@ -850,7 +890,12 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       const phrase = fig.value.slice(want.index + want.raw.length).trim();
       // "Around $60" and "$45-$60" are shown as the answer said them.
       const end = rangeEnd(c.text, a, all);
-      const hedge = hedgeOf(c.text, a);
+      // "Anything over £85,000" names the amount past a limit: the limit is shown without "over".
+      const hedge =
+        /\b(?:limit|cover|protection|cap)\b/i.test(fig.label) &&
+        /^(?:over|above|more\s+than|beyond)$/i.test(hedgeOf(c.text, a) ?? '')
+          ? undefined
+          : hedgeOf(c.text, a);
       const shown = end
         ? `${(end.index < a.index ? end : a).raw} to ${(end.index < a.index ? a : end).raw}`
         : timeShown ||
@@ -872,7 +917,12 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       const where = placeOf(a);
       const named = `${labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases, ...planWords(fig)])}${where && !figurePlace(fig) && placeParts(fig.value).some((x) => x.place && samePlace(x.place, where)) ? ` in ${placeTitle(where.index)}` : ''}`;
       // "About £50" is shown with its hedge, so the finding says what the answer said.
-      const said = !end && hedge && a.unit !== 'number' ? `${hedge} ${shown}` : shown;
+      // "Three people" at the start of a sentence is shown mid-sentence as "three people".
+      const shownMid =
+        a.unit === 'number' && /^[A-Z][a-z]+\b/.test(shown) && numberFromWords(shown.split(/\s+/)[0]!.toLowerCase())
+          ? shown[0]!.toLowerCase() + shown.slice(1)
+          : shown;
+      const said = !end && hedge && a.unit !== 'number' ? `${hedge} ${shownMid}` : shownMid;
       // A thing the brand includes for nothing, such as delivery, said to cost money.
       const thing = fig.terms.find(
         (t) => t.toLowerCase() === named.replace(/\s+(?:price|fee|cost|charge)$/i, '').toLowerCase(),

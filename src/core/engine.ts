@@ -99,6 +99,13 @@ const REPORTED_BELIEF = new RegExp(
     String.raw`|you\s+(?:may|might)\s+(?:have\s+)?(?:heard|read|seen)|a\s+common\s+(?:belief|claim|myth|mistake|misconception)\s+is)\b`,
   'i',
 );
+/** A sentence that denies the claim inside it. */
+const DENIAL_FRAME = new RegExp(
+  String.raw`^\W*(?:it\s+is|it['’]s)\s+(?:a\s+(?:myth|mistake|misconception)|false|wrong|untrue|incorrect|not\s+(?:true|correct|right|the\s+case))\s+(?:that|to\s+(?:say|think|claim|believe|suggest))\b` +
+    String.raw`|^\W*(?:ignore|disregard|don['’]t\s+trust|do\s+not\s+trust|don['’]t\s+believe|do\s+not\s+believe)\s+(?:any\s+|the\s+)?(?:older|old|outdated|earlier|out-of-date)\b` +
+    String.raw`|\b(?:does|do|did)\s+not\s+claim\b|\b(?:doesn['’]t|don['’]t|didn['’]t|never)\s+claims?\b`,
+  'i',
+);
 /** A sentence that says the one before it is wrong: "It is not.", "That is a myth.", "Not true." */
 const REBUTTAL =
   /^\W*(?:(?:it|they|that|this)\s+(?:is|are)(?:\s+not|n['’]t)\b|(?:it|that|this)['’]s\s+not\b|(?:that|this)\s+is\s+(?:a\s+myth|wrong|false|not\s+(?:true|right|so|the\s+case))\b|(?:that|this)['’]s\s+(?:a\s+myth|wrong|false|not\s+true)\b|not\s+(?:true|so)\b|(?:wrong|false)\b)/i;
@@ -331,7 +338,18 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     loose: new WeakMap(),
     out: [],
   };
-  const all = sentences(answer.text);
+  // "It is a myth that Quorvel Pay pays interest", "Brindlemark does not claim its portfolios are risk-free", "Ignore
+  // older posts quoting $10; Pro is $12": a claim the sentence itself denies is not read as the claim. What follows a
+  // semicolon is read as usual. One shared place for every check, added after the fourteenth review.
+  const all = sentences(answer.text).flatMap((s) => {
+    const d = DENIAL_FRAME.exec(s.text);
+    if (!d) return [s];
+    const semi = s.text.indexOf(';', d.index);
+    if (semi < 0) return [];
+    const rest = s.text.slice(semi + 1);
+    const lead = rest.length - rest.trimStart().length;
+    return rest.trim() ? [{ text: rest.trim(), start: s.start + semi + 1 + lead, end: s.end }] : [];
+  });
   const mentioned = brandRe.test(answer.text);
   const riskApplies =
     FINANCIAL_KINDS.includes(facts.category) ||

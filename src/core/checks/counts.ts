@@ -103,6 +103,8 @@ export const NUMBER_WORDS = [
 /** How many times a year the period named in the text comes round: 12 for "per month", 1 for "a year". */
 /** "Over two years", "for six months", "over the 18-month contract": the length of time a total covers, in years. */
 export function spanYears(text: string): number | undefined {
+  // "For half a year": six months.
+  if (/\bhalf\s+a\s+year\b/i.test(text)) return 0.5;
   // "Over two years", "for 18 months", and "six months of Pro".
   const m =
     /\b(?:over|for|across|during|in|of)\s+(?:the\s+|a\s+|an\s+)?(?:first\s+|full\s+|whole\s+)?(\d+|[a-z]+)[\s-]+(week|month|quarter|year)s?\b/i.exec(
@@ -124,7 +126,7 @@ export function spanYears(text: string): number | undefined {
 }
 export function perYear(text: string): number | undefined {
   const unit = new RegExp(
-    String.raw`\b(?:per|a|an|each|every)\s+(?:(?:user|seat|person|member)\s+(?:per\s+|a\s+)?)?(day|week` +
+    String.raw`(?<!\bhalf\s)\b(?:per|a|an|each|every)\s+(?:(?:user|seat|person|member)\s+(?:per\s+|a\s+)?)?(day|week` +
       String.raw`|month|quarter|year|annum)\b|\/\s*(day|week|mo|month|yr|year)\b`,
     'i',
   ).exec(text);

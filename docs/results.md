@@ -308,9 +308,14 @@ failing. What it found was fixed as general rules, and every case is a test in `
 - **Meaning.** The checks read wording, not meaning. An answer that implies something wrong without
   saying it will pass.
 - **Size.** 160 answers in total is small. Treat the results as a direction, not a guarantee.
-- **New wording.** Each fresh reviewer still finds false answers the quick check misses. The thirteenth
-  reviewer's first pass, written before seeing any output, left 26 of 176 false lines with no finding on the
-  claim itself (19 with no finding at all, 7 with only the general risk note) and flagged 4 of 116 correct
-  lines. Across that review's follow-up lines too, it was 63 of 260 false lines and 12 of 158 correct ones.
-  Every one of those is fixed and kept as a test, so the next reviewer will find others. The full check is
-  the answer to wording the rules have not seen.
+- **New wording.** Each fresh reviewer still finds false answers the quick check misses. The fourteenth
+  reviewer's first pass, written before seeing any output, left 24 of 176 false lines with no finding on the
+  claim itself and flagged 5 of 116 correct lines. Across that review's follow-up lines too, it was 55 of 257
+  false lines and 20 of 172 correct ones. After the fourteenth round of fixes, 18 of those 20 correct lines
+  are quiet: a claim the sentence denies ("it is false that", "does not claim", "ignore older posts") is not
+  read as the claim, licences and "a 9-strong team" count as seats, "half a year" is six months, a team under
+  the free limit is not the limit, and money past a protection limit is not cover denied. Most of the 55
+  missed false lines are still open (free and fee-free claims, plan gates, fee periods and some protection
+  wordings), so treat the quick check as a first pass. The thirteenth reviewer's figures were 26 of 176 and
+  4 of 116 on the first pass, 63 of 260 and 12 of 158 in all. The full check is the answer to wording the
+  rules have not seen.

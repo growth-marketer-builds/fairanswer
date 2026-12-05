@@ -274,7 +274,14 @@ export function checkLossCover(ctx: Ctx, s: Span): void {
 }
 
 // Deposit schemes never cover investment losses, so saying so about investments is correct.
-export const INVESTMENT_LOSS =
+export /** Money said to sit past the scheme's limit, or the limit itself said: not a denial that the scheme covers anything. */
+const PAST_LIMIT = new RegExp(
+  String.raw`\b(?:anything|any\s+amount|any\s+money|money|savings|sums?|balances?|deposits?|the\s+rest|amounts?)\s+(?:you\s+(?:hold|keep|have)\s+)?(?:over|above|beyond|more\s+than|in\s+excess\s+of|past)\s+(?:the\s+|that\s+|this\s+)?(?:[£$€]\s?\d|limit|cap|threshold|first)` +
+    String.raw`|\bno\s+more\s+than\s+[£$€]\s?\d|\b(?:above|over|beyond|past|in\s+excess\s+of)\s+(?:the|its|this|that)\s+(?:[A-Z]{2,}\s+)?(?:limit|cap|ceiling|threshold)\b` +
+    String.raw`|\bunlimited\b[^.;]{0,40}\b(?:protection|cover)\b[^.]{0,40}\b(?:limit|cap|up\s+to)\b`,
+  'i',
+);
+const INVESTMENT_LOSS =
   /\b(?:invested|investments?|fall\s+in\s+value|go\s+down|stocks\s+and\s+shares|market\s+falls?)\b/i;
 
 // "Not available unless you upgrade", "can't use it without paying": a denial that only holds on the free plan.
@@ -1059,7 +1066,10 @@ export function checkProtection(ctx: Ctx, s: Span): void {
         // "Cover is no longer £85,000; it is £120,000" denies a figure, not the cover. "It is not true that it lacks
         // cover" denies the denial.
         !DENIED_FIGURE.test(c.text) &&
-        !DENIED_DENIAL.test(s.text)
+        !DENIED_DENIAL.test(s.text) &&
+        // "Anything over £120,000 is not covered", "keep no more than £120,000", "no unlimited protection; the limit is
+        // £120,000": money past the limit, not cover denied. Added after the fourteenth review.
+        !PAST_LIMIT.test(s.text)
       ) {
         add(ctx, c, {
           kind: 'wrong-fact',
