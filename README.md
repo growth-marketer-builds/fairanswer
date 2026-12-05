@@ -4,7 +4,7 @@
 
 See what AI assistants tell your customers about you, and fix what they get wrong.
 
-**Contents:** [Why it matters](#why-it-matters) · [Try it](#try-it) · [What it checks](#what-it-checks) · [What I decided, and why](#what-i-decided-and-why) · [Tested on every change](#tested-on-every-change) · [More](#more) · [Licence](#licence)
+**On this page:** [Why it matters](#why-it-matters) · [Try it](#try-it) · [What it checks](#what-it-checks) · [What I decided, and why](#what-i-decided-and-why) · [Tested on every change](#tested-on-every-change) · [More](#more)
 
 **In 30 seconds, with a made-up crypto exchange:**
 
