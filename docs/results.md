@@ -225,6 +225,28 @@ as general rules, and every case is now a test in `tests/fable-fa.test.ts`:
 The rules still read wording, not meaning: the same mistake said in words no rule expects can pass,
 which is what the full check, with your own key, is for.
 
+## Five more pasted pages, and the full check under strain
+
+A final review pasted five more made-up pages (an accounting tool, a payments app, an investing app, a
+broadband provider and a crypto exchange) and ran the full check with stubbed provider replies, good and
+failing. What it found was fixed as general rules, and every case is a test in `tests/final-review.test.ts`:
+
+1. **Brand names.** Regulators, schemes and other official bodies ("Financial Conduct Authority",
+   anything ending in Authority, Commission, Scheme, Ombudsman or Regulator) are never read as the brand,
+   and an "About Harrowgate Pay" heading names it. A question that uses the opening word of the brand's name
+   ("Is Bramblecote any good?") counts as naming it.
+2. **Free plans.** A zero price is a free plan only for a plan or the service itself. "Setup fee: £0" is
+   a free setup, so an answer that gives a setup fee is read against it.
+3. **Numbers.** Each number belongs to the nearest label in its own clause: in "has returned 7% a year
+   and the platform fee is 0.60%", the old fee is the one reported.
+4. **Protection.** "If your investments fall in value, the FSCS will cover your losses" is flagged,
+   wherever the loss is said in the sentence, and a denial is still read as fair.
+5. **Trials.** "Free trial: 14 days", "14-day free trial" and "try free for 14 days" are read from a page.
+6. **Kind of firm.** Crypto words outrank bank words, so an exchange is not guessed as a bank.
+7. **The full check.** It can doubt a must-fix but never set it aside: the problem stays on the list and
+   in the counts, with the reason beside it. "How this was checked" names the provider and model, and
+   after any failed full check, or a reload, a button runs it again.
+
 ## What these numbers do not show
 
 - **Real answers.** Apart from the 29 real answers above, every test answer was written for the test,

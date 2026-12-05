@@ -45,7 +45,7 @@ export function toCsv(r: Report): string {
       f.plain,
       plainQuote(f.quote),
       f.fact ?? '',
-      f.why,
+      f.disputed ? `${f.why} Disputed by the AI read (${f.disputed.by}): ${f.disputed.reason}` : f.why,
       f.fix,
       f.source ? `${f.source.citation} ${f.source.url}` : '',
     ]).concat(
@@ -163,6 +163,7 @@ export function reportDocument(r: Report, since?: SinceLast): Document {
       if (f.check !== 'missing-risk' && f.check !== 'missed-brand') children.push(p(`The words: "${plainQuote(f.quote)}"`));
       if (f.fact) children.push(p(`Your facts: ${f.fact}`));
       children.push(p(`Why it matters: ${f.why}`));
+      if (f.disputed) children.push(p(`Disputed by the AI read (${f.disputed.by}): ${f.disputed.reason} This is a sure read of your facts, so it stays on the list. Check it against your page.`));
       children.push(p(`What to do: ${f.fix}`));
       if (f.source) children.push(p(`Source: ${f.source.citation}, ${f.source.url}`));
     }

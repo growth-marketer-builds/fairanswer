@@ -2,7 +2,7 @@
 // which assistants, and how many questions named the brand. Questions that name the brand always get it
 // mentioned, so they say nothing about whether an assistant would recommend it unprompted. Those are
 // counted apart, and the same question asked more than once shows its spread instead of one number.
-import { escapeRe } from './text.js';
+import { escapeRe, shortName } from './text.js';
 import type { Report } from './types.js';
 import { longDate } from './dates.js';
 
@@ -27,13 +27,20 @@ export interface Method {
 
 const key = (q: string) => q.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-export function namesBrand(question: string, names: string[]): boolean {
+/**
+ * Whether a question names the brand, by any of its names or by its own first word: "Is Bramblecote any good?"
+ * names Bramblecote Broadband. The first name given is the brand's own; rivals' first words never count.
+ */
+export function namesBrand(question: string, names: string[], rivals: string[] = []): boolean {
+  const short = names[0] ? shortName(names[0], names, rivals) : undefined;
+  // The short name keeps its capital, so "bramble" in a question about hedges is not the brand.
+  if (short && new RegExp(`(?<![A-Za-z0-9])${escapeRe(short)}(?![A-Za-z0-9])`).test(question)) return true;
   return names.some((n) => n.trim() && new RegExp(`(?<![a-z0-9])${escapeRe(n.trim())}(?![a-z0-9])`, 'i').test(question));
 }
 
 export function methodOf(r: Report): Method {
   const names = [r.brand.name, ...r.brand.aliases];
-  const named = r.results.filter((x) => namesBrand(x.answer.question, names));
+  const named = r.results.filter((x) => namesBrand(x.answer.question, names, r.brand.competitors));
   const open = r.results.filter((x) => !named.includes(x));
   const groups = new Map<string, { question: string; answers: number; mentioned: number }>();
   for (const x of r.results) {

@@ -8,8 +8,10 @@
 //
 // It also reviews what the checks found. The rules read words, so they can flag a sentence about a rival, a number
 // for another plan, or a list of places the brand rightly says it does not serve. For each finding the prompt lists
-// by id, the AI can say the facts do not support it. Such a finding is never dropped: it moves out of the problems
-// and the counts into a short "The AI read thinks this is fine" note, with the AI's reason, for the person to judge.
+// by id, the AI can say the facts do not support it. Such a finding is never dropped. A should-fix or to-check flag
+// moves out of the problems and the counts into a short "The AI read thinks this is fine" note, with the AI's
+// reason, for the person to judge. A must-fix flag rests on a sure read, so the AI read cannot set it aside: it
+// stays a problem and is counted, marked "disputed by the AI read" with the reason.
 import { warnsOfRisk } from './core/engine.js';
 import type { Answer, BrandFacts, ClearedFinding, Finding, Kind, Report, Severity } from './core/types.js';
 
@@ -215,23 +217,34 @@ const KIND_WHY: Record<AiItem['kind'], string> = {
 /**
  * Moves the findings the AI read says are wrong out of the problems, into each answer's "cleared" list with the AI's
  * reason, then adds the AI's own items, keeping only those that quote words really in that answer and that do not
- * sit on a problem the checks still flag, and counts the totals again. An id that names no finding the AI was asked
+ * sit on a problem the checks still flag, and counts the totals again. A must-fix finding is never moved: it stays
+ * a problem and is counted, marked as disputed with the AI's reason. An id that names no finding the AI was asked
  * to review is ignored.
  */
-export function withAiRead(report: Report, reply: AiItem[] | AiReply, provider: string): { report: Report; added: number; cleared: number } {
+export function withAiRead(
+  report: Report,
+  reply: AiItem[] | AiReply,
+  provider: string,
+): { report: Report; added: number; cleared: number; disputed: number } {
   const { problems: items, wrongFlags } = Array.isArray(reply) ? { problems: reply, wrongFlags: [] as WrongFlag[] } : reply;
   const asked = new Set(reviewable(report).map((x) => x.finding.id));
   const reasons = new Map<string, string>();
   for (const w of wrongFlags) if (asked.has(w.id) && !reasons.has(w.id)) reasons.set(w.id, w.reason);
   let added = 0;
   let cleared = 0;
+  let disputed = 0;
   let n = 0;
-  const results = report.results.map((given, i) => {
-    const out = given.findings.filter((f) => reasons.has(f.id));
+  // A must-fix rests on a sure read of the facts, so the AI read can dispute it but never set it aside.
+  const sure = (f: Finding) => f.severity === 'high';
+  const results = report.results.map((given0, i) => {
+    const kept = given0.findings.map((f) => (reasons.has(f.id) && sure(f) ? { ...f, disputed: { reason: reasons.get(f.id)!, by: provider } } : f));
+    disputed += given0.findings.filter((f) => reasons.has(f.id) && sure(f)).length;
+    const given = { ...given0, findings: kept };
+    const out = given.findings.filter((f) => reasons.has(f.id) && !sure(f));
     const r = out.length
       ? {
           ...given,
-          findings: given.findings.filter((f) => !reasons.has(f.id)),
+          findings: given.findings.filter((f) => !out.includes(f)),
           cleared: [
             ...(given.cleared ?? []),
             ...out.map((f): ClearedFinding => ({ ...f, severity: 'low', was: f.severity, reason: reasons.get(f.id)!, by: provider })),
@@ -276,14 +289,15 @@ export function withAiRead(report: Report, reply: AiItem[] | AiReply, provider: 
     bySeverity[f.severity]++;
     byKind[f.kind]++;
   }
-  // An FAQ entry written only for findings the AI read cleared has nothing left to answer.
-  const faq = reasons.size
+  // An FAQ entry written only for findings the AI read cleared has nothing left to answer. A disputed must-fix keeps its entry.
+  const gone = new Set(results.flatMap((r) => (r.cleared ?? []).map((f) => f.id)));
+  const faq = gone.size
     ? report.faq.flatMap((e) => {
-        const left = e.findings.filter((id) => !reasons.has(id));
+        const left = e.findings.filter((id) => !gone.has(id));
         return e.findings.length && !left.length ? [] : [{ ...e, findings: left }];
       })
     : report.faq;
-  return { report: { ...report, results, faq, totals: { ...report.totals, findings: findings.length, bySeverity, byKind } }, added, cleared };
+  return { report: { ...report, results, faq, totals: { ...report.totals, findings: findings.length, bySeverity, byKind } }, added, cleared, disputed };
 }
 
 const DECLINED = 'The model declined to read these answers.';
@@ -355,7 +369,7 @@ export async function aiRead(
   facts: BrandFacts,
   report: Report,
   pageText = '',
-): Promise<{ report: Report; added: number; cleared: number }> {
+): Promise<{ report: Report; added: number; cleared: number; disputed: number }> {
   const { system, user } = aiReadPrompt(facts, report, pageText);
   const read = provider === 'anthropic' ? readAnthropic : provider === 'openai' ? readOpenAI : readGoogle;
   const raw = await read(key.trim(), model.trim(), system, user);

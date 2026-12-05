@@ -414,3 +414,19 @@ export function looksEnglish(text: string): boolean {
   const common = latin.filter((w) => ENGLISH_WORDS.has(w.toLowerCase())).length;
   return common >= latin.length * 0.08;
 }
+
+// First words too common to stand for a brand on their own: "Royal" in "Royal Mint", "First" in "First Direct".
+const COMMON_FIRST = /^(?:The|First|New|Royal|Global|United|National|General|American|British|English|European|International|Open|Smart|Green|Blue|Red|Black|White|Gold|Silver|Bank|Money|Pay|Cash|Card|Capital|Trust|Direct|Digital|Simple|Easy|Fast|Instant|Secure|Safe|Best|Good|Great|Little|Big|Home|Family|Health|Food|Fresh|Kitchen|Coin|Crypto|Wealth|Invest|Save|Plus|Pro|Premium)$/;
+
+/**
+ * The first word of a brand's name when that word is its own, so "Bramblecote" stands for "Bramblecote Broadband"
+ * and "Hollowmere" for "Hollowmere Money". A common first word such as "Royal" or "First", a word that is already
+ * one of the names, and a word a rival's name starts with never stand for the brand.
+ */
+export function shortName(name: string, names: string[], rivals: string[] = []): string | undefined {
+  const first = /^([A-Z][a-z][\w-]{2,})\s+\S/.exec(name.trim())?.[1];
+  if (!first || COMMON_FIRST.test(first)) return undefined;
+  if (names.some((n) => n.trim().toLowerCase() === first.toLowerCase())) return undefined;
+  if (rivals.some((c) => c.trim().split(/\s+/)[0] === first)) return undefined;
+  return first;
+}

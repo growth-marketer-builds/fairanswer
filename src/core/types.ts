@@ -191,6 +191,11 @@ export interface Finding {
    * another company. A low read is never must fix: it is shown as to check.
    */
   confidence?: 'high' | 'low';
+  /**
+   * A must-fix finding the AI read says the facts do not support. A sure read is never set aside by the AI read: it
+   * stays a problem and is counted, with the AI read's reason shown beside it for the person to judge.
+   */
+  disputed?: { reason: string; by: string };
 }
 
 /** A finding from the checks that the AI read says the brand's facts do not support. It is shown apart, never dropped. */

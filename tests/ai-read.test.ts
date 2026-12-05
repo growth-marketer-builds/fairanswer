@@ -109,9 +109,11 @@ describe('the AI read reviews what the checks found', () => {
     ]);
   });
 
-  it('moves a finding the AI says is wrong into a quiet note, and the counts drop', () => {
-    const r = base();
+  it('moves a should-fix finding the AI says is wrong into a quiet note, and the counts drop', () => {
+    // "You can get decaf from Ambercliff" is a loose read of the product, so it is should fix, not must fix.
+    const r = check(ROAST, [{ id: 'a', assistant: 'ChatGPT', question: 'What does Ambercliff sell?', text: 'You can get decaf from Ambercliff. The Classic box costs £24 per month.' }]);
     const product = r.results[0]!.findings.find((f) => f.check === 'product')!;
+    expect(product.severity).toBe('medium');
     const before = r.totals.findings;
     const sev = product.severity;
     const { report, cleared } = withAiRead(r, { problems: [], wrongFlags: [{ id: product.id, reason: 'The facts say decaf is sold on request.' }] }, 'Anthropic');
@@ -150,9 +152,30 @@ describe('the AI read reviews what the checks found', () => {
       },
       'Google',
     );
-    expect(cleared).toBe(1);
-    expect(added).toBe(1);
-    expect(report.results[0]!.findings.filter((f) => f.check === 'ai-read').map((f) => f.quote)).toEqual(['costs £24 per month']);
+    // The price is a sure read, so it stays a problem, marked as disputed, and the AI problem on the same words is not added twice.
+    expect(cleared).toBe(0);
+    expect(added).toBe(0);
+    expect(report.results[0]!.findings.find((f) => f.id === price.id)?.disputed).toEqual({ reason: 'Wrong row.', by: 'Google' });
+    expect(report.results[0]!.findings.filter((f) => f.check === 'ai-read')).toEqual([]);
+  });
+
+  it('never sets aside a must-fix: it stays counted and in the list, marked as disputed with the reason', () => {
+    const r = base();
+    const product = r.results[0]!.findings.find((f) => f.check === 'product')!;
+    const price = r.results[0]!.findings.find((f) => f.check === 'figure')!;
+    expect([product.severity, price.severity]).toEqual(['high', 'high']);
+    const { report, cleared, disputed } = withAiRead(
+      r,
+      { problems: [], wrongFlags: [{ id: product.id, reason: 'The facts say decaf is sold on request.' }, { id: price.id, reason: 'Wrong row.' }] },
+      'OpenAI',
+    );
+    expect(cleared).toBe(0);
+    expect(disputed).toBe(2);
+    expect(report.totals).toEqual(r.totals);
+    expect(report.results[0]!.cleared).toBeUndefined();
+    expect(report.results[0]!.findings.map((f) => f.disputed?.reason)).toEqual(['The facts say decaf is sold on request.', 'Wrong row.']);
+    // The FAQ keeps the entries the disputed problems need.
+    expect(report.faq).toEqual(r.faq);
   });
 
   it('takes a list of problems alone, as before', () => {

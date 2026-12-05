@@ -21,9 +21,11 @@ Claude or Gemini with your own key and web search, or paste an answer from any a
 - **Full check (recommended):** reads for meaning. Needs your own Anthropic, OpenAI or Google key,
   which is never stored. An AI model reads the answers for meaning, so it catches the same wrong thing
   said in words no rule expects, such as a two-rate price given as one "roughly 20p a unit", or a fee
-  written out in words. It also reviews what the quick check flagged: a flag it thinks your facts do
-  not support moves to a small "The AI read thinks this is fine" note under the answer, with its
-  reason, and drops out of the counts. Nothing is hidden. It sends your facts, any page you pasted and
+  written out in words. It also reviews what the quick check flagged: a should-fix or to-check flag it
+  thinks your facts do not support moves to a small "The AI read thinks this is fine" note under the
+  answer, with its reason, and drops out of the counts. A must-fix rests on a sure read of your facts,
+  so it is never set aside: it stays on the list and in the counts, marked "Disputed by the AI read"
+  with the reason. Nothing is hidden, and "How this was checked" names the provider and model used. It sends your facts, any page you pasted and
   the answers to the provider you chose, nothing else. Every quote it returns is checked against the
   answer before it is shown, it never repeats something the quick check already found, and what it
   finds is marked "AI read" so you can tell the two apart.

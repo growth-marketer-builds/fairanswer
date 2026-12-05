@@ -18,7 +18,7 @@ function pickSource(rule: RiskRule, facts: BrandFacts): Source | undefined {
 import { CRYPTO_WARNING, RISK_RULES, RISK_WORDS, SECURITY_RULES, STALE_PATTERNS } from './rules.js';
 import type { RiskRule } from './rules.js';
 import { labelWords, namedPlaces, placeMatch, placesIn, productRe, REST_OF_WORLD, withVariants } from './variants.js';
-import { amounts, anyWord, brandLabel, countsOf, clauses, escapeRe, hasNegation, hostOf, inDays, labelMidSentence, negatedBefore, NUMBER_WORDS_RE, numberFromWords, sentences, urls, type Amount, type Span } from './text.js';
+import { amounts, anyWord, brandLabel, countsOf, clauses, escapeRe, shortName, hasNegation, hostOf, inDays, labelMidSentence, negatedBefore, NUMBER_WORDS_RE, numberFromWords, sentences, urls, type Amount, type Span } from './text.js';
 
 /** How people write each regulator's name, short and in full. */
 export const REGULATOR_NAMES: Record<string, string[]> = {
@@ -84,7 +84,55 @@ const GENERIC_SCHEME = /\b(?:government[- ]backed|(?:deposit\s+)?compensation\s+
 const PROTECTED_WORDS = /\b(?:protect\w*|cover\w*|insur\w*|backed|eligible|guarantee\w*|up\s+to\s+[£$€]\s?\d)/i;
 
 // "Will cover any investment losses", "protected if markets fall": a scheme said to pay for an investment losing value.
-const LOSS_COVER = /\b(?:investment|market|trading|portfolio)\s+(?:losses|falls?|drops?|downturns?)\b|\b(?:any|all|your)\s+losses\b|\blosses\s+(?:on|from|in)\s+(?:your\s+)?(?:investments?|portfolios?|shares|funds|the\s+market)\b|\b(?:fall|falls|falling|drop|drops)\s+in\s+(?:value|price)\b|\b(?:when|if)\s+(?:the\s+)?(?:markets?|prices?|investments?|shares|funds)\s+(?:fall|falls|drop|drops|crash|crashes|go\s+down|goes\s+down)\b|\blos(?:e|es|ing)\s+value\b/i;
+const LOSS_COVER = /\b(?:investment|market|trading|portfolio)\s+(?:losses|falls?|drops?|downturns?)\b|\b(?:any|all|your)\s+losses\b|\blosses\s+(?:on|from|in)\s+(?:your\s+)?(?:investments?|portfolios?|shares|funds|the\s+market)\b|\b(?:fall|falls|falling|drop|drops)\s+in\s+(?:value|price)\b|\b(?:when|if)\s+(?:the\s+)?(?:markets?|prices?|investments?|shares|funds)\s+(?:fall|falls|drop|drops|crash|crashes|go\s+down|goes\s+down)\b|\blos(?:e|es|ing)\s+value\b|\b(?:value|price)s?\s+of\s+(?:your\s+|the\s+|its\s+)?(?:investments?|shares|stocks|funds|portfolios?|holdings|assets|ISA|pension)\s+(?:falls?|drops?|declines?|goes\s+down|go\s+down)\b|\b(?:investments?|shares|stocks|funds|portfolios?|holdings)\s+(?:fall|falls|drop|drops|decline|declines|crash|crashes|go\s+down|goes\s+down|lose\s+money)\b|\bif\s+you\s+lose\s+money\b/i;
+
+// "If your investments fall in value": a condition about an investment losing value, said in a clause of its own.
+const LOSS_CONDITION = /^\s*(?:(?:and|but|so)\s+)?(?:if|when|whenever|should|even\s+if|in\s+case)\b/i;
+// What a protection scheme is said to do: pay for, cover or refund something.
+const COVER_VERB = /\b(?:cover(?:s|ed|ing)?|protect(?:s|ed|ing)?|compensat\w*|refund\w*|reimburs\w*|insur\w*|pay\s+(?:you\s+)?back|pays?\s+out|step\s+in|make\s+(?:up|good))\b/i;
+// The failure of the firm itself, which is what a scheme does cover: "covers you if the firm fails".
+const FIRM_FAILS = /\b(?:fails?|failed|failing|goes\s+(?:bust|under)|went\s+(?:bust|under)|collapses?|collapsed|insolven\w*|bankrupt\w*|stops?\s+trading|ceases?\s+trading|defaults?)\b/i;
+
+/**
+ * Whether a clause that names a protection scheme says it pays for an investment losing value: in its own words
+ * ("covers investment losses"), or with the loss said in an "if" or "when" clause of the same sentence ("If your
+ * investments fall in value, the FSCS will cover your losses"). A denial on either side, or cover tied to the firm
+ * failing, is not such a claim.
+ */
+function lossSaidCovered(s: Span, c: Span): boolean {
+  if (hasNegation(c.text)) return false;
+  if (LOSS_COVER.test(c.text)) return true;
+  if (!COVER_VERB.test(c.text) || FIRM_FAILS.test(c.text)) return false;
+  return clauses(s).some((x) => x.start !== c.start && LOSS_CONDITION.test(x.text) && LOSS_COVER.test(x.text) && !hasNegation(x.text));
+}
+
+/**
+ * A protection scheme said to pay for investment losses, in an answer about the brand, wherever the sentence sits:
+ * "If your investments fall in value, the FSCS will cover your losses" opens with "if", so it is not read as a
+ * claim about the brand, but no deposit or investor scheme pays for a fall in value at any firm.
+ */
+function checkLossCover(ctx: Ctx, s: Span): void {
+  if (!ctx.facts.protection.length && !FINANCIAL_KINDS.includes(ctx.facts.category)) return;
+  for (const c of clauses(s)) {
+    if (rivalOnly(ctx, c)) continue;
+    for (const [scheme, names] of Object.entries(PROTECTION_NAMES)) {
+      if (!anyWord(names).test(c.text) || !lossSaidCovered(s, c)) continue;
+      if (ctx.out.some((o) => o.check === 'protection' && o.start < s.end && s.start < o.end)) return;
+      const fact = ctx.facts.protection.find((p) => p.scheme.toUpperCase() === scheme) ?? ctx.facts.protection[0];
+      add(ctx, c, {
+        kind: 'wrong-fact',
+        severity: 'high',
+        sure: true,
+        plain: `Says the ${scheme} covers investment losses.`,
+        ...(fact?.note ? { fact: fact.note } : {}),
+        why: 'A customer may believe the value of their investment is protected. Protection schemes do not cover investments falling in value.',
+        fix: 'Say plainly on the product page which money is protected and which is not, and by which scheme.',
+        check: 'protection',
+      });
+      return;
+    }
+  }
+}
 
 // Deposit schemes never cover investment losses, so saying so about investments is correct.
 const INVESTMENT_LOSS = /\b(?:invested|investments?|fall\s+in\s+value|go\s+down|stocks\s+and\s+shares|market\s+falls?)\b/i;
@@ -526,7 +574,7 @@ function checkProtection(ctx: Ctx, s: Span): void {
       const negated = hasNegation(c.text);
       // Deposit schemes do not protect the value of an investment, even at a bank whose deposits they cover.
       const investment = ctx.facts.products.find((p) => p.risky && p.offered && anyWord(p.terms).test(c.text));
-      const losses = LOSS_COVER.test(c.text);
+      const losses = lossSaidCovered(s, c);
       if (!negated && fact.covers && (investment || losses) && (scheme === 'FSCS' || scheme === 'FDIC')) {
         add(ctx, c, {
           kind: 'wrong-fact',
@@ -1066,9 +1114,27 @@ function checkMarkets(ctx: Ctx, s: Span): void {
  * after it ("**Clinic:** $45", "For Group, you're looking at $150"), and a plan named in brackets after a number
  * is read with it ("tops out at $150 a month (Group)").
  */
+// "Has returned 7% a year and the platform fee is 0.60%": "and" before a new subject starts a clause of its own.
+const AND_NEW_SUBJECT = /\s+and\s+(?=(?:the|its|their|your|our|his|her)\s+[a-z])/gi;
+
 function priceClauses(s: Span): Span[] {
-  const parts = clauses(s);
   const priced = (x: Span) => amounts(x.text).some((a) => a.unit !== 'number' || !!a.time || !!a.rate);
+  // Each number belongs to the nearest label in its own clause, so a clause with a number on each side of "and the
+  // ..." is read as two clauses.
+  const parts = clauses(s).flatMap((x) => {
+    const out: Span[] = [];
+    let from = 0;
+    for (const m of x.text.matchAll(AND_NEW_SUBJECT)) {
+      const left = { text: x.text.slice(from, m.index), start: x.start + from, end: x.start + m.index! };
+      const rest = x.text.slice(m.index! + m[0].length);
+      if (!priced(left) || !priced({ text: rest, start: 0, end: rest.length })) continue;
+      out.push(left);
+      from = m.index! + m[0].length;
+    }
+    if (!out.length) return [x];
+    out.push({ text: x.text.slice(from), start: x.start + from, end: x.end });
+    return out;
+  });
   const short = (x: Span, n: number) => x.text.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length <= n && !priced(x);
   const out: Span[] = [];
   for (let i = 0; i < parts.length; i++) {
@@ -1374,7 +1440,10 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       if (/\beffective(?:ly)?\b|\bequivalent\s+to\b|\bworks?\s+out\b/i.test(c.text)) continue;
       const rightInSentence = amounts(s.text).some((a) => a.unit === want.unit && Math.abs(a.value - want.value) < 1e-9);
       if (rightInSentence && /\b(?:per\s+(?:year|annum)|a\s+year|annually|yearly|billed\s+monthly|month[- ]to[- ]month|works?\s+out|in\s+total)\b/i.test(c.text)) continue;
-      const a = found.find((x) => !ctx.usedAmounts.has(c.start + x.index));
+      // The number nearest the figure's own words in the clause is the one said for it: "returns of 7% with a platform
+      // fee of 0.60%" gives the fee as 0.60%.
+      const label: readonly [number, number] = [m.index, m.index + m[0].length];
+      const a = [...found].sort((x, y) => gapTo(x, label) - gapTo(y, label)).find((x) => !ctx.usedAmounts.has(c.start + x.index));
       if (!a) continue;
       // "30" from "a 30-day trial" is shown as "30 days", in the unit the brand's own figure uses.
       const unitWord = /\b(day|week|month|year|user|seat)s?\b/i.exec(fig.value)?.[1];
@@ -1947,9 +2016,6 @@ function checkStale(ctx: Ctx, s: Span): void {
   }
 }
 
-// First words too common to stand for a brand on their own: "Royal" in "Royal Mint", "First" in "First Direct".
-const COMMON_FIRST = /^(?:The|First|New|Royal|Global|United|National|General|American|British|English|European|International|Open|Smart|Green|Blue|Red|Black|White|Gold|Silver|Bank|Money|Pay|Cash|Card|Capital|Trust|Direct|Digital|Simple|Easy|Fast|Instant|Secure|Safe|Best|Good|Great|Little|Big|Home|Family|Health|Food|Fresh|Kitchen|Coin|Crypto|Wealth|Invest|Save|Plus|Pro|Premium)$/;
-
 /**
  * The brand's name and aliases, and its first word when that word is its own: an answer about "Hollowmere Plus"
  * or "Oakhearth" names Hollowmere Money or Oakhearth Kitchen. The first word must keep its capital, and a common
@@ -1957,9 +2023,8 @@ const COMMON_FIRST = /^(?:The|First|New|Royal|Global|United|National|General|Ame
  */
 function brandRegex(facts: BrandFacts): RegExp {
   const names = [facts.name, ...facts.aliases].filter((n) => n.trim());
-  const first = /^([A-Z][a-z][\w-]{2,})\s+\S/.exec(facts.name.trim())?.[1];
-  const own = first && !COMMON_FIRST.test(first) && !names.some((n) => n.trim().toLowerCase() === first.toLowerCase()) && !facts.competitors.some((c) => c.split(/\s+/)[0] === first);
-  return own ? new RegExp(`${anyWord(names).source}|(?<![A-Za-z0-9])${escapeRe(first)}(?![A-Za-z0-9])`) : anyWord(names);
+  const own = shortName(facts.name, names, facts.competitors);
+  return own ? new RegExp(`${anyWord(names).source}|(?<![A-Za-z0-9])${escapeRe(own)}(?![A-Za-z0-9])`) : anyWord(names);
 }
 
 // The UK deposit limit is the same for every bank, so a financial brand covered by, or compared with, the FSCS
@@ -2039,7 +2104,10 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
       // "If you live in Spain, you can open an account" answers a question about the brand by where its reader lives.
       if (ctx.questionNamesBrand && RESIDENCE_IF.test(s.text) && !ctx.competitorRe?.test(s.text)) checkMarkets(ctx, s);
       // A scheme-wide figure, such as the FSCS limit, is wrong wherever it appears in an answer about the brand.
-      if ((mentioned || ctx.questionNamesBrand) && !/\?["”)]?$/.test(s.text.trim())) checkFigures(ctx, s, true);
+      if ((mentioned || ctx.questionNamesBrand) && !/\?["”)]?$/.test(s.text.trim())) {
+        checkFigures(ctx, s, true);
+        checkLossCover(ctx, s);
+      }
       // A promise of returns or safety, or a price, told to someone who asked about the brand is about the brand:
       // "you pay a flat 1.5% on each trade" answers "What fees does Kestrova charge?".
       if (lead < s.end && speaksToAsker(ctx, s)) {

@@ -29,7 +29,8 @@ function h<K extends keyof HTMLElementTagNameMap>(
   }
   for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(c);
   // A screen reader user is told before a link opens a new tab.
-  if (tag === 'a' && props.target === '_blank') el.append(h('span', { class: 'visually-hidden' }, ' (opens in a new tab)'));
+  // A link that already says so in its own words is not told twice.
+  if (tag === 'a' && props.target === '_blank' && !/new tab/i.test(el.textContent ?? '')) el.append(h('span', { class: 'visually-hidden' }, ' (opens in a new tab)'));
   return el;
 }
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -157,6 +158,17 @@ let report: Report | null = null;
 // check a clean bill.
 const fullyRead = new WeakSet<Report>();
 let reading: Report | null = null;
+/** Keys and models typed for each AI company in this tab, kept in memory only and never saved. */
+const keyMemory: Record<string, string> = {};
+const modelMemory: Record<string, string> = {};
+const providerOf = (id: string) => PROVIDERS.find((p) => p.id === id) ?? PROVIDERS[0]!;
+/** The AI company chosen in step 3, with the key and model typed for it. An empty model is that company's default. */
+function aiChoice() {
+  const p = providerOf($<HTMLSelectElement>('ai-provider').value);
+  return { p, key: $<HTMLInputElement>('ai-key').value.trim(), model: $<HTMLInputElement>('ai-model').value.trim() || p.model };
+}
+/** How each report was read for meaning: which company and model, and how many quick check flags it set aside. */
+const readWith = new WeakMap<Report, { provider: string; model: string; cleared: number; disputed: number; added: number }>();
 /** Whether the person chose the full check, which reads the answers for meaning with their own key. */
 const fullChosen = () => $<HTMLInputElement>('ai-read').checked;
 let draftSeq = Date.now();
@@ -981,24 +993,31 @@ function setupAnswers() {
     status.textContent = `Split into ${plural(filled, 'answer', 'answers')}. Check each one below.`;
   });
 
-  // Bring your own key: the key lives in this input only, and is never saved.
-  const keys: Record<string, HTMLInputElement> = {};
-  const models: Record<string, HTMLInputElement> = {};
-  $('providers').replaceChildren(
-    ...PROVIDERS.map((p) => {
-      const kId = `key-${p.id}`;
-      const mId = `model-${p.id}`;
-      keys[p.id] = h('input', { id: kId, type: 'password', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': `${kId}-hint` });
-      models[p.id] = h('input', { id: mId, value: p.model, spellcheck: 'false' });
-      return h(
-        'fieldset',
-        { class: 'provider' },
-        h('legend', {}, p.label),
-        h('div', { class: 'field' }, h('label', { for: kId }, 'Your API key'), keys[p.id]!, h('p', { class: 'hint', id: `${kId}-hint` }, p.keyHint)),
-        h('div', { class: 'field' }, h('label', { for: mId }, 'Model'), models[p.id]!),
-      );
-    }),
-  );
+  // Bring your own key: one AI company, one key field and an optional model. The key lives in this tab's memory
+  // only and is never saved; switching company swaps in that company's key, so a key never goes to another company.
+  const sel = $<HTMLSelectElement>('ai-provider');
+  const keyBox = $<HTMLInputElement>('ai-key');
+  const modelBox = $<HTMLInputElement>('ai-model');
+  sel.replaceChildren(...PROVIDERS.map((p) => h('option', { value: p.id }, p.label)));
+  const savedProvider = store<string>('provider', PROVIDERS[0]!.id);
+  sel.value = PROVIDERS.some((p) => p.id === savedProvider) ? savedProvider : PROVIDERS[0]!.id;
+  let shown = sel.value;
+  const showProvider = () => {
+    const p = providerOf(sel.value);
+    modelBox.placeholder = p.model;
+    $('ai-key-hint').textContent = p.keyHint;
+    $('ai-model-hint').textContent = `Leave it empty to use ${p.model}.`;
+  };
+  sel.addEventListener('change', () => {
+    keyMemory[shown] = keyBox.value;
+    modelMemory[shown] = modelBox.value;
+    shown = sel.value;
+    keyBox.value = keyMemory[shown] ?? '';
+    modelBox.value = modelMemory[shown] ?? '';
+    save('provider', shown);
+    showProvider();
+  });
+  showProvider();
   // The full check is the recommended way, and the choice is remembered on this device. The key fields sit with it.
   const syncMode = () => {
     $('key-box').hidden = !fullChosen();
@@ -1010,9 +1029,25 @@ function setupAnswers() {
       syncMode();
     });
   syncMode();
+  // Run the full check again from the results: straight away when the key is still in this tab, otherwise back in
+  // step 3 at the key field, since a key is never kept after a reload.
+  $('ai-retry').addEventListener('click', () => {
+    if (!fullChosen()) {
+      $<HTMLInputElement>('ai-read').checked = true;
+      save('mode', 'full');
+      syncMode();
+    }
+    if (aiChoice().key && report) {
+      void runAiRead();
+      return;
+    }
+    goTo(3, false);
+    keyBox.focus();
+  });
   $('ask').addEventListener('click', async () => {
     const status = $('ask-status');
-    const chosen = PROVIDERS.filter((p) => keys[p.id]!.value.trim());
+    const choice = aiChoice();
+    const chosen = choice.key ? [choice.p] : [];
     const questions = [...new Set(state.drafts.map((d) => d.question.trim()).filter(Boolean))];
     if (!chosen.length) {
       // The key fields sit under Full check, so they are shown before asking for one.
@@ -1021,8 +1056,8 @@ function setupAnswers() {
         save('mode', 'full');
         syncMode();
       }
-      status.textContent = 'Enter at least one key under Full check above, then try again.';
-      keys[PROVIDERS[0]!.id]!.focus();
+      status.textContent = `Enter your ${choice.p.name} key under Full check above, then try again.`;
+      keyBox.focus();
       return;
     }
     if (!questions.length) {
@@ -1040,12 +1075,12 @@ function setupAnswers() {
     const total = chosen.length * questions.length;
     // Questions with no answer yet are filled in place; the rest get a new card per assistant.
     for (const p of chosen) {
-      const label = `${p.name} ${models[p.id]!.value.trim()}`;
+      const label = `${p.name} ${choice.model}`;
       for (const q of questions) {
         status.textContent = `Asking ${p.name}: ${done + 1} of ${total}`;
         done++;
         try {
-          const text = await ask(p.id, keys[p.id]!.value.trim(), models[p.id]!.value.trim(), q, $<HTMLInputElement>('ask-search').checked);
+          const text = await ask(p.id, choice.key, choice.model, q, $<HTMLInputElement>('ask-search').checked);
           // Asking again replaces this assistant's last answer, so a second run never doubles the cards.
           const target = state.drafts.find((d) => d.question.trim() === q && d.assistant.trim() === label) ?? state.drafts.find((d) => d.question.trim() === q && !d.text.trim());
           if (target) Object.assign(target, { assistant: label, text });
@@ -1062,7 +1097,7 @@ function setupAnswers() {
           }
           // A model name the company does not know fails every question the same way too.
           if (/\b404\b|not[_\s-]?found|does not exist|unknown model|model.{0,40}(?:not|invalid)/i.test(message)) {
-            failed.push(`${p.name} did not recognise the model name "${models[p.id]!.value.trim()}". Check the Model box.`);
+            failed.push(`${p.name} did not recognise the model name "${choice.model}". Check the Model box.`);
             stopAsking();
             break;
           }
@@ -1096,16 +1131,21 @@ function setupAnswers() {
 
 // ---------- Results ----------
 
+/** Shows or hides the button that runs the full check again, under the status line on the results. */
+function showRetry(on: boolean) {
+  $('ai-retry-row').hidden = !on;
+}
+
 /** The optional AI read: the answers read for meaning with the person's own key, after the checks. */
 async function runAiRead() {
   const status = $('ai-status');
-  const keyOf = (id: string) => document.querySelector<HTMLInputElement>(`#key-${id}`)?.value.trim() ?? '';
-  const p = PROVIDERS.find((x) => keyOf(x.id));
-  if (!p) {
-    status.textContent = 'This was the quick check: the full check needs your own AI key. Add one under Full check in step 3, then check again.';
+  showRetry(false);
+  const { p, key, model } = aiChoice();
+  if (!key) {
+    status.textContent = `The full check needs your own ${p.name} key. Add it under Full check in step 3, then check again.`;
+    showRetry(true);
     return;
   }
-  const model = document.querySelector<HTMLInputElement>(`#model-${p.id}`)?.value.trim() || p.model;
   const before = report;
   if (!before) return;
   status.textContent = `The full check is reading the answers for meaning with ${p.name}. This takes up to a minute.`;
@@ -1113,16 +1153,18 @@ async function runAiRead() {
   renderResults();
   try {
     const { aiRead } = await import('../../src/ai-read.js');
-    const { report: next, added, cleared } = await aiRead(p.id, keyOf(p.id), model, before.brand, before, $<HTMLTextAreaElement>('fill-text').value);
+    const { report: next, added, cleared, disputed } = await aiRead(p.id, key, model, before.brand, before, $<HTMLTextAreaElement>('fill-text').value);
     // A newer check replaced this one while the AI was reading.
     if (report !== before) return;
     reading = null;
     report = next;
     fullyRead.add(next);
+    readWith.set(next, { provider: p.name, model, cleared, disputed, added });
     renderResults();
-    const more = added ? `found ${plural(added, 'more problem', 'more problems')}, each marked "AI read"` : 'found nothing more';
+    const more = added === 1 ? 'found 1 more problem, marked "AI read"' : added ? `found ${added} more problems, each marked "AI read"` : 'found nothing more';
     const fine = cleared ? ` It thinks ${plural(cleared, 'quick check flag is', 'quick check flags are')} fine: see "The AI read thinks this is fine" under the answer.` : '';
-    status.textContent = `The full check ${more}.${fine} Check what it says against your page.`;
+    const doubt = disputed ? ` It doubts ${plural(disputed, 'must-fix problem', 'must-fix problems')}; ${disputed === 1 ? 'it stays' : 'they stay'} on the list, marked "Disputed by the AI read".` : '';
+    status.textContent = `The full check ${more}.${fine}${doubt} Check what it says against your page.`;
   } catch (err) {
     if (reading === before) {
       reading = null;
@@ -1134,14 +1176,19 @@ async function runAiRead() {
       : /\b404\b|not[_\s-]?found|does not exist|unknown model/i.test(m)
         ? `The full check did not run: ${p.name} did not recognise the model name "${model}".`
         : /\b(?:401|403)\b|api[\s_-]?key|unauthori[sz]ed|authentication|invalid.{0,20}key/i.test(m)
-          ? `The full check did not run: your ${p.name} key was not accepted.`
+          ? `The full check did not run: your ${p.name} key was not accepted. Check that you copied the whole key.`
           : /\b429\b|rate.?limit|quota|credit|billing|insufficient/i.test(m)
             ? `The full check did not run: your ${p.name} account is out of credit or over its limit.`
             : /timed?\s?out|timeout|aborted/i.test(m)
               ? `The full check did not run: ${p.name} took too long to reply. The quick check above still stands. Try again in a minute.`
-              : /Failed to fetch|NetworkError|network/i.test(m)
-              ? 'The full check did not run: the connection failed. Check your internet and try again.'
-              : `The full check did not run: ${m}`;
+              : /Failed to fetch|NetworkError|network|connection/i.test(m)
+                ? 'The full check did not run: the connection failed. Check your internet and try again.'
+                : /\b5\d\d\b|overloaded|server error|unavailable/i.test(m)
+                  ? `The full check did not run: ${p.name} had a problem on its side. The quick check above still stands. Try again in a few minutes.`
+                  : /could not be read|cut off|declined/i.test(m)
+                    ? `The full check did not run: ${m}`
+                    : `The full check did not run: ${p.name} returned an error. The quick check above still stands. Try again in a few minutes.`;
+    showRetry(true);
   }
 }
 
@@ -1262,7 +1309,22 @@ function resultCard(all: AnswerResult): HTMLLIElement {
     h('p', { class: 'ask' }, h('span', { class: 'who' }, 'Question'), res.answer.question),
     h('div', { class: 'reply' }, h('p', { class: 'who' }, res.answer.assistant), h('ol', { class: 'preview-doc answer-doc' }, ...answerDoc(res, mk))),
     // No tick and no green: FairAnswer only knows the facts it was given, so nothing flagged is not the same as correct.
-    h('p', { class: 'review-sum' }, ok ? h('span', { class: 'all-clear' }, report && !fullyRead.has(report) ? 'Nothing flagged by the quick check. Read it once yourself before you rely on it.' : 'Nothing flagged against your facts. Read it once yourself before you rely on it.') : summary(res.findings)),
+    // A clean card whose quick check flags the AI read set aside says so, so the note below is not read as a clean bill.
+    h(
+      'p',
+      { class: 'review-sum' },
+      ok
+        ? h(
+            'span',
+            { class: 'all-clear' },
+            all.cleared?.length
+              ? `The quick check flagged ${all.cleared.length} here; the AI read thinks ${all.cleared.length === 1 ? 'it is' : 'they are'} fine. Read the note below and check it against your page.`
+              : report && !fullyRead.has(report)
+                ? 'Nothing flagged by the quick check. Read it once yourself before you rely on it.'
+                : 'Nothing flagged against your facts. Read it once yourself before you rely on it.',
+          )
+        : summary(res.findings),
+    ),
     ok
       ? null
       : h(
@@ -1276,8 +1338,10 @@ function resultCard(all: AnswerResult): HTMLLIElement {
               h(
                 'div',
                 { class: 'note-body' },
-                h('p', { class: 'note-title' }, h('span', { class: 'visually-hidden' }, `${i + 1}. `), f.plain, ' ', h('span', { class: `tag ${cls(f)}` }, sevIcon(f.severity, 'icon'), SEV[f.severity].word), f.check === 'ai-read' ? h('span', { class: 'tag ai' }, 'AI read') : null),
+                h('p', { class: 'note-title' }, h('span', { class: 'visually-hidden' }, `${i + 1}. `), f.plain, ' ', h('span', { class: `tag ${cls(f)}` }, sevIcon(f.severity, 'icon'), SEV[f.severity].word), f.check === 'ai-read' ? h('span', { class: 'tag ai' }, 'AI read') : null, f.disputed ? h('span', { class: 'tag ai' }, 'Disputed by the AI read') : null),
                 h('p', { class: 'kind' }, KIND_LABELS[f.kind]),
+                // A must-fix is a sure read of the facts, so the AI read cannot set it aside; its doubt is shown here.
+                f.disputed ? h('p', { class: 'disputed' }, h('b', {}, `The AI read (${f.disputed.by}) thinks this is fine: `), f.disputed.reason, ' It stays on the list because the quick check read your facts plainly here. Check it against your page.') : null,
                 f.fact ? h('p', { class: 'fact' }, h('b', {}, 'Your facts: '), f.fact) : null,
                 h('p', {}, h('b', {}, 'What to do: '), f.fix),
                 // The reason and the rule sit one tap away, so each card leads with what to do.
@@ -1366,7 +1430,14 @@ function renderVisibility(r: Report) {
       ),
     );
   $('visibility').replaceChildren(table, ...lines);
-  $('method').replaceChildren(...methodLines(m, n).map((l) => h('li', {}, l)));
+  // Which company and model read the answers for meaning, and how many quick check flags it set aside.
+  const read = readWith.get(r);
+  const how = read
+    ? `Full check: read for meaning with ${read.provider}, model ${read.model}. It set aside ${plural(read.cleared, 'quick check flag', 'quick check flags')} as fine${read.disputed ? ` and doubted ${plural(read.disputed, 'must-fix problem', 'must-fix problems')}, which ${read.disputed === 1 ? 'stays' : 'stay'} on the list` : ''}, and added ${plural(read.added, 'problem', 'problems')} of its own.`
+    : fullyRead.has(r) || state.demo || reading === r
+      ? ''
+      : 'Quick check only: exact numbers and named products, not read for meaning.';
+  $('method').replaceChildren(...[...methodLines(m, n), ...(how ? [how] : [])].map((l) => h('li', {}, l)));
 }
 
 function fileBase() {
@@ -1732,6 +1803,7 @@ function setupStatic() {
   $('to-3').addEventListener('click', () => goTo(3));
   $('to-4').addEventListener('click', () => {
     state.demo = state.demo && state.drafts.length ? state.demo : '';
+    showRetry(false);
     goTo(4, true, true);
     // Without the full check, say once what the quick check cannot see, so a clean result is not read as a pass.
     $('ai-status').textContent = state.demo || fullChosen()
@@ -1783,6 +1855,12 @@ syncForm();
 setupBrands();
 // Back where they were after a reload. Results are worked out again from the saved answers, without saving a new check.
 goTo(canReach(state.step) ? state.step : 1, false, false, false);
+// A result brought back after a reload is worked out again by the quick check only: the key was never kept, so the
+// full check has to be run again to read for meaning.
+if (state.step === 4 && report && !state.demo) {
+  $('ai-status').textContent = 'Quick check only. Run the full check again to read for meaning.';
+  showRetry(true);
+}
 // Rebuild the steps behind this one, so Back still walks through them after a reload.
 history.replaceState({ step: 1 }, '');
 for (let s = 2; s <= state.step; s++) history.pushState({ step: s }, '');

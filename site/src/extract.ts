@@ -3,7 +3,7 @@
 // suggests: every row it adds is shown for the person to check before anything is compared with it.
 import { RISKY_CATEGORIES } from '../../src/core/types.js';
 import type { Category } from '../../src/core/types.js';
-import { CONDITION, ENTITY, PROTECTION_NAMES, regulatorsIn } from '../../src/core/engine.js';
+import { CONDITION, ENTITY, PROTECTION_NAMES, REGULATOR_NAMES, regulatorsIn } from '../../src/core/engine.js';
 import { anyWord, wordsToFigures } from '../../src/core/text.js';
 import { placeVariants } from '../../src/core/variants.js';
 import { junkLabel, REGULATORS, SCHEMES } from './facts.js';
@@ -507,12 +507,21 @@ function withoutDenials(text: string): string {
     .join(' ');
 }
 
+// Crypto named as the subject of a rule or a warning: "Cryptoassets are not protected", "crypto is high risk".
+const CRYPTO_SUBJECT = /\b(?:crypto(?:assets?|currenc(?:y|ies))?|bitcoin|tokens?|digital\s+assets?)\s+(?:is|are|isn['’]t|aren['’]t)\s+(?:not\s+)?(?:protected|covered|regulated|high[- ]risk|volatile|risky|unregulated)\b/gi;
+
 /** The kind of firm the page describes, or nothing when it does not say clearly. */
 export function guessCategory(text: string, financial: boolean): Category | undefined {
   const said = withoutDenials(text);
   const score = new Map<Category, number>();
   for (const [kind, re, weight] of KIND_SIGNS) score.set(kind, (score.get(kind) ?? 0) + (said.match(re)?.length ?? 0) * weight);
-  const [best, points] = [...score.entries()].sort((a, b) => b[1] - a[1])[0] ?? [];
+  // "Cryptoassets are not protected by the FSCS" denies the protection, not the crypto: the page is about crypto.
+  score.set('crypto-exchange', (score.get('crypto-exchange') ?? 0) + (text.match(CRYPTO_SUBJECT)?.length ?? 0) * 3);
+  let [best, points] = [...score.entries()].sort((a, b) => b[1] - a[1])[0] ?? [];
+  // Crypto words outrank bank words: an exchange talks about deposits and protection too, and a bank that sells
+  // crypto says it plainly ("a bank").
+  const crypto = score.get('crypto-exchange') ?? 0;
+  if (best === 'bank' && crypto > 0 && !/\b(?:is|are)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,3}bank\b|\bbanking\s+licen[cs]e\b/i.test(said)) [best, points] = ['crypto-exchange', Math.max(crypto, points ?? 0)];
   // A page that names no regulator or scheme is only given a financial kind when it says so plainly.
   if (!best || !points || (!financial && points < 3)) return undefined;
   return best;
@@ -645,6 +654,13 @@ function volumeTiers(line: string): { label: string; value: string; at: number[]
 // "Delivery is included in the price", "Standard is free": a thing said to cost nothing, as a row of its own.
 const FREE_ROW = /^(?:(?:The|Our|Your)\s+)?([A-Za-z][\w-]*(?:\s+[a-z][\w-]*){0,3})\s+(?:is|are)\s+(?:always\s+|also\s+)?(?:included(?:\s+(?:in\s+(?:the|every|each|your)\s+(?:price|box|plan|subscription|order)|at\s+no\s+(?:extra\s+)?cost|for\s+free))?|free(?:\s+of\s+charge)?)\s*[.!]?$/;
 // Things a page calls included or free that are services, not plan names, so they are found in lower case too.
+// How long a free trial lasts, said any of the usual ways. The number and its unit are captured in pairs.
+const TRIAL_LENGTH =
+  /\b(\d{1,3})[- ](day|week|month)s?\s+(?:free\s+)?trial\b|\b(?:free\s+)?trial(?:\s+period)?(?:\s+length)?\s*(?::|=|\bis\b|\blasts\b|\bof\b|\bfor\b|\s-\s)\s*(?:a\s+full\s+|just\s+|only\s+)?(\d{1,3})\s+(days?|weeks?|months?)\b|\bfree\s+(?:for\s+)?(?:the\s+first\s+)?(\d{1,3})\s+(days?|weeks?|months?)\b|\b(\d{1,3})\s+(days?|weeks?|months?)\s+free\b(?!\s+(?:delivery|shipping|returns?|cancellation))/i;
+// A zero price is a free plan only when it is the price of a plan or of the service itself.
+const PLAN_PRICE = /\b(?:plans?|tiers?|subscriptions?|memberships?|versions?|editions?|packages?|bundles?|price|pricing|monthly|per\s+month|a\s+month)\b/i;
+// Never a fee, a charge, a deposit or a delivery line: "Setup fee: £0" is a free setup, not a free plan.
+const NOT_A_PLAN_PRICE = /\b(?:fees?|charges?|deposits?|delivery|deliveries|shipping|postage|setup|set-up|installation|activation|connection|cancellation|exit|early\s+termination|termination|admin|administration|withdrawals?|transfers?|top-?ups?|card|replacement|late|penalty|excess|overage|commission|minimum|balance|interest)\b/i;
 const SERVICE_THING = /^(?:delivery|shipping|postage|returns|setup|set-up|installation|onboarding|support|cancellation)$/i;
 
 /** The money sign a page uses most, for a row of its own that costs nothing. */
@@ -1044,9 +1060,14 @@ export function extractFacts(text: string): Extracted {
           if (!base.toLowerCase().includes(thing.toLowerCase())) lab = named ? `${named[1]} ${thing.toLowerCase()} ${named[2]}` : `${thing.charAt(0).toUpperCase()}${thing.slice(1)} ${base.charAt(0).toLowerCase()}${base.slice(1)}`;
         }
       }
-      // A price of nothing is a free plan, which customers ask about as a plan, not a price.
-      if (!isPct && /^[£$€]?\s?0(?:\.0+)?$/.test(a[0].trim())) {
+      // A price of nothing for a plan or for the service is a free plan, which customers ask about as a plan, not a
+      // price. A fee, charge, deposit or delivery line of nothing ("Setup fee: £0") is no plan at all: it is kept as
+      // that row's value, so an answer that gives it a price is read against it.
+      const zero = !isPct && /^[£$€]?\s?0(?:\.0+)?$/.test(a[0].trim());
+      if (zero && !NOT_A_PLAN_PRICE.test(`${lab} ${line.slice(sentAt, at)}`) && (!lab || PLAN_PRICE.test(lab))) {
         if (!out.products.some((p) => p.name === 'a free plan')) out.products.push({ name: 'a free plan', words: 'free tier, free version', yes: true, note: '' });
+      } else if (zero && !lab) {
+        // A zero with nothing to say what it is for says nothing.
       } else if (lab) {
         // "and one dollar fifty on Scale" after "$2 per extra 10,000 events on Growth": the same unit as the one before.
         const prevRow = out.figures[out.figures.length - 1];
@@ -1071,8 +1092,13 @@ export function extractFacts(text: string): Extracted {
       if (row && !row.was.split(/,\s*/).includes(was)) row.was = row.was ? `${row.was}, ${was}` : was;
     }
     // Trials and other day counts that customers ask about.
-    const trial = /\b(\d{1,3})[- ]day\s+free\s+trial\b|\bfree\s+(?:for\s+)?(\d{1,3})\s+days\b/i.exec(line);
-    if (trial) addFigure('Free trial', `${trial[1] ?? trial[2]} days`);
+    // "14-day free trial", "Free trial: 14 days", "a free trial of 2 weeks", "try it free for 14 days", "14 days free".
+    const trial = TRIAL_LENGTH.exec(line);
+    if (trial) {
+      const n = trial[1] ?? trial[3] ?? trial[5] ?? trial[7]!;
+      const unit = (trial[2] ?? trial[4] ?? trial[6] ?? trial[8]!).toLowerCase().replace(/s$/, '');
+      addFigure('Free trial', `${n} ${unit}${n === '1' ? '' : 's'}`);
+    }
     // "Until this spring the trial was 14 days": the old length goes with the trial.
     const trialWas = /\btrial\s+(?:was|used\s+to\s+be|lasted)\s+(\d{1,3})\s+days\b|\b(\d{1,3})[- ]day\s+trial\s+(?:until|before)\b/i.exec(line);
     const trialRow = out.figures.find((f) => f.label === 'Free trial');
@@ -1323,6 +1349,22 @@ const IS_WHAT = /^\s+(?:is\s+(?:a|an|the|invoicing|payments?|accounting|banking|
 // Words that open sentences and name things, never a brand on their own, and words built like common nouns.
 const GENERIC_WORD = /^(?:Delivery|Deliveries|Shipping|Returns?|Customers?|Members?|Subscribers?|Subscriptions?|Orders?|Boxes|Recipes?|Meals?|Staking|Trading|Deposits?|Withdrawals?|Transfers?|Spending|Eligible|Every|Each|Annual|Skip|Cancel|Swap|Our|Their|Any|Some|Most|Many|All|New|Existing|Users?|Accounts?|Plans?|Fees?|Trial|Trials)$|^[A-Z][a-z]+(?:ery|tion|ment|ness|ity|ance|ence|ship|ings)$/;
 const LEGAL_END = /^\s+(?:Ltd|Limited|plc|PLC|Inc\.?|LLC|LLP|GmbH)\b/;
+// Regulators, schemes, ombudsmen and public bodies a page names about itself, never the brand: "authorised by the
+// Financial Conduct Authority", "not covered by the Financial Services Compensation Scheme", "regulated by Ofgem".
+const OFFICIAL_BODIES = [
+  ...Object.values(REGULATOR_NAMES).flat(),
+  ...Object.values(PROTECTION_NAMES).flat(),
+  'Ofcom', 'Ofgem', 'Ofwat', 'Ofsted', 'ORR', 'FDIC', 'FINRA', 'SIPC', 'NCUA', 'CDIC', 'HMRC', 'Companies House', 'Bank of England',
+  'Federal Reserve', 'European Central Bank', 'Central Bank of Ireland', 'Financial Ombudsman Service', 'Pensions Regulator',
+  'Payment Systems Regulator', "Information Commissioner's Office", 'Information Commissioner’s Office', 'Consumer Financial Protection Bureau',
+  'Federal Trade Commission', 'Federal Communications Commission', 'Competition and Markets Authority', 'Advertising Standards Authority',
+];
+const OFFICIAL_RE = new RegExp(
+  `${anyWord(OFFICIAL_BODIES).source}|(?:\\b[A-Z][\\w'’-]*\\s+(?:(?:of|and|for|the|on)\\s+)?){0,6}(?:Authority|Commission|Scheme|Ombudsman|Regulator|Commissioner)\\b`,
+  'g',
+);
+/** The text with every official body's name blanked out, keeping each position, so none is read as the brand. */
+export const withoutOfficial = (text: string) => text.replace(OFFICIAL_RE, (m) => ' '.repeat(m.length));
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
@@ -1330,7 +1372,8 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * such as "Pennywren Ltd", "Pennywren is a payments app", or a name used twice in a way that describes the firm
  * ("Pennywren Plus", "Pennywren lets you"). Plan names, regulators and common words are never taken.
  */
-export function brandName(text: string, domain?: string): string | undefined {
+export function brandName(given: string, domain?: string): string | undefined {
+  const text = withoutOfficial(given);
   const trim = (n: string) => {
     // "Pennywren Plus" is the brand with a plan word after it, and "Tidewick Digital Ltd" a company name.
     const ws = n.split(/\s+/);
@@ -1341,8 +1384,15 @@ export function brandName(text: string, domain?: string): string | undefined {
   // Where each sentence starts, so a common word that only ever opens a sentence ("Delivery is included") is not a name.
   const starts = new Set([0, ...[...text.matchAll(/[.!?;:]\s+|\n\s*/g)].map((m) => m.index! + m[0].length)]);
   const cands = [...text.matchAll(/(?<![\w@./-])([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*){0,2})/g)]
-    .map((m) => ({ name: trim(m[1]!), index: m.index! }))
+    .map((m) => ({ name: trim(m[1]!), raw: m[1]!, index: m.index! }))
     .filter((x) => !NOT_A_NAME.has(x.name.split(/\s+/)[0]!.toLowerCase()) && !REGULATORS.includes(x.name) && !SCHEMES.includes(x.name));
+  // "About Harrowgate Pay" as a heading names the brand, whole: an about page is about the company.
+  const about = /^\s*About\s+([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*){0,2})\s*(?:\n|$)/.exec(text);
+  if (about && !NOT_A_NAME.has(about[1]!.split(/\s+/)[0]!.toLowerCase()) && !GENERIC_WORD.test(about[1]!.split(/\s+/)[0]!)) {
+    const ws = about[1]!.split(/\s+/);
+    const cut = ws.findIndex((w, i) => i > 0 && /^(?:Ltd|Limited|Inc|LLC|LLP|GmbH|Plc|PLC)$/.test(w));
+    return (cut > 0 ? ws.slice(0, cut) : ws).join(' ');
+  }
   // "Tindrel pricing" or "Loomwell plans" as the first line names the brand.
   const head = /^\s*([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*)?)\s+(?:pricing|plans?|prices|fees|rates|plans\s+and\s+pricing)\b/.exec(text);
   if (head && !NOT_A_NAME.has(head[1]!.split(/\s+/)[0]!.toLowerCase()) && !GENERIC_WORD.test(head[1]!.split(/\s+/)[0]!)) return trim(head[1]!);
@@ -1368,7 +1418,9 @@ export function brandName(text: string, domain?: string): string | undefined {
     if (GENERIC_WORD.test(first)) continue;
     const e = byFirst.get(first) ?? { score: 0, firm: false, mid: false, forms: new Map<string, number>() };
     const after = text.slice(x.index + x.name.length);
-    const firm = LEGAL_END.test(after) || KIND_OF_FIRM.test(after) || IS_WHAT.test(after);
+    // "Harrowgate Pay is an electronic money institution" says what the whole name is, plan word and all.
+    const afterAll = text.slice(x.index + x.raw.length);
+    const firm = LEGAL_END.test(after) || KIND_OF_FIRM.test(after) || IS_WHAT.test(after) || KIND_OF_FIRM.test(afterAll) || IS_WHAT.test(afterAll);
     e.score += 1 + (x.index === 0 ? 3 : 0) + (firm ? 2 : 0) + (/\b(?:at|with|from|by|use|using|join|choose|chose|via|through)\s+$/i.test(text.slice(Math.max(0, x.index - 12), x.index)) ? 1 : 0);
     e.firm ||= firm;
     e.mid ||= !starts.has(x.index);

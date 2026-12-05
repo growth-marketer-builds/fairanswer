@@ -230,9 +230,13 @@
           </label>
           <div id="key-box" class="key-box">
             <p class="key-title">Your AI key</p>
-            <div id="providers" class="providers"></div>
+            <div class="ai-fields">
+              <div class="field"><label for="ai-provider">AI company</label><select id="ai-provider"></select></div>
+              <div class="field"><label for="ai-key">Your API key</label><input id="ai-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="ai-key-hint" /><p id="ai-key-hint" class="hint"></p></div>
+              <div class="field"><label for="ai-model">Model<span class="optional-tag"> optional</span></label><input id="ai-model" type="text" autocomplete="off" spellcheck="false" aria-describedby="ai-model-hint" /><p id="ai-model-hint" class="hint"></p></div>
+            </div>
           </div>
-          <p class="hint" id="mode-hint">The full check sends your facts, any page you pasted and the answers from your browser to the AI company whose key you add, nothing else. Your key stays in this tab. Every quote it returns is checked against the answer before it is shown. It can also say a quick check flag is fine; that flag moves to a short note with its reason, and is never hidden.</p>
+          <p class="hint" id="mode-hint">The full check sends your facts, any page you pasted and the answers from your browser to the AI company whose key you add, nothing else. Your key stays in this tab. Every quote it returns is checked against the answer before it is shown. It can also say a quick check flag is fine: a should-fix flag moves to a short note with its reason, and a must-fix stays on the list with the reason beside it. Nothing is hidden.</p>
         </fieldset>
         <div class="answer-tools">
           <button id="copy-questions" type="button" class="button secondary small">
@@ -279,6 +283,7 @@
           <h1 id="s4-h" tabindex="-1"></h1>
           <p id="result-sub" class="settings-summary"></p>
           <p id="ai-status" class="status" role="status" aria-live="polite"></p>
+          <p id="ai-retry-row" class="ai-retry-row" hidden><button id="ai-retry" type="button" class="button secondary small">Run the full check again</button></p>
         </div>
         <section class="score" aria-labelledby="score-h">
           <h2 id="score-h" class="visually-hidden">Scorecard</h2>

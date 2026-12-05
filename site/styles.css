@@ -3045,32 +3045,18 @@ section.step.dropping {
   margin: 0;
 }
 
-.providers {
+/* The full check's key: one company, one key and an optional model, one under the other on a phone. */
+.ai-fields {
   display: grid;
-  gap: 14px;
-  margin: 8px 0 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  max-width: 34rem;
+  margin: 4px 0 2px;
 }
-
-.provider {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 10px 18px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-  padding: 12px 16px 14px;
-  margin: 0;
-  background: var(--paper);
-}
-
-.provider legend {
-  padding: 0 6px;
-}
-
-@media (max-width: 720px) {
-  .provider {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
+.ai-fields .field { margin: 0; min-width: 0; }
+.ai-fields select,
+.ai-fields input { width: 100%; }
+.ai-fields .hint { margin: 4px 0 0; }
 
 /* Step 4: results */
 .tiles {
@@ -3320,7 +3306,9 @@ section.step.dropping {
 
 /* A long assistant name such as "Anthropic claude-haiku-5-5" wraps instead of pushing the page sideways. */
 .vis-table th[scope='row'] {
-  overflow-wrap: anywhere;
+  /* Breaks inside a word only when the word is wider than the whole column, so "Perplexity" stays whole. */
+  overflow-wrap: break-word;
+  word-break: normal;
   font-weight: 600;
   /* Wide enough for a whole word like "Assistant", so a name only breaks inside a word when it must. */
   min-width: 5.75em;
@@ -3811,7 +3799,6 @@ section.step.dropping {
 .tag.rec { color: var(--primary); background: transparent; border: 1px solid currentColor; vertical-align: 1px; }
 .key-box[hidden] { display: none; }
 .key-title { margin: 6px 0 0; font-weight: 700; }
-.mode .providers { margin: 4px 0 2px; }
 .mode > .hint { margin: 2px 0 0; }
 @media (max-width: 720px) {
   .mode { padding: 12px 14px 14px; }
@@ -3834,3 +3821,14 @@ section.step.dropping {
 
 /* A problem found by the optional AI read, marked so the person checks it against their page. */
 .tag.ai { background: transparent; border: 1px solid currentColor; color: var(--ink-2); }
+
+/* A must-fix the AI read doubts: it stays on the list, with the AI read's reason beside it. */
+.disputed {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--rule-strong, var(--rule));
+  background: var(--paper);
+  color: var(--ink-2);
+}
+.ai-retry-row { margin: 8px 0 0; }
+.ai-retry-row[hidden] { display: none; }
