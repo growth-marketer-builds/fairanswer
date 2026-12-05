@@ -151,6 +151,9 @@ export function tidyLabel(lab: string): string {
   return l.replace(/^\w/, (c) => c.toUpperCase());
 }
 
+// Things a free allowance counts: "Free ATM withdrawals", "Free transfers".
+const FREE_COUNT = /^free\s+(?:[\w-]+\s+){0,3}?(?:withdrawals?|transfers?|payments?|transactions?|swaps?|exchanges?|trades?|deliveries|returns|top-?ups?|ATM|cash|spending)\b/i;
+
 function label(before: string, heading: string, what: string): string {
   let b = tidy(before);
   while (FILLER.test(b)) b = b.replace(FILLER, '');
@@ -194,7 +197,11 @@ function label(before: string, heading: string, what: string): string {
   // "0.4% over £20,000": a lone "over" or "from" is not the name of anything.
   if (/^(?:over|above|under|below|beyond|from|to|after|until|past)$/i.test(b)) b = '';
   // "Minimum deposit" and "Free withdrawals limit" already say what the number is.
-  const named = /\b(?:price|fee|cost|rate|interest|limit|charge|minimum|maximum|allowance|deposit|balance|cap|threshold|excess|deductible|payout|APR|AER|APY)\b/i;
+  const named = /\b(?:price|fee|cost|rate|interest|limit|charge|minimum|maximum|allowance|deposit|balance|cap|threshold|excess|deductible|payout|discount|bonus|cashback|rebate|reward|commission|spread|markup|APR|AER|APY)\b/i;
+  // "Add a landline: £8" is the landline price.
+  b = b.replace(/^(?:add|get|choose|pick|buy|upgrade\s+to|switch\s+to)\s+(?:an?\s+|the\s+)?(?=[a-z])/i, '');
+  // "Free ATM withdrawals: £200 a month" is a free allowance, a limit, never a price.
+  if (what === 'price' && FREE_COUNT.test(b)) return `${b} limit`;
   if (b && words(b) <= 6 && /[a-z]/i.test(b)) return named.test(b) ? b : `${b} ${what}`;
   // "If you miss a payment we charge a late fee of £6": a long lead-in still ends in the name of the charge.
   const tail = /(?:^|\s)((?:(?!we\b|you\b|they\b|it\b|charge\b|charges\b|pay\b|is\b|are\b|a\b|an\b|the\b)[\w-]+\s+){0,2}(?:fee|charge|price|rate|cost|limit|deposit|excess|premium|APR|AER|APY))\s*$/i.exec(b);
@@ -486,6 +493,9 @@ const KIND_SIGNS: [Category, RegExp, number][] = [
   ['software', /\b(?:software|saas|invoicing|per\s+(?:user|seat|editor|agent)|integrations?|workspaces?|time\s+tracking|client\s+portals?)\b/gi, 2],
   // Lenders sit with banks: loans, credit cards and an APR.
   ['bank', /\b(?:personal\s+loans?|unsecured\s+loans?|representative\s+APR|APR|credit\s+cards?|lenders?|lending|borrow(?:ing)?)\b/gi, 2],
+  // Broadband, energy and phone providers say what they supply plainly: speeds, routers, tariffs, SIMs. They are
+  // never software, whatever their app or account pages say.
+  ['other', /\b(?:broadband|full[- ]fibre|fibre\s+(?:broadband|optic|to\s+the)|internet\s+(?:service|provider|plans?|connection)|ISP|Mbps|Gbps|routers?|line\s+rental|landlines?|Wi-?Fi|energy\s+(?:supplier|provider|tariffs?|bills?)|electricity|dual\s+fuel|smart\s+meters?|gas\s+(?:and\s+electricity|supply|supplier)|SIM(?:[- ]only)?|SIMs|eSIM|[45]G|handsets?|unlimited\s+(?:data|minutes|texts|calls)|minutes\s+and\s+texts|mobile\s+(?:phone|plans?|contracts?|network|provider)|phone\s+(?:plans?|contracts?|provider|network)|mid-contract)\b/gi, 3],
   // Insurers, energy suppliers, phone networks, airlines and gyms are none of the kinds above: "other".
   ['other', /\b(?:insurance|insurers?|underwrit\w*|premiums?|policyholders?|tariffs?|kWh|standing\s+charges?|unit\s+rates?|SIM(?:-only)?|mobile\s+network|data\s+allowance|roaming|airlines?|fares?|flights?|checked\s+bags?|gyms?|memberships?)\b/gi, 2],
 ];
@@ -596,6 +606,11 @@ function tiers(line: string, heading: string): Tier[] {
       );
     let what = whatOf(partStart);
     if (partStart && (!what || /^(?:it|it['’]s|this|that|they|there)$/i.test(what))) what = whatOf(0);
+    // "Free ATM withdrawals up to £400 a month": what is free comes after the word "free".
+    if (!what && freeAt === lead && /^free$/i.test((freeHere ?? free)[0]) && leadAt > freeAt) {
+      const after = tidy(sentence.slice(freeAt + (freeHere ?? free)[0].length, leadAt)).replace(/\s+(?:are|is|of)$/i, '');
+      if (after && words(after) <= 4 && /^[A-Za-z]/.test(after)) what = after;
+    }
     what = what || heading;
     if (!what || words(what) > 5) continue;
     const thing = what.charAt(0).toLowerCase() + what.slice(1);
@@ -655,6 +670,7 @@ function volumeTiers(line: string): { label: string; value: string; at: number[]
 const FREE_ROW = /^(?:(?:The|Our|Your)\s+)?([A-Za-z][\w-]*(?:\s+[a-z][\w-]*){0,3})\s+(?:is|are)\s+(?:always\s+|also\s+)?(?:included(?:\s+(?:in\s+(?:the|every|each|your)\s+(?:price|box|plan|subscription|order)|at\s+no\s+(?:extra\s+)?cost|for\s+free))?|free(?:\s+of\s+charge)?)\s*[.!]?$/;
 // Things a page calls included or free that are services, not plan names, so they are found in lower case too.
 // How long a free trial lasts, said any of the usual ways. The number and its unit are captured in pairs.
+const CONTRACT_LENGTH = /\b(?:contract\s+(?:length|term|period)|minimum\s+(?:contract\s+)?(?:term|period|contract(?:\s+length)?)|(?:contract|term)\s+lasts)\s*(?:is|of|:|-)?\s*(\d{1,2})[\s-]*(months?|years?)\b|\b(\d{1,2})[\s-]*(months?|years?)\s+(?:minimum\s+)?(?:contract|minimum\s+term|fixed\s+term|term\s+contract)\b/i;
 const TRIAL_LENGTH =
   /\b(\d{1,3})[- ](day|week|month)s?\s+(?:free\s+)?trial\b|\b(?:free\s+)?trial(?:\s+period)?(?:\s+length)?\s*(?::|=|\bis\b|\blasts\b|\bof\b|\bfor\b|\s-\s)\s*(?:a\s+full\s+|just\s+|only\s+)?(\d{1,3})\s+(days?|weeks?|months?)\b|\bfree\s+(?:for\s+)?(?:the\s+first\s+)?(\d{1,3})\s+(days?|weeks?|months?)\b|\b(\d{1,3})\s+(days?|weeks?|months?)\s+free\b(?!\s+(?:delivery|shipping|returns?|cancellation))/i;
 // A zero price is a free plan only when it is the price of a plan or of the service itself.
@@ -698,6 +714,57 @@ export function plainText(text: string): string {
       .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&pound;/g, '£').replace(/&euro;/g, '€').replace(/&#36;|&dollar;/g, '$').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
   }
   return t.replace(/([£$€]\s?\d{1,3}),(\d{2})(?!\d)|(\d{1,3}),(\d{2})(\s?[€£$])/g, (_m, a, b, c, d, e) => (a ? `${a}.${b}` : `${c}.${d}${e}`));
+}
+
+// "Over $35", "orders of $25", "when you spend $50", "a minimum order of $20": the amount after is a threshold.
+const THRESHOLD_LEAD = /\b(?:over|above|under|below|more\s+than|less\s+than|orders?\s+(?:of|over|above|from|worth|totall?ing)|spend(?:s|ing)?(?:\s+(?:over|above|of|at\s+least|more\s+than))?|when\s+you\s+spend|minimum\s+(?:order|spend|basket|purchase)(?:\s+(?:value\s+)?(?:of|is))?|at\s+least|for\s+orders(?:\s+(?:of|over|above|from))?|thresholds?(?:\s+(?:of|is|at))?|baskets?\s+(?:of|over|above))\s*:?\s*$/i;
+
+// A region a price is given for: a country, a group of countries ("euro countries", "the eurozone") or a part of the world.
+const REGION = String.raw`(?:the\s+)?(?:US|USA|UK|EU|EEA|United\s+States|United\s+Kingdom|euro\s*(?:zone|area)|eurozone|(?:other\s+)?(?:euro|EU|EEA|European|Nordic|Asian|other)\s+(?:countries|markets|regions)|rest\s+of\s+(?:the\s+)?(?:world|Europe)|Europe|Asia|Latin\s+America|Nordics|Canada|Australia|New\s+Zealand|Ireland|France|Germany|Spain|Italy|Netherlands|Belgium|Portugal|Austria|Sweden|Norway|Denmark|Finland|Poland|Switzerland|Japan|India|Singapore|Hong\s+Kong|Mexico|Brazil|South\s+Africa|UAE)`;
+const REGION_ITEMS = [
+  new RegExp(String.raw`^(${MONEY.source})((?:\s*(?:\/\s*|(?:a|an|per)\s+)(?:month|year|mo|yr|week))?)\s+in\s+(${REGION})$`, 'i'),
+  new RegExp(String.raw`^in\s+(${REGION})\s*:?\s*(?:it\s+is\s+|it['’]s\s+)?(${MONEY.source})((?:\s*(?:\/\s*|(?:a|an|per)\s+)(?:month|year|mo|yr|week))?)$`, 'i'),
+  new RegExp(String.raw`^(${MONEY.source})((?:\s*(?:\/\s*|(?:a|an|per)\s+)(?:month|year|mo|yr|week))?)\s*\(\s*(${REGION})\s*\)$`, 'i'),
+];
+
+/** Prices given region by region in one sentence, as one row per plan: "$119.99 in the US, or £99.99 in the UK". */
+function regionalPrices(line: string, heading: string): { label: string; value: string; at: number[] }[] {
+  const out: { label: string; value: string; at: number[] }[] = [];
+  let from = 0;
+  for (const sentence of line.split(/(?<=[.!?])\s+(?=[A-Z])/)) {
+    const base = line.indexOf(sentence, from);
+    from = base + sentence.length;
+    const named = /^\s*(?:[-*•]\s*)?([A-Z][\w'’ -]{0,40}?)\s*:\s*/.exec(sentence);
+    const name = named ? named[1]!.trim() : heading;
+    if (!name || words(name) > 5) continue;
+    const restAt = named ? named[0].length : 0;
+    const rest = sentence.slice(restAt).replace(/[.!?]+\s*$/, '');
+    const items = rest.split(/\s*[,;]\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+(?=in\s|[£$€])/).map((x) => x.trim()).filter(Boolean);
+    if (items.length < 2) continue;
+    const read = items.map((item) => {
+      for (const [k, re] of REGION_ITEMS.entries()) {
+        const m = re.exec(item);
+        if (!m) continue;
+        const [money, unit, region] = k === 1 ? [m[2]!, m[3] ?? '', m[1]!] : [m[1]!, m[2] ?? '', m[3]!];
+        return { money: money.trim(), unit, region: region.trim() };
+      }
+      return undefined;
+    });
+    if (read.some((x) => !x)) continue;
+    const at: number[] = [];
+    let look = base + restAt;
+    for (const x of read) {
+      const i = line.indexOf(x!.money, look);
+      if (i < 0) break;
+      at.push(i);
+      look = i + x!.money.length;
+    }
+    if (at.length !== read.length) continue;
+    const label = /\b(?:price|fee|cost|charge|rate|pricing)\b/i.test(name) ? name : `${name} price`;
+    const value = read.map((x) => `${withUnit(x!.money, x!.unit)} in ${x!.region.replace(/^(?:US|USA|UK|EU|EEA)$/, 'the $&')}`).join(', or ');
+    out.push({ label, value, at });
+  }
+  return out;
 }
 
 export function extractFacts(text: string): Extracted {
@@ -853,6 +920,12 @@ export function extractFacts(text: string): Extracted {
       addFigure(t.feeLabel, t.fee);
       for (const at of t.at) taken.add(at);
     }
+    // "Family plan: $119.99 in the US, £99.99 in the UK, in euro countries €99.99": one price per region, kept in one
+    // row for the plan, so a place is never read as a product of its own ("euro countries price").
+    for (const r of regionalPrices(line, heading)) {
+      addFigure(r.label, r.value);
+      for (const at of r.at) taken.add(at);
+    }
     // Prices and percentages, each with the words in front of it, or the heading above it, as its name.
     const amounts = [...line.matchAll(new RegExp(`${MONEY.source}|${PERCENT.source}`, 'gi'))];
     // A worked example only adds up the prices already given: "Worked example: 3,000 kWh costs £744 ...", "so two
@@ -940,7 +1013,7 @@ export function extractFacts(text: string): Extracted {
         }
       }
       // A percentage is a discount, a rate of interest, an uptime promise ("99.9% SLA"), or else a fee.
-      const pctKind = /^\s*off\b/i.test(after)
+      const pctKind = /^\s*(?:off|discount)\b/i.test(after) || /\bdiscount\s*:?\s*$/i.test(before)
         ? 'discount'
         : /interest|AER|APY|APR|EAR|AIR|savings|yield/.test(sentence) || /interest|savings|yield/i.test(sentence)
           ? 'interest rate'
@@ -953,15 +1026,18 @@ export function extractFacts(text: string): Extracted {
       let guessed = isPct && pctKind === 'fee' && !/\b(?:fees?|charges?|commissions?|rates?|costs?|prices?|interest|APR|AER|APY|markup|spread|cut)\b/i.test(`${before} ${heading}`);
       let scope = '';
       // "Startups ... get 50% off Growth", "Non-profits get 30% off": a discount is named by who gets it.
-      const getter = pctKind === 'discount' ? /^\s*(?:[-*\u2022]\s*)?([A-Z][\w-]*(?:\s+[a-z][\w-]*)?)\b[^.;:]*?\b(?:get|gets|receive|receives|save|saves|enjoy|enjoys|can\s+get|qualify\s+for)\s+$/.exec(lead) : null;
+      const getter = pctKind === 'discount' ? /^\s*(?:[-*\u2022]\s*)?([A-Z][\w-]*(?:\s+[a-z][\w-]*)?)\b[^.;:]*?\b(?:get|gets|receive|receives|save|saves|enjoy|enjoys|can\s+get|qualify\s+for)\s+(?:an?\s+)?$/.exec(lead) : null;
       let discountWords = '';
       if (getter && !/^(?:You|We|They|It|Everyone|Anyone|Customers?|Users?)$/.test(getter[1]!.split(' ')[0]!)) {
-        const who = getter[1]!.split(/\s+/)[0]!;
+        const [lead1, second] = getter[1]!.split(/\s+/);
+        // "New users get a 25% discount" is the new user discount; "Startups on Growth get 50% off" the startup one.
+        const who = second && /^(?:users?|customers?|members?|students?|subscribers?|traders?|clients?|accounts?|businesses|savers?|investors?)$/i.test(second) ? `${lead1} ${singular(second)}` : lead1!;
         lab = `${singular(who)} discount`;
         discountWords = [...new Set([who.toLowerCase(), singular(who).toLowerCase()])].join(', ');
       }
       // A label that says nothing ("Charge", "In funding discount") gives way to the heading above it, such as "Overage".
-      if ((!lab || !tidyLabel(lab)) && heading && tidyLabel(label('', heading, what))) {
+      // A heading that only says the section is about fees ("Fees") does not name a discount or a rate: "Fees discount".
+      if ((!lab || !tidyLabel(lab)) && heading && tidyLabel(label('', heading, what)) && !(what !== 'fee' && what !== 'price' && /^(?:fees?|pricing|prices?|charges?|costs?)$/i.test(heading.trim()))) {
         lab = label('', heading, what);
         guessed = true;
       }
@@ -1060,6 +1136,14 @@ export function extractFacts(text: string): Extracted {
           if (!base.toLowerCase().includes(thing.toLowerCase())) lab = named ? `${named[1]} ${thing.toLowerCase()} ${named[2]}` : `${thing.charAt(0).toUpperCase()}${thing.slice(1)} ${base.charAt(0).toLowerCase()}${base.slice(1)}`;
         }
       }
+      // "Free delivery on orders over $35", "Spend $50 to get a gift": a threshold, never a price. One that says what it
+      // unlocks is kept as that threshold; any other is left out.
+      if (!isPct && THRESHOLD_LEAD.test(lead) && !LIMITISH.test(lab) && !/\bthreshold\b/i.test(lab)) {
+        const unlocks = /\bfree\s+([a-z]+(?:\s+(?!on\b|for\b|over\b|when\b|with\b|if\b|above\b)[a-z]+)?)\s+(?:on|for|over|above|when|with|if|once)\b/i.exec(lead);
+        if (unlocks) addFigure(`Free ${unlocks[1]!.toLowerCase()} threshold`, a[0].trim(), '', `free ${unlocks[1]!.toLowerCase()}`);
+        from = at + a[0].length;
+        continue;
+      }
       // A price of nothing for a plan or for the service is a free plan, which customers ask about as a plan, not a
       // price. A fee, charge, deposit or delivery line of nothing ("Setup fee: £0") is no plan at all: it is kept as
       // that row's value, so an answer that gives it a price is read against it.
@@ -1105,6 +1189,13 @@ export function extractFacts(text: string): Extracted {
     if (trialWas && trialRow) {
       const was = `${trialWas[1] ?? trialWas[2]} days`;
       if (was !== trialRow.value && !trialRow.was.split(/,\s*/).includes(was)) trialRow.was = trialRow.was ? `${trialRow.was}, ${was}` : was;
+    }
+    // "Contract length: 18 months", "an 18-month contract", "minimum term 18 months": how long a customer is tied in.
+    const contract = CONTRACT_LENGTH.exec(line);
+    if (contract) {
+      const n = contract[1] ?? contract[3]!;
+      const unit = (contract[2] ?? contract[4]!).toLowerCase().replace(/s$/, '');
+      addFigure('Contract length', `${n} ${unit}${n === '1' ? '' : 's'}`, '', 'contract, minimum term, tied in');
     }
     const refund = /\b(\d{1,3})[- ]day\s+(?:money[- ]back|refund)\s+(?:guarantee|policy|promise)\b/i.exec(line);
     if (refund) addFigure('Money-back guarantee', `${refund[1]} days`);

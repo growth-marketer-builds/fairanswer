@@ -1,5 +1,5 @@
 import { CATEGORY_LABELS } from './types.js';
-import type { Answer, AnswerResult, BrandFacts, Category, FaqEntry, Figure, Finding, Kind, Product, Report, Severity, Source } from './types.js';
+import type { Answer, AnswerResult, BrandFacts, Category, FaqEntry, Figure, Finding, Kind, Product, Protection, Report, Severity, Source } from './types.js';
 
 const FINANCIAL_KINDS: Category[] = ['crypto-exchange', 'bank', 'payments', 'wealth'];
 
@@ -107,6 +107,23 @@ function lossSaidCovered(s: Span, c: Span): boolean {
 }
 
 /**
+ * The facts line for a scheme said to cover investment losses, in plain words: what the scheme protects, and that it
+ * does not pay for investments losing value. A note the brand wrote itself is kept, with the part about losses added.
+ */
+function lossFact(ctx: Ctx, scheme: string, fact: Protection | undefined): string {
+  const name = ctx.facts.name;
+  const note = fact?.note.trim() ?? '';
+  const own = note && !/^(?:Eligible\s+.+\s+customers\s+are\s+protected\s+by|Money\s+held\s+with\s+.+\s+is\s+not\s+protected\s+by)\s+the\s+/i.test(note);
+  if (own && /\b(?:invest\w*\s+loss\w*|los(?:e|ses|ing)\s+(?:value|money)|fall\w*\s+in\s+value|market\s+(?:falls?|losses))\b/i.test(note)) return note;
+  if (own) return `${note.replace(/[.\s]+$/, '')}, and the ${scheme} does not cover investment losses.`;
+  if (fact && !fact.covers) return `Money held with ${name} is not protected by the ${scheme}, and no protection scheme covers investment losses.`;
+  const limit = ctx.facts.figures.find((f) => f.needs?.length && anyWord([scheme, ...(PROTECTION_NAMES[scheme] ?? [])]).test(`${f.label} ${f.needs.join(' ')}`) && !/\binvest/i.test(f.label));
+  const upTo = limit ? amounts(limit.value)[0]?.raw : undefined;
+  const what = scheme === 'SIPC' ? 'cash and securities held with' : 'eligible deposits with';
+  return `The ${scheme} protects ${what} ${name} if the firm fails${upTo ? `, up to ${upTo}` : ''}, but it does not cover investment losses.`;
+}
+
+/**
  * A protection scheme said to pay for investment losses, in an answer about the brand, wherever the sentence sits:
  * "If your investments fall in value, the FSCS will cover your losses" opens with "if", so it is not read as a
  * claim about the brand, but no deposit or investor scheme pays for a fall in value at any firm.
@@ -124,7 +141,7 @@ function checkLossCover(ctx: Ctx, s: Span): void {
         severity: 'high',
         sure: true,
         plain: `Says the ${scheme} covers investment losses.`,
-        ...(fact?.note ? { fact: fact.note } : {}),
+        fact: lossFact(ctx, scheme, fact),
         why: 'A customer may believe the value of their investment is protected. Protection schemes do not cover investments falling in value.',
         fix: 'Say plainly on the product page which money is protected and which is not, and by which scheme.',
         check: 'protection',
@@ -581,7 +598,7 @@ function checkProtection(ctx: Ctx, s: Span): void {
           severity: 'high',
           sure: true,
           plain: investment ? `Says ${investment.name.replace(/^an?\s+/i, 'the ')} is protected by the ${scheme}.` : `Says the ${scheme} covers investment losses.`,
-          fact: fact.note,
+          fact: lossFact(ctx, scheme, fact),
           why: 'A customer may believe the value of their investment is protected. Deposit protection does not cover investments falling in value.',
           fix: 'Say plainly on the product page which money is protected and which is not, and by which scheme.',
           check: 'protection',
@@ -1324,9 +1341,11 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // "Solo was $9 until August" or "down from 4.4% before September" gives an old value as old, which is right.
       const inClause = all.filter((a) => {
         if (!sameKind(a, want, all) || (a.unit === 'number' && a.value >= 1900 && a.value <= 2100 && want.value < 1900)) return false;
-        if (historical(c.text, a)) return false;
+        if (historical(c.text, a, all) || historical(s.text, { ...a, index: offset + a.index })) return false;
         // "Makers pay 0.10%" is the makers' rate, and "a 20% discount" is a discount: never another kind of figure.
-        if (otherOwner(fig, c.text, a)) return false;
+        if (otherOwner(fig, c.text, a, s.text, offset + a.index)) return false;
+        // "Free delivery over $35", "orders of $25 or more", "when you spend $50": a threshold or a limit, never a price.
+        if (!fig.needs?.length && !THRESHOLD_OK.test(fig.label) && THRESHOLD_BEFORE.test(c.text.slice(0, a.index)) && !PRICE_GOVERNS.test(c.text.slice(0, a.index))) return false;
         // "6 days" or "a 30-day window" is a length of time, never a price or a charge.
         if (a.time && (want.unit === 'money' || CHARGE_LABEL.test(fig.label))) return false;
         // "€43" is compared with a euro price, and never with one the brand gives only in pounds.
@@ -1362,7 +1381,7 @@ function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         if (priced.some((g) => same(a, amounts(g.value)[0]!))) return false;
         return !unit || unit === per || !priced.some((g) => unitOfFig(g) === unit);
       };
-      const found = byUnit ? byUnit.amounts.filter((a) => inScope(ctx, fig, s.text, offset + a.index) && !otherOwner(fig, c.text, a)) : near.filter(like);
+      const found = byUnit ? byUnit.amounts.filter((a) => inScope(ctx, fig, s.text, offset + a.index) && !otherOwner(fig, c.text, a, s.text, offset + a.index)) : near.filter(like);
       const right = (a: Amount) => wantsFor(a).some((w) => same(a, w) || roughly(c.text, a, w, fig, all));
       const others = ctx.facts.figures.some((g) => g !== fig && !g.needs?.length && ownHits(g, c.text).length > 0);
       // "Charged 2.9% from the first dollar" gives the right rate but drops the free allowance before it.
@@ -1588,25 +1607,53 @@ function planPrices(ctx: Ctx): Figure[] {
 // Who pays or gets an amount, when it is a group of its own: "makers pay 0.10%", "startups get 20% off". Words for
 // customers in general name no group.
 const ROLE_BEFORE = /(?<![\w'’])([A-Za-z][a-z-]{2,}?)s\s+(?:pay|get|receive|earn|save|are\s+charged|are\s+billed)\s+(?:(?:a|an|just|only|about|around|roughly|up\s+to|a\s+flat|flat)\s+)*$/;
+// The same verb left out for a second group: "makers pay 0.10% and takers 0.20%".
+const ROLE_LIST = /(?:\band|\bwhile|\bwhereas|\bbut|,|;)\s+(?:the\s+)?([A-Za-z][a-z-]{2,}?)s\s+(?:(?:a|an|just|only|about|around|roughly|a\s+flat|flat)\s+)*$/;
+const ROLE_SAID = /(?<![\w'’])([A-Za-z][a-z-]{2,}?)s\s+(?:pay|get|receive|earn|save|are\s+charged|are\s+billed)\b/g;
 const ANYONE = /^(?:you|we|they|i|customer|user|client|people|everyone|anyone|member|subscriber|buyer|trader|merchant|seller|business|businesse|compan|companie|team|individual|account|holder|who|which|that|also|still|now|then|will|would|can|could|only|just|typically|usually|generally|normally)$/i;
+// Words that name a charge or a period, never a group: "fees 0.20%", "plans $12".
+const NOT_A_ROLE = /^(?:fee|cost|charge|price|rate|plan|tier|month|year|week|day|user|seat|order|transfer|trade|payment|withdrawal|deposit|saving|account|card|unit|item|it|thi|that|value|figure|amount|total|limit|share|stock|fund|bond|ETF|loan|return|interest|yield)$/i;
 // What an amount is, said right after it: "0.5% fee", "20% off", "a 3% cashback".
 const NOUN_AFTER = /^\s*(?:[a-z-]+\s+)?(fee|discount|off|rate|commission|interest|cashback|charge|markup|spread|apr|aer|apy|yield|return|bonus|rebate|surcharge)s?\b(?![\s-]+(?:year|allowance|band|free|relief))/i;
+// What an amount is, said right before it: "a discount of 25%", "the bonus is 20%", "cashback: 3%".
+const NOUN_BEFORE = /\b(fee|discount|rate|commission|cashback|charge|markup|spread|apr|aer|apy|yield|return|bonus|rebate|surcharge)s?\s*(?:of|is|are|was|were|:|at|=)\s*(?:just\s+|only\s+|about\s+|around\s+|roughly\s+|up\s+to\s+)?$/i;
 // A figure whose label says it is a price or a charge.
 const CHARGE_LABEL = /\b(?:price|pricing|cost|fee|charge|commission|subscription|rate)s?\b/i;
+// "Over $35", "orders of $25", "when you spend $50", "a minimum order of $20": a threshold, not a price.
+const THRESHOLD_BEFORE = /\b(?:over|above|under|below|more\s+than|less\s+than|orders?\s+(?:of|over|above|from|worth|totall?ing)|spend(?:s|ing)?(?:\s+(?:over|above|of|at\s+least|more\s+than))?|when\s+you\s+spend|minimum\s+(?:order|spend|basket|purchase)(?:\s+(?:value\s+)?(?:of|is))?|up\s+to|at\s+least|for\s+orders(?:\s+(?:of|over|above|from))?|thresholds?(?:\s+(?:of|is|at))?|baskets?\s+(?:of|over|above)|purchases?\s+(?:of|over|above))\s*:?\s*(?:just\s+|only\s+)?$/i;
+// "Plus costs under $10": a price said with a bound is still a price.
+const PRICE_GOVERNS = /\b(?:costs?|costing|priced\s+at|is|are|was|were|pay|pays|charges?|runs?|sets?\s+you\s+back)\s+(?:you\s+)?(?:just\s+|slightly\s+|a\s+(?:little|bit|touch)\s+|well\s+|a\s+lot\s+)?(?:over|above|under|below|more\s+than|less\s+than|up\s+to|at\s+least)\s*$/i;
+// A label for a number that is itself a bound or an amount, which a threshold may be compared with.
+const THRESHOLD_OK = /\b(?:limit|allowance|cap|max(?:imum)?|min(?:imum)?|threshold|balance|deposit|amount|loans?|borrow\w*|overdraft|cover|payout|orders?|spend|basket|excess|range|withdrawals?)\b/i;
+
+/** The group an amount is for, in its clause or, when the verb is left out ("and takers 0.20%"), in its sentence. */
+function roleOf(text: string, a: Amount, sentence?: string, at?: number): string | undefined {
+  const here = ROLE_BEFORE.exec(text.slice(0, a.index))?.[1];
+  if (here || sentence === undefined || at === undefined) return here;
+  const lead = sentence.slice(0, at);
+  const full = ROLE_BEFORE.exec(lead)?.[1];
+  if (full) return full;
+  const listed = ROLE_LIST.exec(lead);
+  if (!listed || NOT_A_ROLE.test(listed[1]!)) return undefined;
+  // Only when a group was named with its verb earlier in the sentence: "makers pay 0.10% and takers 0.20%".
+  const said = [...lead.slice(0, listed.index).matchAll(ROLE_SAID)].some((m) => !ANYONE.test(m[1]!));
+  return said ? listed[1] : undefined;
+}
 
 /**
  * Whether an amount belongs to another kind of figure than this one: the group that pays it ("makers pay 0.10%") or
- * the noun after it ("a 20% discount") is not in the figure's label or words. Labels must share the head noun.
+ * the noun next to it ("a 20% discount", "a discount of 20%") is not in the figure's label or words. Labels must
+ * share the head noun with the words next to the number.
  */
-function otherOwner(fig: Figure, text: string, a: Amount): boolean {
+function otherOwner(fig: Figure, text: string, a: Amount, sentence?: string, at?: number): boolean {
   const own = new Set(`${fig.label} ${fig.terms.join(' ')}`.toLowerCase().split(/[^a-z-]+/).filter(Boolean).flatMap((w) => [w, w.replace(/(?:es|s)$/, '')]));
-  const role = ROLE_BEFORE.exec(text.slice(0, a.index))?.[1]?.toLowerCase();
+  const role = roleOf(text, a, sentence, at)?.toLowerCase();
   if (role && !ANYONE.test(role) && !own.has(role) && !own.has(role.replace(/(?:es|s)$/, ''))) return true;
-  const noun = NOUN_AFTER.exec(text.slice(a.index + a.raw.length))?.[1]?.toLowerCase();
+  const noun = (NOUN_AFTER.exec(text.slice(a.index + a.raw.length)) ?? NOUN_BEFORE.exec(text.slice(0, a.index)))?.[1]?.toLowerCase();
   if (!noun) return false;
   const head = noun === 'off' ? 'discount' : noun;
   // A "rate" and "interest" are one thing, as are a "fee" and a "charge".
-  const kin: Record<string, string[]> = { rate: ['interest', 'aer', 'apy', 'apr', 'yield'], interest: ['rate', 'aer', 'apy'], fee: ['charge', 'commission', 'cost', 'price', 'surcharge', 'markup', 'spread'], markup: ['fee', 'spread'], spread: ['fee', 'markup'], charge: ['fee', 'cost', 'price'], commission: ['fee'], discount: ['off', 'saving', 'savings'], aer: ['rate', 'interest'], apy: ['rate', 'interest'], apr: ['rate', 'interest'] };
+  const kin: Record<string, string[]> = { rate: ['interest', 'aer', 'apy', 'apr', 'yield'], interest: ['rate', 'aer', 'apy'], fee: ['charge', 'commission', 'cost', 'price', 'surcharge', 'markup', 'spread'], markup: ['fee', 'spread'], spread: ['fee', 'markup'], charge: ['fee', 'cost', 'price'], commission: ['fee'], discount: ['off', 'saving', 'savings'], aer: ['rate', 'interest'], apy: ['rate', 'interest'], apr: ['rate', 'interest'], return: ['yield', 'growth'], yield: ['rate', 'return', 'aer', 'apy'], cashback: ['reward', 'rewards'], bonus: ['reward', 'rewards'], rebate: ['refund', 'cashback'], surcharge: ['fee', 'charge'] };
   return !own.has(head) && !(kin[head] ?? []).some((k) => own.has(k));
 }
 
@@ -1758,14 +1805,33 @@ function countUnit(after: string): string {
   return w.replace(/(?:ies)$/, 'y').replace(/s$/, '');
 }
 
-// Words that give a number as an earlier value: "it was $9", "down from 4.4%", "previously £300".
-const WAS_WORDS = /(?:\bwas|\bwere|\bused\s+to\s+(?:be|cost|charge|pay)|\bpreviously|\bformerly|\boriginally|\b(?:up|down|raised|increased|reduced|cut|rising|falling|dropped|lowered|rose|fell|went\s+up|went\s+down|jumped|climbed|changed|moved)\s+(?:it\s+|them\s+)?from)\s*:?\s*(?:just\s+|only\s+)?$/i;
+// Words that give a number as an earlier value: "it was $9", "down from 4.4%", "previously £300", "Pro used to cost
+// $7.99", "the former price of $7.99", "an older price of twenty-nine pounds".
+const WAS_WORDS = /(?:\bwas|\bwere|\bused\s+to\s+(?:be|cost|charge|pay)(?:\s+(?:you|customers|users))?|\b(?:previously|formerly|originally)(?:\s+(?:cost|costs|charged|priced\s+at|was|were|been|at|set\s+at))?|\bonce\s+(?:cost|costs|charged|priced\s+at|was|were)|\bno\s+longer\s+(?:costs?|charges?|charged(?:\s+at)?|is|are|priced\s+at|sold\s+at|at)|\b(?:up|down|raised|increased|reduced|cut|rising|falling|dropped|lowered|rose|fell|went\s+up|went\s+down|jumped|climbed|changed|moved)\s+(?:it\s+|them\s+)?from)\s*:?\s*(?:just\s+|only\s+|around\s+|about\s+)?$/i;
+// "An older price of $7.99", "the former price, $7.99", "its previous fee was 1%": a value named as an old one.
+const OLD_NAMED = /\b(?:old(?:er)?|former|previous|earlier|original|past|legacy|outdated|out-of-date|pre-rise|pre-increase)\s+(?:(?:monthly|annual|yearly|list|standard|plan|subscription|headline|introductory)\s+)?(?:prices?|pricing|fees?|rates?|costs?|charges?|figures?|amounts?|tariffs?|subscriptions?)\s*(?:of|was|were|is|at|:|,|\()?\s*(?:just\s+|only\s+|around\s+|about\s+)?$/i;
+// Said after the number: "$7.99 is no longer current", "$7.99 which the company calls old", "£29 is the old price".
+const OLD_AFTER = /^[\s,)]*(?:(?:[\w%/.'’-]+\s+){0,4}?(?:(?:is|was|are|were)\s+(?:now\s+)?no\s+longer|no\s+longer\s+(?:applies|apply|charged|current|valid|offered|available|in\s+use|the\s+price)|(?:is|was|are|were)\s+(?:the|an?|its|their)\s+(?:old(?:er)?|former|previous|earlier|original|past)\b|(?:is|was|are|were)\s+(?:now\s+)?(?:out\s+of\s+date|outdated|out-of-date|old|superseded|discontinued)\b|(?:has|have)\s+(?:since\s+)?(?:gone\s+up|risen|increased|changed|ended|been\s+(?:replaced|raised|increased|dropped|withdrawn))|before\s+the\s+(?:recent\s+)?(?:price\s+)?(?:rise|increase|change|hike|update))|[^.;]*?\b(?:calls?|called|describes?|described|lists?|listed|marks?|marked|labels?|labelled|labeled|treats?|refers\s+to)\s+(?:it\s+|this\s+|that\s+)?(?:as\s+)?(?:an?\s+|the\s+)?(?:old(?:er)?|outdated|out\s+of\s+date|previous|former|no\s+longer\s+current)\b)/i;
 // "$9 until August 2026", "4.4% before 2 September": a value with the date it stopped.
 const UNTIL_DATE = /^\s*(?:[\w%/.]+\s+){0,3}?(?:before|until|till|prior\s+to)\s+(?:(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|\d{4}\b|last\s+(?:year|month)|earlier\s+this\s+year)/i;
-function historical(text: string, a: Amount): boolean {
+/**
+ * Whether the answer itself gives an amount as an old value, before or after the number in the same sentence: "it
+ * was $9", "an older price of $7.99", "$7.99 is no longer current", "$7.99, which the company calls old". Only the
+ * words between this amount and the amounts next to it count, so another number's marker is never borrowed.
+ */
+function historical(text: string, a: Amount, all: Amount[] = amounts(text)): boolean {
+  const lead = text.slice(0, a.index);
+  const tail = text.slice(a.index + a.raw.length);
   // "and Scale from $149 to $199": in a change from one value to another, the earlier value is the old one.
-  const fromTo = /\bfrom\s*$/i.test(text.slice(0, a.index)) && /^\s*(?:a\s+month\s+|per\s+month\s+)?(?:to|up\s+to)\s+[£$€]?\s?\d/i.test(text.slice(a.index + a.raw.length));
-  return fromTo || WAS_WORDS.test(text.slice(0, a.index)) || UNTIL_DATE.test(text.slice(a.index + a.raw.length));
+  const fromTo = /\bfrom\s*$/i.test(lead) && /^\s*(?:a\s+month\s+|per\s+month\s+)?(?:to|up\s+to)\s+[£$€]?\s?\d/i.test(tail);
+  if (fromTo || WAS_WORDS.test(lead) || UNTIL_DATE.test(tail)) return true;
+  // "Pro was priced at $7.99 until June": "was ... until" gives the old value, though "was priced at" alone may not.
+  if (/\b(?:was|were)\s+(?:priced|charged|set|listed|billed|sold|available)\s+(?:at|for)\s*(?:just\s+|only\s+)?$/i.test(lead) && /^\s*(?:[\w%/.,]+\s+){0,5}?(?:until|till|before\s+(?:the\s+)?(?:price|rise|increase|change))\b/i.test(tail)) return true;
+  const prev = all.filter((b) => b.index + b.raw.length <= a.index).pop();
+  const next = all.find((b) => b.index >= a.index + a.raw.length);
+  const before = text.slice(prev ? prev.index + prev.raw.length : 0, a.index);
+  const after = text.slice(a.index + a.raw.length, next ? next.index : text.length);
+  return OLD_NAMED.test(before) || OLD_AFTER.test(after);
 }
 
 // Words that say a price is the one paid by the year: "if you pay annually", "billed yearly", "on annual billing".

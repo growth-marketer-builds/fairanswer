@@ -152,7 +152,7 @@ export function aiReadPrompt(facts: BrandFacts, report: Report, pageText = ''): 
  */
 export function parseAiRead(raw: string): AiReply {
   // A reply with no readable list is an error, so it is never reported as "nothing more found".
-  const unreadable = () => new Error('The AI reply could not be read.');
+  const unreadable = () => new Error('The AI reply could not be read. Run the full check again, or try another model.');
   const start = raw.indexOf('{');
   const end = raw.lastIndexOf('}');
   if (start < 0 || end <= start) throw unreadable();

@@ -283,6 +283,20 @@ function unbranded(f: BrandFacts): string | undefined {
       return `What is the best app for sending money${inPlace}?`;
     case 'wealth':
       return `What is the best investing app${inPlace}?`;
+    case 'other': {
+      // A provider of broadband, energy or phone plans is asked about the way customers shop for one.
+      const said = [...f.figures.map((x) => `${x.label} ${x.value} ${x.note}`), ...f.products.map((p) => p.name)].join(' ');
+      const kind = /\b(?:broadband|fibre|Mbps|Gbps|routers?|landlines?|internet)\b/i.test(said)
+        ? 'broadband provider'
+        : /\b(?:kWh|tariffs?|energy|electricity|gas|standing\s+charges?|unit\s+rates?)\b/i.test(said)
+          ? 'energy supplier'
+          : /\b(?:SIMs?|eSIM|mobile|[45]G|handsets?|minutes|texts|data\s+(?:plans?|allowance)|unlimited\s+data)\b/i.test(said)
+            ? 'mobile phone plan'
+            : /\b(?:insurance|insurers?|premiums?|policy|policies)\b/i.test(said)
+              ? 'insurer'
+              : '';
+      return kind ? `What is the best ${kind}${inPlace}?` : undefined;
+    }
     default:
       return undefined;
   }
