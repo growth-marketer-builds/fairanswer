@@ -19,11 +19,22 @@ export const MONEY = new RegExp(
   'i',
 );
 export const PERCENT = /\d+(?:\.\d+)?\s?%/;
-export const PRICE_FOR = new RegExp(`(${MONEY.source})\\s+(?:a|an|per)\\s+(month|year|week|day)\\s+for\\s+([a-z][a-z\\s-]{2,50}?)(?=\\s*(?:,|\\band\\b|\\bbased\\b|\\bon\\b|[.;]|$))`, 'gi');
-export const CHANGE_ANY = new RegExp(`\\b(?:rose|went(?:\\s+up|\\s+down)?|increased|fell|dropped|changed|moved|jumped|climbed|(?:was|were)\\s+(?:raised|cut|reduced|lowered|increased))\\s+from\\s+(${MONEY.source}|${PERCENT.source})\\s+to\\s+(${MONEY.source}|${PERCENT.source})`, 'gi');
+export const PRICE_FOR = new RegExp(
+  `(${MONEY.source})\\s+(?:a|an|per)\\s+(month|year|week|day)\\s+for\\s+([a-z][a-z\\s-]{2,50}?)(?=\\s*(?:,|\\band\\b|\\bbased\\b|\\bon\\b|[.;]|$))`,
+  'gi',
+);
+export const CHANGE_ANY = new RegExp(
+  `\\b(?:rose|went(?:\\s+up|\\s+down)?|increased|fell|dropped|changed|moved|jumped|climbed|(?:was|were)\\s+(?:raised|cut|reduced|lowered|increased))\\s+from\\s+(${MONEY.source}|${PERCENT.source})\\s+to\\s+(${MONEY.source}|${PERCENT.source})`,
+  'gi',
+);
 // What a price is counted by: "per agent per month", "a seat", "each per month". After "per", any noun counts
 // ("per practitioner", "per stylist"); after "a", "an" or "each" only these words do, so "$9 a great deal" keeps no unit.
-const UNIT = '(?:user|seat|member|person|agent|editor|employee|practitioner|clinician|provider|therapist|stylist|teacher|student|driver|vehicle|site|store|shop|location|branch|venue|room|licen[cs]e|host|device|contact|admin|account|month|mo|year|yr|annum|week|day|trade|transaction|transfer|withdrawal|payment|order|message|text|reminder|sms|booking|appointment|invoice|call|minute|hour|session|project|workspace|team)s?';
+const UNIT =
+  '(?:user|seat|member|person|agent|editor|employee|practitioner|clinician|provider|therapist' +
+  '|stylist|teacher|student|driver|vehicle|site|store|shop|location|branch|venue|room' +
+  '|licen[cs]e|host|device|contact|admin|account|month|mo|year|yr|annum|week|day|trade' +
+  '|transaction|transfer|withdrawal|payment|order|message|text|reminder|sms|booking' +
+  '|appointment|invoice|call|minute|hour|session|project|workspace|team)s?';
 const COUNT_STOP = '(?!(?:cent|centum|the|a|an|and|or|which|with|for|of|in|on|to|plan|tier)\\b)';
 const PER = new RegExp(
   `^\\s*(?:(?:(?:per\\s+(?:extra\\s+|additional\\s+)?\\d[\\d,]*\\s+(?:extra\\s+|additional\\s+)?[a-z]{3,}|per\\s+(?:cubic|square|insured|eligible|qualifying)\\s+[a-z]{3,}|per\\s+(?:active\\s+|additional\\s+|extra\\s+)?(?:${UNIT}|${COUNT_STOP}[a-z]{3,}(?<!ly))|(?:a|an|each)\\s+${UNIT})\\b\\s*|each\\b\\s*)+|(?:monthly|annually|yearly)\\b|AER\\b|APR\\b|gross\\b|p\\.a\\.)`,
@@ -42,9 +53,11 @@ export const TRAILING = new RegExp(
   'i',
 );
 // Words that make the number a limit: "Free ATM withdrawals up to £400".
-export const LIMIT_WORDS = /\s+(?:up\s+to|upto|max(?:imum)?(?:\s+of)?|limit(?:ed)?\s+(?:of|to|at)|capped\s+at|no\s+more\s+than)\s*$/i;
+export const LIMIT_WORDS =
+  /\s+(?:up\s+to|upto|max(?:imum)?(?:\s+of)?|limit(?:ed)?\s+(?:of|to|at)|capped\s+at|no\s+more\s+than)\s*$/i;
 // Words that make the number an earlier value of the one before it: "(was £3.99)", "previously £300".
-export const LAUNCH_AT = /\b(?:launched|introduced|started|debuted|went\s+live|came\s+out|first\s+(?:sold|offered))\b[^.!?]{0,40}?\bat\s*$/i;
+export const LAUNCH_AT =
+  /\b(?:launched|introduced|started|debuted|went\s+live|came\s+out|first\s+(?:sold|offered))\b[^.!?]{0,40}?\bat\s*$/i;
 export const LATER_CHANGE = new RegExp(
   String.raw`\b(?:rose|went\s+up|increased|has\s+(?:since\s+)?` +
     String.raw`(?:risen|gone\s+up|increased|changed|dropped|fallen)|changed` +

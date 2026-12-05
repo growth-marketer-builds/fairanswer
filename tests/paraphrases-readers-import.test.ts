@@ -8,29 +8,54 @@ import { DEMOS } from '../site/src/demo.js';
 import { extractFacts, mergeFacts, unusedLines } from '../site/src/extract.js';
 import { emptyForm, toFacts } from '../site/src/facts.js';
 
-const run = (question: string, text: string) => checkAnswer(TALLOWPINE, { id: 'a1', assistant: 'Test', question, text }).findings;
+const run = (question: string, text: string) =>
+  checkAnswer(TALLOWPINE, { id: 'a1', assistant: 'Test', question, text }).findings;
 const checks = (question: string, text: string) => run(question, text).map((f) => f.check);
 
 describe('missed paraphrases and a false alarm', () => {
   it('reads "on your own servers" as self-hosting, and not the brand hosting its own servers', () => {
-    expect(checks('Does Tallowpine have a self-hosted version?', "You can run Tallowpine on your own servers if you'd rather not use the cloud.")).toContain('product');
-    expect(checks('Where is my data?', 'Tallowpine hosts all customer data on its own servers in the US.')).not.toContain('product');
+    expect(
+      checks(
+        'Does Tallowpine have a self-hosted version?',
+        "You can run Tallowpine on your own servers if you'd rather not use the cloud.",
+      ),
+    ).toContain('product');
+    expect(
+      checks('Where is my data?', 'Tallowpine hosts all customer data on its own servers in the US.'),
+    ).not.toContain('product');
     expect(checks('Hosting?', 'Tallowpine is cloud only, so you cannot run it on your own servers.')).toEqual([]);
   });
 
   it('does not say the brand is unknown when only a price could not be confirmed', () => {
-    expect(checks('How much is Tallowpine Pro?', 'I could not verify the current price of Tallowpine Pro, but it is $12 per user per month, billed yearly.')).not.toContain('unknown-brand');
-    expect(checks('Is Tallowpine real?', 'I could not find any information about Tallowpine.')).toContain('unknown-brand');
+    expect(
+      checks(
+        'How much is Tallowpine Pro?',
+        'I could not verify the current price of Tallowpine Pro, but it is $12 per user per month, billed yearly.',
+      ),
+    ).not.toContain('unknown-brand');
+    expect(checks('Is Tallowpine real?', 'I could not find any information about Tallowpine.')).toContain(
+      'unknown-brand',
+    );
   });
 
   it('flags "guaranteed secure", with the brand named or as "it"', () => {
-    expect(checks('Is Tallowpine secure?', 'There is a 30-day free trial, and it is fully GDPR compliant and guaranteed secure.')).toContain('risk:absolute-security');
+    expect(
+      checks(
+        'Is Tallowpine secure?',
+        'There is a 30-day free trial, and it is fully GDPR compliant and guaranteed secure.',
+      ),
+    ).toContain('risk:absolute-security');
     expect(checks('Is Tallowpine secure?', 'Tallowpine is guaranteed to be safe.')).toContain('risk:absolute-security');
-    expect(checks('Is Tallowpine secure?', 'No tool is guaranteed secure, so check its certifications.')).not.toContain('risk:absolute-security');
+    expect(checks('Is Tallowpine secure?', 'No tool is guaranteed secure, so check its certifications.')).not.toContain(
+      'risk:absolute-security',
+    );
   });
 
   it('marks an answer about the brand that only talks about rivals as one to check', () => {
-    const f = run('How long is the free trial at Tallowpine?', 'Quillmoor offers a 14-day trial and Brackenly offers 30 days.');
+    const f = run(
+      'How long is the free trial at Tallowpine?',
+      'Quillmoor offers a 14-day trial and Brackenly offers 30 days.',
+    );
     expect(f.map((x) => [x.check, x.severity])).toEqual([['missed-brand', 'low']]);
     expect(f[0]!.plain).toBe('Answers a question about Tallowpine with Quillmoor and Brackenly only.');
   });
@@ -51,15 +76,29 @@ describe('levels and readers', () => {
   });
 
   it('keeps its own "several facts to fix" line when the check reads it', () => {
-    const texts = ['Tallowpine Pro costs $10 per user per month.', 'You can install Tallowpine on your own servers.', 'Tallowpine has no free plan.', 'Tallowpine Pro costs $20 per user per month.', 'Tallowpine has a 60-day free trial.'];
-    const r = check(TALLOWPINE, texts.map((text, n) => ({ id: `b${n}`, assistant: 'Test', question: 'Tell me about Tallowpine', text })));
+    const texts = [
+      'Tallowpine Pro costs $10 per user per month.',
+      'You can install Tallowpine on your own servers.',
+      'Tallowpine has no free plan.',
+      'Tallowpine Pro costs $20 per user per month.',
+      'Tallowpine has a 60-day free trial.',
+    ];
+    const r = check(
+      TALLOWPINE,
+      texts.map((text, n) => ({ id: `b${n}`, assistant: 'Test', question: 'Tell me about Tallowpine', text })),
+    );
     const sc = fixedChallenges(r).find((c) => c.persona === 'sceptic')!;
     expect(sc.says).not.toMatch(/\bone pattern\b/);
     expect(verifyChallenge(sc, r).status).not.toBe('dropped');
   });
 
   it('only calls it a pattern when the same mistake comes up again', () => {
-    const q = (n: number) => ({ id: `a${n}`, assistant: 'Test', question: 'How much is Tallowpine Pro?', text: 'The Tallowpine Pro plan costs $10 per user per month.' });
+    const q = (n: number) => ({
+      id: `a${n}`,
+      assistant: 'Test',
+      question: 'How much is Tallowpine Pro?',
+      text: 'The Tallowpine Pro plan costs $10 per user per month.',
+    });
     const same = fixedChallenges(check(TALLOWPINE, [1, 2, 3, 4, 5].map(q))).find((c) => c.persona === 'sceptic');
     expect(same?.says).toMatch(/the same one comes up in \d of them\. That is a pattern/);
   });
@@ -78,12 +117,21 @@ Ledgerloom does not offer payroll.`;
 
   it('reads the brand name once from a "Page | Brand" title', () => {
     expect(x.name).toBe('Ledgerloom');
-    expect(extractFacts('Ledgerloom | Pricing\nLedgerloom is invoicing software.\nPro costs $29 a month.').name).toBe('Ledgerloom');
+    expect(extractFacts('Ledgerloom | Pricing\nLedgerloom is invoicing software.\nPro costs $29 a month.').name).toBe(
+      'Ledgerloom',
+    );
   });
 
   it('reads each plan’s user limit, the tools it works with and its certification', () => {
-    expect(x.figures.map((f) => [f.label, f.value])).toEqual(expect.arrayContaining([['Starter user limit', '3 users'], ['Pro user limit', '10 users']]));
-    expect(x.products.filter((p) => p.yes).map((p) => p.name)).toEqual(expect.arrayContaining(['Stripe integration', 'QuickBooks integration', 'SOC 2 Type II']));
+    expect(x.figures.map((f) => [f.label, f.value])).toEqual(
+      expect.arrayContaining([
+        ['Starter user limit', '3 users'],
+        ['Pro user limit', '10 users'],
+      ]),
+    );
+    expect(x.products.filter((p) => p.yes).map((p) => p.name)).toEqual(
+      expect.arrayContaining(['Stripe integration', 'QuickBooks integration', 'SOC 2 Type II']),
+    );
   });
 
   it('lists the lines it could not use', () => {
@@ -93,13 +141,29 @@ Ledgerloom does not offer payroll.`;
   it('opens the FAQ with what the brand says it is', () => {
     expect(x.about).toBe('invoicing software for freelancers and small agencies');
     const facts = toFacts(mergeFacts(emptyForm(), x).form);
-    const r = check(facts, [{ id: 'a1', assistant: 'Test', question: 'Is Ledgerloom real?', text: 'I could not find any information about Ledgerloom.' }]);
-    expect(r.results[0]!.findings.find((f) => f.check === 'unknown-brand')?.fact).toMatch(/^Ledgerloom is invoicing software for freelancers and small agencies/);
+    const r = check(facts, [
+      {
+        id: 'a1',
+        assistant: 'Test',
+        question: 'Is Ledgerloom real?',
+        text: 'I could not find any information about Ledgerloom.',
+      },
+    ]);
+    expect(r.results[0]!.findings.find((f) => f.check === 'unknown-brand')?.fact).toMatch(
+      /^Ledgerloom is invoicing software for freelancers and small agencies/,
+    );
   });
 
   it('flags a user limit the answer gets wrong', () => {
     const facts = toFacts(mergeFacts(emptyForm(), x).form);
-    const r = check(facts, [{ id: 'a1', assistant: 'Test', question: 'How many users does Ledgerloom Starter cover?', text: 'Ledgerloom Starter covers up to 5 users.' }]);
+    const r = check(facts, [
+      {
+        id: 'a1',
+        assistant: 'Test',
+        question: 'How many users does Ledgerloom Starter cover?',
+        text: 'Ledgerloom Starter covers up to 5 users.',
+      },
+    ]);
     expect(r.results[0]!.findings.map((f) => f.check)).toContain('figure');
   });
 });

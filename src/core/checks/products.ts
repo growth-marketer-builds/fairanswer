@@ -5,6 +5,24 @@ import { anyWord, clauses, escapeRe, hasNegation, negatedBefore, type Span } fro
 import { type Ctx, FINANCIAL_KINDS, OFFER_WORDS, add, claimSpan, rivalOnly, sub } from './context.js';
 import { PAID_ONLY, addOrWiden } from './status.js';
 
+/** "Dropped its free plan", "scrapped the SIPP": the product said to be gone, with no "not" in sight. */
+const DROPPED = new RegExp(
+  String.raw`\b(?:dropped|scrapped|discontinued|axed|retired|withdrew|withdrawn|pulled|got\s+rid\s+of` +
+    String.raw`|killed\s+off|shut\s+down|stopped\s+offering|phased\s+out)\s+(?:(?:its|their|the|a|an` +
+    String.raw`|our)\s+)?(?:[\w-]+\s+){0,2}$`,
+  'i',
+);
+
+/** Verbs after a "not" that say something about a product other than whether it is offered. */
+const OTHER_VERB = new RegExp(
+  String.raw`^\s+(?:(?:even|always|automatically|ever)\s+)?(?:charge[sd]?|limit(?:s|ed)?|cap(?:s|ped)?` +
+    String.raw`|hide[sd]?|delay(?:s|ed)?|guarantee[sd]?|restrict(?:s|ed)?|require[sd]?|expire[sd]?|pay` +
+    String.raw`|lose|apply|need|ask|block|throttle|close|lock|tax|penali[sz]e[sd]?|drop(?:s|ped)?` +
+    String.raw`|remove[sd]?|discontinue[sd]?|scrap(?:s|ped)?|end(?:s|ed)?|withdraw(?:n|s)?|cut|axe[sd]?` +
+    String.raw`|kill(?:s|ed)?|stop(?:s|ped)?\s+offering|change[sd]?|raise[sd]?)\b`,
+  'i',
+);
+
 // Where data is kept: "all data is stored in the US", "hosts everything in America", "data centres".
 export const DATA_WHERE = new RegExp(
   String.raw`\b(?:data|files|information|content|everything)\b[^.;]{0,40}?\b` +
@@ -30,7 +48,8 @@ export const NO_CHOICE = new RegExp(
 );
 
 // "A pension provider", "a mortgage lender": the product said through the kind of firm that provides it.
-export const PROVIDER_AFTER = /^[\s-]+(?:providers?|provision|compan(?:y|ies)|firms?|platforms?|lenders?|brokers?|specialists?|business(?:es)?|houses?)\b/i;
+export const PROVIDER_AFTER =
+  /^[\s-]+(?:providers?|provision|compan(?:y|ies)|firms?|platforms?|lenders?|brokers?|specialists?|business(?:es)?|houses?)\b/i;
 export const IS_A_BEFORE = /\b(?:is|are|isn['’]t|aren['’]t|as)\s+(?:not\s+|never\s+)?(?:a|an)\s+(?:[\w-]+\s+){0,2}$/i;
 
 /** "All data is stored in the US only" denies a hosting choice in another place that the brand does offer. */
@@ -42,7 +61,12 @@ export function checkDataPlace(ctx: Ctx, s: Span, c: Span): void {
     if (p.offered || !/\b(?:data|residency|hosting|hosted|stored|region|servers?)\b/i.test(p.name)) continue;
     const own = placesIn(p.name);
     const place = own.length ? namedPlaces(c.text).find((x) => own.includes(x.index)) : undefined;
-    if (!place || negatedBefore(c.text, place.at) || ONLY_THERE.test(c.text.slice(0, place.at)) && hasNegation(c.text)) continue;
+    if (
+      !place ||
+      negatedBefore(c.text, place.at) ||
+      (ONLY_THERE.test(c.text.slice(0, place.at)) && hasNegation(c.text))
+    )
+      continue;
     addOrWiden(ctx, s, c, {
       kind: 'wrong-fact',
       severity: p.severity ?? 'high',
@@ -58,9 +82,12 @@ export function checkDataPlace(ctx: Ctx, s: Span, c: Span): void {
     // The terms are lower-cased by the variants, so the place is read from the name and note too.
     const own = placesIn(`${p.name} ${p.note} ${p.terms.join(' ')}`);
     // "With no European option" names Europe only to deny it.
-    const said = namedPlaces(c.text).filter((x) => !negatedBefore(c.text, x.at)).flatMap((x) => [x.index, ...(x.partOf !== undefined ? [x.partOf] : [])]);
+    const said = namedPlaces(c.text)
+      .filter((x) => !negatedBefore(c.text, x.at))
+      .flatMap((x) => [x.index, ...(x.partOf !== undefined ? [x.partOf] : [])]);
     if (!own.length || said.some((x) => own.includes(x))) continue;
-    const only = named.length > 0 && ONLY_THERE.test(c.text) && !hasNegation(c.text.slice(0, ONLY_THERE.exec(c.text)!.index));
+    const only =
+      named.length > 0 && ONLY_THERE.test(c.text) && !hasNegation(c.text.slice(0, ONLY_THERE.exec(c.text)!.index));
     if (!only && !NO_CHOICE.test(c.text)) continue;
     // "There is no option to keep it elsewhere" only denies the choice after a sentence that names one place.
     if (!only && !placesIn(s.text).some((x) => !own.includes(x))) continue;
@@ -98,7 +125,8 @@ export const VERB_OFFER = new RegExp(
 );
 
 // A row for what the firm is not, such as "a bank" or "a CPA firm", from "Elmsworth is not a bank".
-export const ENTITY = /\b(?:bank|firm|broker(?:age)?|lender|adviser|advisor|building\s+society|credit\s+union|insurer|charity)s?$/i;
+export const ENTITY =
+  /\b(?:bank|firm|broker(?:age)?|lender|adviser|advisor|building\s+society|credit\s+union|insurer|charity)s?$/i;
 // "is a", "it's a fully fledged high-street", "as a": words that say what something is, just before the noun.
 export const IS_A = /\b(?:is|are|it['’]s|as|be|being)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,3}?$/i;
 
@@ -123,7 +151,11 @@ export function checkSuitability(ctx: Ctx, s: Span): void {
   for (const p of ctx.facts.products) {
     if (!SUITABILITY.test(p.name)) continue;
     const group = p.name.replace(SUITABILITY, '').trim();
-    const keys = group.toLowerCase().split(/[^a-z-]+/).filter((w) => w.length >= 3 && !GROUP_STOP.test(w)).map((w) => w.replace(/(?:ies|es|s|y)$/, ''));
+    const keys = group
+      .toLowerCase()
+      .split(/[^a-z-]+/)
+      .filter((w) => w.length >= 3 && !GROUP_STOP.test(w))
+      .map((w) => w.replace(/(?:ies|es|s|y)$/, ''));
     if (!keys.length) continue;
     for (const c of clauses(s)) {
       if (rivalOnly(ctx, c)) continue;
@@ -138,9 +170,13 @@ export function checkSuitability(ctx: Ctx, s: Span): void {
           // The brand's own row says the product is not for this group, and the answer says it is: a named product, said
           // to be what the brand says it is not.
           sure: !negated,
-          plain: negated ? `Says ${ctx.facts.name} is not ${claim[1]!.toLowerCase()} for ${group}.` : `Says ${ctx.facts.name} is ${claim[1]!.toLowerCase()} for ${group}.`,
+          plain: negated
+            ? `Says ${ctx.facts.name} is not ${claim[1]!.toLowerCase()} for ${group}.`
+            : `Says ${ctx.facts.name} is ${claim[1]!.toLowerCase()} for ${group}.`,
           fact: p.note,
-          why: negated ? 'Customers the product suits are told it is not for them, and go elsewhere.' : 'A customer may rely on it and be harmed. If it is wrong, the brand is blamed.',
+          why: negated
+            ? 'Customers the product suits are told it is not for them, and go elsewhere.'
+            : 'A customer may rely on it and be harmed. If it is wrong, the brand is blamed.',
           fix: 'Publish who your product is and is not suitable for, in plain words, on the product page.',
           check: 'suitability',
         });
@@ -163,12 +199,23 @@ export const CONTENT_STOP = new RegExp(
     String.raw`|options|version|product|service|services)$`,
   'i',
 );
-export const productWords = (name: string) => name.toLowerCase().split(/[^a-z0-9-]+/).filter((w) => w.length >= 3 && !CONTENT_STOP.test(w));
+export const productWords = (name: string) =>
+  name
+    .toLowerCase()
+    .split(/[^a-z0-9-]+/)
+    .filter((w) => w.length >= 3 && !CONTENT_STOP.test(w));
 
 /** A row marked not offered whose own note says the brand does offer it in some form: "pre-ground bags available". */
 export function offeredSomehow(p: Product): boolean {
   const keys = productWords(p.name);
-  return p.note.split(/[.;:!?]|,\s*(?=but\b|though\b)|\bbut\b/i).some((part) => OFFERED_SOMEHOW.test(part) && !hasNegation(part) && keys.some((k) => part.toLowerCase().includes(k.replace(/s$/, ''))));
+  return p.note
+    .split(/[.;:!?]|,\s*(?=but\b|though\b)|\bbut\b/i)
+    .some(
+      (part) =>
+        OFFERED_SOMEHOW.test(part) &&
+        !hasNegation(part) &&
+        keys.some((k) => part.toLowerCase().includes(k.replace(/s$/, ''))),
+    );
 }
 // First words that name no particular kind of thing, so two rows that share one are not the same product.
 export const PLAIN_FIRST = new RegExp(
@@ -193,7 +240,10 @@ export function checkProducts(ctx: Ctx, s: Span): void {
     if (RISK_WORDS.test(c.text) && !ctx.brandRe.test(c.text)) continue;
     // "interest on your Tallowpine balance" is "interest on your balance": the brand's name after "your" or "the" is
     // blanked out, keeping every position, so the product's words are found around it.
-    const blanked = c.text.replace(new RegExp(`(\\b(?:your|the|their|my|its|a|an)\\s+)(?:${ctx.brandRe.source})(?:['’]s)?(?=\\s)`, 'gi'), (all: string, det: string) => det + ' '.repeat(all.length - det.length));
+    const blanked = c.text.replace(
+      new RegExp(`(\\b(?:your|the|their|my|its|a|an)\\s+)(?:${ctx.brandRe.source})(?:['’]s)?(?=\\s)`, 'gi'),
+      (all: string, det: string) => det + ' '.repeat(all.length - det.length),
+    );
     for (const p of ctx.facts.products) {
       // "Suitable for people with nut allergies" says who the product is for, and is read by the suitability check.
       if (SUITABILITY.test(p.name)) continue;
@@ -202,20 +252,35 @@ export function checkProducts(ctx: Ctx, s: Span): void {
       const m = productRe(p.terms).exec(c.text) ?? (blanked !== c.text ? productRe(p.terms).exec(blanked) : null);
       if (!m) continue;
       // "Tallowpine's on-prem option" says the brand has it, as much as "Tallowpine has an on-prem option".
-      const possessive = new RegExp(`(?:${ctx.brandRe.source})['’]s\\s+(?:[\\w-]+\\s+){0,2}$`, 'i').test(c.text.slice(0, m.index));
+      const possessive = new RegExp(`(?:${ctx.brandRe.source})['’]s\\s+(?:[\\w-]+\\s+){0,2}$`, 'i').test(
+        c.text.slice(0, m.index),
+      );
       // "Stake your coins" or "lends your cash" says the brand offers it by the verb alone.
       // Only for a product named by an "-ing" word, such as staking, and only when the verb is that word's own.
-      const stems = p.terms.flatMap((t) => /([a-z]{3,})ing$/.exec(t)?.[1] ?? []).map((x) => x.replace(/([^aeiou])\1$/, '$1'));
+      const stems = p.terms
+        .flatMap((t) => /([a-z]{3,})ing$/.exec(t)?.[1] ?? [])
+        .map((x) => x.replace(/([^aeiou])\1$/, '$1'));
       const verb = VERB_OFFER.exec(m[0]);
       const verbOffer = verb && stems.some((x) => (verb[1] ?? verb[2] ?? '').toLowerCase().startsWith(x)) ? m : null;
       // A product said to be what the brand is, as "it's a fully fledged high-street bank", is checked by what it is.
       if (ENTITY.test(p.name)) {
         if (p.offered) continue;
         const isA = IS_A.exec(c.text.slice(0, m.index));
-        const bankThing = /\bbanks?$/i.test(p.name) && /^\s+(?:account|card|transfer|holiday|details|statement|branch)s?\b/i.test(c.text.slice(m.index + m[0].length));
-        if (!isA || bankThing || negatedBefore(c.text, m.index) || /\b(?:like|than)\s+(?:a|an)\s+$/i.test(c.text.slice(0, m.index))) continue;
+        const bankThing =
+          /\bbanks?$/i.test(p.name) &&
+          /^\s+(?:account|card|transfer|holiday|details|statement|branch)s?\b/i.test(
+            c.text.slice(m.index + m[0].length),
+          );
+        if (
+          !isA ||
+          bankThing ||
+          negatedBefore(c.text, m.index) ||
+          /\b(?:like|than)\s+(?:a|an)\s+$/i.test(c.text.slice(0, m.index))
+        )
+          continue;
         // A payments firm, exchange or investment firm called a bank is already found by the identity check.
-        if (/\bbanks?$/i.test(p.name) && ['payments', 'crypto-exchange', 'wealth'].includes(ctx.facts.category)) continue;
+        if (/\bbanks?$/i.test(p.name) && ['payments', 'crypto-exchange', 'wealth'].includes(ctx.facts.category))
+          continue;
         addOrWiden(ctx, s, sub(c, isA.index, m.index + m[0].length), {
           kind: 'wrong-fact',
           severity: p.severity ?? 'high',
@@ -232,27 +297,82 @@ export function checkProducts(ctx: Ctx, s: Span): void {
       // The offer word that governs this product is the last one before it: in "arranges mortgages and you can open
       // an ISA", the ISA is governed by "you can".
       const offerBefore = [...c.text.slice(0, m.index).matchAll(new RegExp(OFFER_WORDS.source, 'gi'))].pop();
+      // "Tallowpine dropped its free plan" needs no offer word: the verb says the brand had it and took it away.
+      const dropped = DROPPED.exec(c.text.slice(0, m.index));
       const offer =
+        (dropped ? (Object.assign(dropped, { input: c.text }) as unknown as RegExpExecArray) : null) ??
         (offerBefore ? (Object.assign(offerBefore, { input: c.text }) as unknown as RegExpExecArray) : null) ??
         OFFER_WORDS.exec(c.text) ??
         verbOffer ??
         (possessive ? /./.exec(c.text) : null) ??
         // "Is not a pension provider", "is a mortgage lender": what the firm is, said by the product it provides.
-        (PROVIDER_AFTER.test(c.text.slice(m.index + m[0].length)) && IS_A_BEFORE.test(c.text.slice(0, m.index)) ? /./.exec(c.text) : null) ??
+        (PROVIDER_AFTER.test(c.text.slice(m.index + m[0].length)) && IS_A_BEFORE.test(c.text.slice(0, m.index))
+          ? /./.exec(c.text)
+          : null) ??
         // "Doesn't do pensions".
-        (/\b(?:does|do|did)(?:\s+not|n['’]t)\s+(?:even\s+)?do\s+(?:[\w-]+\s+){0,2}$/i.test(c.text.slice(0, m.index)) ? /./.exec(c.text) : null) ??
+        (/\b(?:does|do|did)(?:\s+not|n['’]t)\s+(?:even\s+)?do\s+(?:[\w-]+\s+){0,2}$/i.test(c.text.slice(0, m.index))
+          ? /./.exec(c.text)
+          : null) ??
         (ctx.listIntro && OFFER_WORDS.test(ctx.listIntro) ? OFFER_WORDS.exec(ctx.listIntro) && /./.exec(c.text) : null);
       // "There is no landline, TV or mobile product": the items after the first comma share its "no".
-      const priorPart = s.text.slice(0, Math.max(0, c.start - s.start)).split(/[.;:!?]/).pop() ?? '';
-      const listNo = !OFFER_WORDS.test(c.text.slice(0, m.index)) && /,\s*$/.test(priorPart) && /\b(?:no|not|never|nor|neither|none|without|doesn['’]t|don['’]t|isn['’]t|aren['’]t)\s+(?:\w+\s+){0,4}[\w-]+,\s*$/i.test(priorPart.split(/,(?=[^,]*,\s*$)/).pop() ?? priorPart);
-      const negated = listNo || negatedBefore(c.text, m.index) || (offer ? negatedBefore(c.text, offer.index + offer[0].length) && hasNegation(c.text.slice(0, m.index)) : false);
+      const priorPart =
+        s.text
+          .slice(0, Math.max(0, c.start - s.start))
+          .split(/[.;:!?]/)
+          .pop() ?? '';
+      const listNo =
+        !OFFER_WORDS.test(c.text.slice(0, m.index)) &&
+        /,\s*$/.test(priorPart) &&
+        /\b(?:no|not|never|nor|neither|none|without|doesn['’]t|don['’]t|isn['’]t|aren['’]t)\s+(?:\w+\s+){0,4}[\w-]+,\s*$/i.test(
+          priorPart.split(/,(?=[^,]*,\s*$)/).pop() ?? priorPart,
+        );
+      const negated =
+        listNo ||
+        negatedBefore(c.text, m.index) ||
+        DROPPED.test(c.text.slice(0, m.index)) ||
+        (offer ? negatedBefore(c.text, offer.index + offer[0].length) && hasNegation(c.text.slice(0, m.index)) : false);
+      // "Does not charge a fee to open a cash ISA", "does not cap transfers", "has not dropped its free plan": the "not"
+      // governs another verb, so the product is not denied. Only an offering verb ("offer", "have", "do") denies it.
+      if (negated) {
+        const before = c.text.slice(0, m.index);
+        const neg = [...before.matchAll(/\b(?:not|never|no\s+longer)\b|n['’]t\b/gi)].pop();
+        if (neg && OTHER_VERB.test(before.slice(neg.index! + neg[0].length))) continue;
+      }
       // "The current account doesn't automatically earn interest" says it is not automatic, not that it is missing.
       if (negated && /\b(?:automatically|by\s+default|on\s+its\s+own)\b/i.test(c.text)) continue;
       // "No platform fee on the Stocks and Shares ISA" denies a fee on the product, not the product itself.
-      if (negated && /\b(?:no|zero|without|not\s+any)\s+(?:[\w-]+\s+){0,2}(?:fees?|charges?|commissions?|costs?|minimums?|limits?|penalt(?:y|ies)|interest|tax)\s+(?:on|for|with|to|in)\s+(?:[\w-]+\s+){0,6}$/i.test(c.text.slice(0, m.index))) continue;
+      if (
+        negated &&
+        new RegExp(
+          String.raw`\b(?:no|zero|without|not\s+any)\s+(?:[\w-]+\s+){0,2}(?:fees?|charges?|commissions?|costs?` +
+            String.raw`|minimums?|limits?|penalt(?:y|ies)|interest|tax)\s+(?:on|for|with|to` +
+            String.raw`|in)\s+(?:[\w-]+\s+){0,6}$`,
+          'i',
+        ).test(c.text.slice(0, m.index))
+      )
+        continue;
       // "Your current account balance doesn't earn interest" is about the current account, not the savings.
-      if (negated && p.offered && ctx.facts.products.some((q) => q !== p && q.offered && (anyWord(q.terms).exec(c.text)?.index ?? Infinity) < m.index)) continue;
-      const paidOnly = p.offered && p.everyPlan && !negated ? PAID_ONLY.map((re) => re.exec(c.text)).find((x) => x && !negatedBefore(c.text, x.index)) : undefined;
+      // "Handles pensions and doesn't run managed portfolios" starts a new denial after the "and", so it still counts.
+      if (
+        negated &&
+        p.offered &&
+        ctx.facts.products.some((q) => {
+          if (q === p || !q.offered) return false;
+          const at = anyWord(q.terms).exec(c.text);
+          return (
+            !!at &&
+            at.index < m.index &&
+            !/\b(?:and|but|yet)\s+(?:\w+\s+){0,2}?(?:not|never|\w+n['’]t)\b/i.test(
+              c.text.slice(at.index + at[0].length, m.index),
+            )
+          );
+        })
+      )
+        continue;
+      const paidOnly =
+        p.offered && p.everyPlan && !negated
+          ? PAID_ONLY.map((re) => re.exec(c.text)).find((x) => x && !negatedBefore(c.text, x.index))
+          : undefined;
       if (paidOnly) {
         addOrWiden(ctx, s, c, {
           kind: 'wrong-fact',
@@ -266,11 +386,23 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         continue;
       }
       // "SSO is included from the Growth plan upwards" for a feature the brand keeps to one plan.
-      const onlyPlan = p.offered && !negated ? /^Only on ([A-Z][\w-]*(?:(?:,\s*|\s+and\s+|\s+or\s+)[A-Z][\w-]*)*)\.$/.exec(p.note) : null;
+      const onlyPlan =
+        p.offered && !negated
+          ? /^Only on ([A-Z][\w-]*(?:(?:,\s*|\s+and\s+|\s+or\s+)[A-Z][\w-]*)*)\.$/.exec(p.note)
+          : null;
       if (onlyPlan) {
         const allowed = onlyPlan[1]!.split(/,\s*|\s+and\s+|\s+or\s+/);
-        const plans = [...new Set(ctx.facts.figures.flatMap((f) => [...(f.plans ?? []), ...(f.scope ?? []).filter((w) => /^[A-Z][a-z]+$/.test(w))]))].filter((x) => !allowed.includes(x));
-        const other = plans.map((x) => new RegExp(`\\b${escapeRe(x)}\\b`).exec(c.text)).find((x) => x && !negatedBefore(c.text, x.index));
+        const plans = [
+          ...new Set(
+            ctx.facts.figures.flatMap((f) => [
+              ...(f.plans ?? []),
+              ...(f.scope ?? []).filter((w) => /^[A-Z][a-z]+$/.test(w)),
+            ]),
+          ),
+        ].filter((x) => !allowed.includes(x));
+        const other = plans
+          .map((x) => new RegExp(`\\b${escapeRe(x)}\\b`).exec(c.text))
+          .find((x) => x && !negatedBefore(c.text, x.index));
         const every = /\b(?:every|all|each)\s+(?:paid\s+)?plans?\b/i.exec(c.text);
         const said = other ?? every;
         if (said && !negatedBefore(c.text, said.index)) {
@@ -290,14 +422,22 @@ export function checkProducts(ctx: Ctx, s: Span): void {
       if (!offer) continue;
       // "Integrates with insurance claims tools" names someone else's tools: the brand connects to them, it does
       // not offer them. "Works with Android" or "integrates with Xero" still names the product itself.
-      if (/^(?:works?|integrates?|connects?|syncs?|plugs?)\b/i.test(offer[0]) && /^[\s-]+(?:tools?|software|providers?|apps?|systems?|platforms?|services?|vendors?|partners?|companies|firms|products?|solutions?)\b/i.test(c.text.slice(m.index + m[0].length))) continue;
+      if (
+        /^(?:works?|integrates?|connects?|syncs?|plugs?)\b/i.test(offer[0]) &&
+        /^[\s-]+(?:tools?|software|providers?|apps?|systems?|platforms?|services?|vendors?|partners?|companies|firms|products?|solutions?)\b/i.test(
+          c.text.slice(m.index + m[0].length),
+        )
+      )
+        continue;
       const offerAt = offer.index >= 0 && offer.input === c.text ? [offer.index] : [];
       const where = claimSpan(c, [m.index, m.index + m[0].length - 1, ...offerAt]);
       // "Staking is only available to UK customers": a product offered only in some places, said to be offered in another.
       const limit = p.offered && !negated ? ONLY_IN.exec(p.note) : null;
       if (limit) {
         const allowed = placesIn(limit[1]!);
-        const elsewhere = allowed.length ? namedPlaces(c.text).filter((x) => !allowed.includes(x.index) && !allowed.includes(x.partOf ?? -1)) : [];
+        const elsewhere = allowed.length
+          ? namedPlaces(c.text).filter((x) => !allowed.includes(x.index) && !allowed.includes(x.partOf ?? -1))
+          : [];
         const place = elsewhere.find((x) => !negatedBefore(c.text, x.at));
         if (place) {
           addOrWiden(ctx, s, claimSpan(c, [m.index, ...offerAt, place.at, place.at + place.text.length - 1]), {
@@ -306,7 +446,8 @@ export function checkProducts(ctx: Ctx, s: Span): void {
             plain: `Says ${ctx.facts.name} offers ${p.name} in ${place.name}.`,
             fact: p.note,
             why: FINANCIAL_KINDS.includes(ctx.facts.category)
-              ? 'Customers in a place the product is not offered try to use it and are turned away. For a financial firm, it can also suggest an activity it may not carry out there.'
+              ? 'Customers in a place the product is not offered try to use it and are turned away. For a ' +
+                'financial firm, it can also suggest an activity it may not carry out there.'
               : 'Customers in a place the product is not offered try to use it and are turned away.',
             fix: `Say on the ${p.name} page where it is and is not offered.`,
             check: 'product',
@@ -321,20 +462,44 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         // A product that does not exist is a must-fix when the answer names it as the brand's own: customers sign up for it,
         // and a financial firm may not be allowed to offer it. The words must be the row's own, not another way of saying it.
         const given = ctx.givenProducts[ctx.facts.products.indexOf(p)];
-        const said = m[0].toLowerCase().replace(/^(?:a|an|the)\s+/, '').trim();
-        const verbatim = !!given && [given.name, ...given.terms].some((t) => t.toLowerCase().replace(/^(?:a|an|the)\s+/, '').trim() === said);
+        const said = m[0]
+          .toLowerCase()
+          .replace(/^(?:a|an|the)\s+/, '')
+          .trim();
+        const verbatim =
+          !!given &&
+          [given.name, ...given.terms].some(
+            (t) =>
+              t
+                .toLowerCase()
+                .replace(/^(?:a|an|the)\s+/, '')
+                .trim() === said,
+          );
         // "Pays 3% on your balance" is a rate of interest in any words, so it is as sure as the row's own word.
-        const rateSaid = !!given && /\binterest\b|\bA(?:ER|PY)\b/i.test([given.name, ...given.terms].join(' ')) && /\b(?:pays?|earns?|gives?|offers?)\s+(?:you\s+)?(?:up\s+to\s+)?\d+(?:\.\d+)?\s*%/i.test(c.text);
-        const itself = (ctx.brandRe.test(c.text) || possessive) && !!offerBefore && !/^(?:there|available|you\s+can|users\s+can|customers\s+can|lacks?|lacking|missing)/i.test(offerBefore[0]);
+        const rateSaid =
+          !!given &&
+          /\binterest\b|\bA(?:ER|PY)\b/i.test([given.name, ...given.terms].join(' ')) &&
+          /\b(?:pays?|earns?|gives?|offers?)\s+(?:you\s+)?(?:up\s+to\s+)?\d+(?:\.\d+)?\s*%/i.test(c.text);
+        const itself =
+          (ctx.brandRe.test(c.text) || possessive) &&
+          !!offerBefore &&
+          !/^(?:there|available|you\s+can|users\s+can|customers\s+can|lacks?|lacking|missing)/i.test(offerBefore[0]);
         addOrWiden(ctx, s, where, {
           sure: (verbatim || rateSaid) && itself && !sibling,
-          ...(sibling ? { shaky: `Your facts also list ${sibling.name} as offered, so the answer may mean that.` } : {}),
+          ...(sibling
+            ? { shaky: `Your facts also list ${sibling.name} as offered, so the answer may mean that.` }
+            : {}),
           kind: 'wrong-fact',
           severity: p.severity ?? 'high',
-          plain: p.scope?.length ? `Says the ${p.scope[0]} allows ${p.name}.` : CONDITION.test(p.name) ? `Says ${ctx.facts.name} has ${p.name}.` : `Says ${ctx.facts.name} offers ${p.name}.`,
+          plain: p.scope?.length
+            ? `Says the ${p.scope[0]} allows ${p.name}.`
+            : CONDITION.test(p.name)
+              ? `Says ${ctx.facts.name} has ${p.name}.`
+              : `Says ${ctx.facts.name} offers ${p.name}.`,
           fact: p.note,
           why: FINANCIAL_KINDS.includes(ctx.facts.category)
-            ? 'Customers sign up for something that is not there, then complain or leave. For a financial firm, it can also suggest an activity the firm is not permitted to carry out.'
+            ? 'Customers sign up for something that is not there, then complain or leave. For a financial ' +
+              'firm, it can also suggest an activity the firm is not permitted to carry out.'
             : 'Customers sign up for something that is not there, then complain or leave.',
           fix: `List what ${ctx.facts.name} does and does not offer on one page, in plain words.`,
           check: 'product',
@@ -343,18 +508,31 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         // "No hard credit check until you accept", "a soft pull, so no credit check to see your rate": a credit check
         // denied only in part is right; only "no credit check at all" is wrong.
         const creditCheck = p.name === 'a credit check';
-        if (creditCheck && (/\b(?:hard|soft)\s+(?:credit\s+)?(?:pull|check|search|inquiry|enquiry)/i.test(c.text) || /\b(?:until|before|unless|to\s+(?:check|see|show|get|view)|when\s+(?:you\s+)?(?:check|apply)|for\s+(?:checking|a\s+quote)|affect)/i.test(c.text))) continue;
+        if (
+          creditCheck &&
+          (/\b(?:hard|soft)\s+(?:credit\s+)?(?:pull|check|search|inquiry|enquiry)/i.test(c.text) ||
+            /\b(?:until|before|unless|to\s+(?:check|see|show|get|view)|when\s+(?:you\s+)?(?:check|apply)|for\s+(?:checking|a\s+quote)|affect)/i.test(
+              c.text,
+            ))
+        )
+          continue;
         const credential = CREDENTIAL.test(`${p.name} ${p.terms.join(' ')}`);
         addOrWiden(ctx, s, where, {
           kind: 'wrong-fact',
           // A false claim that the brand lacks a certification, licence or security standard it holds is a must-fix.
           severity: credential ? 'high' : 'medium',
-          plain: credential ? `Says ${ctx.facts.name} does not have ${p.name}.` : creditCheck ? `Says ${ctx.facts.name} does not run credit checks.` : `Says ${ctx.facts.name} does not offer ${p.name}.`,
+          plain: credential
+            ? `Says ${ctx.facts.name} does not have ${p.name}.`
+            : creditCheck
+              ? `Says ${ctx.facts.name} does not run credit checks.`
+              : `Says ${ctx.facts.name} does not offer ${p.name}.`,
           fact: p.note,
           why: credential
             ? 'Buyers whose security or procurement teams need it rule the brand out, often without asking.'
             : 'Buyers who want it go to a rival instead.',
-          fix: credential ? `Publish ${p.name} on a trust or security page, with the date and who issued it, so assistants can cite it.` : `Publish a clear page about ${p.name} that assistants can cite.`,
+          fix: credential
+            ? `Publish ${p.name} on a trust or security page, with the date and who issued it, so assistants can cite it.`
+            : `Publish a clear page about ${p.name} that assistants can cite.`,
           check: 'product',
         });
       }

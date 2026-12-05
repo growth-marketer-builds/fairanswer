@@ -3,7 +3,14 @@ import { methodLines, methodOf, namesBrand } from '../src/core/method.js';
 import type { Report } from '../src/core/types.js';
 
 const res = (question: string, assistant: string, mentioned: boolean) =>
-  ({ answer: { id: question + assistant, assistant, question, text: '' }, findings: [], mentioned, competitorsNamed: [], citations: [], citesBrand: false }) as unknown as Report['results'][number];
+  ({
+    answer: { id: question + assistant, assistant, question, text: '' },
+    findings: [],
+    mentioned,
+    competitorsNamed: [],
+    citations: [],
+    citesBrand: false,
+  }) as unknown as Report['results'][number];
 
 const report = {
   brand: { name: 'Kestrel', aliases: ['Kestrel Money'], asOf: '2026-12-01' },

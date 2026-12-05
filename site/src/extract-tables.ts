@@ -7,7 +7,11 @@ import { PLACE_START } from './extract-brand.js';
 /** The cells of a table row written with pipes or tabs, or undefined when the line is not a row. */
 function cells(line: string): string[] | undefined {
   if (!/\|/.test(line)) return undefined;
-  const parts = line.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map((c) => c.replace(/[*_`]+/g, '').trim());
+  const parts = line
+    .replace(/^\s*\|/, '')
+    .replace(/\|\s*$/, '')
+    .split('|')
+    .map((c) => c.replace(/[*_`]+/g, '').trim());
   return parts.length >= 2 ? parts : undefined;
 }
 const RULE_ROW = /^[\s|:-]+$/;
@@ -30,7 +34,8 @@ export function readTable(lines: string[], at: number): { end: number; head: str
   if (!head || head.length < 2 || RULE_ROW.test(lines[at]!)) return undefined;
   // " | UK | Ireland | US" with no outer pipes leaves the name column's header blank: keep it, so columns line up.
   const first = cells(lines[at + 1] ?? '') ?? cells(lines[at + 2] ?? '');
-  if (first && first.length === head.length + 1 && /^\s*\|/.test(lines[at]!) && !/\|\s*$/.test(lines[at]!)) head.unshift('');
+  if (first && first.length === head.length + 1 && /^\s*\|/.test(lines[at]!) && !/\|\s*$/.test(lines[at]!))
+    head.unshift('');
   const rows: TableRow[] = [];
   let end = at + 1;
   for (; end < lines.length; end++) {
@@ -58,13 +63,18 @@ function columnPlace(header: string): string | undefined {
   return PLACE_START.test(h) && h.split(/\s+/).length <= 3 ? h : undefined;
 }
 // Parts of a country named by direction, which a sentence writes with "the": "the North West", "the East Midlands".
-const COMPASS = /^(?:(?:North|South|East|West)(?:[\s-]+(?:North|South|East|West))?|(?:East|West)\s+Midlands|Midlands)$/i;
+const COMPASS =
+  /^(?:(?:North|South|East|West)(?:[\s-]+(?:North|South|East|West))?|(?:East|West)\s+Midlands|Midlands)$/i;
 // A name that may be a city or region the place list does not know: "Manchester", "Yorkshire and the Humber".
 const CAPITAL_NAME = /^[A-Z][\w'’-]*(?:\s+(?:[A-Z][\w'’-]*|and|the|of|&)){0,4}$/;
 
 /** How a place in a header or row is written in a sentence: "the UK", "the North West", "Leeds". */
 export function placeWord(text: string, loose = true): string | undefined {
-  const h = text.replace(/[*_`]+/g, '').replace(/\s*\([^()]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const h = text
+    .replace(/[*_`]+/g, '')
+    .replace(/\s*\([^()]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!h) return undefined;
   if (COMPASS.test(h)) return `the ${h}`;
   return columnPlace(h) ?? (loose && CAPITAL_NAME.test(h) ? h : undefined);
@@ -98,7 +108,11 @@ export function placeTable(t: { head: string[]; rows: TableRow[] }): boolean {
  * plan or product: a price is never named after a place alone.
  */
 export function placeOnly(label: string): boolean {
-  const rest = label.replace(/\([^()]*\)/g, ' ').replace(/\b(?:the|in|for|prices?|pricing|fees?|costs?|charges?)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  const rest = label
+    .replace(/\([^()]*\)/g, ' ')
+    .replace(/\b(?:the|in|for|prices?|pricing|fees?|costs?|charges?)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!rest) return false;
   const ms = placeMentions(rest);
   if (!ms.length) return false;
@@ -123,7 +137,16 @@ export const OLD_AFTER = new RegExp(
 
 /** A short heading line, such as a plan name above its price. */
 // A bullet, a line with brackets such as "SSO/SAML (Enterprise only)" and a question are never headings for a number.
-export const isHeading = (s: string) => !!s && (words(s) <= 4 || (/^#{1,6}\s/.test(s) && words(s) <= 8)) && !MONEY.test(s) && !PERCENT.test(s) && /[a-z]/i.test(s) && !/[.!?]$/.test(s) && !/^\s*[-*\u2022]\s/.test(s) && !/[()?]/.test(s) && !/\|/.test(s);
+export const isHeading = (s: string) =>
+  !!s &&
+  (words(s) <= 4 || (/^#{1,6}\s/.test(s) && words(s) <= 8)) &&
+  !MONEY.test(s) &&
+  !PERCENT.test(s) &&
+  /[a-z]/i.test(s) &&
+  !/[.!?]$/.test(s) &&
+  !/^\s*[-*\u2022]\s/.test(s) &&
+  !/[()?]/.test(s) &&
+  !/\|/.test(s);
 
 /**
  * Tidies a name taken from the words before a number: "A carry-on bag price" is "Carry-on bag price", "Per kWh with
@@ -141,10 +164,23 @@ export function tidyLabel(lab: string): string {
   const least = /^(.+?)\s+of\s+at\s+least(?:\s+(?:price|fee))?$/i.exec(l);
   if (least) l = `Minimum ${least[1]!.toLowerCase()}`;
   // "After that a late fee", "So the monthly price": a linking word before the thing priced is not part of its name.
-  l = l.replace(/^(?:so|then|next|also|plus|otherwise|instead|now|after\s+(?:that|this|which)|after\s+(?:\d+|a|one|two|three)\s+(?:days?|weeks?|months?|years?))\s*,?\s+(?=(?:a|an|the|every|each|any|our|your)\s)/i, '');
+  l = l.replace(
+    new RegExp(
+      String.raw`^(?:so|then|next|also|plus|otherwise|instead|now|after\s+(?:that|this|which)` +
+        String.raw`|after\s+(?:\d+|a|one|two|three)\s+(?:days?|weeks?|months?|years?))\s*,?\s+(?=(?:a|an|the` +
+        String.raw`|every|each|any|our|your)\s)`,
+      'i',
+    ),
+    '',
+  );
   l = l.replace(/^(?:a|an|the|every|each|any|our|your)\s+/i, '');
   l = l.replace(/\s+(?:runs|costs?|is|are|applies|starts)(?=\s+(?:price|fee)$|$)/i, '');
-  if (/^(?:it|its|about|on|when|have|has|had|so|which|that|this|there|they|we|then|second|third|fourth|both|also|per)\b/i.test(l)) return '';
+  if (
+    /^(?:it|its|about|on|when|have|has|had|so|which|that|this|there|they|we|then|second|third|fourth|both|also|per)\b/i.test(
+      l,
+    )
+  )
+    return '';
   if (junkLabel(l)) return '';
   return l.replace(/^\w/, (c) => c.toUpperCase());
 }
@@ -187,9 +223,24 @@ export function label(before: string, heading: string, what: string): string {
   // "Delivery is tiered by order total: $6" is the delivery price.
   b = b.replace(/\s+(?:is|are)\s+(?:tiered|banded|priced|charged|set)\b.*$/i, '');
   // "Your investments are protected by the FSCS up to £85,000" is the FSCS limit for investments.
-  const scheme = /\b(?:(?:protected|covered|insured)\s+(?:by|under)\s+(?:the\s+)?|(?=(?:FSCS|FDIC|SIPC|NCUA|CDIC)[\s-]+(?:insured|protected|covered|protects|covers|insures)\b))(FSCS|FDIC|SIPC|NCUA|CDIC|Financial\s+Services\s+Compensation\s+Scheme|Federal\s+Deposit\s+Insurance\s+Corporation|Securities\s+Investor\s+Protection\s+Corporation|National\s+Credit\s+Union\s+Administration|Canada\s+Deposit\s+Insurance\s+Corporation)\b/i.exec(b);
-  const SCHEME_SHORT: Record<string, string> = { financial: 'FSCS', federal: 'FDIC', securities: 'SIPC', national: 'NCUA', canada: 'CDIC' };
-  if (scheme && what === 'limit') return `${(SCHEME_SHORT[scheme[1]!.split(/\s+/)[0]!.toLowerCase()] ?? scheme[1]!).toUpperCase()} ${/\binvest/i.test(b) ? 'investment ' : /\b(?:deposit|saving)/i.test(b) ? 'deposit ' : ''}limit`;
+  const scheme = new RegExp(
+    String.raw`\b(?:(?:protected|covered|insured)\s+(?:by|under)\s+(?:the\s+)?|(?=(?:FSCS|FDIC|SIPC|NCUA` +
+      String.raw`|CDIC)[\s-]+(?:insured|protected|covered|protects|covers|insures)\b))(FSCS|FDIC|SIPC|NCUA` +
+      String.raw`|CDIC|Financial\s+Services\s+Compensation\s+Scheme` +
+      String.raw`|Federal\s+Deposit\s+Insurance\s+Corporation` +
+      String.raw`|Securities\s+Investor\s+Protection\s+Corporation` +
+      String.raw`|National\s+Credit\s+Union\s+Administration|Canada\s+Deposit\s+Insurance\s+Corporation)\b`,
+    'i',
+  ).exec(b);
+  const SCHEME_SHORT: Record<string, string> = {
+    financial: 'FSCS',
+    federal: 'FDIC',
+    securities: 'SIPC',
+    national: 'NCUA',
+    canada: 'CDIC',
+  };
+  if (scheme && what === 'limit')
+    return `${(SCHEME_SHORT[scheme[1]!.split(/\s+/)[0]!.toLowerCase()] ?? scheme[1]!).toUpperCase()} ${/\binvest/i.test(b) ? 'investment ' : /\b(?:deposit|saving)/i.test(b) ? 'deposit ' : ''}limit`;
   // "Billing monthly adds $3 per seat" is the extra for paying monthly.
   const billing = /^(?:billing|paying|paid|billed)\s+(monthly|annually|yearly)\s+(?:adds|costs|is)\b/i.exec(b);
   if (billing) return `${billing[1]!.charAt(0).toUpperCase()}${billing[1]!.slice(1).toLowerCase()} billing extra`;
@@ -211,8 +262,14 @@ export function label(before: string, heading: string, what: string): string {
   if (what === 'price' && FREE_COUNT.test(b)) return `${b} limit`;
   if (b && words(b) <= 6 && /[a-z]/i.test(b)) return named.test(b) ? b : `${b} ${what}`;
   // "If you miss a payment we charge a late fee of £6": a long lead-in still ends in the name of the charge.
-  const tail = /(?:^|\s)((?:(?!we\b|you\b|they\b|it\b|charge\b|charges\b|pay\b|is\b|are\b|a\b|an\b|the\b)[\w-]+\s+){0,2}(?:fee|charge|price|rate|cost|limit|deposit|excess|premium|APR|AER|APY))\s*$/i.exec(b);
+  const tail = new RegExp(
+    String.raw`(?:^|\s)((?:(?!we\b|you\b|they\b|it\b|charge\b|charges\b|pay\b|is\b|are\b|a\b|an\b` +
+      String.raw`|the\b)[\w-]+\s+){0,2}(?:fee|charge|price|rate|cost|limit|deposit|excess|premium|APR|AER` +
+      String.raw`|APY))\s*$`,
+    'i',
+  ).exec(b);
   if (b && tail) return tail[1]!.trim();
-  if (heading) return /\b(?:price|fee|cost|rate|interest|limit|charge)\b/i.test(heading) ? heading : `${heading} ${what}`;
+  if (heading)
+    return /\b(?:price|fee|cost|rate|interest|limit|charge)\b/i.test(heading) ? heading : `${heading} ${what}`;
   return '';
 }

@@ -1,8 +1,10 @@
 import type { Answer, BrandFacts, Category, Finding } from '../types.js';
 import { placesIn } from '../variants.js';
 import { anyWord, clauses, type Span } from '../text.js';
-import { PROTECTION_NAMES, regulatorsIn } from './status.js';
-import type { noteCounts } from './figures.js';
+import { PROTECTION_NAMES, regulatorsIn } from './names.js';
+
+/** A count the brand's notes give, such as "teams of up to 5 people". */
+export type NoteCount = { nouns: string[]; noun: string; value: number; note: string };
 
 // What makes the risk of loss matter to the reader: returns, growth, investing, earning, safety, protection, or
 // whether the product suits someone. An answer about a card fee or an app's design needs no risk warning, even
@@ -23,12 +25,13 @@ export const RISK_TOPIC = new RegExp(
 );
 
 // An answer about savings, investments or customer money gets the risky-claim checks whatever the brand.
-export const MONEY_TALK = /\b(?:savings|deposits?|invest\w*|pensions?|portfolios?|ISAs?|crypto\w*|trading|your\s+(?:money|funds|cash)|interest\s+rate)\b/i;
+export const MONEY_TALK =
+  /\b(?:savings|deposits?|invest\w*|pensions?|portfolios?|ISAs?|crypto\w*|trading|your\s+(?:money|funds|cash)|interest\s+rate)\b/i;
 
 // Words that say the brand offers a product: "offers", "has", "does", "handles", "covers", "lets you", "works with",
 // "integrates with", "comes with", "you can use it for", "there is".
 export const OFFER_WORDS = new RegExp(
-  String.raw`\b(?:(?:they|it|we)\s+(?:also\s+)?do|installs?|installing|fits?|fitting|offers?|offering` +
+  String.raw`\b(?:(?:they|it|we)\s+(?:also\s+)?do|installs?|installing|fits?|fitting|offers?|offering|lends?|lending` +
     String.raw`|provides?|gives?|giving|runs?|running|arrang(?:es?|ing)|handles?|sells?|issues?|opens?` +
     String.raw`|supports?|lets?\s+(?:you|your\s+[a-z]+|[a-z]{3,}s)|allows?\s+(?:you|users|customers)|you\s+can` +
     String.raw`|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?` +
@@ -103,9 +106,11 @@ export const GENERIC_START = new RegExp(
   'i',
 );
 // "After that, the Team plan is $24" goes on with the answer; "after you sign up" sets a condition.
-export const CONDITIONAL_START = /^\s*(?:if|whether|when|unless|before|after(?!\s+(?:that|this|which|the\s+(?:trial|free\s+trial|first|intro\w*)))\b)\b/i;
+export const CONDITIONAL_START =
+  /^\s*(?:if|whether|when|unless|before|after(?!\s+(?:that|this|which|the\s+(?:trial|free\s+trial|first|intro\w*)))\b)\b/i;
 // "Yes, expats can open an account" answers the question it was asked, so it is about the brand the question names.
-export const DIRECT_REPLY = /^\s*(?:yes|yep|yeah|no|nope|sadly\s+no|unfortunately\s+not|absolutely|certainly|of\s+course)\s*[,;:]\s*\S/i;
+export const DIRECT_REPLY =
+  /^\s*(?:yes|yep|yeah|no|nope|sadly\s+no|unfortunately\s+not|absolutely|certainly|of\s+course)\s*[,;:]\s*\S/i;
 export const ADVICE_START = new RegExp(
   String.raw`^\s*(?:check|search|look|verify|ask|confirm|compare|watch|never|always` +
     String.raw`|be\s+(?:cautious|careful|wary)|stick|read|see|contact|make\s+sure|choose|avoid|don['’]?t` +
@@ -160,7 +165,13 @@ export const MIX_UP_MAYBE = new RegExp(
 export function isHeading(text: string, s: Span): boolean {
   const t = s.text.trim();
   // List items, figures and "Label: value" lines are content, not headings.
-  if (/[.!?:;,"”)]$/.test(t) || t.split(/\s+/).length > 16 || /^(?:[-*\u2022]|\d+[.)])\s/.test(t) || /[\d:£$€%]/.test(t)) return false;
+  if (
+    /[.!?:;,"”)]$/.test(t) ||
+    t.split(/\s+/).length > 16 ||
+    /^(?:[-*\u2022]|\d+[.)])\s/.test(t) ||
+    /[\d:£$€%]/.test(t)
+  )
+    return false;
   const before = text.slice(0, s.start).replace(/[ \t]+$/, '');
   const after = text.slice(s.end).replace(/^[ \t]+/, '');
   return (before === '' || before.endsWith('\n')) && (after === '' || after.startsWith('\n'));
@@ -182,7 +193,7 @@ export interface Ctx {
   /** The brand's own product and price words, such as "Pro plan" or "recurring buys". */
   ownTermsRe?: RegExp;
   /** Counts from the brand's own product notes, such as 40 currencies. */
-  counts: ReturnType<typeof noteCounts>;
+  counts: NoteCount[];
   /** The line that introduces the list this sentence sits in, such as "Kestrova offers:". */
   listIntro?: string;
   /** Where each wrong number already reported sits, so one number is never blamed on two facts. */
@@ -214,9 +225,18 @@ export function add(ctx: Ctx, span: Span, given: NewFinding): void {
   const { sure, shaky, ...f } = given;
   // One finding per check per stretch of text, except that one clause can get two markets, or two numbers, wrong.
   // Two products named in one clause are two problems: "arranges mortgages and you can open a stocks and shares ISA".
-  const same = (o: Finding) => (f.check !== 'market' || o.plain === f.plain) && ((f.check !== 'figure' && f.check !== 'product') || o.fact === f.fact);
+  const same = (o: Finding) =>
+    (f.check !== 'market' || o.plain === f.plain) &&
+    ((f.check !== 'figure' && f.check !== 'product') || o.fact === f.fact);
   if (ctx.out.some((o) => o.check === f.check && o.start < span.end && span.start < o.end && same(o))) return;
-  const made: Finding = { id: nextId(), answerId: ctx.answer.id, quote: span.text, start: span.start, end: span.end, ...f };
+  const made: Finding = {
+    id: nextId(),
+    answerId: ctx.answer.id,
+    quote: span.text,
+    start: span.start,
+    end: span.end,
+    ...f,
+  };
   if (sure) ctx.sure.add(made);
   if (shaky) ctx.loose.set(made, shaky);
   ctx.out.push(made);
@@ -227,7 +247,8 @@ export function add(ctx: Ctx, span: Span, given: NewFinding): void {
 export function aboutBrand(ctx: Ctx, s: Span): boolean {
   const t = s.text.trim();
   // Questions, headings and reports of a search are not claims.
-  if (/\?["”)]?$/.test(t) || isHeading(ctx.answer.text, s) || SEARCH_REPORT.test(t) || OPEN_QUESTION.test(t)) return false;
+  if (/\?["”)]?$/.test(t) || isHeading(ctx.answer.text, s) || SEARCH_REPORT.test(t) || OPEN_QUESTION.test(t))
+    return false;
   if (ctx.brandRe.test(t)) return true;
   // A sentence straight after one about the brand goes on about it: "Your savings are guaranteed to grow",
   // "American customers can sign up with a US address".
@@ -238,12 +259,20 @@ export function aboutBrand(ctx: Ctx, s: Span): boolean {
   if (otherSubject(ctx, { text: t, start: s.start, end: s.end })) return false;
   if (CUSTOMERS_CAN.test(t) || DATA_START.test(t)) return true;
   // "The trial runs thirty days" straight after a sentence about the brand is about the brand's trial.
-  if (goesOn) return /^\s*(?:your\s+(?:money|savings|deposits?|funds|balance|account|crypto|coins|investments?)|it|its|they|their|there\s+(?:is|are))\b/i.test(t) || THE_OWN.test(t) || (ctx.ownTermsRe?.test(t) ?? false);
+  if (goesOn)
+    return (
+      /^\s*(?:your\s+(?:money|savings|deposits?|funds|balance|account|crypto|coins|investments?)|it|its|they|their|there\s+(?:is|are))\b/i.test(
+        t,
+      ) ||
+      THE_OWN.test(t) ||
+      (ctx.ownTermsRe?.test(t) ?? false)
+    );
   return DIRECT_REPLY.test(t) || BACK_REF.test(t) || THE_OWN.test(t) || (ctx.ownTermsRe?.test(t) ?? false);
 }
 
 // "The trial runs thirty days", "The app costs nothing": in an answer about the brand, the brand's own trial or app.
-export const THE_OWN = /^\s*the\s+(?:free\s+)?(?:trial|app|account|card|subscription|membership)\s+(?:runs|lasts|is|costs|comes|includes|gives|has)\b/i;
+export const THE_OWN =
+  /^\s*the\s+(?:free\s+)?(?:trial|app|account|card|subscription|membership)\s+(?:runs|lasts|is|costs|comes|includes|gives|has)\b/i;
 
 // "American customers can sign up", "UK residents can open an account": who can use the brand, said of its customers.
 export const CUSTOMERS_CAN = new RegExp(
@@ -254,7 +283,8 @@ export const CUSTOMERS_CAN = new RegExp(
 );
 
 // "Data can be stored in Australia", "Your data is hosted in the EU": where the brand keeps data, said without its name.
-export const DATA_START = /^\s*(?:your\s+|all\s+|customer\s+|the\s+)?data\s+(?:can|is|are|will|may|lives|stays|sits)\b/i;
+export const DATA_START =
+  /^\s*(?:your\s+|all\s+|customer\s+|the\s+)?data\s+(?:can|is|are|will|may|lives|stays|sits)\b/i;
 
 /** Whether a sentence speaks to the customer who asked about the brand, even if it names neither the brand nor
  * a product: "you can count on 8% a year" in an answer about the brand's portfolios is a promise about them.
@@ -262,8 +292,16 @@ export const DATA_START = /^\s*(?:your\s+|all\s+|customer\s+|the\s+)?data\s+(?:c
 export function speaksToAsker(ctx: Ctx, s: Span): boolean {
   if (aboutBrand(ctx, s)) return true;
   const t = s.text.trim();
-  if (!ctx.questionNamesBrand || /\?["”)]?$/.test(t) || isHeading(ctx.answer.text, s) || SEARCH_REPORT.test(t) || OPEN_QUESTION.test(t)) return false;
-  if (ctx.competitorRe?.test(t) || GENERIC_START.test(t) || CONDITIONAL_START.test(t) || ADVICE_START.test(t)) return false;
+  if (
+    !ctx.questionNamesBrand ||
+    /\?["”)]?$/.test(t) ||
+    isHeading(ctx.answer.text, s) ||
+    SEARCH_REPORT.test(t) ||
+    OPEN_QUESTION.test(t)
+  )
+    return false;
+  if (ctx.competitorRe?.test(t) || GENERIC_START.test(t) || CONDITIONAL_START.test(t) || ADVICE_START.test(t))
+    return false;
   return true;
 }
 
@@ -305,9 +343,14 @@ export const LEAD_IN = new RegExp(
 );
 // "Rival Bexmoor serves Portugal", "Its competitor Bexmoor has", "Bexmoor, a rival, offers cruises", "Bexmoor (a
 // competitor) is": a sentence that opens on a rival by name is about that rival.
-export const RIVAL_WORDS = String.raw`(?:(?:[Ii]ts|[Tt]heir|[Tt]he|[Aa]|[Oo]ne|[Aa]nother)\s+)?(?:(?:main|closest|nearest|biggest|direct|larger|smaller|older|newer)\s+)?(?:[Rr]ival|[Cc]ompetitor|[Aa]lternative)s?`;
+export const RIVAL_WORDS =
+  String.raw`(?:(?:[Ii]ts|[Tt]heir|[Tt]he|[Aa]|[Oo]ne|[Aa]nother)\s+)?(?:(?:main|closest|nearest` +
+  String.raw`|biggest|direct|larger|smaller|older|newer)\s+)?(?:[Rr]ival|[Cc]ompetitor` +
+  String.raw`|[Aa]lternative)s?`;
 export const NAME = String.raw`([A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)`;
-export const RIVAL_FIRST = new RegExp(String.raw`^[\s*_"“(-]*(?:(?:[Aa]nd|[Bb]ut|[Ww]hile|[Ww]hereas|[Mm]eanwhile)\s+)?${RIVAL_WORDS}\s*,?\s+${NAME}`);
+export const RIVAL_FIRST = new RegExp(
+  String.raw`^[\s*_"“(-]*(?:(?:[Aa]nd|[Bb]ut|[Ww]hile|[Ww]hereas|[Mm]eanwhile)\s+)?${RIVAL_WORDS}\s*,?\s+${NAME}`,
+);
 export const RIVAL_AFTER = new RegExp(String.raw`^[\s*_"“(-]*${NAME}\s*(?:,|\(|\s-\s)\s*${RIVAL_WORDS}\b[^,)]*[,)]?`);
 
 /** Where the part of a sentence about a rival ends, when the sentence opens on one by name, or -1. */
@@ -325,7 +368,8 @@ export const SET_APART = /^(?:unlike|like|compared\s+(?:to|with)|versus|vs\.?|as
 /** Whether a capitalised name is another company: not the brand, a place, a regulator, a plan or a word from the facts. */
 export function otherName(ctx: Ctx, name: string): boolean {
   const lead = name.split(/\s+/)[0]!;
-  if (ctx.brandRe.test(name) || NOT_A_COMPANY.test(lead) || placesIn(name).length || regulatorsIn(name).length) return false;
+  if (ctx.brandRe.test(name) || NOT_A_COMPANY.test(lead) || placesIn(name).length || regulatorsIn(name).length)
+    return false;
   if (Object.values(PROTECTION_NAMES).some((n) => anyWord(n).test(name))) return false;
   return !ctx.factWords.has(lead.toLowerCase());
 }
@@ -346,7 +390,15 @@ export function otherSubject(ctx: Ctx, c: Span): boolean {
     if (b && (!other || b.index <= t.indexOf(other[1]!))) return false;
   }
   // "other exchanges that offer staking": what other firms offer, not the brand.
-  if (/\b(?:other|another|alternative|different|rival|competing)\s+(?:[\w-]+\s+)?(?:exchanges?|banks?|providers?|platforms?|apps?|firms?|companies|services|tools?|brands?|lenders?|brokers?|options)\s+(?:that|which|who|with|like|such\s+as|offering)\b/i.test(t)) return true;
+  if (
+    new RegExp(
+      String.raw`\b(?:other|another|alternative|different|rival|competing)\s+(?:[\w-]+\s+)?(?:exchanges?` +
+        String.raw`|banks?|providers?|platforms?|apps?|firms?|companies|services|tools?|brands?|lenders?` +
+        String.raw`|brokers?|options)\s+(?:that|which|who|with|like|such\s+as|offering)\b`,
+      'i',
+    ).test(t)
+  )
+    return true;
   const apart = SET_APART.exec(t);
   if (apart) {
     const n = /^([A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)/.exec(t.slice(apart[0].length));
@@ -399,6 +451,5 @@ export function claimSpan(c: Span, at: number[]): Span {
 export function clauseAt(s: Span, index: number): Span {
   return clauses(s).find((c) => c.start <= s.start + index && s.start + index < c.end) ?? s;
 }
-
 
 export const FINANCIAL_KINDS: Category[] = ['crypto-exchange', 'bank', 'payments', 'wealth'];

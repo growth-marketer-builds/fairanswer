@@ -18,9 +18,10 @@
     "bench:reworded": "tsx scripts/bench.ts --mutate",
     "bench:all": "for s in dev holdout reviewer1 reviewer2; do tsx scripts/bench.ts $s && tsx scripts/bench.ts $s --mutate || exit 1; done",
     "scan": "bash scripts/scan.sh",
-    "lint": "tsc --noEmit && node scripts/lint-copy.mjs",
+    "lint": "tsc --noEmit && node scripts/lint-copy.mjs && prettier --check \"src/**/*.ts\" \"site/src/**/*.ts\" \"tests/**/*.ts\" \"scripts/**/*.{ts,mjs}\"",
     "check:demo": "npm run build:site && node scripts/check-demo.mjs",
-    "demo": "npm run build:site && node scripts/serve.mjs"
+    "demo": "npm run build:site && node scripts/serve.mjs",
+    "format": "prettier --write \"src/**/*.ts\" \"site/src/**/*.ts\" \"tests/**/*.ts\" \"scripts/**/*.{ts,mjs}\""
   },
   "engines": {
     "node": ">=20"
@@ -31,6 +32,7 @@
     "esbuild": "^0.28.2",
     "jszip": "^3.10.2",
     "playwright": "1.63.0",
+    "prettier": "^3.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"

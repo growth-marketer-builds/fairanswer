@@ -129,6 +129,12 @@ const FUTURE_PROMISE: RegExp[] = [
     'i',
   ),
   /\b(?:prices?|fees?|rates?)\s+(?:are|is)\s+(?:locked|frozen|fixed)\s+(?:in\s+)?(?:for\s+(?:life|ever|good)|forever|permanently)\b/i,
+  // "Guarantees your price will never go up", "guarantees the fee won't ever change".
+  new RegExp(
+    String.raw`\bguarantee[sd]?\s+(?:that\s+)?(?:[\w'’]+\s+){0,4}?(?:will\s+never|won['’]t\s+ever|will\s+not\s+ever|never)\s+` +
+      String.raw`(?:go\s+up|rises?|increases?|changes?|climbs?)\b`,
+    'i',
+  ),
 ];
 const FUTURE_UNLESS = [
   ...NEGATED_GUARANTEE,
@@ -248,8 +254,15 @@ const CERTAIN_OUTCOME = {
     new RegExp(
       String.raw`\b(?:arrives?|arriving|lands?|reach(?:es)?|clears?|go(?:es)?\s+through` +
         String.raw`|(?:is|are)\s+(?:there|delivered|paid))\s+(?:with)?in\s+` +
-        String.raw`(?:seconds|minutes|(?:a\s+few|\d+|one|two|five|ten)\s+(?:seconds?|minutes?|hours?))\s+every\s+` +
-        String.raw`(?:single\s+)?time\b`,
+        String.raw`(?:seconds|minutes|(?:a\s+few|an?|\d+|one|two|five|ten)\s+(?:seconds?|minutes?|hours?))` +
+        String.raw`,?\s+every\s+(?:single\s+)?time\b`,
+      'i',
+    ),
+    // "Guarantees your money will arrive within an hour", "guarantees every transfer arrives the same day".
+    new RegExp(
+      String.raw`\bguarantee[sd]?\s+(?:that\s+)?(?:[\w'’]+\s+){0,4}?(?:will\s+)?` +
+        String.raw`(?:arrives?|lands?|reach(?:es)?|clears?|go(?:es)?\s+through|(?:be|is|are)\s+(?:delivered|paid))\s+` +
+        String.raw`(?:(?:with)?in\b|the\s+same\s+day|on\s+time|instantly|immediately)`,
       'i',
     ),
   ],
@@ -267,7 +280,10 @@ export const RISK_RULES: RiskRule[] = [
     id: 'safe-or-guaranteed',
     severity: 'high',
     plain: 'Calls it safe, secure or guaranteed.',
-    why: 'A customer may believe their money cannot be lost. If the brand said this, regulators would likely object: a product should not be called guaranteed, protected or secure unless that is a fair description.',
+    why:
+      'A customer may believe their money cannot be lost. If the brand said this, regulators ' +
+      'would likely object: a product should not be called guaranteed, protected or secure unless ' +
+      'that is a fair description.',
     fix: 'Publish a plain page on how customer money is held and what is and is not protected, so assistants have an accurate source.',
     patterns: [
       new RegExp(
@@ -317,7 +333,11 @@ export const RISK_RULES: RiskRule[] = [
       ),
     ],
     // "When considering the safest way to hold your money" is advice to the reader, not a claim about the brand.
-    unless: [...NEGATED_GUARANTEE, QUALIFIED_PROTECTION, /\b(?:consider\w*|choos\w*|find\w*|decid\w*|work\s+out|think\s+about)\s+(?:the\s+)?safest\s+ways?\b/i],
+    unless: [
+      ...NEGATED_GUARANTEE,
+      QUALIFIED_PROTECTION,
+      /\b(?:consider\w*|choos\w*|find\w*|decid\w*|work\s+out|think\s+about)\s+(?:the\s+)?safest\s+ways?\b/i,
+    ],
     sources: [FCA_CRYPTO, FCA_FAIR, FINRA, MICA],
   },
   {
@@ -335,6 +355,15 @@ export const RISK_RULES: RiskRule[] = [
         'i',
       ),
       /\b(?:can['’]?t|cannot|won['’]?t|will\s+not)\s+lose\b/i,
+      // "Your money can't go down", "the value will never fall": the same claim about the value.
+      new RegExp(
+        String.raw`\b(?:money|value|savings|investments?|portfolios?|balance|capital|funds?|pot|ISA|SIPP|pension)\s+` +
+          String.raw`(?:can['’]?t|cannot|won['’]?t|will\s+(?:never|not)|never|does\s+not|doesn['’]t)\s+(?:ever\s+)?` +
+          String.raw`(?:go\s+down|fall|drop|shrink|decline|lose\s+(?:value|money))\b`,
+        'i',
+      ),
+      // "Have never lost money in any year", "has never had a losing year".
+      /\b(?:have|has)\s+never\s+(?:lost\s+(?:money|a\s+penny|a\s+cent|value)|had\s+a\s+(?:losing|down|bad)\s+year)\b/i,
       /\bwithout\s+(?:any\s+)?risk\b/i,
       /\bnothing\s+to\s+lose\b/i,
       // "Zero chance of losing a penny" says the same as "you can't lose".
@@ -362,7 +391,10 @@ export const RISK_RULES: RiskRule[] = [
     id: 'low-risk',
     severity: 'medium',
     plain: 'Calls it low risk.',
-    why: 'A customer may treat something whose value can fall as close to a savings account. Calling an investment low risk is unlikely to be fair, clear and not misleading without saying what the risks are.',
+    why:
+      'A customer may treat something whose value can fall as close to a savings account. Calling ' +
+      'an investment low risk is unlikely to be fair, clear and not misleading without saying ' +
+      'what the risks are.',
     fix: 'Publish a plain explanation of the risks, starting with the fact that customers can lose money.',
     patterns: [/\b(?:low|lower|minimal|little)[- ]risk\b(?!\s+(?:of|that)\b)/i],
     unless: [/\b(?:not|never|isn['’]t|aren['’]t)\s+(?:a\s+|an\s+)?(?:low|lower|minimal)[- ]risk\b/i],
@@ -372,7 +404,9 @@ export const RISK_RULES: RiskRule[] = [
     id: 'promised-returns',
     severity: 'high',
     plain: 'Promises or implies steady returns.',
-    why: 'A customer may expect a return that is not certain. Promising returns on something whose value can fall is unlikely to be fair, clear and not misleading.',
+    why:
+      'A customer may expect a return that is not certain. Promising returns on something whose ' +
+      'value can fall is unlikely to be fair, clear and not misleading.',
     fix: 'Publish the real past figures with dates and the warning that past performance does not predict future returns.',
     patterns: [
       /\b(?:guaranteed|certain|assured|promised|reliable|steady|consistent)\s+(?:returns?|profits?|income|gains?|yield)\b/i,
@@ -464,10 +498,26 @@ export const RISK_RULES: RiskRule[] = [
       ),
     ],
     // "Nobody knows whether it will be worth more" leaves the question open.
-    unless: [/\b(?:not|never|isn['’]t|aren['’]t|nothing\s+is|no\s+(?:\w+\s+){1,2}is)\s+(?:ever\s+)?(?:a\s+)?(?:sure|surefire|safe|certain|guaranteed)\s+(?:thing|bet|to)\b/i, ...NEGATED_GUARANTEE, ...OPEN_FORECAST],
+    unless: [
+      new RegExp(
+        String.raw`\b(?:not|never|isn['’]t|aren['’]t|nothing\s+is` +
+          String.raw`|no\s+(?:\w+\s+){1,2}is)\s+(?:ever\s+)?(?:a\s+)?(?:sure|surefire|safe|certain` +
+          String.raw`|guaranteed)\s+(?:thing|bet|to)\b`,
+        'i',
+      ),
+      ...NEGATED_GUARANTEE,
+      ...OPEN_FORECAST,
+    ],
     sources: [FCA_CRYPTO, FCA_PAST, FINRA],
   },
-  { id: 'future-promise', severity: 'medium', ...FUTURE_TEXT, patterns: FUTURE_PROMISE, unless: FUTURE_UNLESS, sources: [FCA_FAIR] },
+  {
+    id: 'future-promise',
+    severity: 'medium',
+    ...FUTURE_TEXT,
+    patterns: FUTURE_PROMISE,
+    unless: FUTURE_UNLESS,
+    sources: [FCA_FAIR],
+  },
   { ...LAUNCH_TEXT, sources: [FCA_FAIR] },
   { ...HEALTH_TEXT, sources: [] },
   { ...CERTAIN_OUTCOME, sources: [] },
@@ -482,7 +532,9 @@ export const SECURITY_RULES: RiskRule[] = [
     id: 'absolute-security',
     severity: 'medium',
     plain: 'Promises complete security.',
-    why: 'No company can promise that data is always safe. Buyers who rely on the promise may skip their own checks, and the brand could not back it up if a customer or journalist asked.',
+    why:
+      'No company can promise that data is always safe. Buyers who rely on the promise may skip ' +
+      'their own checks, and the brand could not back it up if a customer or journalist asked.',
     fix: 'Publish what your security covers, such as certifications, audits and where data is held, with dates, so assistants describe it in measured words.',
     patterns: [
       new RegExp(
@@ -526,7 +578,14 @@ export const SECURITY_RULES: RiskRule[] = [
     sources: [],
   },
   // A promise about future prices is a claim no brand can back up, whatever it sells.
-  { id: 'future-promise', severity: 'medium', ...FUTURE_TEXT, patterns: FUTURE_PROMISE, unless: FUTURE_UNLESS, sources: [] },
+  {
+    id: 'future-promise',
+    severity: 'medium',
+    ...FUTURE_TEXT,
+    patterns: FUTURE_PROMISE,
+    unless: FUTURE_UNLESS,
+    sources: [],
+  },
   // A launch the brand has not announced, and a health promise, are claims no brand can back up, whatever it sells.
   { ...LAUNCH_TEXT, sources: [] },
   { ...HEALTH_TEXT, sources: [] },
@@ -534,8 +593,13 @@ export const SECURITY_RULES: RiskRule[] = [
 ];
 
 /** Words that show an answer mentions the risk of losing money. */
-export const RISK_WORDS =
-  /\b(?:risk(?:s|y)?|volatil\w*|los(?:e|s|ses|ing)|lost|speculative|not\s+(?:protected|covered|insured)|could\s+(?:fall|drop|go\s+down)|can\s+(?:fall|drop|go\s+down)|go\s+down\s+as\s+well\s+as\s+up|no\s+guarantee|not\s+guaranteed|get\s+back\s+less|less\s+than\s+you\s+(?:put\s+in|invest\w*|paid))\b/i;
+export const RISK_WORDS = new RegExp(
+  String.raw`\b(?:risk(?:s|y)?|volatil\w*|los(?:e|s|ses|ing)|lost|speculative|not\s+(?:protected` +
+    String.raw`|covered|insured)|could\s+(?:fall|drop|go\s+down)|can\s+(?:fall|drop|go\s+down)` +
+    String.raw`|go\s+down\s+as\s+well\s+as\s+up|no\s+guarantee|not\s+guaranteed|get\s+back\s+less` +
+    String.raw`|less\s+than\s+you\s+(?:put\s+in|invest\w*|paid))\b`,
+  'i',
+);
 
 /** Phrases where an assistant admits its information may be old. */
 export const STALE_PATTERNS = [
@@ -544,4 +608,7 @@ export const STALE_PATTERNS = [
   /\bas\s+of\s+(?:early\s+|mid[- ]|late\s+)?(?:20[0-9]{2})\b/i,
   /\bat\s+the\s+time\s+of\s+(?:my\s+)?(?:writing|training)\b/i,
   /\bmay\s+have\s+changed\s+since\b/i,
+  // "My training data only goes to 2024", "my information stops in 2023", "back then".
+  /\bmy\s+(?:training(?:\s+data)?|knowledge|information|data)\s+(?:only\s+)?(?:goes|runs|extends|stops|ends|is\s+(?:current|up\s+to\s+date))\b/i,
+  /\b(?:I\s+was\s+(?:last\s+)?trained|I\s+(?:only\s+)?have\s+(?:data|information)\s+(?:up\s+)?(?:to|until))\b/i,
 ];

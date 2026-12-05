@@ -1,14 +1,18 @@
 // Counts the brand states in its own notes, such as how many currencies it supports.
 import { type BrandFacts } from '../types.js';
 import { amounts, anyWord, countsOf, clauses, negatedBefore, type Span } from '../text.js';
-import { type Ctx, add, rivalOnly, sub } from './context.js';
+import { type Ctx, type NoteCount, add, rivalOnly, sub } from './context.js';
 
 // Counts that are lengths of time or shares, which the figures check already reads.
-export const NOT_COUNTED = /^(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|percent|cent|pounds?|dollars?|euros?|times)$/i;
+export const NOT_COUNTED =
+  /^(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|percent|cent|pounds?|dollars?|euros?|times)$/i;
 
 /** Counts the brand states in its own product notes, such as "international transfers in 40 currencies". */
-export function noteCounts(facts: BrandFacts): { nouns: string[]; noun: string; value: number; note: string }[] {
-  const figureValues = facts.figures.flatMap((f) => amounts(f.value)).filter((a) => a.unit === 'number').map((a) => a.value);
+export function noteCounts(facts: BrandFacts): NoteCount[] {
+  const figureValues = facts.figures
+    .flatMap((f) => amounts(f.value))
+    .filter((a) => a.unit === 'number')
+    .map((a) => a.value);
   const out: { nouns: string[]; noun: string; value: number; note: string }[] = [];
   for (const p of facts.products) {
     if (!p.offered) continue;
@@ -17,7 +21,11 @@ export function noteCounts(facts: BrandFacts): { nouns: string[]; noun: string; 
       const noun = m[2]!.toLowerCase();
       // A count the fact sheet already gives as a figure is checked there, and a year is not a count.
       if (NOT_COUNTED.test(noun) || figureValues.includes(value) || (value >= 1900 && value <= 2100)) continue;
-      const one = /ies$/.test(noun) ? noun.replace(/ies$/, 'y') : /(?:ses|xes|ches|shes)$/.test(noun) ? noun.slice(0, -2) : noun.slice(0, -1);
+      const one = /ies$/.test(noun)
+        ? noun.replace(/ies$/, 'y')
+        : /(?:ses|xes|ches|shes)$/.test(noun)
+          ? noun.slice(0, -2)
+          : noun.slice(0, -1);
       out.push({ nouns: [noun, one], noun, value, note: p.note });
     }
   }
@@ -32,7 +40,15 @@ export function checkCounts(ctx: Ctx, s: Span): void {
       for (const said of countsOf(c.text, n.nouns)) {
         const v = said.value;
         const fine =
-          said.qualifier === 'exact' ? v === n.value : said.qualifier === 'more' ? n.value > v || (n.value === v && /least/i.test(said.raw)) : said.qualifier === 'less' ? n.value < v : said.qualifier === 'atMost' ? n.value <= v : Math.abs(n.value - v) <= 0.15 * n.value;
+          said.qualifier === 'exact'
+            ? v === n.value
+            : said.qualifier === 'more'
+              ? n.value > v || (n.value === v && /least/i.test(said.raw))
+              : said.qualifier === 'less'
+                ? n.value < v
+                : said.qualifier === 'atMost'
+                  ? n.value <= v
+                  : Math.abs(n.value - v) <= 0.15 * n.value;
         if (fine || negatedBefore(c.text, said.index)) continue;
         add(ctx, sub(c, said.index, said.index + said.raw.length), {
           kind: 'wrong-fact',
@@ -48,11 +64,49 @@ export function checkCounts(ctx: Ctx, s: Span): void {
   }
 }
 
-export const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+export const NUMBER_WORDS = [
+  'zero',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
+  'thirteen',
+  'fourteen',
+  'fifteen',
+  'sixteen',
+  'seventeen',
+  'eighteen',
+  'nineteen',
+  'twenty',
+];
 
 /** How many times a year the period named in the text comes round: 12 for "per month", 1 for "a year". */
+/** "Over two years", "for six months", "over the 18-month contract": the length of time a total covers, in years. */
+export function spanYears(text: string): number | undefined {
+  const m =
+    /\b(?:over|for|across|during|in|of)\s+(?:the\s+|a\s+|an\s+)?(?:first\s+|full\s+|whole\s+)?(\d+|[a-z]+)[\s-]+(week|month|year)s?\b/i.exec(
+      text,
+    );
+  if (!m) return undefined;
+  const n = /^\d+$/.test(m[1]!) ? Number(m[1]) : NUMBER_WORDS.indexOf(m[1]!.toLowerCase());
+  if (!(n > 0)) return undefined;
+  const unit = m[2]!.toLowerCase();
+  return unit === 'week' ? n / 52 : unit === 'month' ? n / 12 : n;
+}
 export function perYear(text: string): number | undefined {
-  const unit = /\b(?:per|a|an|each|every)\s+(?:(?:user|seat|person|member)\s+(?:per\s+|a\s+)?)?(day|week|month|quarter|year|annum)\b|\/\s*(day|week|mo|month|yr|year)\b/i.exec(text);
+  const unit = new RegExp(
+    String.raw`\b(?:per|a|an|each|every)\s+(?:(?:user|seat|person|member)\s+(?:per\s+|a\s+)?)?(day|week` +
+      String.raw`|month|quarter|year|annum)\b|\/\s*(day|week|mo|month|yr|year)\b`,
+    'i',
+  ).exec(text);
   const adj = /\b(daily|weekly|monthly|quarterly|annual|annually|yearly)\b/i.exec(text);
   const w = (unit?.[1] ?? unit?.[2] ?? adj?.[1] ?? '').toLowerCase();
   if (!w) return undefined;

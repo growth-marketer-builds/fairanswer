@@ -51,7 +51,10 @@ describe('negation and links', () => {
 
 describe('countsOf', () => {
   it('reads counts in figures and words, with their hedges', () => {
-    const c = countsOf('It supports 12 currencies, over forty-five currencies and about 1,000 supported currencies.', ['currencies', 'currency']);
+    const c = countsOf('It supports 12 currencies, over forty-five currencies and about 1,000 supported currencies.', [
+      'currencies',
+      'currency',
+    ]);
     expect(c.map((x) => [x.value, x.qualifier])).toEqual([
       [12, 'exact'],
       [45, 'more'],
@@ -60,6 +63,8 @@ describe('countsOf', () => {
   });
 
   it('ignores numbers that do not count the thing', () => {
-    expect(countsOf('Fees are 0.4% and transfers take 2 days in most currencies.', ['currencies', 'currency'])).toEqual([]);
+    expect(countsOf('Fees are 0.4% and transfers take 2 days in most currencies.', ['currencies', 'currency'])).toEqual(
+      [],
+    );
   });
 });

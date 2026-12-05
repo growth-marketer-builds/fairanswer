@@ -7,9 +7,34 @@ import { amounts, anyWord, nameAtStart } from './text.js';
 
 /** Places people name in many ways. A market whose name or words hit one group gets the whole group. */
 const PLACES: string[][] = [
-  ['US', 'USA', 'U.S.', 'U.S.A.', 'United States', 'United States of America', 'America', 'American', 'Americans', 'US residents', 'US customers'],
+  [
+    'US',
+    'USA',
+    'U.S.',
+    'U.S.A.',
+    'United States',
+    'United States of America',
+    'America',
+    'American',
+    'Americans',
+    'US residents',
+    'US customers',
+  ],
   ['UK', 'U.K.', 'United Kingdom', 'Britain', 'Great Britain', 'British'],
-  ['EU', 'European Union', 'EEA', 'European Economic Area', 'Europe', 'European', 'euro countries', 'eurozone', 'euro zone', 'euro area', 'euro-area countries', 'euro area countries'],
+  [
+    'EU',
+    'European Union',
+    'EEA',
+    'European Economic Area',
+    'Europe',
+    'European',
+    'euro countries',
+    'eurozone',
+    'euro zone',
+    'euro area',
+    'euro-area countries',
+    'euro area countries',
+  ],
   ['Canada', 'Canadian', 'Canadians'],
   ['Australia', 'Australian', 'Australians'],
   ['Ireland', 'Irish', 'Republic of Ireland'],
@@ -79,13 +104,75 @@ const PLACES: string[][] = [
   ['New Mexico'],
 ];
 /** Places inside a bigger one, which take its answer only when the bigger place is not served. */
-const INSIDE_UNSERVED: Record<string, string> = { Alaska: 'US', Hawaii: 'US', 'Puerto Rico': 'US', 'New Jersey': 'US', California: 'US', 'New York': 'US', Texas: 'US', Florida: 'US', Illinois: 'US', Massachusetts: 'US', Pennsylvania: 'US', Ohio: 'US', Michigan: 'US', Arizona: 'US', Colorado: 'US', Nevada: 'US', 'New Mexico': 'US', Quebec: 'Canada', Ontario: 'Canada', 'British Columbia': 'Canada', Alberta: 'Canada' };
+const INSIDE_UNSERVED: Record<string, string> = {
+  Alaska: 'US',
+  Hawaii: 'US',
+  'Puerto Rico': 'US',
+  'New Jersey': 'US',
+  California: 'US',
+  'New York': 'US',
+  Texas: 'US',
+  Florida: 'US',
+  Illinois: 'US',
+  Massachusetts: 'US',
+  Pennsylvania: 'US',
+  Ohio: 'US',
+  Michigan: 'US',
+  Arizona: 'US',
+  Colorado: 'US',
+  Nevada: 'US',
+  'New Mexico': 'US',
+  Quebec: 'Canada',
+  Ontario: 'Canada',
+  'British Columbia': 'Canada',
+  Alberta: 'Canada',
+};
 /** Places in INSIDE_UNSERVED that are states of the US, not territories. */
-const US_STATES = new Set(['Alaska', 'Hawaii', 'New Jersey', 'California', 'New York', 'Texas', 'Florida', 'Illinois', 'Massachusetts', 'Pennsylvania', 'Ohio', 'Michigan', 'Arizona', 'Colorado', 'Nevada', 'New Mexico']);
+const US_STATES = new Set([
+  'Alaska',
+  'Hawaii',
+  'New Jersey',
+  'California',
+  'New York',
+  'Texas',
+  'Florida',
+  'Illinois',
+  'Massachusetts',
+  'Pennsylvania',
+  'Ohio',
+  'Michigan',
+  'Arizona',
+  'Colorado',
+  'Nevada',
+  'New Mexico',
+]);
 /** The place a part belongs to when the facts leave it out: England and Northern Ireland take the UK's answer. */
-const PART_OF: Record<string, string> = { England: 'UK', Scotland: 'UK', Wales: 'UK', 'Northern Ireland': 'UK', 'Scottish Islands': 'UK', 'Channel Islands': 'UK', 'Isle of Man': 'UK' };
+const PART_OF: Record<string, string> = {
+  England: 'UK',
+  Scotland: 'UK',
+  Wales: 'UK',
+  'Northern Ireland': 'UK',
+  'Scottish Islands': 'UK',
+  'Channel Islands': 'UK',
+  'Isle of Man': 'UK',
+};
 /** EU members, which take the EU's answer when the facts do not name them. */
-const EU_MEMBERS = ['Ireland', 'Germany', 'France', 'Spain', 'Italy', 'Netherlands', 'Belgium', 'Austria', 'Portugal', 'Poland', 'Sweden', 'Denmark', 'Finland', 'Greece'];
+const EU_MEMBERS = [
+  'Ireland',
+  'Germany',
+  'France',
+  'Spain',
+  'Italy',
+  'Netherlands',
+  'Belgium',
+  'Austria',
+  'Portugal',
+  'Poland',
+  'Sweden',
+  'Denmark',
+  'Finland',
+  'Greece',
+];
 const ALL_PLACE_NAMES = PLACES.flat();
 
 const globalCache = new Map<string, RegExp>();
@@ -112,7 +199,13 @@ export function placeMatch(text: string, terms: string[], others: string[] = ALL
   if (!anyWord(terms).test(text)) return null;
   const longer = [...text.matchAll(globalOf(others))];
   for (const m of text.matchAll(globalOf(terms))) {
-    const inside = longer.some((l) => l[0].length > m[0].length && l.index! <= m.index! && m.index! + m[0].length <= l.index! + l[0].length && !terms.some((t) => t.toLowerCase() === l[0].toLowerCase()));
+    const inside = longer.some(
+      (l) =>
+        l[0].length > m[0].length &&
+        l.index! <= m.index! &&
+        m.index! + m[0].length <= l.index! + l[0].length &&
+        !terms.some((t) => t.toLowerCase() === l[0].toLowerCase()),
+    );
     if (!inside) return Object.assign(m, { input: text }) as RegExpExecArray;
   }
   return null;
@@ -120,7 +213,35 @@ export function placeMatch(text: string, terms: string[], others: string[] = ALL
 
 /** Words that mean the same thing in product and number names. Each group is tried in place of the others. */
 const SAME: string[][] = [
-  ['on-premise', 'on-premises', 'on premise', 'on premises', 'on-prem', 'on prem', 'self-hosted', 'self hosted', 'self-host', 'self host', 'self-hosting', 'host it yourself', 'self-managed', 'your own servers', 'your own server', 'your own infrastructure', 'your own hardware', 'your own data centre', 'your own data center', 'their own servers', 'their own infrastructure', 'run it yourself'],
+  [
+    'on-premise',
+    'on-premises',
+    'on premise',
+    'on premises',
+    'on-prem',
+    'on prem',
+    'self-hosted',
+    'self hosted',
+    'self-host',
+    'self host',
+    'self-hosting',
+    'host it yourself',
+    'self-managed',
+    'your own servers',
+    'your own server',
+    'your own infrastructure',
+    'your own hardware',
+    'your own data centre',
+    'your own data center',
+    'their own servers',
+    'their own infrastructure',
+    'run it yourself',
+    'behind your firewall',
+    'behind your own firewall',
+    'behind the firewall',
+    'on your own network',
+    'air-gapped',
+  ],
   ['soc 2', 'soc2', 'soc ii'],
   ['crypto', 'cryptocurrency', 'cryptocurrencies', 'bitcoin', 'ethereum', 'crypto-assets', 'cryptoassets'],
   ['trading', 'trade', 'buy and sell', 'buying and selling', 'buy'],
@@ -143,12 +264,63 @@ const SAME: string[][] = [
   ['additional', 'extra'],
   ['text', 'sms', 'text message', 'texts'],
   // The same product in the words people use for it.
-  ['mortgage', 'home loan', 'borrow against your home', 'borrowing against your home', 'loan secured on your home', 'remortgage'],
-  ['mortgages', 'home loans', 'borrow against your home', 'borrowing against your home', 'loans secured on your home', 'remortgages'],
+  [
+    'mortgage',
+    'home loan',
+    'borrow against your home',
+    'borrowing against your home',
+    'loan secured on your home',
+    'remortgage',
+    'lend you money to buy a house',
+    'to buy a house',
+    'to buy a home',
+    'lends to first-time buyers',
+    'lend to first-time buyers',
+    'times your salary',
+    'times your income',
+  ],
+  [
+    'mortgages',
+    'home loans',
+    'borrow against your home',
+    'borrowing against your home',
+    'loans secured on your home',
+    'remortgages',
+    'to buy a house',
+    'to buy a home',
+    'lends to first-time buyers',
+    'lend to first-time buyers',
+    'times your salary',
+    'times your income',
+  ],
   ['stocks and shares isa', 'investment isa', 'investing isa', 's&s isa', 'stocks & shares isa'],
-  ['free plan', 'free option', 'free account', 'free version', 'free tier', 'free level', 'free edition', 'free forever plan'],
-  ['savings rate', 'competitive rate', 'rate on your balance', 'rate on balances', 'rate on your money', 'interest rate'],
-  ['sending money abroad', 'send money abroad', 'international transfers', 'international transfer', 'international payments', 'overseas transfers', 'transfers abroad'],
+  [
+    'free plan',
+    'free option',
+    'free account',
+    'free version',
+    'free tier',
+    'free level',
+    'free edition',
+    'free forever plan',
+  ],
+  [
+    'savings rate',
+    'competitive rate',
+    'rate on your balance',
+    'rate on balances',
+    'rate on your money',
+    'interest rate',
+  ],
+  [
+    'sending money abroad',
+    'send money abroad',
+    'international transfers',
+    'international transfer',
+    'international payments',
+    'overseas transfers',
+    'transfers abroad',
+  ],
 ];
 
 /**
@@ -181,16 +353,36 @@ function platformVariants(term: string): string[] {
   const m = PLATFORM_THING.exec(term.trim());
   if (!m) return [];
   const kind = m[2]!.toLowerCase().replace(/s$/, '');
-  const things = /^(?:extension|plug-?in|add-?on)$/.test(kind) ? ['extension', 'plugin', 'plug-in', 'add-on'] : ['app', 'application', 'version', 'edition', 'client'];
+  const things = /^(?:extension|plug-?in|add-?on)$/.test(kind)
+    ? ['extension', 'plugin', 'plug-in', 'add-on']
+    : ['app', 'application', 'version', 'edition', 'client'];
   const platform = m[1]!.toLowerCase();
-  const stores = things[0] !== 'app' ? [] : /^(?:android|mobile)$/.test(platform) ? ['google play', 'play store'] : /^(?:ios|iphone|ipad)$/.test(platform) ? ['app store'] : [];
+  const stores =
+    things[0] !== 'app'
+      ? []
+      : /^(?:android|mobile)$/.test(platform)
+        ? ['google play', 'play store']
+        : /^(?:ios|iphone|ipad)$/.test(platform)
+          ? ['app store']
+          : [];
   const out = stores.flatMap((x) => [`on ${x}`, `on the ${x}`, `in the ${x}`, `from the ${x}`]);
   for (const p of PLATFORMS[platform] ?? []) {
     for (const t of things) out.push(`${p} ${t}`, `${t} for ${p}`, `${t} on ${p}`);
-    if (!/^(?:mobile|desktop|browser|phone|pc)$/.test(p) || things[0] === 'app') out.push(`on ${p}`, `for ${p} phones`, `for ${p} devices`);
+    if (!/^(?:mobile|desktop|browser|phone|pc)$/.test(p) || things[0] === 'app')
+      out.push(`on ${p}`, `for ${p} phones`, `for ${p} devices`);
     // "Apps for iOS and Android" names each platform.
     if (things[0] === 'app' && SIBLINGS.includes(p)) {
-      for (const o of SIBLINGS.filter((x) => x !== p)) out.push(`for ${o} and ${p}`, `for ${p} and ${o}`, `for ${o} or ${p}`, `for ${p} or ${o}`, `${o} and ${p} apps`, `${p} and ${o} apps`, `on ${o} and ${p}`, `on ${p} and ${o}`);
+      for (const o of SIBLINGS.filter((x) => x !== p))
+        out.push(
+          `for ${o} and ${p}`,
+          `for ${p} and ${o}`,
+          `for ${o} or ${p}`,
+          `for ${p} or ${o}`,
+          `${o} and ${p} apps`,
+          `${p} and ${o} apps`,
+          `on ${o} and ${p}`,
+          `on ${p} and ${o}`,
+        );
     }
   }
   return out;
@@ -203,9 +395,11 @@ const FILLER_END = new RegExp(
   'i',
 );
 /** A cut-down name must still say something: never a lone word such as "free" or "growth". */
-const TOO_VAGUE = /^(?:free|basic|pro|plus|premium|business|standard|growth|starter|team|enterprise|personal|instant|easy|fast|new|full)$/i;
+const TOO_VAGUE =
+  /^(?:free|basic|pro|plus|premium|business|standard|growth|starter|team|enterprise|personal|instant|easy|fast|new|full)$/i;
 /** Words in a number's label that answers often leave out: "Growth plan price" is often just "Growth plan is $39". */
-const FIGURE_FILLER = /\b(?:price|cost|fee|amount|value|limit|rate|figure|free|abroad|overseas|a\s+month|per\s+month|monthly|each\s+month)\b/gi;
+const FIGURE_FILLER =
+  /\b(?:price|cost|fee|amount|value|limit|rate|figure|free|abroad|overseas|a\s+month|per\s+month|monthly|each\s+month)\b/gi;
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 
@@ -250,7 +444,22 @@ function verbForms(term: string): string[] {
       continue;
     }
     out.push(past);
-    for (const obj of ['your', 'their', 'my', 'it', 'them', 'crypto', 'coins', 'tokens', 'money', 'funds', 'cash', 'savings', 'assets']) out.push(`${base} ${obj}`, `${third} ${obj}`);
+    for (const obj of [
+      'your',
+      'their',
+      'my',
+      'it',
+      'them',
+      'crypto',
+      'coins',
+      'tokens',
+      'money',
+      'funds',
+      'cash',
+      'savings',
+      'assets',
+    ])
+      out.push(`${base} ${obj}`, `${third} ${obj}`);
     for (const lead of ['to', 'can', 'you', 'users', 'customers', 'and', 'or']) out.push(`${lead} ${base}`);
   }
   return out;
@@ -264,7 +473,10 @@ export function productVariants(term: string): string[] {
   if (short && short !== base && short.length > 3 && !TOO_VAGUE.test(short)) out.add(short);
   // "A native desktop app" is also just "a desktop app", and "a dedicated mobile app" "a mobile app".
   for (const t of [...out]) {
-    const plain = /^(?:(?:an?|the)\s+)?(?:native|dedicated|standalone|stand-alone|official|separate|proper|full)\s+(.{3,})$/.exec(t);
+    const plain =
+      /^(?:(?:an?|the)\s+)?(?:native|dedicated|standalone|stand-alone|official|separate|proper|full)\s+(.{3,})$/.exec(
+        t,
+      );
     if (plain && !TOO_VAGUE.test(plain[1]!)) out.add(plain[1]!);
   }
   // "savings interest" is often written "interest on savings" or "savings with interest".
@@ -280,12 +492,14 @@ export function productVariants(term: string): string[] {
     for (const d of ['your', 'the', 'their', 'my']) out.add(`${linked[1]} ${linked[2]} ${d} ${linked[3]}`);
     // "Savings pots with interest" is said as "savings pots pay 3% interest" or "savings pots that earn interest".
     if (linked[2] === 'with' && /^(?:interest|cashback|rewards?)$/.test(linked[3]!)) {
-      for (const v of ['pay', 'pays', 'paying', 'that pay', 'earn', 'earns', 'earning', 'that earn']) out.add(`${linked[1]} ${v}`);
+      for (const v of ['pay', 'pays', 'paying', 'that pay', 'earn', 'earns', 'earning', 'that earn'])
+        out.add(`${linked[1]} ${v}`);
       out.add(`${linked[3]} on ${linked[1]}`).add(`${linked[3]} on your ${linked[1]}`);
     }
     // "Your balance earns interest" says the same as "interest on balances".
     if (linked[2] === 'on' && /^(?:interest|cashback|rewards?)$/.test(linked[1]!)) {
-      for (const what of new Set([linked[3]!, linked[3]!.replace(/(?<!s)s$/, '')])) for (const v of ['earns', 'earn', 'earning', 'pays', 'gets']) out.add(`${what} ${v} ${linked[1]}`);
+      for (const what of new Set([linked[3]!, linked[3]!.replace(/(?<!s)s$/, '')]))
+        for (const v of ['earns', 'earn', 'earning', 'pays', 'gets']) out.add(`${what} ${v} ${linked[1]}`);
     }
   }
   // Swap each known word for the others in its group, once.
@@ -302,9 +516,23 @@ export function productVariants(term: string): string[] {
   for (const t of [...out]) {
     const lead = /^(?:in-?flight|on-?board|built-?in|rooftop|home|onsite|on-site)\s+(.{3,})$/.exec(t);
     // "Home insurance" is not just "insurance": the word says what is insured.
-    if (lead && !TOO_VAGUE.test(lead[1]!) && !/^home\s+(?:insurance|cover|loans?|mortgages?|equity|improvement|emergency|contents)/.test(t)) out.add(lead[1]!);
+    if (
+      lead &&
+      !TOO_VAGUE.test(lead[1]!) &&
+      !/^home\s+(?:insurance|cover|loans?|mortgages?|equity|improvement|emergency|contents)/.test(t)
+    )
+      out.add(lead[1]!);
     const job = /^(.{3,}?)\s+(installation|installs|fitting)$/.exec(t);
-    if (job) for (const v of [job[1]!, `install ${job[1]}`, `installs ${job[1]}`, `installing ${job[1]}`, `${job[1]} panels`, `${job[1]} installs`]) out.add(v);
+    if (job)
+      for (const v of [
+        job[1]!,
+        `install ${job[1]}`,
+        `installs ${job[1]}`,
+        `installing ${job[1]}`,
+        `${job[1]} panels`,
+        `${job[1]} installs`,
+      ])
+        out.add(v);
     if (/\bwi-?fi\b/.test(t)) out.add(t.replace(/\bwi-?fi\b/, 'wifi')).add(t.replace(/\bwi-?fi\b/, 'wi-fi'));
     // "self-hosting" is also "self-hosted".
     const ing = /^(.*\b[a-z-]{3,}?)ing$/.exec(t);
@@ -318,12 +546,24 @@ export function productVariants(term: string): string[] {
   // "A prepaid card" is also "a prepaid Mastercard" or "a prepaid Visa debit card".
   for (const t of [...out]) {
     const card = /^((?:an?\s+)?(?:prepaid|virtual|metal|travel|multi-currency|debit))\s+cards?$/.exec(t);
-    if (card) for (const v of ['mastercard', 'visa', 'visa card', 'debit card', 'debit mastercard', 'visa debit card']) out.add(`${card[1]} ${v}`);
+    if (card)
+      for (const v of ['mastercard', 'visa', 'visa card', 'debit card', 'debit mastercard', 'visa debit card'])
+        out.add(`${card[1]} ${v}`);
   }
   // "A free trial" is also said as "the trial runs 30 days" or "try it free".
   for (const t of [...out]) {
     if (!/^(?:an?\s+)?free\s+trial$/.test(t)) continue;
-    for (const v of ['trial runs', 'trial lasts', 'trial period', 'try it free', 'try it for free', 'try for free', 'free to try', 'trial is free']) out.add(v);
+    for (const v of [
+      'trial runs',
+      'trial lasts',
+      'trial period',
+      'try it free',
+      'try it for free',
+      'try for free',
+      'free to try',
+      'trial is free',
+    ])
+      out.add(v);
   }
   // "An Android app" is also "an app for Android" or "on Android".
   for (const t of [...out]) for (const v of platformVariants(t)) out.add(v);
@@ -335,7 +575,9 @@ export function productVariants(term: string): string[] {
 
 /** The places named in a piece of text, one entry per group of names, so "the US" and "America" are one place. */
 /** Each place named in a text, with where it sits, its name as a finding says it, and the place it is part of. */
-export function namedPlaces(text: string): { index: number; at: number; text: string; name: string; partOf?: number }[] {
+export function namedPlaces(
+  text: string,
+): { index: number; at: number; text: string; name: string; partOf?: number }[] {
   return PLACES.flatMap((g, i) => {
     const m = placeMatch(text, g);
     if (!m) return [];
@@ -358,8 +600,15 @@ export function placeMentions(text: string): { at: number; end: number; index: n
     const partOf = whole ? PLACES.findIndex((x) => x[0] === whole) : undefined;
     for (const m of text.matchAll(globalOf(g))) {
       // "Ireland" in "Northern Ireland" is not Ireland.
-      const inside = longer.some((l) => l[0].length > m[0].length && l.index! <= m.index! && m.index! + m[0].length <= l.index! + l[0].length && !g.some((t) => t.toLowerCase() === l[0].toLowerCase()));
-      if (!inside) out.push({ at: m.index!, end: m.index! + m[0].length, index: i, ...(partOf !== undefined ? { partOf } : {}) });
+      const inside = longer.some(
+        (l) =>
+          l[0].length > m[0].length &&
+          l.index! <= m.index! &&
+          m.index! + m[0].length <= l.index! + l[0].length &&
+          !g.some((t) => t.toLowerCase() === l[0].toLowerCase()),
+      );
+      if (!inside)
+        out.push({ at: m.index!, end: m.index! + m[0].length, index: i, ...(partOf !== undefined ? { partOf } : {}) });
     }
   });
   return out.sort((a, b) => a.at - b.at);
@@ -383,7 +632,17 @@ export function placesIn(text: string): number[] {
 /** Every way of naming a place. Unknown places keep only what the brand wrote. */
 /** Big cities stand for their nation when the facts name the nation: "you can get it in Glasgow" says it serves Scotland. */
 const CITIES: Record<string, string[]> = {
-  england: ['London', 'Manchester', 'Birmingham', 'Leeds', 'Liverpool', 'Bristol', 'Sheffield', 'Newcastle', 'Nottingham'],
+  england: [
+    'London',
+    'Manchester',
+    'Birmingham',
+    'Leeds',
+    'Liverpool',
+    'Bristol',
+    'Sheffield',
+    'Newcastle',
+    'Nottingham',
+  ],
   scotland: ['Glasgow', 'Edinburgh', 'Aberdeen', 'Dundee', 'Inverness'],
   wales: ['Cardiff', 'Swansea'],
   'northern ireland': ['Belfast', 'Derry', 'Londonderry'],
@@ -404,15 +663,41 @@ export function placeVariants(terms: string[]): string[] {
  * names: a plan word such as "Plus" on its own is too vague, but "Pennywren Plus" says which price is meant. */
 export function figureVariants(terms: string[], names: string[] = []): string[] {
   // A label pasted with stray marks, such as "/ Taker fee", is read without them.
-  const out = new Set(terms.map((t) => clean(t.toLowerCase().replace(/^[^a-z0-9£$€]+/, '').replace(/[^a-z0-9%)]+$/, ''))).filter(Boolean));
+  const out = new Set(
+    terms
+      .map((t) =>
+        clean(
+          t
+            .toLowerCase()
+            .replace(/^[^a-z0-9£$€]+/, '')
+            .replace(/[^a-z0-9%)]+$/, ''),
+        ),
+      )
+      .filter(Boolean),
+  );
   // A long or untidy label is also named by its nearest noun: "Withdrawal fee for GBP" is the "withdrawal fee".
   for (const t of [...out]) {
     if (t.split(' ').length < 3) continue;
-    const head = /(?:^|\s)([a-z][\w-]{3,})\s+(fee|price|rate|charge|cost|deposit|balance|limit|discount|allowance|retention)\b/.exec(t);
-    if (head && !TOO_VAGUE.test(head[1]!) && !/^(?:monthly|annual|yearly|weekly|daily|total|minimum|maximum|extra|additional|standard|current|interest|that|this|with|from)$/.test(head[1]!)) out.add(`${head[1]} ${head[2]}`);
+    const head =
+      /(?:^|\s)([a-z][\w-]{3,})\s+(fee|price|rate|charge|cost|deposit|balance|limit|discount|allowance|retention)\b/.exec(
+        t,
+      );
+    if (
+      head &&
+      !TOO_VAGUE.test(head[1]!) &&
+      !/^(?:monthly|annual|yearly|weekly|daily|total|minimum|maximum|extra|additional|standard|current|interest|that|this|with|from)$/.test(
+        head[1]!,
+      )
+    )
+      out.add(`${head[1]} ${head[2]}`);
   }
   for (const t of [...out]) {
-    const core = clean(t.replace(FIGURE_FILLER, ' ').replace(/\bfor\b\s*$/i, '').replace(/^\s*(?:the|for|of)\s+/i, ''));
+    const core = clean(
+      t
+        .replace(FIGURE_FILLER, ' ')
+        .replace(/\bfor\b\s*$/i, '')
+        .replace(/^\s*(?:the|for|of)\s+/i, ''),
+    );
     // A label cut down to one word, such as "fee" or "spending", would match far too much.
     if (core && core !== t && core.includes(' ')) out.add(core);
     // "Sending money abroad fee" is said as "sending money abroad" or, by its other names, "international transfers".
@@ -423,7 +708,8 @@ export function figureVariants(terms: string[], names: string[] = []): string[] 
     if (product && product !== core && product.includes(' ')) out.add(product);
     // "Plus plan price" is said as "Pennywren Plus is £7.99 a month", and "Team price" as "Larkfield Team costs".
     const plan = clean(core.replace(PLAN_WORDS, ' '));
-    if (plan && !plan.includes(' ') && TOO_VAGUE.test(plan)) for (const n of names) if (n.trim()) out.add(clean(`${n.toLowerCase()} ${plan}`));
+    if (plan && !plan.includes(' ') && TOO_VAGUE.test(plan))
+      for (const n of names) if (n.trim()) out.add(clean(`${n.toLowerCase()} ${plan}`));
     // "Team price", "Team plan" and "the Team plan costs" name the same price: a plan's price is named by its plan.
     const priced = /^(.+?)\s+(?:price|pricing|cost|subscription\s+price)$/.exec(t);
     if (priced && !ONE_PLAN_WORD.test(priced[1]!) && priced[1]!.split(' ').length <= 2) out.add(`${priced[1]} plan`);
@@ -433,7 +719,10 @@ export function figureVariants(terms: string[], names: string[] = []): string[] 
       // "take out" is "takes out" and "taking out": the verb changes, not the word after it.
       const [head, ...tail] = verb.split(' ');
       const rest = tail.length ? ` ${tail.join(' ')}` : '';
-      out.add(verb).add(`${head}s${rest}`).add(`${head!.replace(/e$/, '')}ing${rest}`);
+      out
+        .add(verb)
+        .add(`${head}s${rest}`)
+        .add(`${head!.replace(/e$/, '')}ing${rest}`);
     }
   }
   // "Late fee" is said as "late payments cost £8" or "£8 per missed payment": a fee named by what triggers it.
@@ -443,12 +732,47 @@ export function figureVariants(terms: string[], names: string[] = []): string[] 
 }
 
 const SAID_AS: [RegExp, string[]][] = [
-  [/^late(?:\s+payment)?\s+(?:fees?|charges?)$/, ['late payment', 'late payments', 'missed payment', 'missed payments', 'paying late', 'pay late', 'payment is late']],
-  [/^(?:exit|early\s+(?:exit|termination|repayment|cancellation))\s+(?:fees?|charges?)$/, ['leave early', 'leaving early', 'early exit', 'exit early', 'end the contract early', 'break the contract', 'early termination', 'switch away early']],
+  [
+    /^late(?:\s+payment)?\s+(?:fees?|charges?)$/,
+    [
+      'late payment',
+      'late payments',
+      'missed payment',
+      'missed payments',
+      'paying late',
+      'pay late',
+      'payment is late',
+    ],
+  ],
+  [
+    /^(?:exit|early\s+(?:exit|termination|repayment|cancellation))\s+(?:fees?|charges?)$/,
+    [
+      'leave early',
+      'leaving early',
+      'early exit',
+      'exit early',
+      'end the contract early',
+      'break the contract',
+      'early termination',
+      'switch away early',
+    ],
+  ],
   [/^cancell?ation\s+(?:fees?|charges?)$/, ['cancel', 'cancelling', 'canceling', 'cancellation']],
   [/^overdraft\s+(?:fees?|charges?)$/, ['overdrawn', 'go overdrawn', 'overdraw']],
   // "A 30-day money-back guarantee" is said as "30 days to get your money back" or "a refund within 30 days".
-  [/^(?:money[- ]back\s+guarantee|refund\s+(?:period|window)|cooling[- ]off(?:\s+period)?)$/, ['money back', 'your money back', 'full refund', 'refund window', 'refund period', 'cooling-off period', 'cooling off period', 'change your mind']],
+  [
+    /^(?:money[- ]back\s+guarantee|refund\s+(?:period|window)|cooling[- ]off(?:\s+period)?)$/,
+    [
+      'money back',
+      'your money back',
+      'full refund',
+      'refund window',
+      'refund period',
+      'cooling-off period',
+      'cooling off period',
+      'change your mind',
+    ],
+  ],
 ];
 
 const RATE_WORDS = /\b(?:interest|aer|apr|apy|yield|return)\b/gi;
@@ -466,30 +790,58 @@ const NOUN_VERB: [string, string][] = [
 
 /** The words of a number's label that say which number it is, such as "api" in "API rate limit". */
 export function labelWords(label: string): string[] {
-  return clean(label.toLowerCase().replace(FIGURE_FILLER, ' ').replace(PLAN_WORDS, ' ').replace(/\b(?:the|for|of|on|per|and|a|an|to|in|with|max(?:imum)?|min(?:imum)?|cap|total|number)\b/g, ' '))
+  return clean(
+    label
+      .toLowerCase()
+      .replace(FIGURE_FILLER, ' ')
+      .replace(PLAN_WORDS, ' ')
+      .replace(/\b(?:the|for|of|on|per|and|a|an|to|in|with|max(?:imum)?|min(?:imum)?|cap|total|number)\b/g, ' '),
+  )
     .split(' ')
     .filter((w) => w.length >= 2 && !TOO_VAGUE.test(w) && /[a-z]/.test(w));
 }
 
 /** A whole-word pattern for product words, used like a RegExp. "free plan" also finds "free forever plan",
  * "free starter plan" and "free-for-life plan", with up to two words between, but not "free on every plan". */
-export function productRe(terms: string[]): { exec(text: string): RegExpExecArray | null; test(text: string): boolean } {
+export function productRe(terms: string[]): {
+  exec(text: string): RegExpExecArray | null;
+  test(text: string): boolean;
+} {
   const res = [anyWord(terms)];
   const gapped = [
     ...new Set(
       terms
-        .map((t) => /^free\s+(plans?|tiers?|versions?|accounts?|subscriptions?|packages?|options?)$/i.exec(t.trim())?.[1]?.toLowerCase())
+        .map((t) =>
+          /^free\s+(plans?|tiers?|versions?|accounts?|subscriptions?|packages?|options?)$/i
+            .exec(t.trim())?.[1]
+            ?.toLowerCase(),
+        )
         .filter((x): x is string => !!x),
     ),
   ];
   if (gapped.length) {
-    const stop = '(?:on|in|with|at|to|of|for|the|a|an|every|any|all|each|your|their|its|our|this|that|paid|and|or|but|is|are|was|trial)';
+    const stop =
+      '(?:on|in|with|at|to|of|for|the|a|an|every|any|all|each|your|their|its|our|this|that|paid|and|or|but|is|are|was|trial)';
     const word = `(?!${stop}\\b)[a-z]+(?:-[a-z]+)*`;
-    res.push(new RegExp(`(?<![a-z0-9])free(?:-[a-z]+){0,3}(?:\\s+${word}){0,2}[\\s-]+(?:${gapped.join('|')})(?![a-z0-9])`, 'i'));
+    res.push(
+      new RegExp(
+        `(?<![a-z0-9])free(?:-[a-z]+){0,3}(?:\\s+${word}){0,2}[\\s-]+(?:${gapped.join('|')})(?![a-z0-9])`,
+        'i',
+      ),
+    );
   }
   // "Pays 3% on your balance" is interest, said without the word.
   if (terms.some((t) => /^interest$/i.test(t.trim())))
-    res.push(/\b(?:pays?|paying|paid|earns?|earning|gives?|giving|offers?|offering|gets?|getting)\s+(?:you\s+)?(?:up\s+to\s+|about\s+|around\s+|roughly\s+)?\d+(?:\.\d+)?\s?%\s+(?:a\s+year\s+|p\.?a\.?\s+|annually\s+|a\s+month\s+)?on\s+(?:your\s+|the\s+|any\s+|all\s+|its\s+)?(?:\w+\s+)?(?:balances?|savings|money|deposits?|cash|funds)\b/i);
+    res.push(
+      new RegExp(
+        String.raw`\b(?:pays?|paying|paid|earns?|earning|gives?|giving|offers?|offering|gets?` +
+          String.raw`|getting)\s+(?:you\s+)?(?:up\s+to\s+|about\s+|around\s+` +
+          String.raw`|roughly\s+)?\d+(?:\.\d+)?\s?%\s+(?:a\s+year\s+|p\.?a\.?\s+|annually\s+` +
+          String.raw`|a\s+month\s+)?on\s+(?:your\s+|the\s+|any\s+|all\s+|its\s+)?(?:\w+\s+)?(?:balances?` +
+          String.raw`|savings|money|deposits?|cash|funds)\b`,
+        'i',
+      ),
+    );
   const exec = (text: string) =>
     res
       .map((r) => r.exec(text))
@@ -508,13 +860,17 @@ export function planNames(label: string, names: string[] = []): string[] {
   const t = label.trim();
   const name = nameAtStart(t, names);
   const rest = name ? t.slice(name.length).trim() : t;
-  const m = /^([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)?)(?:\s+(?:plan|tier))?\s+(?:price|pricing|cost|subscription(?:\s+price)?)$/.exec(rest);
+  const m =
+    /^([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)?)(?:\s+(?:plan|tier))?\s+(?:price|pricing|cost|subscription(?:\s+price)?)$/.exec(
+      rest,
+    );
   if (!m || /^(?:Free|Monthly|Annual|Yearly|Minimum|Maximum|Total|Average|Base|Starting|Entry)$/.test(m[1]!)) return [];
   return [m[1]!];
 }
 
 // A market row for every other place: "everywhere else", "all other countries", "the rest of the world".
-export const REST_OF_WORLD = /^(?:everywhere|anywhere)\s+else$|^(?:all\s+)?other\s+(?:countries|places|markets|regions)$|^the\s+rest\s+of\s+the\s+world$/i;
+export const REST_OF_WORLD =
+  /^(?:everywhere|anywhere)\s+else$|^(?:all\s+)?other\s+(?:countries|places|markets|regions)$|^the\s+rest\s+of\s+the\s+world$/i;
 
 // A market row for everywhere but the home market: "customers outside the UK", "overseas customers", "non-UK residents".
 export const OUTSIDE_ROW = new RegExp(
@@ -528,14 +884,41 @@ export const OUTSIDE_ROW = new RegExp(
 /** How a group of place names is written in a sentence: "the US", "Canada". */
 function placeName(group: string[]): string {
   const first = group[0]!;
-  return /^(?:US|UK|EU|UAE|Netherlands|Scottish Islands|Channel Islands|Isle of Man)$/.test(first) ? `the ${first}` : first;
+  return /^(?:US|UK|EU|UAE|Netherlands|Scottish Islands|Channel Islands|Isle of Man)$/.test(first)
+    ? `the ${first}`
+    : first;
 }
 
 // Words for a limit on something free, when the brand has only one such limit: "at no charge", "for free".
 const FREE_WORDS = [
-  'for free', 'free of charge', 'at no charge', 'at no cost', 'without charge', 'with no charge', 'no charge', 'no fee', 'fee-free', 'free up to', 'cost nothing', 'costs nothing',
-  'for nothing', 'without paying', 'without a fee', 'without any fee', 'without being charged', 'pay nothing', "don't pay", 'don’t pay', "won't pay", 'won’t pay',
-  "doesn't charge", 'doesn’t charge', 'does not charge', "won't charge", 'won’t charge', 'no fees',
+  'for free',
+  'free of charge',
+  'at no charge',
+  'at no cost',
+  'without charge',
+  'with no charge',
+  'no charge',
+  'no fee',
+  'fee-free',
+  'free up to',
+  'cost nothing',
+  'costs nothing',
+  'for nothing',
+  'without paying',
+  'without a fee',
+  'without any fee',
+  'without being charged',
+  'pay nothing',
+  "don't pay",
+  'don’t pay',
+  "won't pay",
+  'won’t pay',
+  "doesn't charge",
+  'doesn’t charge',
+  'does not charge',
+  "won't charge",
+  'won’t charge',
+  'no fees',
 ];
 const FREE_LIMIT = /\bfree\b/i;
 const LIMIT_LABEL = /\b(?:limit|allowance|cap)\b/i;
@@ -545,17 +928,22 @@ const RATE_NAME = /\b(AER|APR|APY)\b/;
 /** The facts with every variant added. Used only inside the checks. */
 export function withVariants(facts: BrandFacts): BrandFacts {
   const names = [facts.name, ...facts.aliases];
-  const freeLimits = facts.figures.filter((f) => FREE_LIMIT.test(f.label) && LIMIT_LABEL.test(f.label) && amounts(f.value)[0]?.unit === 'money');
+  const freeLimits = facts.figures.filter(
+    (f) => FREE_LIMIT.test(f.label) && LIMIT_LABEL.test(f.label) && amounts(f.value)[0]?.unit === 'money',
+  );
   const rateNames = facts.figures.map((f) => RATE_NAME.exec(f.value)?.[1]).filter((x): x is string => !!x);
   // "Everywhere else: no" stands for every place the facts do not name, so "available in the United Kingdom" is
   // checked against it when the brand is only available in the US and Canada.
   const markets = facts.markets.map((m) => ({ ...m, terms: placeVariants(m.terms) }));
   // "Customers outside the UK: no" also stands for every place the facts do not name, but keeps its own words
   // ("expats", "non-UK residents") as a row of its own.
-  const rest = markets.find((m) => REST_OF_WORLD.test(m.market.trim())) ?? markets.find((m) => !m.available && OUTSIDE_ROW.test(m.market.trim()));
+  const rest =
+    markets.find((m) => REST_OF_WORLD.test(m.market.trim())) ??
+    markets.find((m) => !m.available && OUTSIDE_ROW.test(m.market.trim()));
   const named = new Set(markets.filter((m) => m !== rest).flatMap((m) => placesIn(m.terms.join(' | '))));
   // A part of the UK, or an EU member, that the facts leave out takes the answer of the whole it belongs to.
-  const rowFor = (place: string) => markets.find((m) => m !== rest && placesIn(m.terms.join(' | ')).includes(PLACES.findIndex((g) => g[0] === place)));
+  const rowFor = (place: string) =>
+    markets.find((m) => m !== rest && placesIn(m.terms.join(' | ')).includes(PLACES.findIndex((g) => g[0] === place)));
   const parts: typeof markets = [];
   PLACES.forEach((g, i) => {
     if (named.has(i)) return;
@@ -572,9 +960,30 @@ export function withVariants(facts: BrandFacts): BrandFacts {
     const w = PLACES.findIndex((g) => g[0] === whole);
     const row = rowFor(whole) ?? (rest && !named.has(w) ? rest : undefined);
     // A US state is part of the US for certain, so it is a sure read; a territory or a province is only a guess.
-    if (row && !row.available) parts.push({ market: placeName(PLACES[i]!), terms: PLACES[i]!, available: false, note: row.note, guessed: !US_STATES.has(inner) });
+    if (row && !row.available)
+      parts.push({
+        market: placeName(PLACES[i]!),
+        terms: PLACES[i]!,
+        available: false,
+        note: row.note,
+        guessed: !US_STATES.has(inner),
+      });
   }
-  const others = rest ? PLACES.flatMap((g, i) => (named.has(i) ? [] : [{ market: placeName(g), terms: g, available: rest.available, note: rest.note, guessed: !OUTSIDE_ROW.test(rest.market.trim()) }])) : [];
+  const others = rest
+    ? PLACES.flatMap((g, i) =>
+        named.has(i)
+          ? []
+          : [
+              {
+                market: placeName(g),
+                terms: g,
+                available: rest.available,
+                note: rest.note,
+                guessed: !OUTSIDE_ROW.test(rest.market.trim()),
+              },
+            ],
+      )
+    : [];
   return {
     ...facts,
     products: facts.products.map((p) => ({ ...p, terms: [...new Set(p.terms.flatMap(productVariants))] })),
@@ -583,16 +992,34 @@ export function withVariants(facts: BrandFacts): BrandFacts {
       if (f.needs?.length) return f;
       const extra = [
         ...(freeLimits.length === 1 && freeLimits[0] === f ? FREE_WORDS : []),
-        ...(RATE_NAME.exec(f.value) && rateNames.filter((r) => r === RATE_NAME.exec(f.value)![1]).length === 1 ? [RATE_NAME.exec(f.value)![1]!] : []),
+        ...(RATE_NAME.exec(f.value) && rateNames.filter((r) => r === RATE_NAME.exec(f.value)![1]).length === 1
+          ? [RATE_NAME.exec(f.value)![1]!]
+          : []),
       ];
       // "Free trial: 30 days" is said as "a two-week trial": a length of time is named by its one word.
       const word = labelWords(f.label);
       if (word.length === 1 && word[0]!.length >= 4 && amounts(f.value)[0]?.time) extra.push(word[0]!);
       // "Try it free for 30 days" names the free trial without the word "trial".
-      if (/\btrial\b/i.test(f.label) && amounts(f.value)[0]?.time) extra.push('try it free', 'try it for free', 'try free', 'try for free', 'test it free', 'free for');
+      if (/\btrial\b/i.test(f.label) && amounts(f.value)[0]?.time)
+        extra.push('try it free', 'try it for free', 'try free', 'try for free', 'test it free', 'free for');
       // "Skims 1% off each transfer", "takes a 1% cut": a fee named by what it does, when the value is a share.
-      if (/\b(?:fee|charge|commission)s?\b/i.test(f.label) && amounts(f.value)[0]?.unit === 'percent' && f.terms.some((t) => /^(?:fees?|charges?|commission)$/i.test(t))) {
-        extra.push('skims', 'skim', 'takes a cut of', 'takes a cut', 'a cut of', 'deducts', 'knocks off', 'shaves off', 'keeps', 'pockets');
+      if (
+        /\b(?:fee|charge|commission)s?\b/i.test(f.label) &&
+        amounts(f.value)[0]?.unit === 'percent' &&
+        f.terms.some((t) => /^(?:fees?|charges?|commission)$/i.test(t))
+      ) {
+        extra.push(
+          'skims',
+          'skim',
+          'takes a cut of',
+          'takes a cut',
+          'a cut of',
+          'deducts',
+          'knocks off',
+          'shaves off',
+          'keeps',
+          'pockets',
+        );
       }
       const plans = planNames(f.label, names);
       return { ...f, terms: [...figureVariants(f.terms, names), ...extra], ...(plans.length ? { plans } : {}) };

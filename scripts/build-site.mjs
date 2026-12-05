@@ -29,7 +29,11 @@ await build({
 
 for (const f of ['styles.css', 'logo.svg']) copyFileSync(join(root, 'site', f), join(out, f));
 // Tag the stylesheet and app with a hash of their contents, so a browser never mixes old and new.
-const tag = (f) => createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 10);
+const tag = (f) =>
+  createHash('sha256')
+    .update(readFileSync(join(out, f)))
+    .digest('hex')
+    .slice(0, 10);
 const html = readFileSync(join(root, 'site', 'index.html'), 'utf8')
   .replace('href="styles.css"', `href="styles.css?v=${tag('styles.css')}"`)
   .replace('src="app.js"', `src="app.js?v=${tag('app.js')}"`);

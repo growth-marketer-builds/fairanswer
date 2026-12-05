@@ -48,14 +48,20 @@ Pennyloop is not available in the US.`);
   });
 
   it('reads a crypto firm registered, not authorised', () => {
-    const x = extractFacts('Kestrova is registered with the FCA as a cryptoasset business under the money laundering regulations. Trading fee: 0.25% per trade.');
+    const x = extractFacts(
+      'Kestrova is registered with the FCA as a cryptoasset business under the money laundering regulations. Trading fee: 0.25% per trade.',
+    );
     expect(x.regulation).toEqual([{ regulator: 'FCA', status: 'registered', note: '' }]);
     expect(x.figures[0]).toMatchObject({ label: 'Trading fee', value: '0.25% per trade' });
     expect(x.category).toBe('crypto-exchange');
   });
 
   it('adds to the form without losing what was typed', () => {
-    const form = { ...emptyForm(), name: 'Pennyloop', figures: [{ label: 'FX fee', value: '0.4%', was: '', words: '', note: '' }] };
+    const form = {
+      ...emptyForm(),
+      name: 'Pennyloop',
+      figures: [{ label: 'FX fee', value: '0.4%', was: '', words: '', note: '' }],
+    };
     const { form: next, added } = mergeFacts(form, extractFacts('FX fee 0.5%.\nCard fee £3 a month'));
     expect(next.figures.map((f) => `${f.label}=${f.value}`)).toEqual(['FX fee=0.4%', 'Card fee=£3 per month']);
     expect(added).toBe(1);
@@ -71,7 +77,11 @@ Crypto staking is only available to UK customers.`;
   it('reads "Brand is only available to customers in..." as where the brand is, not as a product', () => {
     const x = extractFacts(PAGE);
     expect(x.products.some((p) => /ferrowyn/i.test(p.name))).toBe(false);
-    expect(x.markets).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'everywhere else', yes: false })]));
-    expect(x.products).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'crypto staking', yes: true })]));
+    expect(x.markets).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: 'everywhere else', yes: false })]),
+    );
+    expect(x.products).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: 'crypto staking', yes: true })]),
+    );
   });
 });

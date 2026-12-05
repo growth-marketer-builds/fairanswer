@@ -1,7 +1,7 @@
 // A price or fee said to be free, and the words that take a figure back.
 import { amounts, escapeRe, hasNegation, labelMidSentence, type Span } from '../text.js';
 import { type Ctx, add, claimSpan, pieces, rivalOnly } from './context.js';
-import { priceClauses } from './figures.js';
+import { priceClauses } from './price-clauses.js';
 import { figureShaky, ownRe, planWords, scopeRe, LIMIT_LABEL, tieredLimit } from './figure-reading.js';
 
 // "Text reminders are free", "cost nothing", "come at no extra cost", "are included free of charge", "won't cost
@@ -59,15 +59,30 @@ export function checkFreeClaims(ctx: Ctx, s: Span): void {
     for (const fig of ctx.facts.figures) {
       const want = amounts(fig.value)[0];
       // "$6 under $50 ... free at $80 or more": a price that is free in one of its bands can be called free.
-      if (fig.needs?.length || !want || want.value <= 0 || (want.unit !== 'money' && want.unit !== 'percent') || LIMIT_LABEL.test(fig.label) || /\bfree\b/i.test(fig.label) || /\bfree\b/i.test(fig.value)) continue;
+      if (
+        fig.needs?.length ||
+        !want ||
+        want.value <= 0 ||
+        (want.unit !== 'money' && want.unit !== 'percent') ||
+        LIMIT_LABEL.test(fig.label) ||
+        /\bfree\b/i.test(fig.label) ||
+        /\bfree\b/i.test(fig.value)
+      )
+        continue;
       if (fig.scope?.length && !scopeRe(fig).test(s.text)) continue;
       if (!/\b(?:price|pricing|cost|fee|charge|commission|subscription)\b/i.test(fig.label)) continue;
       // "Trading on Kestrova is free", "trades are free", "transfers are free": a fee is named by what it is charged on, too.
       const feeThing = /^(.+?)\s+(?:fee|commission|charge)$/i.exec(fig.label)?.[1];
       // Other ways to name what the fee is charged on: "sending money abroad" is a transfer, "buying and selling" is trading.
-      const THING_SAID: Record<string, string> = { transfer: 'sending\\s+money(?:\\s+(?:abroad|overseas|internationally))?|money\\s+transfers?', trad: 'buying\\s+(?:and|or)\\s+selling' };
+      const THING_SAID: Record<string, string> = {
+        transfer: 'sending\\s+money(?:\\s+(?:abroad|overseas|internationally))?|money\\s+transfers?',
+        trad: 'buying\\s+(?:and|or)\\s+selling',
+      };
       const thingKey = feeThing?.toLowerCase().replace(/ing$/, '');
-      const thingSrc = feeThing && !/^(?:monthly|annual|yearly|account|service|platform|setup|set-up|late|exit|entry)$/i.test(feeThing) ? `|\\b${escapeRe(thingKey!)}(?:e|es|s|ing)?\\b${THING_SAID[thingKey!] ? `|\\b(?:${THING_SAID[thingKey!]})\\b` : ''}` : '';
+      const thingSrc =
+        feeThing && !/^(?:monthly|annual|yearly|account|service|platform|setup|set-up|late|exit|entry)$/i.test(feeThing)
+          ? `|\\b${escapeRe(thingKey!)}(?:e|es|s|ing)?\\b${THING_SAID[thingKey!] ? `|\\b(?:${THING_SAID[thingKey!]})\\b` : ''}`
+          : '';
       for (const m of c.text.matchAll(new RegExp(`${ownRe(fig).source}${thingSrc}`, 'gi'))) {
         const [from, to] = pieces(c).find(([a, b]) => m.index! >= a && m.index! < b) ?? [0, c.text.length];
         const piece = c.text.slice(from, to);
@@ -75,25 +90,65 @@ export function checkFreeClaims(ctx: Ctx, s: Span): void {
         if (amounts(piece).some((x) => x.unit !== 'number')) continue;
         // "Sending money" may be found inside "Sending money abroad": the rest of the label's words go with it.
         let endAt = m.index! + m[0].length;
-        for (let w; (w = new RegExp(`^\\s+(?:${fig.label.toLowerCase().split(/\s+/).map(escapeRe).join('|')})\\b`, 'i').exec(c.text.slice(endAt, to))); ) endAt += w[0].length;
+        for (
+          let w;
+          (w = new RegExp(`^\\s+(?:${fig.label.toLowerCase().split(/\s+/).map(escapeRe).join('|')})\\b`, 'i').exec(
+            c.text.slice(endAt, to),
+          ));
+
+        )
+          endAt += w[0].length;
         const after = FREE_AFTER.exec(c.text.slice(endAt, to));
         // "Zero trading fees", "no fees": nothing charged, with only the fee's own words between. "No hidden fees" and
         // "no fees on deposits" are about other charges.
-        const ownWords = fig.label.toLowerCase().split(/\s+/).filter((w) => !/^(?:fee|fees|charge|charges|commission)$/.test(w)).map(escapeRe);
-        const zero = new RegExp(`\\b(?:zero|no)\\s+(?:(?:${[...ownWords, 'any'].join('|')})\\s+)?$`, 'i').exec(c.text.slice(from, m.index!));
+        const ownWords = fig.label
+          .toLowerCase()
+          .split(/\s+/)
+          .filter((w) => !/^(?:fee|fees|charge|charges|commission)$/.test(w))
+          .map(escapeRe);
+        const zero = new RegExp(`\\b(?:zero|no)\\s+(?:(?:${[...ownWords, 'any'].join('|')})\\s+)?$`, 'i').exec(
+          c.text.slice(from, m.index!),
+        );
         // "No fees on deposits" is about another charge; "no platform fee on the Hollowmere ISA" names the brand or what
         // the fee is for, so it is this fee.
-        const elsewhere = /^\s+(?:on|for|when|to)\s+(?:the\s+|your\s+|a\s+|an\s+|its\s+)?([a-z]+)/i.exec(c.text.slice(endAt, to));
-        const aboutThis = (w: string) => ownWords.some((o) => w.toLowerCase().startsWith(o.slice(0, 5))) || new RegExp(ctx.brandRe.source, 'i').test(w) || (fig.scope ?? []).some((x) => x.toLowerCase().startsWith(w.toLowerCase()));
-        const before = FREE_BEFORE.exec(c.text.slice(from, m.index!)) ?? (zero && /^(?:[\w-]+\s+)?(?:fees?|charges?|commissions?)$/i.test(m[0]) && !(elsewhere && !aboutThis(elsewhere[1]!)) ? zero : null);
+        const elsewhere = /^\s+(?:on|for|when|to)\s+(?:the\s+|your\s+|a\s+|an\s+|its\s+)?([a-z]+)/i.exec(
+          c.text.slice(endAt, to),
+        );
+        const aboutThis = (w: string) =>
+          ownWords.some((o) => w.toLowerCase().startsWith(o.slice(0, 5))) ||
+          new RegExp(ctx.brandRe.source, 'i').test(w) ||
+          (fig.scope ?? []).some((x) => x.toLowerCase().startsWith(w.toLowerCase()));
+        const before =
+          FREE_BEFORE.exec(c.text.slice(from, m.index!)) ??
+          (zero &&
+          /^(?:[\w-]+\s+)?(?:fees?|charges?|commissions?)$/i.test(m[0]) &&
+          !(elsewhere && !aboutThis(elsewhere[1]!))
+            ? zero
+            : null);
         if (!after && !before) continue;
         // "One free out-of-network withdrawal a month" or "the first two transfers free" is an allowance, not a claim
         // that the thing is always free.
-        if (before && /\b(?:one|two|three|four|five|\d+|first|a\s+few|several)\s+(?:\w+\s+){0,2}$/i.test(c.text.slice(from, from + before.index) + ' ')) continue;
+        if (
+          before &&
+          /\b(?:one|two|three|four|five|\d+|first|a\s+few|several)\s+(?:\w+\s+){0,2}$/i.test(
+            c.text.slice(from, from + before.index) + ' ',
+          )
+        )
+          continue;
         if (before && /\b(?:one|two|three|four|five|\d+|first)\s+free\b/i.test(c.text.slice(from, m.index!))) continue;
         // "Text reminders aren't free" says the opposite. "Won't cost you a penny" holds a "won't" of its own.
         const lead = c.text.slice(from, before ? from + before.index : m.index!);
-        if (hasNegation(lead) || (after && /\b(?:not|never)\b|n['’]t\b/i.test(after[0].replace(/(?:won['’]t|doesn['’]t|don['’]t|do\s+not|does\s+not|will\s+not|shouldn['’]t)\s+cost\b.*$/i, '')))) continue;
+        if (
+          hasNegation(lead) ||
+          (after &&
+            /\b(?:not|never)\b|n['’]t\b/i.test(
+              after[0].replace(
+                /(?:won['’]t|doesn['’]t|don['’]t|do\s+not|does\s+not|will\s+not|shouldn['’]t)\s+cost\b.*$/i,
+                '',
+              ),
+            ))
+        )
+          continue;
         const at = before ? [from + before.index, endAt - 1] : [m.index!, endAt + after!.index + after![0].length - 1];
         const named = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases, ...planWords(fig)]);
         const thing = named.replace(/\s+(?:price|pricing|cost|subscription)$/i, '');
@@ -103,7 +158,9 @@ export function checkFreeClaims(ctx: Ctx, s: Span): void {
           kind: 'wrong-fact',
           severity: 'high',
           ...(figureShaky(fig) ? { shaky: figureShaky(fig) } : {}),
-          plain: fee ? `Says there is no ${named}.` : `Says ${thing} ${/s$/i.test(thing) && !/ss$/i.test(thing) ? 'are' : 'is'} free.`,
+          plain: fee
+            ? `Says there is no ${named}.`
+            : `Says ${thing} ${/s$/i.test(thing) && !/ss$/i.test(thing) ? 'are' : 'is'} free.`,
           fact: limit ? `${limit.note} ${fig.note}` : fig.note,
           why: 'Customers expect to pay nothing, then find a charge on their bill, and blame the brand.',
           fix: `Publish the ${named} next to what it is for, so assistants quote the charge and not a guess.`,

@@ -8,7 +8,11 @@ const run = (date: string, answers: [string, string, ('high' | 'medium' | 'low')
     question,
     assistant,
     text: 'An answer.',
-    findings: (f as string[]).map((x) => (['high', 'medium', 'low'].includes(x) ? { severity: x as 'high', plain: `A ${x} problem` } : { severity: 'high' as const, plain: x })),
+    findings: (f as string[]).map((x) =>
+      ['high', 'medium', 'low'].includes(x)
+        ? { severity: x as 'high', plain: `A ${x} problem` }
+        : { severity: 'high' as const, plain: x },
+    ),
   })),
 });
 
@@ -46,14 +50,35 @@ describe('brand history', () => {
 
   it('counts a problem that got worse', () => {
     const a = run('2026-11-01', [['Q', 'ChatGPT', ['One']]]);
-    const b = run('2026-12-01', [['Q', 'ChatGPT', ['One']], ['Q', 'Claude', ['One', 'Two']]]);
-    expect(compareRuns(a, b)[0]).toMatchObject({ change: 'worse', before: 1, after: 3, added: ['Two'], more: [{ problem: 'One', now: 2 }] });
+    const b = run('2026-12-01', [
+      ['Q', 'ChatGPT', ['One']],
+      ['Q', 'Claude', ['One', 'Two']],
+    ]);
+    expect(compareRuns(a, b)[0]).toMatchObject({
+      change: 'worse',
+      before: 1,
+      after: 3,
+      added: ['Two'],
+      more: [{ problem: 'One', now: 2 }],
+    });
   });
 
   it('keeps one check per day and lists every question with the day it was added', () => {
     let runs = addRun([], run('2026-11-04', [['Old question?', 'ChatGPT', []]]));
-    runs = addRun(runs, run('2026-12-04', [['Old question', 'ChatGPT', []], ['New one?', 'ChatGPT', []]]));
-    runs = addRun(runs, run('2026-12-04', [['Old question', 'ChatGPT', ['high']], ['New one?', 'ChatGPT', []]]));
+    runs = addRun(
+      runs,
+      run('2026-12-04', [
+        ['Old question', 'ChatGPT', []],
+        ['New one?', 'ChatGPT', []],
+      ]),
+    );
+    runs = addRun(
+      runs,
+      run('2026-12-04', [
+        ['Old question', 'ChatGPT', ['high']],
+        ['New one?', 'ChatGPT', []],
+      ]),
+    );
     expect(runs.map((r) => r.date)).toEqual(['2026-11-04', '2026-12-04']);
     expect(savedQuestions(runs)).toEqual([
       { question: 'Old question?', added: '2026-11-04' },
@@ -72,7 +97,13 @@ describe('brand history', () => {
   });
 
   it('writes a repeating calendar reminder with nothing personal in it', () => {
-    const ics = reminderIcs('Pennyloop, Ltd', '2027-01-04', 'month', 'https://example.com/fairanswer/', new Date('2026-12-04T03:00:00Z'));
+    const ics = reminderIcs(
+      'Pennyloop, Ltd',
+      '2027-01-04',
+      'month',
+      'https://example.com/fairanswer/',
+      new Date('2026-12-04T03:00:00Z'),
+    );
     expect(ics.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
     expect(ics.replace(/\r\n /g, '')).toContain('press Start this check');
     expect(ics).toContain('DTSTART;VALUE=DATE:20270104');

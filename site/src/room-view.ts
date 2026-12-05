@@ -1,6 +1,16 @@
 // The room: challenges to the results from four readers, each checked against the facts.
 import { type Report } from '../../src/core/types.js';
-import { ROOM, ROOM_SCHEMA, fixedChallenges, parseRoom, replyPrompt, roomPrompt, verifyChallenge, type Challenge, type Checked } from '../../src/core/room.js';
+import {
+  ROOM,
+  ROOM_SCHEMA,
+  fixedChallenges,
+  parseRoom,
+  replyPrompt,
+  roomPrompt,
+  verifyChallenge,
+  type Challenge,
+  type Checked,
+} from '../../src/core/room.js';
 import { h, $, plural } from './ui.js';
 import { report, aiChoice } from './state.js';
 
@@ -25,7 +35,9 @@ export function renderRoom(r: Report) {
     const v = verifyChallenge(c, r);
     return v.status === 'dropped' ? { ...v, status: 'checked', why: 'Built from the checks on these answers.' } : v;
   };
-  let checked: Checked[] = fromAi ? aiRoom!.challenges.map((c) => verifyChallenge(c, r)) : fixedChallenges(r).map(builtPoint);
+  let checked: Checked[] = fromAi
+    ? aiRoom!.challenges.map((c) => verifyChallenge(c, r))
+    : fixedChallenges(r).map(builtPoint);
   // Points built from the checks restate the report, so they carry no badge; only an AI point earns "Quote found".
   const fromChecks = new Set<Checked>(fromAi ? [] : checked);
   if (fromAi) {
@@ -46,13 +58,42 @@ export function renderRoom(r: Report) {
     const who = ROOM.find((p) => p.id === c.persona)!;
     const named = h('span', { class: 'visually-hidden' }, `: ${who.name}`);
     const actions = h('div', { class: 'item-actions' });
-    if (c.answerId && !reply) actions.append(h('button', { type: 'button', class: 'button secondary small', onclick: () => showAnswer(c.answerId!) }, 'Show the answer', named));
-    if (hasKey && !reply) actions.append(h('button', { type: 'button', class: 'button ghost small', onclick: (e: Event) => openRoomAnswer(li, r, c, i, e.currentTarget as HTMLButtonElement) }, 'Answer back', named.cloneNode(true)));
+    if (c.answerId && !reply)
+      actions.append(
+        h(
+          'button',
+          { type: 'button', class: 'button secondary small', onclick: () => showAnswer(c.answerId!) },
+          'Show the answer',
+          named,
+        ),
+      );
+    if (hasKey && !reply)
+      actions.append(
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'button ghost small',
+            onclick: (e: Event) => openRoomAnswer(li, r, c, i, e.currentTarget as HTMLButtonElement),
+          },
+          'Answer back',
+          named.cloneNode(true),
+        ),
+      );
     const li = h(
       reply ? 'div' : 'li',
       { class: `room-card ${c.status}${reply ? ' reply' : ''}` },
-      h('p', { class: 'room-who' }, h('span', { class: 'room-avatar', 'aria-hidden': 'true' }, who.short), ' ', h('strong', {}, reply ? `${who.name} replies` : who.name), ' ',
-        fromChecks.has(c) && !reply ? h('span', { class: 'room-badge built' }, 'From the checks') : h('span', { class: `room-badge ${c.status}` }, c.status === 'checked' ? 'Quote found' : 'Opinion')),
+      h(
+        'p',
+        { class: 'room-who' },
+        h('span', { class: 'room-avatar', 'aria-hidden': 'true' }, who.short),
+        ' ',
+        h('strong', {}, reply ? `${who.name} replies` : who.name),
+        ' ',
+        fromChecks.has(c) && !reply
+          ? h('span', { class: 'room-badge built' }, 'From the checks')
+          : h('span', { class: `room-badge ${c.status}` }, c.status === 'checked' ? 'Quote found' : 'Opinion'),
+      ),
       h('p', { class: 'says' }, c.says),
       c.ask ? h('p', {}, h('strong', {}, 'What would settle it: '), c.ask) : null,
       h('p', { class: 'hint' }, c.why),
@@ -62,12 +103,41 @@ export function renderRoom(r: Report) {
     return li;
   };
   const voices = new Set(kept.map((c) => c.persona)).size;
-  $('room-h').textContent = voices ? `${['No', 'One', 'Two', 'Three', 'Four', 'Five'][voices] ?? voices} ${voices === 1 ? 'reader pushes' : 'readers push'} back` : 'Readers push back';
-  $('room-list').replaceChildren(...(kept.length ? kept.map((c, i) => card(c, i)) : [h('li', { class: 'room-card' }, h('p', {}, 'Nobody has anything to push on: no answer has a problem to fix.'))]));
+  $('room-h').textContent = voices
+    ? `${['No', 'One', 'Two', 'Three', 'Four', 'Five'][voices] ?? voices} ${voices === 1 ? 'reader pushes' : 'readers push'} back`
+    : 'Readers push back';
+  $('room-list').replaceChildren(
+    ...(kept.length
+      ? kept.map((c, i) => card(c, i))
+      : [
+          h(
+            'li',
+            { class: 'room-card' },
+            h('p', {}, 'Nobody has anything to push on: no answer has a problem to fix.'),
+          ),
+        ]),
+  );
   $('room-dropped').replaceChildren(
     dropped.length
-      ? h('details', { class: 'room-drop' }, h('summary', {}, `Dropped (${dropped.length}): points that were not tied to anything real`),
-          h('ul', {}, ...dropped.map((c) => h('li', {}, h('strong', {}, `${ROOM.find((p) => p.id === c.persona)?.name ?? 'Someone'}: `), c.says, ' ', h('span', { class: 'hint' }, c.why)))))
+      ? h(
+          'details',
+          { class: 'room-drop' },
+          h('summary', {}, `Dropped (${dropped.length}): points that were not tied to anything real`),
+          h(
+            'ul',
+            {},
+            ...dropped.map((c) =>
+              h(
+                'li',
+                {},
+                h('strong', {}, `${ROOM.find((p) => p.id === c.persona)?.name ?? 'Someone'}: `),
+                c.says,
+                ' ',
+                h('span', { class: 'hint' }, c.why),
+              ),
+            ),
+          ),
+        )
       : '',
   );
   $('room-reset').hidden = !fromAi;
@@ -78,30 +148,60 @@ function openRoomAnswer(li: HTMLElement, r: Report, c: Checked, i: number, butto
   const id = `room-answer-${i}`;
   const area = h('textarea', { id, rows: '2' });
   const status = h('p', { class: 'status', role: 'status', 'aria-live': 'polite' });
-  const box = h('div', { class: 'room-answer' },
+  const box = h(
+    'div',
+    { class: 'room-answer' },
     h('label', { for: id }, 'Your answer'),
     area,
-    h('div', { class: 'item-actions' },
-      h('button', { type: 'button', class: 'button primary small', onclick: async (e: Event) => {
-        const send = e.currentTarget as HTMLButtonElement;
-        if (!area.value.trim()) { area.focus(); return; }
-        send.disabled = true;
-        status.textContent = 'Waiting for their reply.';
-        try {
-          const { p, key, model } = aiChoice();
-          const { askJson } = await import('../../src/ai-read.js');
-          const { system, user } = replyPrompt(r, c, area.value.trim());
-          const got = parseRoom(await askJson(p.id, key, model, system, user, ROOM_SCHEMA, 'room')).filter((x) => x.persona === c.persona).slice(0, 1);
-          if (!got.length) throw new Error('The AI reply could not be read');
-          roomReplies[i] = [...(roomReplies[i] ?? []), ...got];
-          renderRoom(r);
-        } catch (err) {
-          status.textContent = `No reply: ${(err as Error).message}`;
-          send.disabled = false;
-        }
-      } }, 'Send'),
-      h('button', { type: 'button', class: 'button ghost small', onclick: () => { box.remove(); button.focus(); } }, 'Cancel')),
-    status);
+    h(
+      'div',
+      { class: 'item-actions' },
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'button primary small',
+          onclick: async (e: Event) => {
+            const send = e.currentTarget as HTMLButtonElement;
+            if (!area.value.trim()) {
+              area.focus();
+              return;
+            }
+            send.disabled = true;
+            status.textContent = 'Waiting for their reply.';
+            try {
+              const { p, key, model } = aiChoice();
+              const { askJson } = await import('../../src/ai-read.js');
+              const { system, user } = replyPrompt(r, c, area.value.trim());
+              const got = parseRoom(await askJson(p.id, key, model, system, user, ROOM_SCHEMA, 'room'))
+                .filter((x) => x.persona === c.persona)
+                .slice(0, 1);
+              if (!got.length) throw new Error('The AI reply could not be read');
+              roomReplies[i] = [...(roomReplies[i] ?? []), ...got];
+              renderRoom(r);
+            } catch (err) {
+              status.textContent = `No reply: ${(err as Error).message}`;
+              send.disabled = false;
+            }
+          },
+        },
+        'Send',
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'button ghost small',
+          onclick: () => {
+            box.remove();
+            button.focus();
+          },
+        },
+        'Cancel',
+      ),
+    ),
+    status,
+  );
   li.append(box);
   area.focus();
 }

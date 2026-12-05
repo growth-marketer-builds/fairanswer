@@ -3,7 +3,14 @@ export type Severity = 'high' | 'medium' | 'low';
 /** What kind of problem an answer has. */
 // out-of-date: an old price, fee or limit the brand used to publish. dated-answer: the assistant says its own
 // information may be old. not-in-facts: a claim about something the facts leave out, so it cannot be checked.
-export type Kind = 'wrong-fact' | 'risky-claim' | 'missing-risk' | 'out-of-date' | 'dated-answer' | 'not-in-facts' | 'missed-brand';
+export type Kind =
+  | 'wrong-fact'
+  | 'risky-claim'
+  | 'missing-risk'
+  | 'out-of-date'
+  | 'dated-answer'
+  | 'not-in-facts'
+  | 'missed-brand';
 
 export const KIND_LABELS: Record<Kind, string> = {
   'wrong-fact': 'Wrong fact',
@@ -250,4 +257,7 @@ export interface Report {
 }
 
 export const DISCLAIMER =
-  'FairAnswer is a pre-check, not legal advice. It compares AI answers with the facts you entered and flags likely problems. It can miss things and can be wrong. "Nothing flagged against your facts" does not mean an answer is correct or that any content meets the rules.';
+  'FairAnswer is a pre-check, not legal advice. It compares AI answers with the facts you ' +
+  'entered and flags likely problems. It can miss things and can be wrong. "Nothing flagged ' +
+  'against your facts" does not mean an answer is correct or that any content meets the ' +
+  'rules.';

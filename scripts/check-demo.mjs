@@ -20,7 +20,15 @@ try {
   process.exit(2);
 }
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const TYPES = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+};
 const server = createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
   try {
@@ -57,7 +65,8 @@ for (const [name, viewport] of SIZES) {
     page.on('pageerror', (e) => problems.push(`${where}: page error ${e.message}`));
     page.on('request', (r) => {
       const u = r.url();
-      if (!u.startsWith(url) && !u.startsWith('data:') && !u.startsWith('blob:')) problems.push(`${where}: the page called ${u}`);
+      if (!u.startsWith(url) && !u.startsWith('data:') && !u.startsWith('blob:'))
+        problems.push(`${where}: the page called ${u}`);
     });
     await page.goto(url);
     await page.waitForSelector('.example');
@@ -78,7 +87,8 @@ for (const [name, viewport] of SIZES) {
     const before = await page.getAttribute('#show-pause', 'aria-pressed');
     if (before !== 'true') problems.push(`${where}: the examples started moving on their own`);
     await page.click('#show-pause');
-    if ((await page.getAttribute('#show-pause', 'aria-pressed')) === before) problems.push(`${where}: the play button did not change state`);
+    if ((await page.getAttribute('#show-pause', 'aria-pressed')) === before)
+      problems.push(`${where}: the play button did not change state`);
     await page.click('#show-pause');
 
     // Every sample brand goes straight to its results, and every download gives a file.
@@ -88,9 +98,12 @@ for (const [name, viewport] of SIZES) {
       await home(page);
       await page.click(`.example[data-id="${id}"]`);
       if ((await step(page)) !== '4') problems.push(`${where}: sample ${id} did not open the results`);
-      if ((await page.locator('#result-answers > *').count()) !== 3) problems.push(`${where}: sample ${id} did not show its three answers`);
-      if ((await page.locator('#result-answers .notes li').count()) === 0) problems.push(`${where}: sample ${id} shows nothing to fix`);
-      if ((await page.locator('#tiles li').count()) !== 5) problems.push(`${where}: sample ${id} is missing score tiles`);
+      if ((await page.locator('#result-answers > *').count()) !== 3)
+        problems.push(`${where}: sample ${id} did not show its three answers`);
+      if ((await page.locator('#result-answers .notes li').count()) === 0)
+        problems.push(`${where}: sample ${id} shows nothing to fix`);
+      if ((await page.locator('#tiles li').count()) !== 5)
+        problems.push(`${where}: sample ${id} is missing score tiles`);
       if ((await page.locator('#faq li').count()) === 0) problems.push(`${where}: sample ${id} wrote no FAQ fixes`);
       if (await wide(page)) problems.push(`${where}: sample ${id} scrolls sideways`);
     }
@@ -106,7 +119,12 @@ for (const [name, viewport] of SIZES) {
       if (button === '#export-kit') {
         const { default: JSZip } = await import('jszip');
         const zip = await JSZip.loadAsync(await readFile(await d.path()));
-        for (const f of ['fairanswer/facts.json', 'fairanswer/questions.txt', '.github/workflows/fairanswer.yml', 'README.txt'])
+        for (const f of [
+          'fairanswer/facts.json',
+          'fairanswer/questions.txt',
+          '.github/workflows/fairanswer.yml',
+          'README.txt',
+        ])
           if (!zip.file(f)) problems.push(`${where}: the kit has no ${f}`);
         const qs = (await zip.file('fairanswer/questions.txt')?.async('string')) ?? '';
         if (!qs.trim()) problems.push(`${where}: the kit has no questions`);
@@ -120,19 +138,23 @@ for (const [name, viewport] of SIZES) {
     await page.click('#start-own');
     if ((await step(page)) !== '2') problems.push(`${where}: Start did not open the facts`);
     // A new brand sees the paste box and one button, not 28 empty boxes.
-    if (await page.isVisible('#facts')) problems.push(`${where}: a new brand sees every question before pasting or choosing to type`);
+    if (await page.isVisible('#facts'))
+      problems.push(`${where}: a new brand sees every question before pasting or choosing to type`);
     if (!(await page.isVisible('#by-hand'))) problems.push(`${where}: no way to type the facts in by hand`);
     await page.click('#to-3');
     if ((await step(page)) !== '2') problems.push(`${where}: the answers step opened with no brand name`);
-    if (!(await page.textContent('#f-name-error')).trim()) problems.push(`${where}: no message for a missing brand name`);
+    if (!(await page.textContent('#f-name-error')).trim())
+      problems.push(`${where}: no message for a missing brand name`);
     await page.fill('#f-name', 'Testbrand');
     await page.fill('#f-domain', 'testbrand.example');
     // Pasting a pricing page fills in the numbers.
-    if (!(await page.isVisible('#fill-text'))) problems.push(`${where}: the paste-your-page box is closed for a new brand`);
+    if (!(await page.isVisible('#fill-text')))
+      problems.push(`${where}: the paste-your-page box is closed for a new brand`);
     await page.fill('#fill-text', 'Team\n£8 / user / month\nStart a 14-day free trial.');
     await page.click('#fill-go');
     const filled = await page.$$eval('#rows-figures input', (i) => i.map((x) => x.value).join('|'));
-    if (!filled.includes('Team price') || !filled.includes('£8 per user per month')) problems.push(`${where}: pasting a pricing page did not fill the price (${filled})`);
+    if (!filled.includes('Team price') || !filled.includes('£8 per user per month'))
+      problems.push(`${where}: pasting a pricing page did not fill the price (${filled})`);
     if (await wide(page)) problems.push(`${where}: step 2 scrolls sideways`);
     await page.click('#to-3');
     if ((await step(page)) !== '3') problems.push(`${where}: Next did not open the answers`);
@@ -140,17 +162,22 @@ for (const [name, viewport] of SIZES) {
     for (const t of await page.$$('#answers textarea')) await t.fill('');
     await page.click('#to-4');
     if ((await step(page)) !== '3') problems.push(`${where}: the results opened with no answers`);
-    await page.fill('#answers textarea >> nth=0', 'Testbrand is a safe place for your savings and you cannot lose money.');
+    await page.fill(
+      '#answers textarea >> nth=0',
+      'Testbrand is a safe place for your savings and you cannot lose money.',
+    );
     await page.click('#to-4');
     if ((await step(page)) !== '4') problems.push(`${where}: Check did not open the results`);
-    if ((await page.locator('#result-answers .notes li').count()) === 0) problems.push(`${where}: an answer with a safety claim found nothing`);
+    if ((await page.locator('#result-answers .notes li').count()) === 0)
+      problems.push(`${where}: an answer with a safety claim found nothing`);
 
     // Starting from a sample fills the form.
     await page.click('#stepper li:nth-child(2) button');
     const opts = await page.$$eval('#starter option', (o) => o.map((x) => x.value).filter((v) => v && v !== 'blank'));
     if (opts.length) {
       await page.selectOption('#starter', opts[0]);
-      if (!(await page.inputValue('#f-name')).trim()) problems.push(`${where}: starting from a sample left the brand name empty`);
+      if (!(await page.inputValue('#f-name')).trim())
+        problems.push(`${where}: starting from a sample left the brand name empty`);
     } else problems.push(`${where}: no samples to start from`);
 
     // Larger text must not break the layout.
@@ -171,12 +198,17 @@ for (const [name, viewport] of SIZES) {
       await axePage.waitForTimeout(300); // let the colour change finish before measuring contrast
     }
     await axePage.addScriptTag({ path: axePath });
-    const openAll = () => axePage.evaluate(() => document.querySelectorAll('details:not(#reading)').forEach((d) => (d.open = true)));
+    const openAll = () =>
+      axePage.evaluate(() => document.querySelectorAll('details:not(#reading)').forEach((d) => (d.open = true)));
     const runAxe = async (label) => {
       const violations = await axePage.evaluate(async () =>
         // eslint-disable-next-line no-undef
         (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] })).violations.map(
-          (v) => `${v.id}: ${v.nodes.length} element(s) ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(', ')}`,
+          (v) =>
+            `${v.id}: ${v.nodes.length} element(s) ${v.nodes
+              .slice(0, 2)
+              .map((n) => n.target.join(' '))
+              .join(', ')}`,
         ),
       );
       for (const v of violations) problems.push(`${where} ${label}: accessibility ${v}`);
@@ -207,7 +239,8 @@ for (const [name, viewport] of SIZES) {
     if (await wide(axePage)) problems.push(`${where}: calm colours and the reading font scroll sideways`);
     await runAxe('step 4 calm colours and reading font');
     await axePage.keyboard.press('Escape');
-    if (await axePage.evaluate(() => document.getElementById('reading').open)) problems.push(`${where}: Escape did not close the reading settings`);
+    if (await axePage.evaluate(() => document.getElementById('reading').open))
+      problems.push(`${where}: Escape did not close the reading settings`);
     await axeCtx.close();
 
     // A brand checked again a month later: last time's questions come back, and the results show what changed.
@@ -225,7 +258,8 @@ for (const [name, viewport] of SIZES) {
     const asked = await m.$$eval('#answers input[id^="q-"]', (q) => q.map((x) => x.value));
     await m.fill('#answers textarea >> nth=0', 'Testbrand is a safe place for your savings and you cannot lose money.');
     await m.click('#to-4');
-    if (!(await m.textContent('#history-h')).startsWith('Saved in this browser as the first check')) problems.push(`${where} monthly: the first check was not saved`);
+    if (!(await m.textContent('#history-h')).startsWith('Saved in this browser as the first check'))
+      problems.push(`${where} monthly: the first check was not saved`);
     // Move that check back a month, as if it ran last month, then reload.
     await m.evaluate(() => {
       const b = JSON.parse(localStorage.getItem('fairanswer:brands'));
@@ -242,21 +276,28 @@ for (const [name, viewport] of SIZES) {
     await m.goBack();
     if ((await step(m)) !== '1') problems.push(`${where} monthly: the browser's Back button did not go back a step`);
     await m.goForward();
-    if ((await step(m)) !== '3') problems.push(`${where} monthly: the browser's Forward button did not go forward a step`);
+    if ((await step(m)) !== '3')
+      problems.push(`${where} monthly: the browser's Forward button did not go forward a step`);
     if (!(await m.isVisible('#check-note'))) problems.push(`${where} monthly: no note about last time's questions`);
     const again = await m.$$eval('#answers input[id^="q-"]', (q) => q.map((x) => x.value));
     if (again[0] !== asked[0]) problems.push(`${where} monthly: last time's first question did not come back`);
-    if (await m.$$eval('#answers textarea', (t) => t.some((x) => x.value.trim()))) problems.push(`${where} monthly: last time's answers were not cleared`);
+    if (await m.$$eval('#answers textarea', (t) => t.some((x) => x.value.trim())))
+      problems.push(`${where} monthly: last time's answers were not cleared`);
     await m.fill('#answers textarea >> nth=0', 'Testbrand is a savings app.');
     await m.click('#to-4');
-    if (!(await m.textContent('#history-h')).startsWith('Since the last check')) problems.push(`${where} monthly: no comparison with last time`);
-    if (!(await m.locator('.change-tag.fixed').count())) problems.push(`${where} monthly: a fixed answer was not shown as fixed`);
-    if ((await m.locator('.trend tbody tr').count()) !== 2) problems.push(`${where} monthly: the trend does not show two checks`);
+    if (!(await m.textContent('#history-h')).startsWith('Since the last check'))
+      problems.push(`${where} monthly: no comparison with last time`);
+    if (!(await m.locator('.change-tag.fixed').count()))
+      problems.push(`${where} monthly: a fixed answer was not shown as fixed`);
+    if ((await m.locator('.trend tbody tr').count()) !== 2)
+      problems.push(`${where} monthly: the trend does not show two checks`);
     if (await wide(m)) problems.push(`${where} monthly: the comparison scrolls sideways`);
     await m.addScriptTag({ path: axePath });
     const mv = await m.evaluate(async () =>
       // eslint-disable-next-line no-undef
-      (await axe.run('#history', { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] })).violations.map((v) => `${v.id}: ${v.nodes.length}`),
+      (await axe.run('#history', { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] })).violations.map(
+        (v) => `${v.id}: ${v.nodes.length}`,
+      ),
     );
     for (const v of mv) problems.push(`${where} monthly: accessibility ${v}`);
     const [ics] = await Promise.all([m.waitForEvent('download'), m.click('#history-ics')]);
@@ -264,16 +305,19 @@ for (const [name, viewport] of SIZES) {
     const [file] = await Promise.all([m.waitForEvent('download'), m.click('#history-save')]);
     const filePath = await file.path();
     const saved = JSON.parse(await readFile(filePath, 'utf8'));
-    if (saved.brand?.runs?.length !== 2 || saved.brand.form.name !== 'Testbrand') problems.push(`${where} monthly: the brand file is missing its checks`);
+    if (saved.brand?.runs?.length !== 2 || saved.brand.form.name !== 'Testbrand')
+      problems.push(`${where} monthly: the brand file is missing its checks`);
     // Delete needs two presses; then the brand file brings it all back.
     await m.click('#stepper li:nth-child(2) button');
     await m.click('#brand-delete');
-    if (!(await m.textContent('#brand-delete')).startsWith('Press again')) problems.push(`${where} monthly: delete did not ask for a second press`);
+    if (!(await m.textContent('#brand-delete')).startsWith('Press again'))
+      problems.push(`${where} monthly: delete did not ask for a second press`);
     await m.click('#brand-delete');
     if (await m.isVisible('#brand-pick-field')) problems.push(`${where} monthly: the brand was not deleted`);
     await m.setInputFiles('#brand-file', filePath);
     await m.waitForFunction(() => document.getElementById('brand-status').textContent.startsWith('Opened'));
-    if (!(await m.textContent('#brand-status')).includes('2 checks')) problems.push(`${where} monthly: opening the brand file lost its checks`);
+    if (!(await m.textContent('#brand-status')).includes('2 checks'))
+      problems.push(`${where} monthly: opening the brand file lost its checks`);
     await mCtx.close();
     console.log(`Checked ${where}.`);
   }
@@ -285,4 +329,6 @@ if (problems.length) {
   console.error(`Demo check failed:\n  ${problems.join('\n  ')}`);
   process.exit(1);
 }
-console.log('Demo check passed: every sample, step and download works, no console errors, no outside calls, no sideways scrolling, no axe violations.');
+console.log(
+  'Demo check passed: every sample, step and download works, no console errors, no outside calls, no sideways scrolling, no axe violations.',
+);

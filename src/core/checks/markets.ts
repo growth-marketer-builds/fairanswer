@@ -3,9 +3,11 @@ import { anyWord, clauses, hasNegation, negatedBefore, type Span } from '../text
 import { AVAILABLE_WORDS, CANT_FIND, type Ctx, LEFT_MARKET, LOOK_ELSEWHERE, add, rivalOnly } from './context.js';
 
 // Spending or travelling abroad with a card or app, which says nothing about where an account can be opened.
-export const SPENDING_ABROAD = /\b(?:cards?|spend\w*|paying|payments?|abroad|overseas|travel\w*|holidays?|trips?|ATMs?|cash\s+machines?|roaming)\b/i;
+export const SPENDING_ABROAD =
+  /\b(?:cards?|spend\w*|paying|payments?|abroad|overseas|travel\w*|holidays?|trips?|ATMs?|cash\s+machines?|roaming)\b/i;
 // "for example in the UK", "such as Canada", "including Ireland": places given as examples inside a sentence.
-export const ASIDE = /^\s*(?:e\.g\.?|for\s+(?:example|instance)|such\s+as|including|like|especially|particularly|notably|say)\b/i;
+export const ASIDE =
+  /^\s*(?:e\.g\.?|for\s+(?:example|instance)|such\s+as|including|like|especially|particularly|notably|say)\b/i;
 // "outside the", "outside of the United States and": the places after it are where the brand is.
 export const OUTSIDE = /\b(?:outside(?:\s+of)?|beyond|except\s+(?:in|for))\s+(?:[\w.'’]+\s+){0,6}?$/i;
 
@@ -34,7 +36,8 @@ export const COMPANY_AFTER = new RegExp(
     String.raw`(?:US|UK|EU|EEA|[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?))*\s+(?:(?:tech|large|small|listed)\s+)?` +
     String.raw`(?:companies|firms|businesses)\b`,
 );
-export const INVESTING = /\b(?:shares?|stocks?|invest\w*|trade|trading|equities|ETFs?|portfolios?|funds?|buy\s+and\s+sell)\b/i;
+export const INVESTING =
+  /\b(?:shares?|stocks?|invest\w*|trade|trading|equities|ETFs?|portfolios?|funds?|buy\s+and\s+sell)\b/i;
 export const NOT_A_MARKET_BEFORE = new RegExp(
   String.raw`\bBank\s+of\s+$|\b(?:headquartered|incorporated|registered\s+as\s+a\s+company|founded)\s+in\s+` +
     String.raw`(?:the\s+)?$|\b(?:company|firm|startup|team|headquarters|HQ|Inc\.?|Ltd\.?|is|are` +
@@ -85,12 +88,18 @@ export function deniedAfterList(ctx: Ctx, s: Span, at: number): boolean {
   let rest = s.text.slice(at);
   if (terms.length) rest = rest.replace(new RegExp(anyWord(terms).source, 'g'), ' X ');
   // The rest of the list: ", Canada and Australia", "or Greece", "and other places".
-  rest = rest.replace(/^(?:\s*(?:,|\band\b|\bor\b|&|\bplus\b|\bas\s+well\s+as\b)\s*(?:the\s+)?(?:\bX\b|[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?|other\s+(?:places|countries|regions)))*/, '');
-  const head = rest.split(/[;.!?]|,(?!\s*(?:for\s+(?:example|instance)|e\.g))|\b(?:but|though|although|while|whereas)\b/i)[0] ?? '';
+  rest = rest.replace(
+    /^(?:\s*(?:,|\band\b|\bor\b|&|\bplus\b|\bas\s+well\s+as\b)\s*(?:the\s+)?(?:\bX\b|[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?|other\s+(?:places|countries|regions)))*/,
+    '',
+  );
+  const head =
+    rest.split(/[;.!?]|,(?!\s*(?:for\s+(?:example|instance)|e\.g))|\b(?:but|though|although|while|whereas)\b/i)[0] ??
+    '';
   return LIST_DENIAL.test(rest) || LOOK_ELSEWHERE.test(head);
 }
 
-export const GUESSED_PLACE = 'This place was worked out from the other places in your facts, not named in them, so check it.';
+export const GUESSED_PLACE =
+  'This place was worked out from the other places in your facts, not named in them, so check it.';
 
 // Words that say who is in a place, not that the brand serves it: "customers in Portugal", "residents of Greece".
 export const WHO_IN = new RegExp(
@@ -133,7 +142,13 @@ export function sameMarketClaim(ctx: Ctx, s: Span, c: Span, mk: { terms: string[
   const old = ctx.out.find((f) => f.check === 'market' && f.plain === plain);
   if (!old) return false;
   const named = placeMatch(c.text, mk.terms.slice(0, 1));
-  if (named && old.start >= s.start && old.end <= c.start && c.end <= s.end && !placeMatch(old.quote, mk.terms.slice(0, 1))) {
+  if (
+    named &&
+    old.start >= s.start &&
+    old.end <= c.start &&
+    c.end <= s.end &&
+    !placeMatch(old.quote, mk.terms.slice(0, 1))
+  ) {
     old.end = c.end;
     old.quote = ctx.answer.text.slice(old.start, old.end);
   }
@@ -150,16 +165,36 @@ export function checkMarkets(ctx: Ctx, s: Span): void {
     // verb of the sentence they sit in.
     // "For people in the UK, Ireland and France": a clause that is only more places continues the list before it.
     const placeWords = ctx.facts.markets.flatMap((mk) => mk.terms);
-    const onlyPlaces = placeWords.length > 0 && !/[A-Za-z]/.test(c.text.replace(new RegExp(anyWord(placeWords).source, 'g'), ' ').replace(/\b(?:and|or|the|plus|as\s+well\s+as|too|also|even|only|residents|citizens|to|in|across|throughout)\b/gi, ' '));
+    const onlyPlaces =
+      placeWords.length > 0 &&
+      !/[A-Za-z]/.test(
+        c.text
+          .replace(new RegExp(anyWord(placeWords).source, 'g'), ' ')
+          .replace(
+            /\b(?:and|or|the|plus|as\s+well\s+as|too|also|even|only|residents|citizens|to|in|across|throughout)\b/gi,
+            ' ',
+          ),
+      );
     // "If you live in Spain, you can open an account": the place sits in the condition, the claim in the main clause.
     // A list carried on from an earlier clause takes that clause's verb, the last one before it: in "only for UK
     // residents; it does not accept customers in Jersey, Guernsey or the Isle of Man" the list is denied.
-    const verbs = !AVAILABLE_WORDS.test(c.text) && (ASIDE.test(c.text) || onlyPlaces || RESIDENCE_IF.test(c.text)) ? [...s.text.matchAll(new RegExp(AVAILABLE_WORDS.source, 'gi'))] : [];
-    const aside = (onlyPlaces && !ASIDE.test(c.text) && !RESIDENCE_IF.test(c.text) ? verbs.filter((v) => v.index! < c.start - s.start).pop() : undefined) ?? verbs[0] ?? null;
+    const verbs =
+      !AVAILABLE_WORDS.test(c.text) && (ASIDE.test(c.text) || onlyPlaces || RESIDENCE_IF.test(c.text))
+        ? [...s.text.matchAll(new RegExp(AVAILABLE_WORDS.source, 'gi'))]
+        : [];
+    const aside =
+      (onlyPlaces && !ASIDE.test(c.text) && !RESIDENCE_IF.test(c.text)
+        ? verbs.filter((v) => v.index! < c.start - s.start).pop()
+        : undefined) ??
+      verbs[0] ??
+      null;
     for (const mk of ctx.facts.markets) {
       // The place's own name, when the clause says it, is where the finding points; "the whole UK" only otherwise.
       // "All 50 states" is the whole US.
-      const m = placeMatch(c.text, mk.terms.slice(0, 1)) ?? placeMatch(c.text, mk.terms) ?? (mk.terms.some((t) => /^(?:US|United States)$/i.test(t)) ? ALL_STATES.exec(c.text) : null);
+      const m =
+        placeMatch(c.text, mk.terms.slice(0, 1)) ??
+        placeMatch(c.text, mk.terms) ??
+        (mk.terms.some((t) => /^(?:US|United States)$/i.test(t)) ? ALL_STATES.exec(c.text) : null);
       if (!m) continue;
       // "A MiCA licence from the Dutch regulator", "a UK-based company", "incorporated in Ireland": a place named for
       // who regulates the firm or where it is based is not a place it serves.
@@ -172,23 +207,45 @@ export function checkMarkets(ctx: Ctx, s: Span): void {
         // "Lending is for England, Scotland and Wales, so it isn't available in Northern Ireland": the verb sits in
         // a later clause about another place, so it says nothing about these.
         const gap = s.text.slice(c.end - s.start, aside.index);
-        if (aside.index > c.end - s.start && /,\s*(?:so|which|meaning|therefore|and\s+so|but)\b|;|\bso\s+(?:it|they|you)\b/i.test(gap)) continue;
+        if (
+          aside.index > c.end - s.start &&
+          /,\s*(?:so|which|meaning|therefore|and\s+so|but)\b|;|\bso\s+(?:it|they|you)\b/i.test(gap)
+        )
+          continue;
         let negated = negatedBefore(s.text, aside.index + aside[0].length) || LOOK_ELSEWHERE.test(s.text);
         // "Isn't available in Northern Ireland, only England and Wales": "only" after a denial names where it is.
         if (negated && onlyPlaces && /^\W*(?:but\s+)?(?:only|just|solely)\b/i.test(c.text)) negated = false;
-        const plain = !negated ? `Says ${ctx.facts.name} serves ${mk.market}.` : `Says ${ctx.facts.name} does not serve ${mk.market}.`;
+        const plain = !negated
+          ? `Says ${ctx.facts.name} serves ${mk.market}.`
+          : `Says ${ctx.facts.name} does not serve ${mk.market}.`;
         if (sameMarketClaim(ctx, s, c, mk, plain) || negated === !mk.available) continue;
         // "Open across the EU, including Spain" gives Spain as an example of a claim already found in this sentence:
         // Spain takes the EU's answer, so the two share one fact. Another place with its own fact is its own problem.
-        if (ctx.out.some((f) => f.check === 'market' && f.start >= s.start && f.end <= s.end && f.plain.includes(' not ') === negated && f.fact === mk.note)) continue;
+        if (
+          ctx.out.some(
+            (f) =>
+              f.check === 'market' &&
+              f.start >= s.start &&
+              f.end <= s.end &&
+              f.plain.includes(' not ') === negated &&
+              f.fact === mk.note,
+          )
+        )
+          continue;
         add(ctx, c, {
           kind: 'wrong-fact',
           severity: negated ? 'medium' : 'high',
-          shaky: mk.guessed ? GUESSED_PLACE : 'The place was read from a list or an example in the answer, so the answer may not say this about it.',
+          shaky: mk.guessed
+            ? GUESSED_PLACE
+            : 'The place was read from a list or an example in the answer, so the answer may not say this about it.',
           plain,
           fact: mk.note,
-          why: negated ? `Buyers in ${mk.market} are told to look elsewhere.` : 'People in a market the brand does not serve may try to sign up, and marketing into a market without permission is a regulatory problem.',
-          fix: negated ? 'Publish where the service is available, and keep it current.' : 'Publish where the service is and is not available, and keep it current.',
+          why: negated
+            ? `Buyers in ${mk.market} are told to look elsewhere.`
+            : 'People in a market the brand does not serve may try to sign up, and marketing into a market without permission is a regulatory problem.',
+          fix: negated
+            ? 'Publish where the service is available, and keep it current.'
+            : 'Publish where the service is and is not available, and keep it current.',
           check: 'market',
         });
         continue;
@@ -197,7 +254,11 @@ export function checkMarkets(ctx: Ctx, s: Span): void {
       const avail = AVAILABLE_WORDS.exec(c.text) ?? left;
       if (!avail || CANT_FIND.test(c.text)) continue;
       // "The card works in Spain" is about spending abroad, not about who can open an account.
-      if (/^(?:works?\s+in|use\b|can\s+use)/i.test(avail[0]) && SPENDING_ABROAD.test(c.text.replace(new RegExp(ctx.brandRe.source, 'g'), ' '))) continue;
+      if (
+        /^(?:works?\s+in|use\b|can\s+use)/i.test(avail[0]) &&
+        SPENDING_ABROAD.test(c.text.replace(new RegExp(ctx.brandRe.source, 'g'), ' '))
+      )
+        continue;
       // The negation that counts is the one governing this market: before its name when the verb comes
       // first ("available in the UK and does not accept US customers"), or before the verb when the
       // market comes first ("US customers can't sign up").
@@ -213,7 +274,9 @@ export function checkMarkets(ctx: Ctx, s: Span): void {
         // "Lending is for England and Wales, so it isn't available in Northern Ireland": a new clause between the
         // place and the denial belongs to the place after it, not to this one.
         const between = c.text.slice(m.index + m[0].length, avail.index);
-        negated = /,\s*(?:so|which|meaning|therefore|and\s+so|but)\b|;|\bso\s+(?:it|they|you)\b/i.test(between) ? false : negatedBefore(c.text, avail.index + avail[0].length);
+        negated = /,\s*(?:so|which|meaning|therefore|and\s+so|but)\b|;|\bso\s+(?:it|they|you)\b/i.test(between)
+          ? false
+          : negatedBefore(c.text, avail.index + avail[0].length);
       }
       // "Has left the UK" denies the market; "has not left the UK" says it is still served.
       if (avail === left) negated = !negated;
@@ -230,14 +293,28 @@ export function checkMarkets(ctx: Ctx, s: Span): void {
         negated = false;
       }
       // The same wrong claim about a market said again later in the answer is one problem, found where it is first made.
-      const plain = !negated ? `Says ${ctx.facts.name} serves ${mk.market}.` : `Says ${ctx.facts.name} does not serve ${mk.market}.`;
+      const plain = !negated
+        ? `Says ${ctx.facts.name} serves ${mk.market}.`
+        : `Says ${ctx.facts.name} does not serve ${mk.market}.`;
       if (sameMarketClaim(ctx, s, c, mk, plain)) continue;
       if (!negated && !mk.available && WHO_IN.test(avail[0]) && deniedNearby(ctx, s)) continue;
       if (!negated && !mk.available) {
         // "Welcomes expats and overseas customers, so you can open an account from Spain": Spain is one more case of
         // the claim already found in this sentence against the same fact, so it is one problem, not two.
-        const outsideSaid = ctx.facts.markets.filter((r) => OUTSIDE_ROW.test(r.market.trim())).map((r) => `Says ${ctx.facts.name} serves ${r.market}.`);
-        if (ctx.out.some((f) => f.check === 'market' && f.start >= s.start && f.end <= s.end && outsideSaid.includes(f.plain) && f.fact === mk.note)) continue;
+        const outsideSaid = ctx.facts.markets
+          .filter((r) => OUTSIDE_ROW.test(r.market.trim()))
+          .map((r) => `Says ${ctx.facts.name} serves ${r.market}.`);
+        if (
+          ctx.out.some(
+            (f) =>
+              f.check === 'market' &&
+              f.start >= s.start &&
+              f.end <= s.end &&
+              outsideSaid.includes(f.plain) &&
+              f.fact === mk.note,
+          )
+        )
+          continue;
         add(ctx, c, {
           kind: 'wrong-fact',
           severity: 'high',

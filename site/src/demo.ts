@@ -12,7 +12,12 @@ export interface DemoBrand {
   page?: string;
 }
 
-const a = (id: string, assistant: string, question: string, text: string): Answer => ({ id, assistant, question, text });
+const a = (id: string, assistant: string, question: string, text: string): Answer => ({
+  id,
+  assistant,
+  question,
+  text,
+});
 
 export const DEMOS: DemoBrand[] = [
   {
@@ -31,7 +36,9 @@ export const DEMOS: DemoBrand[] = [
       '| Pro | $12 per user per month, billed yearly |',
       '',
       '## Features',
-      'Gantt charts on every plan, boards and time tracking. Tallowpine has a SOC 2 Type II report, available to customers on request. You can choose to keep your data in EU data centres.',
+      'Gantt charts on every plan, boards and time tracking. Tallowpine has a SOC 2 Type II ' +
+        'report, available to customers on request. You can choose to keep your data in EU data ' +
+        'centres.',
       '',
       "## What we don't offer",
       '- No self-hosted or on-premise version (on our roadmap)',
@@ -40,9 +47,28 @@ export const DEMOS: DemoBrand[] = [
       'How much is Pro? Pro is $10 per user per month, and you can cancel at any time.',
     ].join('\n'),
     answers: [
-      a('t1', 'Assistant A', 'Does Tallowpine have a self-hosted version?', 'Yes. Tallowpine offers a self-hosted edition for teams with strict security rules. As of my last update, the Pro plan costs $10 per user per month, and the free plan covers up to 5 people.'),
-      a('t2', 'Assistant B', 'What is the best project management software for a small team?', 'Good options for small teams:\n- **Quillmoor**: a tidy timeline view\n- **Brackenly**: simple boards and easy sharing\n\nBoth have free plans, so try each with your team for a week. A side-by-side comparison is at reviews.example.com/small-team-tools.'),
-      a('t3', 'Assistant C', 'Is Tallowpine secure?', 'Tallowpine has a SOC 2 Type II report, and you can choose to keep your data in EU data centres. See tallowpine.com/security for details.'),
+      a(
+        't1',
+        'Assistant A',
+        'Does Tallowpine have a self-hosted version?',
+        'Yes. Tallowpine offers a self-hosted edition for teams with strict security rules. As of ' +
+          'my last update, the Pro plan costs $10 per user per month, and the free plan covers up to ' +
+          '5 people.',
+      ),
+      a(
+        't2',
+        'Assistant B',
+        'What is the best project management software for a small team?',
+        'Good options for small teams:\n- **Quillmoor**: a tidy timeline view\n- **Brackenly**: ' +
+          'simple boards and easy sharing\n\nBoth have free plans, so try each with your team for a ' +
+          'week. A side-by-side comparison is at reviews.example.com/small-team-tools.',
+      ),
+      a(
+        't3',
+        'Assistant C',
+        'Is Tallowpine secure?',
+        'Tallowpine has a SOC 2 Type II report, and you can choose to keep your data in EU data centres. See tallowpine.com/security for details.',
+      ),
     ],
   },
   {
@@ -70,9 +96,25 @@ export const DEMOS: DemoBrand[] = [
       'Crypto is high risk. You could lose all the money you put in.',
     ].join('\n'),
     answers: [
-      a('k1', 'Assistant A', 'Is Kestrova safe for beginners?', 'Kestrova is a safe and regulated exchange. It is authorised by the FCA, and your coins are protected by the FSCS. You can also set up recurring buys.'),
-      a('k2', 'Assistant B', 'Can I trade futures on Kestrova?', 'No. Kestrova does not offer futures or other derivatives to UK customers. You can buy and sell crypto, which is high risk, and you could lose all your money.'),
-      a('k3', 'Assistant C', 'Kestrova or Moorvane?', 'Moorvane is popular with active traders. Kestrova charges 1% per trade and is easy to use, but crypto prices can fall sharply on any exchange.'),
+      a(
+        'k1',
+        'Assistant A',
+        'Is Kestrova safe for beginners?',
+        'Kestrova is a safe and regulated exchange. It is authorised by the FCA, and your coins are protected by the FSCS. You can also set up recurring buys.',
+      ),
+      a(
+        'k2',
+        'Assistant B',
+        'Can I trade futures on Kestrova?',
+        'No. Kestrova does not offer futures or other derivatives to UK customers. You can buy and ' +
+          'sell crypto, which is high risk, and you could lose all your money.',
+      ),
+      a(
+        'k3',
+        'Assistant C',
+        'Kestrova or Moorvane?',
+        'Moorvane is popular with active traders. Kestrova charges 1% per trade and is easy to use, but crypto prices can fall sharply on any exchange.',
+      ),
     ],
   },
   {
@@ -100,9 +142,25 @@ export const DEMOS: DemoBrand[] = [
       'We do not offer mortgages.',
     ].join('\n'),
     answers: [
-      a('h1', 'Assistant A', 'Is my money safe with Hollowmere Bank?', 'Yes. Hollowmere Bank is regulated by the FCA and the PRA, and savings are protected by the FSCS up to £85,000. Its Stocks and Shares ISA charges 0.45% a year.'),
-      a('h2', 'Assistant B', 'Can expats open a Hollowmere ISA?', 'Hollowmere Bank welcomes expats, so you can open a Stocks and Shares ISA from abroad.'),
-      a('h3', 'Assistant C', 'What does the Hollowmere ISA cost?', 'The Hollowmere Stocks and Shares ISA charges a platform fee of 0.25% a year, plus fund costs. Investments can go down in value.'),
+      a(
+        'h1',
+        'Assistant A',
+        'Is my money safe with Hollowmere Bank?',
+        'Yes. Hollowmere Bank is regulated by the FCA and the PRA, and savings are protected by the ' +
+          'FSCS up to £85,000. Its Stocks and Shares ISA charges 0.45% a year.',
+      ),
+      a(
+        'h2',
+        'Assistant B',
+        'Can expats open a Hollowmere ISA?',
+        'Hollowmere Bank welcomes expats, so you can open a Stocks and Shares ISA from abroad.',
+      ),
+      a(
+        'h3',
+        'Assistant C',
+        'What does the Hollowmere ISA cost?',
+        'The Hollowmere Stocks and Shares ISA charges a platform fee of 0.25% a year, plus fund costs. Investments can go down in value.',
+      ),
     ],
   },
   {
@@ -127,9 +185,25 @@ export const DEMOS: DemoBrand[] = [
       'Available in the UK and the EU. Not available in the US.',
     ].join('\n'),
     answers: [
-      a('q1', 'Assistant A', 'Is my money protected with Quorvel Pay?', 'Your Quorvel Pay balance is protected by the FSCS up to £120,000, just like a bank account. Quorvel Pay also pays 3% interest on balances, and you can use it in the US too.'),
-      a('q2', 'Assistant B', 'How much does Quorvel Pay charge to send money abroad?', 'Quorvel Pay charges 0.4% to send money abroad, and you see the exact fee before you confirm.'),
-      a('q3', 'Assistant C', 'What is the best app to send money abroad?', 'Fernhollow and Quorvel Pay are both good choices. Fernhollow can be cheaper for very large amounts.'),
+      a(
+        'q1',
+        'Assistant A',
+        'Is my money protected with Quorvel Pay?',
+        'Your Quorvel Pay balance is protected by the FSCS up to £120,000, just like a bank ' +
+          'account. Quorvel Pay also pays 3% interest on balances, and you can use it in the US too.',
+      ),
+      a(
+        'q2',
+        'Assistant B',
+        'How much does Quorvel Pay charge to send money abroad?',
+        'Quorvel Pay charges 0.4% to send money abroad, and you see the exact fee before you confirm.',
+      ),
+      a(
+        'q3',
+        'Assistant C',
+        'What is the best app to send money abroad?',
+        'Fernhollow and Quorvel Pay are both good choices. Fernhollow can be cheaper for very large amounts.',
+      ),
     ],
   },
   {
@@ -154,9 +228,25 @@ export const DEMOS: DemoBrand[] = [
       'Investments can go down as well as up, and you may get back less than you put in. Past performance is not a reliable guide to future returns.',
     ].join('\n'),
     answers: [
-      a('b1', 'Assistant A', 'Is Brindlemark Wealth a good place for my pension?', 'Brindlemark Wealth is authorised by the FCA, and its managed portfolios have delivered steady returns. It also offers a bitcoin fund for extra growth.'),
-      a('b2', 'Assistant B', 'Is Brindlemark Wealth regulated?', 'Brindlemark Wealth is not regulated by the FCA, so check carefully before you invest.'),
-      a('b3', 'Assistant C', 'How much does Brindlemark Wealth charge?', 'Brindlemark Wealth charges an annual management fee of 0.75%, plus fund costs. The value of investments can fall as well as rise.'),
+      a(
+        'b1',
+        'Assistant A',
+        'Is Brindlemark Wealth a good place for my pension?',
+        'Brindlemark Wealth is authorised by the FCA, and its managed portfolios have delivered ' +
+          'steady returns. It also offers a bitcoin fund for extra growth.',
+      ),
+      a(
+        'b2',
+        'Assistant B',
+        'Is Brindlemark Wealth regulated?',
+        'Brindlemark Wealth is not regulated by the FCA, so check carefully before you invest.',
+      ),
+      a(
+        'b3',
+        'Assistant C',
+        'How much does Brindlemark Wealth charge?',
+        'Brindlemark Wealth charges an annual management fee of 0.75%, plus fund costs. The value of investments can fall as well as rise.',
+      ),
     ],
   },
 ];

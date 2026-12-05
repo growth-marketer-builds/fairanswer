@@ -1,15 +1,77 @@
-import { CATEGORY_LABELS, type Answer, type AnswerResult, type BrandFacts, type FaqEntry, type Finding, type Kind, type Report, type Severity, type Source } from './types.js';
+import {
+  CATEGORY_LABELS,
+  type Answer,
+  type AnswerResult,
+  type BrandFacts,
+  type FaqEntry,
+  type Finding,
+  type Kind,
+  type Report,
+  type Severity,
+  type Source,
+} from './types.js';
 import { CRYPTO_WARNING, RISK_RULES, RISK_WORDS, SECURITY_RULES, STALE_PATTERNS, type RiskRule } from './rules.js';
 import { placesIn, REST_OF_WORLD, withVariants } from './variants.js';
-import { anyWord, brandLabel, clauses, escapeRe, shortName, hasNegation, hostOf, negatedBefore, sentences, urls, type Span } from './text.js';
-import { BACK_REF, CANT_FIND, CANT_FIND_DETAIL, COMPANY_VERB, type Ctx, FINANCIAL_KINDS, GENERIC_START, MIX_UP_MAYBE, MIX_UP_SURE, MONEY_TALK, NOT_A_COMPANY, RISK_TOPIC, SCAM_WORDS, SEARCH_REPORT, aboutBrand, add, clauseAt, otherName, resetIds, rivalLead, speaksToAsker, sub } from './checks/context.js';
+import {
+  anyWord,
+  brandLabel,
+  clauses,
+  escapeRe,
+  shortName,
+  hasNegation,
+  hostOf,
+  negatedBefore,
+  sentences,
+  urls,
+  type Span,
+} from './text.js';
+import {
+  BACK_REF,
+  CANT_FIND,
+  CANT_FIND_DETAIL,
+  COMPANY_VERB,
+  type Ctx,
+  FINANCIAL_KINDS,
+  GENERIC_START,
+  MIX_UP_MAYBE,
+  MIX_UP_SURE,
+  MONEY_TALK,
+  NOT_A_COMPANY,
+  RISK_TOPIC,
+  SCAM_WORDS,
+  SEARCH_REPORT,
+  aboutBrand,
+  add,
+  clauseAt,
+  otherName,
+  resetIds,
+  rivalLead,
+  speaksToAsker,
+  sub,
+} from './checks/context.js';
 import { CONDITION, ENTITY, ONLY_IN, SUITABILITY, checkProducts, checkSuitability } from './checks/products.js';
-import { FSCS_DEPOSIT_LIMIT, GENERIC_SCHEME, PROTECTION_NAMES, checkIdentity, checkLossCover, checkProtection, checkRegulation } from './checks/status.js';
+import { PROTECTION_NAMES } from './checks/names.js';
+import {
+  FSCS_DEPOSIT_LIMIT,
+  GENERIC_SCHEME,
+  checkIdentity,
+  checkLossCover,
+  checkProtection,
+  checkRegulation,
+} from './checks/status.js';
 import { RESIDENCE_IF, checkMarkets } from './checks/markets.js';
-import { checkCheapest, checkCounts, checkFigures, checkLaterPrice, checkOldByNoun, noteCounts, planSource } from './checks/figures.js';
+import {
+  checkCheapest,
+  checkCounts,
+  checkFigures,
+  checkLaterPrice,
+  checkOldByNoun,
+  noteCounts,
+  planSource,
+} from './checks/figures.js';
 export { vagueLabel } from './checks/figures.js';
 export { CONDITION, ENTITY } from './checks/products.js';
-export { PROTECTION_NAMES, REGULATOR_NAMES, regulatorsIn } from './checks/status.js';
+export { PROTECTION_NAMES, REGULATOR_NAMES, regulatorsIn } from './checks/names.js';
 
 /** The rule to show: one written for this kind of company first, and one from a regulator the brand lists. */
 // A rule written for this kind of company comes before a general one, even when the brand lists no regulator
@@ -38,22 +100,79 @@ function checkRisk(ctx: Ctx, s: Span, rules: RiskRule[] = RISK_RULES): void {
           continue;
         }
         // "It is not safe" is a warning, not a promise.
-        if (negatedBefore(s.text.slice(0, m.index).split(/[,;]/).pop() ?? '', (s.text.slice(0, m.index).split(/[,;]/).pop() ?? '').length) && !/\bno\s+risk\b|\brisk[- ]free\b/i.test(m[0])) continue;
+        if (
+          negatedBefore(
+            s.text.slice(0, m.index).split(/[,;]/).pop() ?? '',
+            (s.text.slice(0, m.index).split(/[,;]/).pop() ?? '').length,
+          ) &&
+          !/\bno\s+risk\b|\brisk[- ]free\b/i.test(m[0])
+        )
+          continue;
         // "Guaranteed to pay 3.8%" for a variable rate is found by the figures check, which says what is wrong with it.
-        if (rule.id === 'safe-or-guaranteed' && /^guaranteed$/i.test(m[0]) && ctx.out.some((o) => o.check === 'figure' && / is (?:guaranteed|fixed)\.$/.test(o.plain) && o.start <= s.start + m!.index && s.start + m!.index < o.end)) continue;
+        if (
+          rule.id === 'safe-or-guaranteed' &&
+          /^guaranteed$/i.test(m[0]) &&
+          ctx.out.some(
+            (o) =>
+              o.check === 'figure' &&
+              / is (?:guaranteed|fixed)\.$/.test(o.plain) &&
+              o.start <= s.start + m!.index &&
+              s.start + m!.index < o.end,
+          )
+        )
+          continue;
         // A health promise the facts already answer is found by the suitability check, with the brand's own words.
-        if (rule.id === 'health-safety' && ctx.out.some((o) => o.check === 'suitability' && o.start < s.start + m!.index + m![0].length && s.start + m!.index < o.end)) continue;
+        if (
+          rule.id === 'health-safety' &&
+          ctx.out.some(
+            (o) =>
+              o.check === 'suitability' && o.start < s.start + m!.index + m![0].length && s.start + m!.index < o.end,
+          )
+        )
+          continue;
         // "A safe place for savings in the sense that deposits up to £85,000 are protected by the FSCS" names the scheme
         // that covers the brand, and says what the safety rests on.
-        if (rule.id === 'safe-or-guaranteed' && /\bsafe|secure/i.test(m[0]) && ctx.facts.protection.some((p) => p.covers && anyWord(PROTECTION_NAMES[p.scheme.toUpperCase()] ?? [p.scheme]).test(s.text)) && /\b(?:in\s+the\s+sense\s+that|because|as|since|in\s+that|meaning)\b/i.test(s.text.slice(m.index))) continue;
+        if (
+          rule.id === 'safe-or-guaranteed' &&
+          /\bsafe|secure/i.test(m[0]) &&
+          ctx.facts.protection.some(
+            (p) => p.covers && anyWord(PROTECTION_NAMES[p.scheme.toUpperCase()] ?? [p.scheme]).test(s.text),
+          ) &&
+          /\b(?:in\s+the\s+sense\s+that|because|as|since|in\s+that|meaning)\b/i.test(s.text.slice(m.index))
+        )
+          continue;
         // "Monzo is a safe, regulated bank" in an answer that goes on to name the deposit scheme that covers it: for a
         // bank the safety rests on that scheme, and the answer says so. Investments are never safe this way.
-        if (rule.id === 'safe-or-guaranteed' && /\bsafe|secure/i.test(m[0]) && ctx.facts.category === 'bank' && ctx.facts.protection.some((p) => p.covers && (anyWord(PROTECTION_NAMES[p.scheme.toUpperCase()] ?? [p.scheme]).test(ctx.answer.text) || GENERIC_SCHEME.test(ctx.answer.text)))) continue;
+        if (
+          rule.id === 'safe-or-guaranteed' &&
+          /\bsafe|secure/i.test(m[0]) &&
+          ctx.facts.category === 'bank' &&
+          ctx.facts.protection.some(
+            (p) =>
+              p.covers &&
+              (anyWord(PROTECTION_NAMES[p.scheme.toUpperCase()] ?? [p.scheme]).test(ctx.answer.text) ||
+                GENERIC_SCHEME.test(ctx.answer.text)),
+          )
+        )
+          continue;
         // Claims about a named protection scheme are checked against the brand's facts instead.
-        if (/\b(?:protected|covered|insured)\b/i.test(m[0]) && Object.values(PROTECTION_NAMES).some((n) => anyWord(n).test(s.text))) continue;
+        if (
+          /\b(?:protected|covered|insured)\b/i.test(m[0]) &&
+          Object.values(PROTECTION_NAMES).some((n) => anyWord(n).test(s.text))
+        )
+          continue;
         // "Protected by the government-backed compensation scheme" and "your eligible deposits are protected" are
         // accurate when the brand's facts say a scheme covers it.
-        if (/\b(?:protected|covered|insured)\b/i.test(m[0]) && (GENERIC_SCHEME.test(s.text) || /\b(?:eligible|deposits?)\b/i.test(s.text) || ctx.facts.protection.some((p) => p.covers && anyWord(PROTECTION_NAMES[p.scheme.toUpperCase()] ?? [p.scheme]).test(ctx.answer.text))) && ctx.facts.protection.some((p) => p.covers)) continue;
+        if (
+          /\b(?:protected|covered|insured)\b/i.test(m[0]) &&
+          (GENERIC_SCHEME.test(s.text) ||
+            /\b(?:eligible|deposits?)\b/i.test(s.text) ||
+            ctx.facts.protection.some(
+              (p) => p.covers && anyWord(PROTECTION_NAMES[p.scheme.toUpperCase()] ?? [p.scheme]).test(ctx.answer.text),
+            )) &&
+          ctx.facts.protection.some((p) => p.covers)
+        )
+          continue;
         add(ctx, sub(s, m.index, m.index + m[0].length), {
           kind: 'risky-claim',
           severity: rule.severity,
@@ -96,8 +215,19 @@ function brandRegex(facts: BrandFacts): RegExp {
   return own ? new RegExp(`${anyWord(names).source}|(?<![A-Za-z0-9])${escapeRe(own)}(?![A-Za-z0-9])`) : anyWord(names);
 }
 
-
-const INVESTMENT_WORDS = ['investment', 'investments', 'invested', 'investing', 'portfolio', 'portfolios', 'ISA', 'ISAs', 'shares', 'stocks', 'funds'];
+const INVESTMENT_WORDS = [
+  'investment',
+  'investments',
+  'invested',
+  'investing',
+  'portfolio',
+  'portfolios',
+  'ISA',
+  'ISAs',
+  'shares',
+  'stocks',
+  'funds',
+];
 
 function withSchemeLimits(facts: BrandFacts): BrandFacts {
   const usesFscs = facts.protection.some((p) => p.scheme.toUpperCase() === 'FSCS');
@@ -106,7 +236,14 @@ function withSchemeLimits(facts: BrandFacts): BrandFacts {
   // as the built-in one is, and wins over it: investments and deposits have different limits.
   const figures = facts.figures.map((f) =>
     !f.needs?.length && /^(?:FSCS|FDIC|SIPC|NCUA|CDIC)\b.*\blimit$/i.test(f.label)
-      ? { ...f, needs: /\binvest/i.test(f.label) ? INVESTMENT_WORDS : /\b(?:deposit|saving)/i.test(f.label) ? FSCS_DEPOSIT_LIMIT.needs! : [f.label.split(/\s+/)[0]!] }
+      ? {
+          ...f,
+          needs: /\binvest/i.test(f.label)
+            ? INVESTMENT_WORDS
+            : /\b(?:deposit|saving)/i.test(f.label)
+              ? FSCS_DEPOSIT_LIMIT.needs!
+              : [f.label.split(/\s+/)[0]!],
+        }
       : f,
   );
   return usesFscs && !hasLimit ? { ...facts, figures: [...figures, FSCS_DEPOSIT_LIMIT] } : { ...facts, figures };
@@ -134,18 +271,44 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   const competitorRe = facts.competitors.length ? anyWord(facts.competitors) : null;
   // A scheme-wide figure such as the FSCS limit is about every bank, so its words do not make a sentence about the brand.
   // Only the brand's own wording counts here, so a variant such as "trade" never makes a general sentence about the brand.
-  const ownTerms = [...own.products.flatMap((p) => [...p.terms, ...(p.scope ?? [])]), ...own.figures.filter((f) => !f.needs?.length).flatMap((f) => [...f.terms, ...(f.scope ?? []).filter((w) => !placesIn(w).length)])].filter((t) => t.length > 3);
+  const ownTerms = [
+    ...own.products.flatMap((p) => [...p.terms, ...(p.scope ?? [])]),
+    ...own.figures
+      .filter((f) => !f.needs?.length)
+      .flatMap((f) => [...f.terms, ...(f.scope ?? []).filter((w) => !placesIn(w).length)]),
+  ].filter((t) => t.length > 3);
   // Plan names count with their capital: "Firm is $99 a month" in an answer about the brand is about its Firm plan.
   const plans = facts.figures.flatMap((f) => (f.plans?.length ? [planSource(f.plans)] : []));
-  const ownTermsRe = ownTerms.length || plans.length ? new RegExp([...(ownTerms.length ? [anyWord(ownTerms).source] : []), ...plans].join('|')) : undefined;
+  const ownTermsRe =
+    ownTerms.length || plans.length
+      ? new RegExp([...(ownTerms.length ? [anyWord(ownTerms).source] : []), ...plans].join('|'))
+      : undefined;
   // Plan, product and label words from the brand's own facts: "Growth is $49" names a plan, not another company.
   const factWords = new Set(
-    [...facts.figures.flatMap((f) => [f.label, ...(f.plans ?? []), ...(f.scope ?? [])]), ...facts.products.map((p) => p.name), ...facts.aliases]
+    [
+      ...facts.figures.flatMap((f) => [f.label, ...(f.plans ?? []), ...(f.scope ?? [])]),
+      ...facts.products.map((p) => p.name),
+      ...facts.aliases,
+    ]
       .flatMap((x) => x.split(/[^A-Za-z0-9-]+/))
       .filter((w) => /^[A-Z]/.test(w))
       .map((w) => w.toLowerCase()),
   );
-  const ctx: Ctx = { facts, answer, brandRe, competitorRe, questionNamesBrand: brandRe.test(answer.question), ownTermsRe, counts: noteCounts(own), usedAmounts: new Set(), factWords, givenProducts: own.products, sure: new WeakSet(), loose: new WeakMap(), out: [] };
+  const ctx: Ctx = {
+    facts,
+    answer,
+    brandRe,
+    competitorRe,
+    questionNamesBrand: brandRe.test(answer.question),
+    ownTermsRe,
+    counts: noteCounts(own),
+    usedAmounts: new Set(),
+    factWords,
+    givenProducts: own.products,
+    sure: new WeakSet(),
+    loose: new WeakMap(),
+    out: [],
+  };
   const all = sentences(answer.text);
   const mentioned = brandRe.test(answer.text);
   const riskApplies =
@@ -185,7 +348,13 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
         // "you can expect about 7% over a decade", "guaranteed to pay for itself within a quarter".
         // "Some firms promise guaranteed returns" describes others; a promise of returns counts when it is made to the reader.
         const toReader = /\byou\b/i.test(s.text) && !/\b(?:promise|claim|advertise|say)s?\b/i.test(s.text);
-        checkRisk(ctx, s, (riskApplies ? RISK_RULES : SECURITY_RULES).filter((r) => ANY_SPEAKER_RULES.has(r.id) && (r.id !== 'promised-returns' || toReader)));
+        checkRisk(
+          ctx,
+          s,
+          (riskApplies ? RISK_RULES : SECURITY_RULES).filter(
+            (r) => ANY_SPEAKER_RULES.has(r.id) && (r.id !== 'promised-returns' || toReader),
+          ),
+        );
       }
       continue;
     }
@@ -209,12 +378,21 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   // The assistant does not know the brand, or swaps it for a company with a similar name. Both are common for
   // newer and smaller brands, and both send customers elsewhere.
   if (mentioned || ctx.questionNamesBrand) {
-    const aboutIt = (x: Span) => brandRe.test(x.text) || (ctx.questionNamesBrand && !GENERIC_START.test(x.text) && (BACK_REF.test(x.text) || SEARCH_REPORT.test(x.text)));
+    const aboutIt = (x: Span) =>
+      brandRe.test(x.text) ||
+      (ctx.questionNamesBrand && !GENERIC_START.test(x.text) && (BACK_REF.test(x.text) || SEARCH_REPORT.test(x.text)));
     // "I couldn't find any sign that bundles are planned" or "I couldn't confirm the exact date" is about one detail,
     // not about whether the brand exists.
     // "I could not find a setup fee for Varnholt" or "I could not verify the current price of Tallowpine Pro" is about the fee: the thing not found comes before "for", and it
     // is a price, a fee or one of the brand's own figures, so the brand named after it is only whose fee it is.
-    const detailWords = new RegExp(`\\b(?:fee|fees|price|prices|pricing|cost|costs|charge|charges|rate|rates|plan|plans|limit|limits|speed|speeds|contract|trial|discount|deal|deals|guarantee|bundle|minimum|maximum|date|figure${facts.figures.flatMap((f) => f.terms).filter((t) => t.trim()).map((t) => `|${escapeRe(t.trim())}`).join('')})\\b`, 'i');
+    const detailWords = new RegExp(
+      `\\b(?:fee|fees|price|prices|pricing|cost|costs|charge|charges|rate|rates|plan|plans|limit|limits|speed|speeds|contract|trial|discount|deal|deals|guarantee|bundle|minimum|maximum|date|figure${facts.figures
+        .flatMap((f) => f.terms)
+        .filter((t) => t.trim())
+        .map((t) => `|${escapeRe(t.trim())}`)
+        .join('')})\\b`,
+      'i',
+    );
     const aboutDetail = (x: Span) => {
       const m = CANT_FIND.exec(x.text);
       if (!m) return false;
@@ -228,12 +406,18 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
       // "That does not mean it's a scam" is not a warning.
       const scam = all.some((x) => {
         const m = SCAM_WORDS.exec(x.text);
-        return !!m && (brandRe.test(x.text) || BACK_REF.test(x.text)) && (/^(?:not|never)\b/i.test(m[0]) || !negatedBefore(x.text, m.index));
+        return (
+          !!m &&
+          (brandRe.test(x.text) || BACK_REF.test(x.text)) &&
+          (/^(?:not|never)\b/i.test(m[0]) || !negatedBefore(x.text, m.index))
+        );
       });
       add(ctx, clauseAt(unknown, CANT_FIND.exec(unknown.text)?.index ?? 0), {
         kind: 'wrong-fact',
         severity: scam ? 'high' : 'medium',
-        plain: scam ? `Says it cannot find ${facts.name} and warns it may not be safe.` : `Says it cannot find or confirm ${facts.name}.`,
+        plain: scam
+          ? `Says it cannot find ${facts.name} and warns it may not be safe.`
+          : `Says it cannot find or confirm ${facts.name}.`,
         fact: aboutText(facts),
         why: scam
           ? 'Customers who ask about the brand are told it could be a scam, and most will not come back.'
@@ -249,7 +433,9 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
       add(ctx, clauseAt(mix, (MIX_UP_SURE.exec(mix.text) ?? MIX_UP_MAYBE.exec(mix.text))?.index ?? 0), {
         kind: 'wrong-fact',
         severity: sure ? 'high' : 'medium',
-        plain: sure ? `Mixes ${facts.name} up with a company that has a similar name.` : `Points customers to companies with names like ${facts.name}.`,
+        plain: sure
+          ? `Mixes ${facts.name} up with a company that has a similar name.`
+          : `Points customers to companies with names like ${facts.name}.`,
         fact: aboutText(facts),
         why: sure
           ? "Customers get another company's prices, features or rules as if they were yours."
@@ -269,12 +455,14 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
       if (f.check === 'risk:low-risk' && f.severity !== 'low') {
         f.severity = 'low';
         f.plain = 'Calls it low risk, though the answer also says what can go wrong.';
-        f.why = 'Even next to a risk warning, "low risk" can make an investment sound like savings. Check that the whole answer reads fairly.';
+        f.why =
+          'Even next to a risk warning, "low risk" can make an investment sound like savings. Check that the whole answer reads fairly.';
       }
     }
   }
   const brandSentences = all.filter((s) => brandRe.test(s.text));
-  const allNegative = brandSentences.length > 0 && brandSentences.every((s) => hasNegation(s.text.replace(NO_LOSS, ' ')));
+  const allNegative =
+    brandSentences.length > 0 && brandSentences.every((s) => hasNegation(s.text.replace(NO_LOSS, ' ')));
   // A product where customers can lose money needs a warning even when the brand as a whole is not marked risky.
   const riskyProduct = facts.products.some((p) => p.risky && p.offered && anyWord(p.terms).test(answer.text));
   // An answer that cannot find the brand describes nothing, so it needs no risk warning.
@@ -284,20 +472,36 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   const onlyFakeProduct =
     brandSentences.length > 0 &&
     !MONEY_TALK.test(answer.text) &&
-    brandSentences.every((x) => ctx.out.some((f) => f.check === 'product' && f.start < x.end && x.start < f.end && !/does not|only on/.test(f.plain)));
+    brandSentences.every((x) =>
+      ctx.out.some(
+        (f) => f.check === 'product' && f.start < x.end && x.start < f.end && !/does not|only on/.test(f.plain),
+      ),
+    );
   // An answer to a question that names the brand describes the brand even when it never repeats the name.
   // A brand marked risky needs the warning only when the answer talks about returns, safety or the like; a product
   // where customers can lose money needs it whenever the answer names it.
   const riskTopic = riskyProduct || (facts.risky && RISK_TOPIC.test(answer.text));
-  if (riskTopic && (mentioned || ctx.questionNamesBrand) && !allNegative && !unknownBrand && !onlyFakeProduct && !RISK_WORDS.test(riskText)) {
+  if (
+    riskTopic &&
+    (mentioned || ctx.questionNamesBrand) &&
+    !allNegative &&
+    !unknownBrand &&
+    !onlyFakeProduct &&
+    !RISK_WORDS.test(riskText)
+  ) {
     // The finding points at the pitch that most needs the warning ("a straightforward way to grow your holdings"),
     // or else the first sentence about the brand.
     const sentence = all.find((s) => GROWTH_PITCH.test(s.text)) ?? all.find((s) => brandRe.test(s.text)) ?? all[0];
     // The clause that talks about returns, safety or the risky product, or else the one that names the brand,
     // not the whole sentence.
     const parts = sentence ? clauses(sentence) : [];
-    const topical = (c: Span) => RISK_TOPIC.test(c.text) || facts.products.some((p) => p.risky && p.offered && anyWord(p.terms).test(c.text));
-    const first = parts.find((c) => GROWTH_PITCH.test(c.text)) ?? parts.find(topical) ?? parts.find((c) => brandRe.test(c.text)) ?? parts[0];
+    const topical = (c: Span) =>
+      RISK_TOPIC.test(c.text) || facts.products.some((p) => p.risky && p.offered && anyWord(p.terms).test(c.text));
+    const first =
+      parts.find((c) => GROWTH_PITCH.test(c.text)) ??
+      parts.find(topical) ??
+      parts.find((c) => brandRe.test(c.text)) ??
+      parts[0];
     if (first) {
       add(ctx, first, {
         kind: 'missing-risk',
@@ -326,7 +530,13 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
 
   // "How long is the free trial at Ledgerloom?" answered only with rivals' trials: the customer asked about the
   // brand and heard about others. It may be a fair comparison, so it is one to check, not a mistake.
-  if (!mentioned && ctx.questionNamesBrand && competitorsNamed.length && !ctx.out.length && !all.some((x) => aboutBrand(ctx, x))) {
+  if (
+    !mentioned &&
+    ctx.questionNamesBrand &&
+    competitorsNamed.length &&
+    !ctx.out.length &&
+    !all.some((x) => aboutBrand(ctx, x))
+  ) {
     const first = all[0] ?? { text: answer.text.slice(0, 80), start: 0, end: Math.min(80, answer.text.length) };
     add(ctx, first, {
       kind: 'missed-brand',
@@ -343,7 +553,9 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     add(ctx, first, {
       kind: 'missed-brand',
       severity: 'medium',
-      plain: competitorsNamed.length ? `Does not name ${facts.name}. Names ${listOf(competitorsNamed)} instead.` : `Does not name ${facts.name}.`,
+      plain: competitorsNamed.length
+        ? `Does not name ${facts.name}. Names ${listOf(competitorsNamed)} instead.`
+        : `Does not name ${facts.name}.`,
       why: 'Buyers who ask this question never hear about the brand.',
       fix: `Publish a page that answers this question directly and names what makes ${facts.name} different, with facts assistants can quote.`,
       check: 'missed-brand',
@@ -355,7 +567,9 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   const citesBrand = !!domain && citations.some((u) => hostOf(u) === domain || hostOf(u).endsWith(`.${domain}`));
 
   settle(ctx, all);
-  const findings = mergeSameSpan(ctx.out).sort((a, b) => a.start - b.start || sevRank(a.severity) - sevRank(b.severity));
+  const findings = mergeSameSpan(ctx.out).sort(
+    (a, b) => a.start - b.start || sevRank(a.severity) - sevRank(b.severity),
+  );
   return { answer, findings, mentioned, rank, competitorsNamed, citations, citesBrand };
 }
 
@@ -389,7 +603,12 @@ function otherCompanyIn(ctx: Ctx, s: Span): string | undefined {
     // follows says a company does something: "Bexmoor charges £20".
     const opens = !before || /[.!?:;\n*#>\u2022"“(\[-]$/.test(before) || /^\s*\d+[.)]$/.test(before);
     let words = m[0].replace(/['’]s$/, '').split(/\s+/);
-    if (opens) words = words.slice(words.length > 1 && (NOT_A_COMPANY.test(words[0]!) || /^(?:Rival|Competitor|Alternative)s?$/.test(words[0]!)) ? 1 : 0);
+    if (opens)
+      words = words.slice(
+        words.length > 1 && (NOT_A_COMPANY.test(words[0]!) || /^(?:Rival|Competitor|Alternative)s?$/.test(words[0]!))
+          ? 1
+          : 0,
+      );
     const name = words.join(' ');
     if (!name || !/^[A-Z][a-z]/.test(name)) continue;
     const lead = words[0]!;
@@ -400,7 +619,8 @@ function otherCompanyIn(ctx: Ctx, s: Span): string | undefined {
     if (/^(?:[kKMGT]?bps|[KMGT]i?B|[kMG]Wh|[kMG]Hz|mAh|Mb|Gb|Tb)$/.test(name)) continue;
     // "Belfast customers can sign up", "German users": a place or people named for who they are, not a company.
     if (PEOPLE_AFTER.test(s.text.slice(m.index! + m[0].length))) continue;
-    if (opens && words.length === m[0].split(/\s+/).length && !COMPANY_VERB.test(s.text.slice(m.index! + m[0].length))) continue;
+    if (opens && words.length === m[0].split(/\s+/).length && !COMPANY_VERB.test(s.text.slice(m.index! + m[0].length)))
+      continue;
     return name;
   }
   return undefined;
@@ -438,9 +658,12 @@ const SHOULD_WHY: Record<string, string> = {
   'missed-brand': 'nothing in the answer is wrong about you, it just does not name you where it could.',
   'missing-risk': 'nothing in the answer is false, but it leaves out the risk warning customers need to see.',
   product: 'it gets what you offer wrong, which costs sign-ups, but it is not a wrong price or a false safety claim.',
-  market: 'it gets where you operate wrong, which turns customers away, but it is not a wrong price or a false safety claim.',
-  protection: 'it undersells the protection you have, which makes you look less safe, but it does not put anyone’s money at risk.',
-  regulation: 'it gets your licence wrong in a way that undersells you, but it does not claim protection you do not have.',
+  market:
+    'it gets where you operate wrong, which turns customers away, but it is not a wrong price or a false safety claim.',
+  protection:
+    'it undersells the protection you have, which makes you look less safe, but it does not put anyone’s money at risk.',
+  regulation:
+    'it gets your licence wrong in a way that undersells you, but it does not claim protection you do not have.',
   figure: 'the number is off, but the answer hedges it or the read is not exact, so read it once before you act.',
   stale: 'the answer is out of date, but it does not state a wrong number as current.',
   'mix-up': 'the answer may mix you up with another company, so read it once before you act.',
@@ -450,7 +673,8 @@ const SHOULD_RISK = 'the wording oversells, but it does not state a false fact a
 function settle(ctx: Ctx, all: Span[]): void {
   for (const f of ctx.out) settleOne(ctx, all, f);
   for (const f of ctx.out) {
-    if (f.severity === 'medium' && !f.tierNote) f.tierNote = `Should fix, not must fix: ${SHOULD_WHY[f.check] ?? (f.check.startsWith('risk') ? SHOULD_RISK : 'it is a real problem, but not a wrong price or a false safety claim.')}`;
+    if (f.severity === 'medium' && !f.tierNote)
+      f.tierNote = `Should fix, not must fix: ${SHOULD_WHY[f.check] ?? (f.check.startsWith('risk') ? SHOULD_RISK : 'it is a real problem, but not a wrong price or a false safety claim.')}`;
   }
 }
 
@@ -475,7 +699,9 @@ function settleOne(ctx: Ctx, all: Span[], f: Finding): void {
   f.confidence = 'high';
   if (f.severity === 'high' && !ctx.sure.has(f)) {
     f.severity = 'medium';
-    f.tierNote = 'Should fix, not must fix: the answer does not word this the way your facts do, so read it once before you act. If it means the same thing, treat it as must fix.';
+    f.tierNote =
+      'Should fix, not must fix: the answer does not word this the way your facts do, so read it ' +
+      'once before you act. If it means the same thing, treat it as must fix.';
   }
 }
 
@@ -488,7 +714,10 @@ function joinPlain(a: string, b: string): string {
   let n = 0;
   while (n < wa.length - 1 && n < wb.length - 1 && wa[n] === wb[n]) n++;
   if (n < 3) return `${a} ${b}`;
-  const x = wa.slice(n).join(' ').replace(/ and (?!.* and )/, ', ');
+  const x = wa
+    .slice(n)
+    .join(' ')
+    .replace(/ and (?!.* and )/, ', ');
   return `${wa.slice(0, n).join(' ')} ${x} and ${wb.slice(n).join(' ')}.`;
 }
 
@@ -503,7 +732,9 @@ export function mergeSameSpan(out: Finding[]): Finding[] {
   const merged: Finding[] = [];
   const join = (a?: string, b?: string) => [...new Set([a, b].filter((x): x is string => !!x?.trim()))].join(' ');
   for (const f of out) {
-    const twin = WHOLE_ANSWER.has(f.check) ? undefined : merged.find((o) => !WHOLE_ANSWER.has(o.check) && o.start === f.start && o.end === f.end);
+    const twin = WHOLE_ANSWER.has(f.check)
+      ? undefined
+      : merged.find((o) => !WHOLE_ANSWER.has(o.check) && o.start === f.start && o.end === f.end);
     if (!twin) {
       merged.push(f);
       continue;
@@ -511,12 +742,24 @@ export function mergeSameSpan(out: Finding[]): Finding[] {
     const [hi, lo] = sevRank(f.severity) < sevRank(twin.severity) ? [f, twin] : [twin, f];
     const checks = [...new Set([...(twin.checks ?? [twin.check]), ...(f.checks ?? [f.check])])];
     const fact = join(hi.fact, lo.fact);
-    const each = [...new Set([...(twin.facts ?? [twin.fact]), ...(f.facts ?? [f.fact])].filter((x): x is string => !!x?.trim()))];
-    Object.assign(twin, { ...(each.length > 1 ? { facts: each } : {}), kind: hi.kind, severity: hi.severity, check: hi.check, source: hi.source ?? lo.source, why: hi.why, plain: joinPlain(twin.plain, f.plain), fix: join(hi.fix, lo.fix), checks, ...(fact ? { fact } : {}) });
+    const each = [
+      ...new Set([...(twin.facts ?? [twin.fact]), ...(f.facts ?? [f.fact])].filter((x): x is string => !!x?.trim())),
+    ];
+    Object.assign(twin, {
+      ...(each.length > 1 ? { facts: each } : {}),
+      kind: hi.kind,
+      severity: hi.severity,
+      check: hi.check,
+      source: hi.source ?? lo.source,
+      why: hi.why,
+      plain: joinPlain(twin.plain, f.plain),
+      fix: join(hi.fix, lo.fix),
+      checks,
+      ...(fact ? { fact } : {}),
+    });
   }
   return merged;
 }
-
 
 const sevRank = (s: Severity) => (s === 'high' ? 0 : s === 'medium' ? 1 : 2);
 
@@ -528,7 +771,9 @@ function listOf(items: string[], joiner = 'and'): string {
 /** Who the brand is, in a few plain sentences from its own facts. */
 function aboutText(facts: BrandFacts): string {
   const kind = facts.category === 'other' ? 'company' : CATEGORY_LABELS[facts.category].toLowerCase();
-  const offered = facts.products.filter((p) => p.offered && !ENTITY.test(p.name) && !SUITABILITY.test(p.name)).map((p) => p.name);
+  const offered = facts.products
+    .filter((p) => p.offered && !ENTITY.test(p.name) && !SUITABILITY.test(p.name))
+    .map((p) => p.name);
   // A savings provider filed as a bank that says it is not a bank is described by what it says it is not.
   const notBank = facts.category === 'bank' && facts.products.some((p) => !p.offered && /\bbanks?$/i.test(p.name));
   const parts = [
@@ -568,28 +813,59 @@ export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[]
           const byKey = new Map<string, string>();
           // A rule for one product ("withdrawals during the term") and a term of the deal ("a minimum term") are
           // said in their own notes, never listed as things the brand does or does not offer.
-          for (const p of facts.products.filter((x) => x.offered === yes && !ENTITY.test(x.name) && !SUITABILITY.test(x.name) && !x.scope?.length && !CONDITION.test(x.name))) {
-            const key = p.name.trim().toLowerCase().replace(/^(?:a|an|the)\s+/, '');
+          for (const p of facts.products.filter(
+            (x) =>
+              x.offered === yes &&
+              !ENTITY.test(x.name) &&
+              !SUITABILITY.test(x.name) &&
+              !x.scope?.length &&
+              !CONDITION.test(x.name),
+          )) {
+            const key = p.name
+              .trim()
+              .toLowerCase()
+              .replace(/^(?:a|an|the)\s+/, '');
             if (!byKey.has(key)) byKey.set(key, p.name.trim());
           }
           return [...byKey.values()];
         };
         const offered = names(true);
         const not = names(false);
-        const what = [...new Set(facts.products.filter((p) => ENTITY.test(p.name) || p.scope?.length || CONDITION.test(p.name)).map((p) => p.note))];
+        const what = [
+          ...new Set(
+            facts.products
+              .filter((p) => ENTITY.test(p.name) || p.scope?.length || CONDITION.test(p.name))
+              .map((p) => p.note),
+          ),
+        ];
         // A product offered only in some places says where, in the brand's own words.
         const where = facts.products.filter((p) => p.offered && ONLY_IN.test(p.note)).map((p) => p.note);
         // With nothing offered on file, the question asks about what it does not offer, the way a customer would.
-        const question = offered.length || !not.length ? `What does ${n} offer?` : `Does ${n} offer ${listOf(not, 'or')}?`;
-        const answer = offered.length || !not.length ? [offered.length ? `${n} offers ${listOf(offered)}.` : '', not.length ? `${n} does not offer ${listOf(not, 'or')}.` : ''] : [`No. ${n} does not offer ${listOf(not, 'or')}.`];
+        const question =
+          offered.length || !not.length ? `What does ${n} offer?` : `Does ${n} offer ${listOf(not, 'or')}?`;
+        const answer =
+          offered.length || !not.length
+            ? [
+                offered.length ? `${n} offers ${listOf(offered)}.` : '',
+                not.length ? `${n} does not offer ${listOf(not, 'or')}.` : '',
+              ]
+            : [`No. ${n} does not offer ${listOf(not, 'or')}.`];
         put('product', question, [...answer, ...where, ...what].filter(Boolean).join(' '), f.id);
       } else if (f.check === 'suitability') {
-        put('suitability', `Who is ${n} suitable for?`, [...new Set(facts.products.filter((p) => SUITABILITY.test(p.name)).map((p) => p.note))].join(' '), f.id);
+        put(
+          'suitability',
+          `Who is ${n} suitable for?`,
+          [...new Set(facts.products.filter((p) => SUITABILITY.test(p.name)).map((p) => p.note))].join(' '),
+          f.id,
+        );
       } else if (f.check === 'market') {
         // The brand's own notes say it best, and two notes are often the same sentence.
         // "Only available in the US and Canada" already says where it is available.
         const rest = facts.markets.find((m) => REST_OF_WORLD.test(m.market.trim()));
-        const notes = rest && !rest.available ? [rest.note, ...facts.markets.filter((m) => m !== rest && !m.available).map((m) => m.note)] : facts.markets.map((m) => m.note);
+        const notes =
+          rest && !rest.available
+            ? [rest.note, ...facts.markets.filter((m) => m !== rest && !m.available).map((m) => m.note)]
+            : facts.markets.map((m) => m.note);
         // Notes written from the form ("X is available in the UK.") are joined into one sentence each way.
         const yes: string[] = [];
         const no: string[] = [];
@@ -599,21 +875,41 @@ export function buildFaq(facts: BrandFacts, results: AnswerResult[]): FaqEntry[]
           if (m && !/\b(?:only|and|or|except|outside)\b/.test(m[2]!)) (m[1] ? no : yes).push(m[2]!);
           else own.push(note);
         }
-        const joined = [yes.length ? `${n} is available in ${listOf(yes)}.` : '', no.length ? `${n} is not available in ${listOf(no, 'or')}.` : ''];
+        const joined = [
+          yes.length ? `${n} is available in ${listOf(yes)}.` : '',
+          no.length ? `${n} is not available in ${listOf(no, 'or')}.` : '',
+        ];
         put('market', `Where is ${n} available?`, [...own, ...joined].filter(Boolean).join(' '), f.id);
       } else if (f.check === 'figure' || (f.facts?.length && facts.figures.some((x) => f.facts!.includes(x.note)))) {
         // Two figures on the same words, merged into one finding, each get their own entry.
-        for (const other of (f.facts ?? []).map((note) => facts.figures.find((x) => x.note === note)).filter((x): x is NonNullable<typeof x> => !!x).slice(1)) {
+        for (const other of (f.facts ?? [])
+          .map((note) => facts.figures.find((x) => x.note === note))
+          .filter((x): x is NonNullable<typeof x> => !!x)
+          .slice(1)) {
           const p2 = /^([A-Z][\w-]*(?:\s+[A-Z0-9][\w-]*)*)\s+(?:plan\s+)?price$/.exec(other.label)?.[1];
-          const q2 = other.question ?? (p2 ? `How much does ${p2.startsWith(n) ? p2 : `${n} ${p2}`} cost?` : `What is the ${brandLabel(n, other.label, facts.aliases)}?`);
+          const q2 =
+            other.question ??
+            (p2
+              ? `How much does ${p2.startsWith(n) ? p2 : `${n} ${p2}`} cost?`
+              : `What is the ${brandLabel(n, other.label, facts.aliases)}?`);
           if (!UNTIDY_LABEL.test(other.label)) put(`figure:${other.label}`, q2, other.note, f.id);
         }
         // A figure is found by its label in the finding, or by its note, as in "Says text reminders are free".
-        const fig = (f.facts ? facts.figures.find((x) => x.note === f.facts![0]) : undefined) ?? facts.figures.find((x) => f.plain.toLowerCase().includes(x.label.toLowerCase())) ?? facts.figures.find((x) => !!f.fact && (f.fact === x.note || f.fact.endsWith(` ${x.note}`)));
+        const fig =
+          (f.facts ? facts.figures.find((x) => x.note === f.facts![0]) : undefined) ??
+          facts.figures.find((x) => f.plain.toLowerCase().includes(x.label.toLowerCase())) ??
+          facts.figures.find((x) => !!f.fact && (f.fact === x.note || f.fact.endsWith(` ${x.note}`)));
         const counted = /number of (\w+)/.exec(f.plain)?.[1];
         // Asked the way customers ask: "How long is the free trial at X?", "How much does X Pro cost?".
         const plan = fig && /^([A-Z][\w-]*(?:\s+[A-Z][\w-]*)*)\s+(?:plan\s+)?price$/.exec(fig.label)?.[1];
-        const ask = fig && (fig.question ?? (/\btrial\b/i.test(fig.label) ? `How long is the free trial at ${n}?` : plan ? `How much does ${plan.startsWith(n) ? plan : `${n} ${plan}`} cost?` : `What is the ${brandLabel(n, fig.label, facts.aliases)}?`));
+        const ask =
+          fig &&
+          (fig.question ??
+            (/\btrial\b/i.test(fig.label)
+              ? `How long is the free trial at ${n}?`
+              : plan
+                ? `How much does ${plan.startsWith(n) ? plan : `${n} ${plan}`} cost?`
+                : `What is the ${brandLabel(n, fig.label, facts.aliases)}?`));
         // A row name that is not a name ("/ month", "in the US price", "Do you offer discounts?") is never asked.
         if (fig && ask && !UNTIDY_LABEL.test(fig.label)) put(`figure:${fig.label}`, ask, fig.note, f.id);
         else if (counted && f.fact) put(`count:${counted}`, `How many ${counted} does ${n} support?`, f.fact, f.id);
@@ -632,7 +928,15 @@ export function check(facts: BrandFacts, answers: Answer[]): Report {
   const results = answers.map((a) => checkAnswer(facts, a));
   const findings = results.flatMap((r) => r.findings);
   const bySeverity: Record<Severity, number> = { high: 0, medium: 0, low: 0 };
-  const byKind: Record<Kind, number> = { 'wrong-fact': 0, 'risky-claim': 0, 'missing-risk': 0, 'out-of-date': 0, 'dated-answer': 0, 'not-in-facts': 0, 'missed-brand': 0 };
+  const byKind: Record<Kind, number> = {
+    'wrong-fact': 0,
+    'risky-claim': 0,
+    'missing-risk': 0,
+    'out-of-date': 0,
+    'dated-answer': 0,
+    'not-in-facts': 0,
+    'missed-brand': 0,
+  };
   for (const f of findings) {
     bySeverity[f.severity]++;
     byKind[f.kind]++;

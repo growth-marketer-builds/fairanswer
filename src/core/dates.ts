@@ -1,5 +1,18 @@
 // One date format everywhere, whatever the browser's language: "4 December 2026".
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 /** "2026-12-04" becomes "4 December 2026". Anything else is returned as it is. */
 export function longDate(iso: string): string {

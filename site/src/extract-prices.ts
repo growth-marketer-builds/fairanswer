@@ -12,8 +12,14 @@ const FREE_SAID = new RegExp(
   'i',
 );
 const LIMIT_LEAD = /\b(?:up\s+to|upto|(?:the\s+)?first|below|under|less\s+than)\s+$/i;
-const AFTER_BEFORE =
-  /(?:\bthen|\bthereafter|\bafter\s+(?:that|which|this)|\b(?:above|beyond|over|past)\s+(?:that|this|which|it)|\bon\s+(?:anything|everything|amounts?)\s+(?:above|beyond|over)(?:\s+(?:that|this|it))?)\s*,?\s*(?:(?:we|you|it|they)\s+(?:charge|pay)s?\s+|(?:the\s+)?(?:fee|charge|cost)\s+(?:is|becomes)\s+|(?:it|there)\s+is\s+|it\s+costs\s+|costs?\s+|(?:a|an)\s+)?(?:just\s+|only\s+)?$/i;
+const AFTER_BEFORE = new RegExp(
+  String.raw`(?:\bthen|\bthereafter|\bafter\s+(?:that|which|this)|\b(?:above|beyond|over` +
+    String.raw`|past)\s+(?:that|this|which|it)|\bon\s+(?:anything|everything|amounts?)\s+(?:above|beyond` +
+    String.raw`|over)(?:\s+(?:that|this|it))?)\s*,?\s*(?:(?:we|you|it|they)\s+(?:charge|pay)s?\s+` +
+    String.raw`|(?:the\s+)?(?:fee|charge|cost)\s+(?:is|becomes)\s+|(?:it|there)\s+is\s+|it\s+costs\s+` +
+    String.raw`|costs?\s+|(?:a|an)\s+)?(?:just\s+|only\s+)?$`,
+  'i',
+);
 const AFTER_AFTER = new RegExp(
   String.raw`^\s*(?:(?:fee|charge)\s+)?(?:applies\s+)?` +
     String.raw`(?:after\s+(?:that|this)|thereafter|(?:above|beyond|over|past)\s+(?:that|this|it)` +
@@ -22,7 +28,13 @@ const AFTER_AFTER = new RegExp(
   'i',
 );
 export const PERIOD = /\b(?:per|a|an|each|every)\s+(day|week|month|year)\b|\b(daily|weekly|monthly|yearly|annually)\b/i;
-export const PERIOD_WORD: Record<string, string> = { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year', annually: 'year' };
+export const PERIOD_WORD: Record<string, string> = {
+  daily: 'day',
+  weekly: 'week',
+  monthly: 'month',
+  yearly: 'year',
+  annually: 'year',
+};
 
 /** "Withdrawals" reads "withdrawal" before "fee". */
 export const singular = (s: string) => (/[a-z]{3}$/i.test(s) ? s.replace(/(?<![sui])s$/i, '') : s);
@@ -47,10 +59,18 @@ export function tiers(line: string, heading: string): Tier[] {
     from = base + said[i]!.length;
     // "Free up to $500 a month. Over that, we charge 2%." reads the charge from the next sentence.
     const next = said[i + 1];
-    const sentence = next && /^(?:over|above|beyond|after|past|then|thereafter)\b/i.test(next) ? line.slice(base, line.indexOf(next, from) + next.length) : said[i]!;
+    const sentence =
+      next && /^(?:over|above|beyond|after|past|then|thereafter)\b/i.test(next)
+        ? line.slice(base, line.indexOf(next, from) + next.length)
+        : said[i]!;
     const free = FREE_SAID.exec(sentence);
     if (!free) continue;
-    const all = [...sentence.matchAll(sums)].map((m) => ({ text: m[0], at: m.index!, end: m.index! + m[0].length, money: MONEY.test(m[0]) && !PERCENT.test(m[0]) }));
+    const all = [...sentence.matchAll(sums)].map((m) => ({
+      text: m[0],
+      at: m.index!,
+      end: m.index! + m[0].length,
+      money: MONEY.test(m[0]) && !PERCENT.test(m[0]),
+    }));
     // The free sum: money after "up to", "the first" or "below", with "free" or "no fee" in the same part of the sentence.
     const limit = all.find((x) => {
       if (!x.money || !LIMIT_LEAD.test(sentence.slice(0, x.at))) return false;
@@ -59,7 +79,12 @@ export function tiers(line: string, heading: string): Tier[] {
     });
     if (!limit) continue;
     // The charge past it: a sum with "then" or "after that" before it, or "after that" or "beyond that" after it.
-    const fee = all.find((x) => x !== limit && (AFTER_BEFORE.test(sentence.slice(Math.max(limit.end, x.at - 60), x.at)) || AFTER_AFTER.test(sentence.slice(x.end))));
+    const fee = all.find(
+      (x) =>
+        x !== limit &&
+        (AFTER_BEFORE.test(sentence.slice(Math.max(limit.end, x.at - 60), x.at)) ||
+          AFTER_AFTER.test(sentence.slice(x.end))),
+    );
     if (!fee) continue;
     // What is free: the words before the first of the free words, the limit and the fee, such as "Cash withdrawals:".
     // Only the part of the sentence that holds the limit counts: in "Spending abroad has no fees, and cash
@@ -69,7 +94,9 @@ export function tiers(line: string, heading: string): Tier[] {
     const freeHere = new RegExp(FREE_SAID.source, 'i').exec(sentence.slice(partStart, limit.at));
     if (partStart && !freeHere) partStart = 0;
     const freeAt = freeHere ? partStart + freeHere.index : free.index;
-    const leadAt = sentence.slice(0, limit.at).search(/\b(?:up\s+to|upto|(?:for|on|of)\s+(?:the\s+)?first|the\s+first|first|below|under|less\s+than)\s+$/i);
+    const leadAt = sentence
+      .slice(0, limit.at)
+      .search(/\b(?:up\s+to|upto|(?:for|on|of)\s+(?:the\s+)?first|the\s+first|first|below|under|less\s+than)\s+$/i);
     const lead = Math.min(freeAt, leadAt < 0 ? Infinity : leadAt, fee.at);
     const whatOf = (from: number) =>
       tidy(
@@ -83,7 +110,10 @@ export function tiers(line: string, heading: string): Tier[] {
     if (partStart && (!what || /^(?:it|it['’]s|this|that|they|there)$/i.test(what))) what = whatOf(0);
     // "Free ATM withdrawals up to £400 a month": what is free comes after the word "free".
     if (!what && freeAt === lead && /^free$/i.test((freeHere ?? free)[0]) && leadAt > freeAt) {
-      const after = tidy(sentence.slice(freeAt + (freeHere ?? free)[0].length, leadAt)).replace(/\s+(?:are|is|of)$/i, '');
+      const after = tidy(sentence.slice(freeAt + (freeHere ?? free)[0].length, leadAt)).replace(
+        /\s+(?:are|is|of)$/i,
+        '',
+      );
       if (after && words(after) <= 4 && /^[A-Za-z]/.test(after)) what = after;
     }
     what = what || heading;
@@ -117,25 +147,56 @@ export function volumeTiers(line: string): { label: string; value: string; at: n
     const rates = [...sentence.matchAll(new RegExp(PERCENT.source, 'g'))];
     if (rates.length < 2) continue;
     const banded = rates.every((r) =>
-      /^\s*(?:(?:a|per)\s+(?:year|month|annum)\s+)?(?:(?:for|on)\s+(?:the\s+)?(?:(?:amounts?|volumes?|trades?|part|portion|anything|everything|balances?|rest)\s+)?)?(?:(?:the\s+)?first|up\s+to|to|from|above|over|below|under|between|beyond)\s+(?:[£$€]?\s?\d|that\b|this\b)/i.test(sentence.slice(r.index! + r[0].length)),
+      new RegExp(
+        String.raw`^\s*(?:(?:a|per)\s+(?:year|month|annum)\s+)?(?:(?:for|on)\s+(?:the\s+)?(?:(?:amounts?` +
+          String.raw`|volumes?|trades?|part|portion|anything|everything|balances?` +
+          String.raw`|rest)\s+)?)?(?:(?:the\s+)?first|up\s+to|to|from|above|over|below|under|between` +
+          String.raw`|beyond)\s+(?:[£$€]?\s?\d|that\b|this\b)`,
+        'i',
+      ).test(sentence.slice(r.index! + r[0].length)),
     );
     if (!banded) continue;
     const before0 = sentence.slice(0, rates[0]!.index!);
     // "Lumivo Pay charges a tiered fee per transfer: 0.60% on the first £1,000" is the transfer fee, and
     // "Quillmere charges a custody fee of 0.40% a year on the first £50,000" the custody fee.
-    const charged = /\b(?:charges?|has|uses|takes|applies)\s+(?:a\s+|an\s+)?(?:tiered\s+|banded\s+)?((?:[a-z-]+\s+)?(?:fee|commission|charge|rate|spread)s?)(?:\s+(?:per|on|for)\s+(?:each\s+|every\s+)?([a-z]{3,}))?(?:\s+of)?\s*:?\s*$/i.exec(before0.split(/,\s*/).pop()!);
+    const charged = new RegExp(
+      String.raw`\b(?:charges?|has|uses|takes|applies)\s+(?:a\s+|an\s+)?(?:tiered\s+` +
+        String.raw`|banded\s+)?((?:[a-z-]+\s+)?(?:fee|commission|charge|rate|spread)s?)(?:\s+(?:per|on` +
+        String.raw`|for)\s+(?:each\s+|every\s+)?([a-z]{3,}))?(?:\s+of)?\s*:?\s*$`,
+      'i',
+    ).exec(before0.split(/,\s*/).pop()!);
     const lead = charged
       ? `${charged[2] ? `${singular(charged[2])} ` : ''}${charged[1]!.replace(/^(?:tiered|banded|flat)\s+/i, '')}`
-      : tidy(before0.split(':')[0]!.replace(/\s+(?:depends?|var(?:y|ies)|are|is|based|tiered|set|ranges?|go(?:es)?|starts?|falls?|drops?)\b.*$/i, ''));
+      : tidy(
+          before0
+            .split(':')[0]!
+            .replace(
+              /\s+(?:depends?|var(?:y|ies)|are|is|based|tiered|set|ranges?|go(?:es)?|starts?|falls?|drops?)\b.*$/i,
+              '',
+            ),
+        );
     if (!lead || words(lead) > 4 || !/\b(?:fees?|commission|charges?|rates?|spreads?)$/i.test(lead)) continue;
     const label = lead.replace(/^\w/, (c) => c.toUpperCase()).replace(/\b(fee|charge|rate|spread)s$/i, '$1');
     // A worked example after the bands ("so £60,000 costs £220 a year") is not part of the fee.
     const body = sentence.slice(rates[0]!.index!).split(/,?\s+(?:so|which\s+(?:is|means|comes\s+to))\b/i)[0]!;
-    const value = body.replace(/[.;!?]+$/, '').replace(/,?\s+and\s+(?=\d)/g, ', ').trim();
-    const all = [...sentence.slice(rates[0]!.index!).matchAll(new RegExp(`${MONEY.source}|${PERCENT.source}`, 'gi'))].map((m) => at0 + rates[0]!.index! + m.index!);
+    const value = body
+      .replace(/[.;!?]+$/, '')
+      .replace(/,?\s+and\s+(?=\d)/g, ', ')
+      .trim();
+    const all = [
+      ...sentence.slice(rates[0]!.index!).matchAll(new RegExp(`${MONEY.source}|${PERCENT.source}`, 'gi')),
+    ].map((m) => at0 + rates[0]!.index! + m.index!);
     // "Transfer fee" is also said "a fee on transfers" or "a fee per transfer".
     const thing = /^(\w+)\s+(fee|charge|commission)$/i.exec(label);
-    const also = thing && charged?.[2] ? [`${thing[2]} on ${thing[1]!.toLowerCase()}s`, `${thing[2]} per ${thing[1]!.toLowerCase()}`, `${thing[2]} on each ${thing[1]!.toLowerCase()}`, `${thing[2]} for each ${thing[1]!.toLowerCase()}`].join(', ') : '';
+    const also =
+      thing && charged?.[2]
+        ? [
+            `${thing[2]} on ${thing[1]!.toLowerCase()}s`,
+            `${thing[2]} per ${thing[1]!.toLowerCase()}`,
+            `${thing[2]} on each ${thing[1]!.toLowerCase()}`,
+            `${thing[2]} for each ${thing[1]!.toLowerCase()}`,
+          ].join(', ')
+        : '';
     out.push({ label, value, at: all, words: also });
   }
   return out;
@@ -158,8 +219,15 @@ export const CONTRACT_LENGTH = new RegExp(
     String.raw`(?:contract|minimum\s+term|fixed\s+term|term\s+contract)\b`,
   'i',
 );
-export const TRIAL_LENGTH =
-  /\b(\d{1,3})[- ](day|week|month)s?\s+(?:free\s+)?trial\b|\b(?:free\s+)?trial(?:\s+period)?(?:\s+length)?\s*(?::|=|\bis\b|\blasts\b|\bof\b|\bfor\b|\s-\s)\s*(?:a\s+full\s+|just\s+|only\s+)?(\d{1,3})\s+(days?|weeks?|months?)\b|\bfree\s+(?:for\s+)?(?:the\s+first\s+)?(\d{1,3})\s+(days?|weeks?|months?)\b|\b(\d{1,3})\s+(days?|weeks?|months?)\s+free\b(?!\s+(?:delivery|shipping|returns?|cancellation))/i;
+export const TRIAL_LENGTH = new RegExp(
+  String.raw`\b(\d{1,3})[- ](day|week|month)s?\s+(?:free\s+)?trial\b` +
+    String.raw`|\b(?:free\s+)?trial(?:\s+period)?(?:\s+length)?\s*(?::|=|\bis\b|\blasts\b|\bof\b|\bfor\b` +
+    String.raw`|\s-\s)\s*(?:a\s+full\s+|just\s+|only\s+)?(\d{1,3})\s+(days?|weeks?|months?)\b` +
+    String.raw`|\bfree\s+(?:for\s+)?(?:the\s+first\s+)?(\d{1,3})\s+(days?|weeks?|months?)\b` +
+    String.raw`|\b(\d{1,3})\s+(days?|weeks?|months?)\s+free\b(?!\s+(?:delivery|shipping|returns?` +
+    String.raw`|cancellation))`,
+  'i',
+);
 // A zero price is a free plan only when it is the price of a plan or of the service itself.
 export const PLAN_PRICE = new RegExp(
   String.raw`\b(?:plans?|tiers?|subscriptions?|memberships?|versions?|editions?|packages?|bundles?|price` +
@@ -174,13 +242,18 @@ export const NOT_A_PLAN_PRICE = new RegExp(
     String.raw`|minimum|balance|interest)\b`,
   'i',
 );
-export const SERVICE_THING = /^(?:delivery|shipping|postage|returns|setup|set-up|installation|onboarding|support|cancellation)$/i;
+export const SERVICE_THING =
+  /^(?:delivery|shipping|postage|returns|setup|set-up|installation|onboarding|support|cancellation)$/i;
 
 /** The money sign a page uses most, for a row of its own that costs nothing. */
-export const mainSign = (text: string) => (['£', '$', '€'].map((c) => [c, text.split(c).length] as const).sort((a, b) => b[1] - a[1])[0]![1] > 1 ? ['£', '$', '€'].map((c) => [c, text.split(c).length] as const).sort((a, b) => b[1] - a[1])[0]![0] : '');
+export const mainSign = (text: string) =>
+  ['£', '$', '€'].map((c) => [c, text.split(c).length] as const).sort((a, b) => b[1] - a[1])[0]![1] > 1
+    ? ['£', '$', '€'].map((c) => [c, text.split(c).length] as const).sort((a, b) => b[1] - a[1])[0]![0]
+    : '';
 
 // "Staking is only available to UK customers": a product limited to some places, not where the brand as a whole is.
-export const ONLY_PLACE = /^([A-Z][\w-]*(?:\s+[a-z][\w-]*){0,3})\s+(?:is|are)\s+only\s+(?:available|offered|open|possible)\s+(?:to|in|for|from)\s+(.+?)[.!]?$/;
+export const ONLY_PLACE =
+  /^([A-Z][\w-]*(?:\s+[a-z][\w-]*){0,3})\s+(?:is|are)\s+only\s+(?:available|offered|open|possible)\s+(?:to|in|for|from)\s+(.+?)[.!]?$/;
 // Subjects that are the service itself, whose places are where the brand is: "Delivery is only available in the UK".
 export const SERVICE_SUBJECT = new RegExp(
   String.raw`^(?:it|we|this|delivery|shipping|the\s+service|service|the\s+app|app|accounts?|membership` +
@@ -198,7 +271,8 @@ export const NOT_SUITABLE = new RegExp(
 export function alsoCalled(item: string): string {
   const food = /^([a-z]+)\s+food$/i.exec(item.trim());
   if (food) return [`${food[1]} range`, `${food[1]} recipes`, `food for ${food[1]}s`].join(', ');
-  if (/^cash\s+pick-?up$/i.test(item.trim())) return 'cash collection, collect cash, collect the money as cash, collect it as cash, pickup points, pick-up points, pick up cash';
+  if (/^cash\s+pick-?up$/i.test(item.trim()))
+    return 'cash collection, collect cash, collect the money as cash, collect it as cash, pickup points, pick-up points, pick up cash';
   return '';
 }
 
@@ -215,9 +289,19 @@ export function plainText(text: string): string {
       .replace(/<\/(?:td|th)>/gi, ' | ')
       .replace(/<(?:br|hr)\b[^>]*>|<\/(?:p|div|li|tr|h[1-6]|section|article|header|footer|ul|ol|table|dt|dd)>/gi, '\n')
       .replace(/<[^>]+>/g, ' ')
-      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&pound;/g, '£').replace(/&euro;/g, '€').replace(/&#36;|&dollar;/g, '$').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&pound;/g, '£')
+      .replace(/&euro;/g, '€')
+      .replace(/&#36;|&dollar;/g, '$')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;|&apos;/g, "'");
   }
-  return t.replace(/([£$€]\s?\d{1,3}),(\d{2})(?!\d)|(\d{1,3}),(\d{2})(\s?[€£$])/g, (_m, a, b, c, d, e) => (a ? `${a}.${b}` : `${c}.${d}${e}`));
+  return t.replace(/([£$€]\s?\d{1,3}),(\d{2})(?!\d)|(\d{1,3}),(\d{2})(\s?[€£$])/g, (_m, a, b, c, d, e) =>
+    a ? `${a}.${b}` : `${c}.${d}${e}`,
+  );
 }
 
 // "Over $35", "orders of $25", "when you spend $50", "a minimum order of $20": the amount after is a threshold.
@@ -232,11 +316,26 @@ export const THRESHOLD_LEAD = new RegExp(
 );
 
 // A region a price is given for: a country, a group of countries ("euro countries", "the eurozone") or a part of the world.
-const REGION = String.raw`(?:the\s+)?(?:US|USA|UK|EU|EEA|United\s+States|United\s+Kingdom|euro\s*(?:zone|area)|eurozone|(?:other\s+)?(?:euro|EU|EEA|European|Nordic|Asian|other)\s+(?:countries|markets|regions)|rest\s+of\s+(?:the\s+)?(?:world|Europe)|Europe|Asia|Latin\s+America|Nordics|Canada|Australia|New\s+Zealand|Ireland|France|Germany|Spain|Italy|Netherlands|Belgium|Portugal|Austria|Sweden|Norway|Denmark|Finland|Poland|Switzerland|Japan|India|Singapore|Hong\s+Kong|Mexico|Brazil|South\s+Africa|UAE)`;
+const REGION =
+  String.raw`(?:the\s+)?(?:US|USA|UK|EU|EEA|United\s+States|United\s+Kingdom|euro\s*(?:zone|area)` +
+  String.raw`|eurozone|(?:other\s+)?(?:euro|EU|EEA|European|Nordic|Asian|other)\s+(?:countries|markets` +
+  String.raw`|regions)|rest\s+of\s+(?:the\s+)?(?:world|Europe)|Europe|Asia|Latin\s+America|Nordics` +
+  String.raw`|Canada|Australia|New\s+Zealand|Ireland|France|Germany|Spain|Italy|Netherlands|Belgium` +
+  String.raw`|Portugal|Austria|Sweden|Norway|Denmark|Finland|Poland|Switzerland|Japan|India|Singapore` +
+  String.raw`|Hong\s+Kong|Mexico|Brazil|South\s+Africa|UAE)`;
 const REGION_ITEMS = [
-  new RegExp(String.raw`^(${MONEY.source})((?:\s*(?:\/\s*|(?:a|an|per)\s+)(?:month|year|mo|yr|week))?)\s+in\s+(${REGION})$`, 'i'),
-  new RegExp(String.raw`^in\s+(${REGION})\s*:?\s*(?:it\s+is\s+|it['’]s\s+)?(${MONEY.source})((?:\s*(?:\/\s*|(?:a|an|per)\s+)(?:month|year|mo|yr|week))?)$`, 'i'),
-  new RegExp(String.raw`^(${MONEY.source})((?:\s*(?:\/\s*|(?:a|an|per)\s+)(?:month|year|mo|yr|week))?)\s*\(\s*(${REGION})\s*\)$`, 'i'),
+  new RegExp(
+    String.raw`^(${MONEY.source})((?:\s*(?:\/\s*|(?:a|an|per)\s+)(?:month|year|mo|yr|week))?)\s+in\s+(${REGION})$`,
+    'i',
+  ),
+  new RegExp(
+    String.raw`^in\s+(${REGION})\s*:?\s*(?:it\s+is\s+|it['’]s\s+)?(${MONEY.source})((?:\s*(?:\/\s*|(?:a|an|per)\s+)(?:month|year|mo|yr|week))?)$`,
+    'i',
+  ),
+  new RegExp(
+    String.raw`^(${MONEY.source})((?:\s*(?:\/\s*|(?:a|an|per)\s+)(?:month|year|mo|yr|week))?)\s*\(\s*(${REGION})\s*\)$`,
+    'i',
+  ),
 ];
 
 /** Prices given region by region in one sentence, as one row per plan: "$119.99 in the US, or £99.99 in the UK". */
@@ -252,7 +351,10 @@ export function regionalPrices(line: string, heading: string): { label: string; 
     if (!name || words(name) > 5) continue;
     const restAt = named ? named[0].length : 0;
     const rest = sentence.slice(restAt).replace(/[.!?]+\s*$/, '');
-    const items = rest.split(/\s*[,;]\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+(?=in\s|[£$€])/).map((x) => x.trim()).filter(Boolean);
+    const items = rest
+      .split(/\s*[,;]\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+(?=in\s|[£$€])/)
+      .map((x) => x.trim())
+      .filter(Boolean);
     if (items.length < 2) continue;
     const read = items.map((item) => {
       for (const [k, re] of REGION_ITEMS.entries()) {

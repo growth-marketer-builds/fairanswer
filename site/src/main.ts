@@ -45,22 +45,32 @@ function setupStatic() {
           'button',
           { type: 'button', class: 'example', 'data-id': d.id, onclick: () => loadDemo(d.id) },
           icon(CATEGORY_ICON[d.facts.category]),
-          h('span', { class: 'example-text' }, h('strong', {}, d.facts.name), h('span', {}, `Made-up ${CATEGORY_LABELS[d.facts.category].toLowerCase()}`)),
+          h(
+            'span',
+            { class: 'example-text' },
+            h('strong', {}, d.facts.name),
+            h('span', {}, `Made-up ${CATEGORY_LABELS[d.facts.category].toLowerCase()}`),
+          ),
           icon(CHEVRON, 'icon chevron'),
         ),
       ),
     ),
   );
-  document.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((b) => b.addEventListener('click', () => goTo(Number(b.dataset.go))));
+  document
+    .querySelectorAll<HTMLButtonElement>('[data-go]')
+    .forEach((b) => b.addEventListener('click', () => goTo(Number(b.dataset.go))));
   $('to-3').addEventListener('click', () => goTo(3));
   $('to-4').addEventListener('click', () => {
     state.demo = state.demo && state.drafts.length ? state.demo : '';
     showRetry(false);
     goTo(4, true, true);
     // Without the full check, say once what the quick check cannot see, so a clean result is not read as a pass.
-    $('ai-status').textContent = state.demo || fullChosen()
-      ? ''
-      : 'This was the quick check: it reads exact numbers and named products, so an assistant can say the same wrong thing in other words and pass. Choose Full check in step 3 and add your own AI key to read for meaning.';
+    $('ai-status').textContent =
+      state.demo || fullChosen()
+        ? ''
+        : 'This was the quick check: it reads exact numbers and named products, so an assistant can ' +
+          'say the same wrong thing in other words and pass. Choose Full check in step 3 and add your ' +
+          'own AI key to read for meaning.';
     if (fullChosen() && state.step === 4 && report) void runAiRead();
   });
 
@@ -74,7 +84,11 @@ function setupStatic() {
   setComfort(store('comfort', false));
   comfort.addEventListener('click', () => setComfort(comfort.getAttribute('aria-pressed') !== 'true'));
   // Reading settings: a dark background, an easy-reading font and calm colours, each remembered on this device.
-  for (const [id, cls, key] of [['theme', 'dark', 'dark'], ['dys-font', 'dys-font', 'dysFont'], ['calm', 'calm', 'calm']] as const) {
+  for (const [id, cls, key] of [
+    ['theme', 'dark', 'dark'],
+    ['dys-font', 'dys-font', 'dysFont'],
+    ['calm', 'calm', 'calm'],
+  ] as const) {
     const box = $<HTMLInputElement>(id);
     const set = (on: boolean) => {
       document.documentElement.classList.toggle(cls, on);
@@ -83,7 +97,12 @@ function setupStatic() {
       fitShow();
     };
     // Dark follows the device's setting until the visitor picks one here.
-    set(store(key, key === 'dark' && typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches));
+    set(
+      store(
+        key,
+        key === 'dark' && typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches,
+      ),
+    );
     box.addEventListener('change', () => set(box.checked));
   }
   // The panel closes with Escape or a click elsewhere, and focus goes back to its button.

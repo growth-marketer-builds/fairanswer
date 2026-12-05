@@ -3,72 +3,77 @@
 
 import { type Figure } from '../types.js';
 import { placeTitle } from '../variants.js';
-import { amounts, anyWord, clauses, escapeRe, labelMidSentence, negatedBefore, type Amount, type Span } from '../text.js';
+import { amounts, anyWord, escapeRe, labelMidSentence, negatedBefore, type Amount, type Span } from '../text.js';
 import { type Ctx, aboutBrand, add, claimSpan, rivalOnly, sub } from './context.js';
 import { nextSentenceEnd } from './status.js';
 import { CORRECTED, checkFreeClaims } from './free-claims.js';
-import { samePlace, figurePlace, placeParts, localValues, placed, namedIn, sharesPlace, regionName, regionOfAmount, placeOfAmount, figurePeriod, periodOfAmount, periodStem } from './figure-places.js';
-import { figureShaky, ownHits, currencyOf, FLAT_CLAIM, tieredByVolume, FIXED_CLAIM, START_PRICE, lowestPlanPrice, planPrices, CHARGE_LABEL, THRESHOLD_BEFORE, PRICE_GOVERNS, THRESHOLD_OK, otherOwner, ownedElsewhere, worked, planWords, scopeRe, inScope, sameKind, same, hedgeOf, rangeEnd, roughly, countUnit, historical, ANNUAL_WORDS, annualOnly, teamSizes, FROM_FIRST, tieredLimit, tierMatch, priceWords, TIER_BEFORE, gapTo, boundTo, nearest, unitMatch } from './figure-reading.js';
-import { NUMBER_WORDS, perYear } from './counts.js';
+import {
+  samePlace,
+  figurePlace,
+  placeParts,
+  localValues,
+  placed,
+  namedIn,
+  sharesPlace,
+  regionName,
+  regionOfAmount,
+  placeOfAmount,
+  figurePeriod,
+  periodOfAmount,
+  periodStem,
+} from './figure-places.js';
+import {
+  figureShaky,
+  ownHits,
+  currencyOf,
+  FLAT_CLAIM,
+  tieredByVolume,
+  FIXED_CLAIM,
+  START_PRICE,
+  lowestPlanPrice,
+  planPrices,
+  CHARGE_LABEL,
+  THRESHOLD_BEFORE,
+  PRICE_GOVERNS,
+  THRESHOLD_OK,
+  otherOwner,
+  ownedElsewhere,
+  worked,
+  planWords,
+  scopeRe,
+  inScope,
+  sameKind,
+  same,
+  hedgeOf,
+  rangeEnd,
+  roughly,
+  countUnit,
+  historical,
+  ANNUAL_WORDS,
+  annualOnly,
+  teamSizes,
+  FROM_FIRST,
+  tieredLimit,
+  tierMatch,
+  priceWords,
+  TIER_BEFORE,
+  gapTo,
+  boundTo,
+  nearest,
+  unitMatch,
+} from './figure-reading.js';
+import { NUMBER_WORDS, perYear, spanYears } from './counts.js';
 
 // Kept here so the engine imports the figure checks from one place.
 export { checkCounts, noteCounts } from './counts.js';
 export { planSource, same, vagueLabel } from './figure-reading.js';
 import { VAGUE_WORDS } from './figure-reading.js';
-/**
- * The clauses of a sentence as a price is said in them. A short lead-in with no number is read with the number
- * after it ("**Clinic:** $45", "For Group, you're looking at $150"), and a plan named in brackets after a number
- * is read with it ("tops out at $150 a month (Group)").
- */
-// "Has returned 7% a year and the platform fee is 0.60%": "and" before a new subject starts a clause of its own.
-export const AND_NEW_SUBJECT = /\s+and\s+(?=(?:the|its|their|your|our|his|her)\s+[a-z])/gi;
-
-export function priceClauses(s: Span): Span[] {
-  const priced = (x: Span) => amounts(x.text).some((a) => a.unit !== 'number' || !!a.time || !!a.rate);
-  // Each number belongs to the nearest label in its own clause, so a clause with a number on each side of "and the
-  // ..." is read as two clauses.
-  const parts = clauses(s).flatMap((x) => {
-    const out: Span[] = [];
-    let from = 0;
-    for (const m of x.text.matchAll(AND_NEW_SUBJECT)) {
-      const left = { text: x.text.slice(from, m.index), start: x.start + from, end: x.start + m.index! };
-      const rest = x.text.slice(m.index! + m[0].length);
-      if (!priced(left) || !priced({ text: rest, start: 0, end: rest.length })) continue;
-      out.push(left);
-      from = m.index! + m[0].length;
-    }
-    if (!out.length) return [x];
-    out.push({ text: x.text.slice(from), start: x.start + from, end: x.end });
-    return out;
-  });
-  const short = (x: Span, n: number) => x.text.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length <= n && !priced(x);
-  const out: Span[] = [];
-  for (let i = 0; i < parts.length; i++) {
-    let c = parts[i]!;
-    if (!priced(c)) {
-      out.push(c);
-      continue;
-    }
-    const prev = parts[i - 1];
-    const sep = s.text.slice(prev ? prev.end - s.start : 0, c.start - s.start).replace(/^\**/, '');
-    if (prev && short(prev, 5) && (/^\s*:/.test(sep) || (/^\s*,/.test(sep) && /^\W*(?:for|on|with|at|in|under)\s/i.test(prev.text)))) {
-      // A list marker or bold before the lead-in is layout: "- **Clinic:** $45" is quoted from "Clinic".
-      const from = prev.start + Math.max(0, prev.text.search(/[A-Za-z0-9£$€]/));
-      c = { text: s.text.slice(from - s.start, c.end - s.start), start: from, end: c.end };
-    }
-    const next = parts[i + 1];
-    if (next && short(next, 3) && /^\s*\($/.test(s.text.slice(c.end - s.start, next.start - s.start))) {
-      const close = s.text.indexOf(')', next.end - s.start);
-      const end = close >= 0 ? s.start + close + 1 : next.end;
-      c = { text: s.text.slice(c.start - s.start, end - s.start), start: c.start, end };
-    }
-    out.push(c);
-  }
-  return out;
-}
+export { AND_NEW_SUBJECT, priceClauses } from './price-clauses.js';
+import { priceClauses } from './price-clauses.js';
 
 // "Its cheapest plan is £25 a month", "plans start at £20": a starting price with no plan named is the lowest plan price.
-export const CHEAPEST = /\b(?:cheapest|lowest[- ]priced|least\s+expensive|entry[- ]level)\s+(?:plan|tier|package|option|deal|subscription|price)\b/i;
+export const CHEAPEST =
+  /\b(?:cheapest|lowest[- ]priced|least\s+expensive|entry[- ]level)\s+(?:plan|tier|package|option|deal|subscription|price)\b/i;
 
 export function checkCheapest(ctx: Ctx, s: Span): void {
   const lowest = lowestPlanPrice(ctx);
@@ -82,7 +87,13 @@ export function checkCheapest(ctx: Ctx, s: Span): void {
     if (ctx.facts.figures.some((g) => namedIn(g, c.text))) continue;
     const all = amounts(c.text);
     const said = all.find((a) => a.unit === 'money' && a.index > m.index);
-    if (!said || currencyOf(said.raw) !== currencyOf(want.raw) || same(said, want) || roughly(c.text, said, want, lowest, all)) continue;
+    if (
+      !said ||
+      currencyOf(said.raw) !== currencyOf(want.raw) ||
+      same(said, want) ||
+      roughly(c.text, said, want, lowest, all)
+    )
+      continue;
     // "Starts at £27, then rises to £45" names the starting price first; only that one is the cheapest plan.
     if (all.some((a) => a.unit === 'money' && a.index > m.index && a.index < said.index)) continue;
     add(ctx, c, {
@@ -113,13 +124,25 @@ export function checkLaterPrice(ctx: Ctx, s: Span): void {
     if (fig.needs?.length || (fig.scope?.length && !scopeRe(fig).test(s.text))) continue;
     const want = amounts(fig.value).find((a) => a.unit === 'money');
     if (!want || !ownHits(fig, s.text).length) continue;
-    const said = all.findIndex((a) => a.unit === 'money' && same(a, want) && currencyOf(a.raw) === currencyOf(want.raw));
+    const said = all.findIndex(
+      (a) => a.unit === 'money' && same(a, want) && currencyOf(a.raw) === currencyOf(want.raw),
+    );
     if (said < 0) continue;
     const known = [fig.value, ...(fig.previous ?? [])].flatMap((v) => amounts(v));
-    const later = all.slice(said + 1).find((a) => a.unit === 'money' && currencyOf(a.raw) === currencyOf(want.raw) && !known.some((k) => same(a, k)) && LATER_PRICE.test(s.text.slice(0, a.index).replace(/\$?\s*$/, '')));
+    const later = all
+      .slice(said + 1)
+      .find(
+        (a) =>
+          a.unit === 'money' &&
+          currencyOf(a.raw) === currencyOf(want.raw) &&
+          !known.some((k) => same(a, k)) &&
+          LATER_PRICE.test(s.text.slice(0, a.index).replace(/\$?\s*$/, '')),
+      );
     if (!later) continue;
     if (ctx.out.some((f) => f.start <= s.start + later.index && s.start + later.index < f.end)) continue;
-    const from = s.text.slice(0, later.index).search(/\b(?:then|rises?|goes\s+up|jumps?|climbs?|increases?|renews?|after)\b[^.]*$/i);
+    const from = s.text
+      .slice(0, later.index)
+      .search(/\b(?:then|rises?|goes\s+up|jumps?|climbs?|increases?|renews?|after)\b[^.]*$/i);
     const named = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases, ...planWords(fig)]);
     add(ctx, sub(s, Math.max(0, from), later.index + later.raw.length), {
       kind: 'not-in-facts',
@@ -153,7 +176,9 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
   // A scheme-wide figure such as the FSCS limit often sits in a "which protects ... up to" clause after the
   // scheme's name, so it is read across the whole sentence.
   const sentenceWide = ctx.facts.figures.some((f) => f.needs?.length);
-  for (const c of sentenceWide ? [...priceClauses(s).map((x) => withCorrection(s, x)), s] : priceClauses(s).map((x) => withCorrection(s, x))) {
+  for (const c of sentenceWide
+    ? [...priceClauses(s).map((x) => withCorrection(s, x)), s]
+    : priceClauses(s).map((x) => withCorrection(s, x))) {
     if (rivalOnly(ctx, c)) continue;
     for (const fig of ctx.facts.figures) {
       if (schemeOnly && !fig.needs?.length) continue;
@@ -175,10 +200,27 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       const named0 = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases, ...planWords(fig)]);
       // "A flat 1% on every trade, regardless of how much you trade", "the fee does not drop with volume": a fee the
       // brand tiers by volume, said to be the same at any volume.
-      if (!schemeOnly && !fig.needs?.length && tieredByVolume(fig) && (m || word || ownHits(fig, s.text).length || /\b(?:fees?|rates?|commissions?|charges?|pricing|costs?)\b/i.test(s.text))) {
+      if (
+        !schemeOnly &&
+        !fig.needs?.length &&
+        tieredByVolume(fig) &&
+        (m ||
+          word ||
+          ownHits(fig, s.text).length ||
+          /\b(?:fees?|rates?|commissions?|charges?|pricing|costs?)\b/i.test(s.text))
+      ) {
         const flat = FLAT_CLAIM.exec(c.text);
-        const prior = ctx.out.some((o) => o.check === 'figure' && o.fact === fig.note && o.start < s.end && s.start < o.end);
-        if (flat && !prior && !/\b(?:not|isn['’]t|never)\s+(?:a\s+)?(?:flat|fixed)\b/i.test(c.text) && !amounts(c.text).some((a) => a.unit === 'percent' && !amounts(fig.value).some((v) => v.unit === 'percent' && same(a, v)))) {
+        const prior = ctx.out.some(
+          (o) => o.check === 'figure' && o.fact === fig.note && o.start < s.end && s.start < o.end,
+        );
+        if (
+          flat &&
+          !prior &&
+          !/\b(?:not|isn['’]t|never)\s+(?:a\s+)?(?:flat|fixed)\b/i.test(c.text) &&
+          !amounts(c.text).some(
+            (a) => a.unit === 'percent' && !amounts(fig.value).some((v) => v.unit === 'percent' && same(a, v)),
+          )
+        ) {
           add(ctx, claimSpan(c, [flat.index, flat.index + flat[0].length - 1]), {
             kind: 'wrong-fact',
             severity: 'high',
@@ -223,24 +265,54 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         const kind = /([a-z-]+)\s+(?:fees?|costs?|charges?)\b/i.exec(c.text)?.[1]?.toLowerCase();
         // "Each trade costs 1%" names the trading fee by its stem, so it is the same charge.
         const stem = kind?.replace(/(?:ing|es|s|e)$/, '');
-        if (kind && !/^(?:the|a|an|its|their|your|our|any|no|this|that|annual|yearly|monthly|total|one|flat|low|high|standard|lower|higher)$/.test(kind) && !fig.label.toLowerCase().includes(kind) && !(stem && stem.length >= 4 && fig.label.toLowerCase().includes(stem)) && !ctx.brandRe.test(kind)) continue;
+        if (
+          kind &&
+          !/^(?:the|a|an|its|their|your|our|any|no|this|that|annual|yearly|monthly|total|one|flat|low|high|standard|lower|higher)$/.test(
+            kind,
+          ) &&
+          !fig.label.toLowerCase().includes(kind) &&
+          !(stem && stem.length >= 4 && fig.label.toLowerCase().includes(stem)) &&
+          !ctx.brandRe.test(kind)
+        )
+          continue;
         // "Charges £5 for a replacement card" prices something else, not the "Plus plan price".
-        const what = /\bfor\s+(?:a|an|the|each|every|your|any|one)\s+((?:[a-z-]+\s+){0,2}[a-z-]+)/i.exec(c.text)?.[1]?.toLowerCase();
+        const what = /\bfor\s+(?:a|an|the|each|every|your|any|one)\s+((?:[a-z-]+\s+){0,2}[a-z-]+)/i
+          .exec(c.text)?.[1]
+          ?.toLowerCase();
         const label = fig.label.toLowerCase();
         const stemOf = (w: string) => w.replace(/(?:ing|es|s|e)$/, '');
-        if (what && !what.split(/\s+/).some((w) => w.length >= 3 && (label.includes(w) || (stemOf(w).length >= 4 && label.includes(stemOf(w))))) && !ctx.brandRe.test(what)) continue;
+        if (
+          what &&
+          !what
+            .split(/\s+/)
+            .some(
+              (w) => w.length >= 3 && (label.includes(w) || (stemOf(w).length >= 4 && label.includes(stemOf(w)))),
+            ) &&
+          !ctx.brandRe.test(what)
+        )
+          continue;
       }
       if (fig.needs?.length && !anyWord(fig.needs).test(s.text)) continue;
       // "A large parcel costs A$30" is about the large parcel price, never the small one, when the clause names one
       // figure's own words and not this one's.
-      if (!namedIn(fig, c.text) && ctx.facts.figures.some((g) => g !== fig && namedIn(g, c.text) && sharesPlace(g, fig))) continue;
+      if (
+        !namedIn(fig, c.text) &&
+        ctx.facts.figures.some((g) => g !== fig && namedIn(g, c.text) && sharesPlace(g, fig))
+      )
+        continue;
       // When the sentence already wrongly says the brand is covered at all, the limit it quotes is beside the point.
-      if (fig.needs?.length && ctx.out.some((f) => f.check === 'protection' && f.start < s.end && f.end > s.start)) continue;
+      if (fig.needs?.length && ctx.out.some((f) => f.check === 'protection' && f.start < s.end && f.end > s.start))
+        continue;
       // The investment limit (£85,000 per firm) is a different limit from the deposit one.
       if (fig.needs?.length && !/\binvest/i.test(fig.label)) {
         const next = ctx.answer.text.slice(s.end, nextSentenceEnd(ctx.answer.text, s.end));
         const part = ctx.facts.protection.flatMap((p) => p.partly ?? []);
-        if (/\binvest\w*|\bstocks\b|\bshares\b|\bassets\b/i.test(s.text) || /\binvestment\s+(?:cover|protection|limit)\b/i.test(next) || (part.length && anyWord(part).test(s.text))) continue;
+        if (
+          /\binvest\w*|\bstocks\b|\bshares\b|\bassets\b/i.test(s.text) ||
+          /\binvestment\s+(?:cover|protection|limit)\b/i.test(next) ||
+          (part.length && anyWord(part).test(s.text))
+        )
+          continue;
       }
       const want = amounts(fig.value)[0];
       if (!want) continue;
@@ -250,28 +322,73 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       const offset = c.start - s.start;
       // A price an answer ties to a place ("£12.99 a month in the UK") is compared only with this figure's value for
       // that place, and its currency must be that place's: "$9.99 in the UK" is wrong when the UK price is £9.99.
-      const placeOf = (a: Amount) => (a.unit === 'money' && placed(fig) ? placeOfAmount(s.text, offset + a.index, a.raw.length) : undefined);
+      const placeOf = (a: Amount) =>
+        a.unit === 'money' && placed(fig) ? placeOfAmount(s.text, offset + a.index, a.raw.length) : undefined;
       const wantsFor = (a: Amount) => {
         // A region the brand prices by ("in the North West", "in Greater London") is matched by name first.
-        const region = a.unit === 'money' && regionName(fig) ? regionOfAmount(ctx.facts.figures, s.text, offset + a.index, a.raw.length) : undefined;
+        const region =
+          a.unit === 'money' && regionName(fig)
+            ? regionOfAmount(ctx.facts.figures, s.text, offset + a.index, a.raw.length)
+            : undefined;
         if (region) return regionName(fig) === region ? values : [];
         const where = placeOf(a);
         if (where) return localValues(fig, where).filter((x) => x.unit === want.unit && !x.time === !want.time);
-        return values.filter((v) => !currencyOf(a.raw) || !currencyOf(v.raw) || currencyOf(a.raw) === currencyOf(v.raw));
+        return values.filter(
+          (v) => !currencyOf(a.raw) || !currencyOf(v.raw) || currencyOf(a.raw) === currencyOf(v.raw),
+        );
       };
-      const sameCurrency = (a: Amount, v: Amount) => !currencyOf(a.raw) || !currencyOf(v.raw) || currencyOf(a.raw) === currencyOf(v.raw);
+      const sameCurrency = (a: Amount, v: Amount) =>
+        !currencyOf(a.raw) || !currencyOf(v.raw) || currencyOf(a.raw) === currencyOf(v.raw);
       // A clause that names this figure only by a common word such as "fee" or "costs" is about this figure only
       // when no other figure is named nearer the number, in this clause or earlier in the sentence.
       const ownHere = !!byUnit || !!tier || ownHits(fig, c.text).length > 0;
       const all = amounts(c.text);
+      // "A flat fee of £3" when the brand charges a percentage: a different way of charging, so a wrong fee.
+      if (
+        want.unit === 'percent' &&
+        CHARGE_LABEL.test(fig.label) &&
+        !amounts(fig.value).some((v) => v.unit === 'money') &&
+        (ownHere || /\b(?:fees?|charges?|costs?)\b/i.test(c.text))
+      ) {
+        const flat = all.find(
+          (a) =>
+            a.unit === 'money' &&
+            !ctx.usedAmounts.has(c.start + a.index) &&
+            !historical(c.text, a, all) &&
+            (/\b(?:flat|fixed|set)\s+(?:[\w-]+\s+){0,2}$/i.test(c.text.slice(Math.max(0, a.index - 24), a.index)) ||
+              /^\s*(?:flat|fixed)\b/i.test(c.text.slice(a.index + a.raw.length))),
+        );
+        if (flat && !negatedBefore(c.text, flat.index) && inScope(ctx, fig, s.text, offset + flat.index)) {
+          const named = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases, ...planWords(fig)]);
+          add(ctx, claimSpan(c, [m.index, m.index + m[0].length - 1, flat.index, flat.index + flat.raw.length - 1]), {
+            kind: 'wrong-fact',
+            severity: 'high',
+            sure: ownHere,
+            plain: `Gives the ${named} as a flat ${flat.raw}.`,
+            fact: fig.note,
+            why: 'A flat fee and a percentage cost customers different amounts. Anyone sending more than a small sum pays more than the answer says.',
+            fix: `Publish the ${named} as a percentage, with a worked example, on a page assistants can find.`,
+            check: 'figure',
+          });
+          ctx.usedAmounts.add(c.start + flat.index);
+          continue;
+        }
+      }
       // "Solo was $9 until August" or "down from 4.4% before September" gives an old value as old, which is right.
       const inClause = all.filter((a) => {
-        if (!sameKind(a, want, all) || (a.unit === 'number' && a.value >= 1900 && a.value <= 2100 && want.value < 1900)) return false;
+        if (!sameKind(a, want, all) || (a.unit === 'number' && a.value >= 1900 && a.value <= 2100 && want.value < 1900))
+          return false;
         if (historical(c.text, a, all) || historical(s.text, { ...a, index: offset + a.index })) return false;
         // "Makers pay 0.10%" is the makers' rate, and "a 20% discount" is a discount: never another kind of figure.
         if (otherOwner(fig, c.text, a, s.text, offset + a.index)) return false;
         // "Free delivery over $35", "orders of $25 or more", "when you spend $50": a threshold or a limit, never a price.
-        if (!fig.needs?.length && !THRESHOLD_OK.test(fig.label) && THRESHOLD_BEFORE.test(c.text.slice(0, a.index)) && !PRICE_GOVERNS.test(c.text.slice(0, a.index))) return false;
+        if (
+          !fig.needs?.length &&
+          !THRESHOLD_OK.test(fig.label) &&
+          THRESHOLD_BEFORE.test(c.text.slice(0, a.index)) &&
+          !PRICE_GOVERNS.test(c.text.slice(0, a.index))
+        )
+          return false;
         // "6 days" or "a 30-day window" is a length of time, never a price or a charge.
         if (a.time && (want.unit === 'money' || CHARGE_LABEL.test(fig.label))) return false;
         // "€43" is compared with a euro price, and never with one the brand gives only in pounds. A price tied to a
@@ -280,7 +397,19 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         // "Plus yearly is $69.99" or "$89.99 a year" is the yearly price, not the monthly one, when the brand gives both.
         const said = a.unit === 'money' ? periodOfAmount(c.text, a) : undefined;
         const own = figurePeriod(fig);
-        if (said && own && said !== own && ctx.facts.figures.some((g) => g !== fig && figurePeriod(g) === said && periodStem(g) === periodStem(fig) && localValues(g, placeOf(a)).length)) return false;
+        if (
+          said &&
+          own &&
+          said !== own &&
+          ctx.facts.figures.some(
+            (g) =>
+              g !== fig &&
+              figurePeriod(g) === said &&
+              periodStem(g) === periodStem(fig) &&
+              localValues(g, placeOf(a)).length,
+          )
+        )
+          return false;
         if (!inScope(ctx, fig, s.text, offset + a.index)) return false;
         // "You pay per seat at $10 per user" is already flagged as a way of charging the brand does not use; the
         // amount inside it is not blamed again on a plan price.
@@ -302,9 +431,12 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       const near = nearest(ctx, fig, c.text, inClause);
       // Like with like: a price said only with a common word such as "costs" is the brand's other price when it
       // matches one ("$99 a month" when Salon is $99), and a price "per seat" is a per-seat price, not a flat one.
-      const priced = ctx.facts.figures.filter((g) => g !== fig && !g.needs?.length && g.value && amounts(g.value)[0]?.unit === want.unit);
+      const priced = ctx.facts.figures.filter(
+        (g) => g !== fig && !g.needs?.length && g.value && amounts(g.value)[0]?.unit === want.unit,
+      );
       const per = countUnit(fig.value.slice(want.index + want.raw.length));
-      const unitOfFig = (g: Figure) => countUnit(g.value.slice(amounts(g.value)[0]!.index + amounts(g.value)[0]!.raw.length));
+      const unitOfFig = (g: Figure) =>
+        countUnit(g.value.slice(amounts(g.value)[0]!.index + amounts(g.value)[0]!.raw.length));
       const like = (a: Amount) => {
         const unit = countUnit(c.text.slice(a.index + a.raw.length));
         // "$5 per extra 10,000 events on Growth" is the Growth overage, not the Growth price, though both name Growth.
@@ -312,10 +444,19 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         if (priced.some((g) => same(a, amounts(g.value)[0]!))) return false;
         return !unit || unit === per || !priced.some((g) => unitOfFig(g) === unit);
       };
-      const listed = byUnit ? byUnit.amounts.filter((a) => inScope(ctx, fig, s.text, offset + a.index) && !otherOwner(fig, c.text, a, s.text, offset + a.index)) : near.filter(like);
-      const right = (a: Amount) => wantsFor(a).some((w) => sameCurrency(a, w) && (same(a, w) || roughly(c.text, a, w, fig, all)));
+      const listed = byUnit
+        ? byUnit.amounts.filter(
+            (a) => inScope(ctx, fig, s.text, offset + a.index) && !otherOwner(fig, c.text, a, s.text, offset + a.index),
+          )
+        : near.filter(like);
+      const right = (a: Amount) =>
+        wantsFor(a).some((w) => sameCurrency(a, w) && (same(a, w) || roughly(c.text, a, w, fig, all)));
       // "0.75%... no, it is 1%": a right figure taken back for a wrong one. The answer ends on the wrong one.
-      const takenBack = listed.find((a, i) => !right(a) && listed.slice(0, i).some((b) => right(b) && CORRECTED.test(c.text.slice(b.index + b.raw.length, a.index))));
+      const takenBack = listed.find(
+        (a, i) =>
+          !right(a) &&
+          listed.slice(0, i).some((b) => right(b) && CORRECTED.test(c.text.slice(b.index + b.raw.length, a.index))),
+      );
       const found = takenBack ? [takenBack] : listed;
       const others = ctx.facts.figures.some((g) => g !== fig && !g.needs?.length && ownHits(g, c.text).length > 0);
       // "Charged 2.9% from the first dollar" gives the right rate but drops the free allowance before it.
@@ -338,7 +479,15 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       if (found.length && found.some(right)) {
         // "$39 a month" for a plan that cost $39 a month until a price rise and now costs $39 a month only when
         // billed annually: the answer may be quoting the old price. Worth a look, not a must-fix.
-        const amb = found.find((a) => right(a) && (fig.previous ?? []).some((p) => amounts(p)[0] && same(a, amounts(p)[0]!) && currencyOf(amounts(p)[0]!.raw) === currencyOf(a.raw)) && annualOnly(fig.value, a) && !ANNUAL_WORDS.test(s.text));
+        const amb = found.find(
+          (a) =>
+            right(a) &&
+            (fig.previous ?? []).some(
+              (p) => amounts(p)[0] && same(a, amounts(p)[0]!) && currencyOf(amounts(p)[0]!.raw) === currencyOf(a.raw),
+            ) &&
+            annualOnly(fig.value, a) &&
+            !ANNUAL_WORDS.test(s.text),
+        );
         if (amb) {
           const named = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases, ...planWords(fig)]);
           add(ctx, claimSpan(c, [m.index, m.index + m[0].length - 1, amb.index, amb.index + amb.raw.length - 1]), {
@@ -357,7 +506,13 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // "Smaller loans carry a representative APR of 24.9%" gives another published row of the same kind, not a
       // wrong one: a number that is the value of a sibling row, named with the same words, is right.
       const kin = (g: (typeof ctx.facts.figures)[number]) => {
-        const key = (l: string) => new Set(l.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(?:price|fee|rate|cost|the|and|for|have|has|per)$/.test(w)));
+        const key = (l: string) =>
+          new Set(
+            l
+              .toLowerCase()
+              .split(/[^a-z0-9]+/)
+              .filter((w) => w.length > 2 && !/^(?:price|fee|rate|cost|the|and|for|have|has|per)$/.test(w)),
+          );
         const a = key(fig.label);
         if (![...key(g.label)].some((w) => a.has(w))) return false;
         // "Non-profits get 50% off": two rows of one kind ("Startup discount", "Non-profit discount") for different
@@ -368,40 +523,99 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         const own = key(fig.label.replace(/-/g, ' '));
         const theirs = key(g.label.replace(/-/g, ' '));
         const stems = (w: string) => [w, w.replace(/s$/, '')];
-        const names = (ws: Set<string>, other: Set<string>) => [...ws].some((w) => !other.has(w) && [...said].some((x) => stems(x).includes(w)));
+        const names = (ws: Set<string>, other: Set<string>) =>
+          [...ws].some((w) => !other.has(w) && [...said].some((x) => stems(x).includes(w)));
         return !names(own, theirs) || names(theirs, own);
       };
       // A sibling row for another plan ("99.99% on Enterprise") does not excuse a number said of this one.
       // The sibling's value must hold in the place the answer names, in the same currency.
-      if (found.every((a) => ctx.facts.figures.some((g) => g !== fig && kin(g) && inScope(ctx, g, s.text, offset + a.index) && localValues(g, placeOf(a) ?? (placed(g) ? placeOfAmount(s.text, offset + a.index, a.raw.length) : undefined)).some((v) => same(a, v) && sameCurrency(a, v)) && (g.previous ?? []).every((p) => !amounts(p).some((v) => same(a, v)))))) continue;
+      if (
+        found.every((a) =>
+          ctx.facts.figures.some(
+            (g) =>
+              g !== fig &&
+              kin(g) &&
+              inScope(ctx, g, s.text, offset + a.index) &&
+              localValues(
+                g,
+                placeOf(a) ?? (placed(g) ? placeOfAmount(s.text, offset + a.index, a.raw.length) : undefined),
+              ).some((v) => same(a, v) && sameCurrency(a, v)) &&
+              (g.previous ?? []).every((p) => !amounts(p).some((v) => same(a, v))),
+          ),
+        )
+      )
+        continue;
       // "$12 per user per month" written as "$144 per user per year", or "$1,440 a year for ten users", is the
       // published price in another period or for a team, not a different price.
       const figPer = perYear(fig.note) ?? perYear(fig.value);
       const saidPer = perYear(c.text);
       // "A team of 10 on the Team plan would pay $120 a month in total": the price times the number of people.
       const team = teamSizes(s.text);
-      if (team.length && found.every((a) => team.some((n) => wantsFor(a).some((w) => Math.abs(a.value - w.value * n * (figPer && saidPer ? figPer / saidPer : 1)) < 0.005 * Math.max(1, a.value))))) continue;
+      if (
+        team.length &&
+        found.every((a) =>
+          team.some((n) =>
+            wantsFor(a).some(
+              (w) =>
+                Math.abs(a.value - w.value * n * (figPer && saidPer ? figPer / saidPer : 1)) <
+                0.005 * Math.max(1, a.value),
+            ),
+          ),
+        )
+      )
+        continue;
+      // "Over two years, Pro comes to $288 per user": the published price for every period in the stretch named.
+      const years = figPer ? spanYears(s.text) : undefined;
+      if (
+        figPer &&
+        years &&
+        figPer * years > 1 &&
+        found.every((a) => Math.abs(a.value - want.value * figPer * years) < 0.005 * Math.max(1, a.value))
+      )
+        continue;
       if (figPer && saidPer && figPer !== saidPer) {
-        const heads = [1, ...amounts(s.text).filter((a) => a.unit === 'number' && a.value > 1 && a.value < 10000).map((a) => a.value)];
+        const heads = [
+          1,
+          ...amounts(s.text)
+            .filter((a) => a.unit === 'number' && a.value > 1 && a.value < 10000)
+            .map((a) => a.value),
+        ];
         const tens = /\bteam\s+of\s+(\w+)\b/i.exec(s.text)?.[1];
         const word = tens ? NUMBER_WORDS.indexOf(tens.toLowerCase()) : -1;
         if (word > 1) heads.push(word);
-        if (found.every((a) => heads.some((n) => Math.abs(a.value - (want.value * figPer * n) / saidPer) < 0.005 * Math.max(1, a.value)))) continue;
+        if (
+          found.every((a) =>
+            heads.some((n) => Math.abs(a.value - (want.value * figPer * n) / saidPer) < 0.005 * Math.max(1, a.value)),
+          )
+        )
+          continue;
       }
       // "$12 a month, which works out at $144 a year" or "or $15 billed monthly": another period or billing
       // option next to the right figure is not a wrong figure.
       // "An effective fee of 0.96% on £5,000" is the customer's own sum, not the published rate.
       if (/\beffective(?:ly)?\b|\bequivalent\s+to\b|\bworks?\s+out\b/i.test(c.text)) continue;
-      const rightInSentence = amounts(s.text).some((a) => a.unit === want.unit && Math.abs(a.value - want.value) < 1e-9);
-      if (rightInSentence && /\b(?:per\s+(?:year|annum)|a\s+year|annually|yearly|billed\s+monthly|month[- ]to[- ]month|works?\s+out|in\s+total)\b/i.test(c.text)) continue;
+      const rightInSentence = amounts(s.text).some(
+        (a) => a.unit === want.unit && Math.abs(a.value - want.value) < 1e-9,
+      );
+      if (
+        rightInSentence &&
+        /\b(?:per\s+(?:year|annum)|a\s+year|annually|yearly|billed\s+monthly|month[- ]to[- ]month|works?\s+out|in\s+total)\b/i.test(
+          c.text,
+        )
+      )
+        continue;
       // The number nearest the figure's own words in the clause is the one said for it: "returns of 7% with a platform
       // fee of 0.60%" gives the fee as 0.60%.
       const label: readonly [number, number] = [m.index, m.index + m[0].length];
-      const a = [...found].sort((x, y) => gapTo(x, label) - gapTo(y, label)).find((x) => !ctx.usedAmounts.has(c.start + x.index));
+      const a = [...found]
+        .sort((x, y) => gapTo(x, label) - gapTo(y, label))
+        .find((x) => !ctx.usedAmounts.has(c.start + x.index));
       if (!a) continue;
       // "30" from "a 30-day trial" is shown as "30 days", in the unit the brand's own figure uses.
       const unitWord = /\b(day|week|month|year|user|seat)s?\b/i.exec(fig.value)?.[1];
-      const timeShown = a.time ? `${a.raw.replace(/[\s-]*(?:day|week|month|year)s?$/i, '')} ${a.time}${a.value === 1 ? '' : 's'}` : '';
+      const timeShown = a.time
+        ? `${a.raw.replace(/[\s-]*(?:day|week|month|year)s?$/i, '')} ${a.time}${a.value === 1 ? '' : 's'}`
+        : '';
       // A unit the brand wrote after its number, such as "requests per minute", is kept with the number shown.
       const phrase = fig.value.slice(want.index + want.raw.length).trim();
       // "Around $60" and "$45-$60" are shown as the answer said them.
@@ -410,15 +624,17 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       const shown = end
         ? `${(end.index < a.index ? end : a).raw} to ${(end.index < a.index ? a : end).raw}`
         : timeShown ||
-        // "45 a month" for a price is shown as the answer said it, never as "45 months".
-        (a.unit === 'number' && want.unit === 'money' ? `${a.raw}${/^\s*(?:(?:a|an|per|each|every)\s+[a-z]+|\/\s*[a-z]+)/i.exec(c.text.slice(a.index + a.raw.length))?.[0] ?? ''}` : '') ||
-        (a.unit !== 'number' || /[a-z]/i.test(a.raw)
-          ? a.raw
-          : /^[a-z]/i.test(phrase) && !unitWord
-            ? `${a.raw} ${phrase}`
-            : unitWord
-              ? `${a.raw} ${unitWord}${a.value === 1 ? '' : 's'}`
-              : a.raw);
+          // "45 a month" for a price is shown as the answer said it, never as "45 months".
+          (a.unit === 'number' && want.unit === 'money'
+            ? `${a.raw}${/^\s*(?:(?:a|an|per|each|every)\s+[a-z]+|\/\s*[a-z]+)/i.exec(c.text.slice(a.index + a.raw.length))?.[0] ?? ''}`
+            : '') ||
+          (a.unit !== 'number' || /[a-z]/i.test(a.raw)
+            ? a.raw
+            : /^[a-z]/i.test(phrase) && !unitWord
+              ? `${a.raw} ${phrase}`
+              : unitWord
+                ? `${a.raw} ${unitWord}${a.value === 1 ? '' : 's'}`
+                : a.raw);
       const old = (fig.previous ?? []).map((v) => amounts(v)[0]).some((p) => p && same(a, p));
       // A wrong or old price, fee, rate or limit is a must-fix: customers act on the number. An old count, such as a
       // trial length, should be fixed.
@@ -428,7 +644,9 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // "About £50" is shown with its hedge, so the finding says what the answer said.
       const said = !end && hedge && a.unit !== 'number' ? `${hedge} ${shown}` : shown;
       // A thing the brand includes for nothing, such as delivery, said to cost money.
-      const thing = fig.terms.find((t) => t.toLowerCase() === named.replace(/\s+(?:price|fee|cost|charge)$/i, '').toLowerCase());
+      const thing = fig.terms.find(
+        (t) => t.toLowerCase() === named.replace(/\s+(?:price|fee|cost|charge)$/i, '').toLowerCase(),
+      );
       const flatToo = tieredByVolume(fig) ? FLAT_CLAIM.exec(s.text) : null;
       const plain = old
         ? `Gives the old ${named} of ${said}.`
@@ -438,32 +656,65 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
             ? `Gives the ${named} as a flat ${said}, though it falls with volume.`
             : limit && FROM_FIRST.test(s.text)
               ? `Gives the ${named} as ${said}, with no free allowance.`
-            : !ownHere && START_PRICE.test(c.text) && lowestPlanPrice(ctx) === fig
-              ? `Gives the lowest price, the ${named}, as ${said}.`
-              : `Gives the ${named} as ${said}.`;
+              : !ownHere && START_PRICE.test(c.text) && lowestPlanPrice(ctx) === fig
+                ? `Gives the lowest price, the ${named}, as ${said}.`
+                : `Gives the ${named} as ${said}.`;
       // Must fix only on a clean read: an exact old figure the page marks as old, or a price in the same currency as
       // the brand's own for a plan the clause names in the brand's words.
       const named1 = !byUnit && !tier && ownHits(fig, c.text).length > 0;
       const cur = currencyOf(a.raw);
       const exactOld = old && !hedge && !end && a.unit !== 'number';
-      const samePrice = !old && want.unit === 'money' && a.unit === 'money' && !!cur && values.some((v) => currencyOf(v.raw) === cur) && named1;
+      const samePrice =
+        !old &&
+        want.unit === 'money' &&
+        a.unit === 'money' &&
+        !!cur &&
+        values.some((v) => currencyOf(v.raw) === cur) &&
+        named1;
       // "Kestrova charges 1% per trade" when the brand's one percentage fee is 0.5%: no other fee it could mean.
-      const pctFees = ctx.facts.figures.filter((g) => !g.needs?.length && /\b(?:fee|commission|charge)\b/i.test(g.label) && amounts(g.value).some((v) => v.unit === 'percent'));
-      const samePct = !old && !hedge && want.unit === 'percent' && a.unit === 'percent' && pctFees.length === 1 && pctFees[0] === fig && !fig.scope?.length && (named1 || /\b(?:charges?|charging|takes?|taking|fees?|commission)\b/i.test(c.text));
-      const shaky = figureShaky(fig, exactOld) ?? (a.unit === 'number' && want.unit === 'money' ? 'The answer gives this number with no currency, so it may not be a price at all.' : undefined);
-      add(ctx, claimSpan(c, [m.index, m.index + m[0].length - 1, a.index, a.index + a.raw.length - 1, ...(end ? [end.index, end.index + end.raw.length - 1] : [])]), {
-        kind: old ? 'out-of-date' : 'wrong-fact',
-        severity: !old || a.unit !== 'number' ? 'high' : 'medium',
-        sure: exactOld || samePrice || samePct,
-        ...(shaky ? { shaky } : {}),
-        plain,
-        fact: fig.note,
-        why: old
-          ? 'The figure was right once. Customers who rely on it make decisions on numbers that no longer apply.'
-          : 'A wrong number changes the decision a customer makes, and an old fee or limit makes the brand look careless.',
-        fix: `Publish the current ${named} with the date it applies from.`,
-        check: 'figure',
-      });
+      const pctFees = ctx.facts.figures.filter(
+        (g) =>
+          !g.needs?.length &&
+          /\b(?:fee|commission|charge)\b/i.test(g.label) &&
+          amounts(g.value).some((v) => v.unit === 'percent'),
+      );
+      const samePct =
+        !old &&
+        !hedge &&
+        want.unit === 'percent' &&
+        a.unit === 'percent' &&
+        pctFees.length === 1 &&
+        pctFees[0] === fig &&
+        !fig.scope?.length &&
+        (named1 || /\b(?:charges?|charging|takes?|taking|fees?|commission)\b/i.test(c.text));
+      const shaky =
+        figureShaky(fig, exactOld) ??
+        (a.unit === 'number' && want.unit === 'money'
+          ? 'The answer gives this number with no currency, so it may not be a price at all.'
+          : undefined);
+      add(
+        ctx,
+        claimSpan(c, [
+          m.index,
+          m.index + m[0].length - 1,
+          a.index,
+          a.index + a.raw.length - 1,
+          ...(end ? [end.index, end.index + end.raw.length - 1] : []),
+        ]),
+        {
+          kind: old ? 'out-of-date' : 'wrong-fact',
+          severity: !old || a.unit !== 'number' ? 'high' : 'medium',
+          sure: exactOld || samePrice || samePct,
+          ...(shaky ? { shaky } : {}),
+          plain,
+          fact: fig.note,
+          why: old
+            ? 'The figure was right once. Customers who rely on it make decisions on numbers that no longer apply.'
+            : 'A wrong number changes the decision a customer makes, and an old fee or limit makes the brand look careless.',
+          fix: `Publish the current ${named} with the date it applies from.`,
+          check: 'figure',
+        },
+      );
       if (ctx.out.length > before) for (const x of end ? [a, end] : [a]) ctx.usedAmounts.add(c.start + x.index);
     }
   }
@@ -483,7 +734,12 @@ export function checkOldByNoun(ctx: Ctx, s: Span): void {
     if (!olds.length) continue;
     // The thing priced: a plain lower-case word just before "price", "fee" or "cost" in the label, never a plan name.
     const noun = /(?:^|\s)([a-z][a-z-]{4,})\s+(?:price|fee|cost|charge)s?\b/.exec(fig.label)?.[1];
-    if (!noun || VAGUE_WORDS.test(noun) || /^(?:monthly|annual|yearly|weekly|daily|standard|basic|premium|single|first)$/.test(noun)) continue;
+    if (
+      !noun ||
+      VAGUE_WORDS.test(noun) ||
+      /^(?:monthly|annual|yearly|weekly|daily|standard|basic|premium|single|first)$/.test(noun)
+    )
+      continue;
     const named = new RegExp(`\\b${escapeRe(noun)}(?:s|es)?\\b`, 'i');
     if (!named.test(s.text)) continue;
     for (const a of found) {

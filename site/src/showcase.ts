@@ -43,12 +43,18 @@ function renderShow(i: number, focusTab = false) {
         'li',
         {},
         h('span', { class: `pin ${cls(f)}${wholeAnswer(f) ? ' add' : ''}`, 'aria-hidden': 'true' }, String(n + 1)),
-        h('div', {}, h('p', {}, h('span', { class: 'visually-hidden' }, `${n + 1}. `), f.plain), f.fact ? h('p', { class: 'fact' }, h('b', {}, 'Your facts: '), firstSentence(f.fact)) : null),
+        h(
+          'div',
+          {},
+          h('p', {}, h('span', { class: 'visually-hidden' }, `${n + 1}. `), f.plain),
+          f.fact ? h('p', { class: 'fact' }, h('b', {}, 'Your facts: '), firstSentence(f.fact)) : null,
+        ),
         h('span', { class: `tag ${cls(f)}` }, SEV[f.severity].word),
       ),
     ),
   );
-  $('show-rules').textContent = `${d.facts.name}, a made-up ${CATEGORY_LABELS[d.facts.category].toLowerCase()}. Sample answer written for this demo.`;
+  $('show-rules').textContent =
+    `${d.facts.name}, a made-up ${CATEGORY_LABELS[d.facts.category].toLowerCase()}. Sample answer written for this demo.`;
   $('show-open').replaceChildren(`See all of ${d.facts.name}'s results`, icon(CHEVRON, 'icon chevron'));
   const panel = $('show-panel');
   panel.classList.remove('swap');
@@ -77,7 +83,14 @@ export function setupShow() {
     ...DEMOS.map((d, i) =>
       h(
         'button',
-        { type: 'button', role: 'tab', id: `show-tab-${i}`, 'aria-controls': 'show-panel', class: 'show-tab', onclick: () => renderShow(i) },
+        {
+          type: 'button',
+          role: 'tab',
+          id: `show-tab-${i}`,
+          'aria-controls': 'show-panel',
+          class: 'show-tab',
+          onclick: () => renderShow(i),
+        },
         d.tab,
         h('span', { class: 'tab-fill', 'aria-hidden': 'true' }),
       ),

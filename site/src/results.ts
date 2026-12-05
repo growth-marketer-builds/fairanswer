@@ -7,7 +7,20 @@ import { looksEnglish } from '../../src/core/text.js';
 import { fixSource } from './fix-source.js';
 import { addRun, toRun } from '../../src/core/history.js';
 import { h, $, sevRank, sourceOf, sourceLine, plural, MAX_ANSWER, MIN_ANSWER, tile } from './ui.js';
-import { state, report, fullyRead, reading, aiChoice, readWith, newDraft, brand, persist, today, setReport, setReading } from './state.js';
+import {
+  state,
+  report,
+  fullyRead,
+  reading,
+  aiChoice,
+  readWith,
+  newDraft,
+  brand,
+  persist,
+  today,
+  setReport,
+  setReading,
+} from './state.js';
 import { syncForm, validFacts } from './facts-step.js';
 import { renderRoom } from './room-view.js';
 import { renderSourceFix, resultCard, renderVisibility } from './results-panels.js';
@@ -39,7 +52,12 @@ export async function runAiRead() {
   renderResults();
   try {
     const { aiRead } = await import('../../src/ai-read.js');
-    const { report: next, added, cleared, disputed } = await aiRead(p.id, key, model, before.brand, before, $<HTMLTextAreaElement>('fill-text').value);
+    const {
+      report: next,
+      added,
+      cleared,
+      disputed,
+    } = await aiRead(p.id, key, model, before.brand, before, $<HTMLTextAreaElement>('fill-text').value);
     // A newer check replaced this one while the AI was reading.
     if (report !== before) return;
     setReading(null);
@@ -47,9 +65,18 @@ export async function runAiRead() {
     fullyRead.add(next);
     readWith.set(next, { provider: p.name, model, cleared, disputed, added });
     renderResults();
-    const more = added === 1 ? 'found 1 more problem, marked "AI read"' : added ? `found ${added} more problems, each marked "AI read"` : 'found nothing more';
-    const fine = cleared ? ` It thinks ${plural(cleared, 'quick check flag is', 'quick check flags are')} fine: see "The AI read thinks this is fine" under the answer.` : '';
-    const doubt = disputed ? ` It doubts ${plural(disputed, 'must-fix problem', 'must-fix problems')}; ${disputed === 1 ? 'it stays' : 'they stay'} on the list, marked "Disputed by the AI read".` : '';
+    const more =
+      added === 1
+        ? 'found 1 more problem, marked "AI read"'
+        : added
+          ? `found ${added} more problems, each marked "AI read"`
+          : 'found nothing more';
+    const fine = cleared
+      ? ` It thinks ${plural(cleared, 'quick check flag is', 'quick check flags are')} fine: see "The AI read thinks this is fine" under the answer.`
+      : '';
+    const doubt = disputed
+      ? ` It doubts ${plural(disputed, 'must-fix problem', 'must-fix problems')}; ${disputed === 1 ? 'it stays' : 'they stay'} on the list, marked "Disputed by the AI read".`
+      : '';
     status.textContent = `The full check ${more}.${fine}${doubt} Check what it says against your page.`;
   } catch (err) {
     if (reading === before) {
@@ -83,7 +110,12 @@ export function runCheck(keep = false): boolean {
   const facts = toFacts(state.form);
   const answers: Answer[] = state.drafts
     .filter((d) => d.text.trim())
-    .map((d, i) => ({ id: d.id, assistant: d.assistant.trim() || `Assistant ${String.fromCharCode(65 + (i % 26))}`, question: d.question.trim() || 'No question given', text: d.text }));
+    .map((d, i) => ({
+      id: d.id,
+      assistant: d.assistant.trim() || `Assistant ${String.fromCharCode(65 + (i % 26))}`,
+      question: d.question.trim() || 'No question given',
+      text: d.text,
+    }));
   if (!answers.length) {
     if (state.step !== 3) nav.goTo(3, false);
     $('answers-error').textContent = 'Paste at least one answer, or use your own key to ask for them.';
@@ -95,7 +127,8 @@ export function runCheck(keep = false): boolean {
   if (short >= 0) {
     if (state.step !== 3) nav.goTo(3, false);
     const at = state.drafts.findIndex((d) => d.id === answers[short]!.id);
-    $('answers-error').textContent = `Answer ${at + 1} is only a few words. Paste the assistant's whole reply, so there is something to check.`;
+    $('answers-error').textContent =
+      `Answer ${at + 1} is only a few words. Paste the assistant's whole reply, so there is something to check.`;
     document.getElementById(`t-${answers[short]!.id}`)?.focus();
     return false;
   }
@@ -131,40 +164,49 @@ export function loadDemo(id: string) {
   nav.goTo(4);
 }
 
-
 function renderResults() {
   if (!report) return;
   const r = report;
   const t = r.totals;
   const n = r.brand.name;
   const serious = t.bySeverity.high + t.bySeverity.medium;
-  const toCheck = t.bySeverity.low ? `${serious ? ' and ' : ''}${plural(t.bySeverity.low, 'thing', 'things')} to check` : '';
+  const toCheck = t.bySeverity.low
+    ? `${serious ? ' and ' : ''}${plural(t.bySeverity.low, 'thing', 'things')} to check`
+    : '';
   // With no prices and no products there was nothing to hold the answers to, which is not a clean bill.
   const noFacts = !r.brand.figures.length && !r.brand.products.length;
   // The quick check reads exact wording only, so with nothing flagged it never reads as a clean bill. The samples are
   // made-up answers written for the rules, so they are not called a quick check.
   const quick = !fullyRead.has(r);
-  $('s4-h').textContent = serious || toCheck
-    ? `${serious ? plural(serious, 'problem', 'problems') : ''}${toCheck} in what assistants say about ${n}`
-    : noFacts
-      ? `No facts to check the answers against for ${n}`
-      : quick
-        ? reading === r
-          ? 'Nothing flagged by the quick check yet. The full check is reading the answers for meaning.'
-          : 'Nothing flagged by the quick check. It reads exact wording; turn on the full check to read for meaning.'
-        : `Nothing flagged in what assistants say about ${n}`;
+  $('s4-h').textContent =
+    serious || toCheck
+      ? `${serious ? plural(serious, 'problem', 'problems') : ''}${toCheck} in what assistants say about ${n}`
+      : noFacts
+        ? `No facts to check the answers against for ${n}`
+        : quick
+          ? reading === r
+            ? 'Nothing flagged by the quick check yet. The full check is reading the answers for meaning.'
+            : 'Nothing flagged by the quick check. It reads exact wording; turn on the full check to read for meaning.'
+          : `Nothing flagged in what assistants say about ${n}`;
   const demo = DEMOS.find((d) => d.facts.name === n && state.demo === d.id);
   const clean = r.results.filter((x) => !x.findings.some((f) => f.severity !== 'low')).length;
   const english = r.results.every((x) => looksEnglish(x.answer.text));
   $('result-sub').textContent = [
     noFacts
-      ? `Your facts have no prices, plans or products, so most mistakes cannot be found. Add them in step 2, or paste your pricing page there, then check again.`
+      ? `Your facts have no prices, plans or products, so most mistakes cannot be found. Add them ` +
+        `in step 2, or paste your pricing page there, then check again.`
       : `${t.answers === 1 ? `The answer ${clean ? 'has' : 'has something'} ${clean ? 'nothing to fix' : 'to fix'}` : `${clean ? clean : 'None'} of the ${t.answers} answers ${clean === 1 ? 'has' : 'have'} nothing to fix`}.${demo ? ' These sample answers were written for this demo.' : t.answers < 5 ? ' With this few, ask each question two or three times before trusting the counts.' : ''}`,
-    english ? '' : 'Some answers do not look like English. FairAnswer reads English only, so it may miss mistakes in them.',
-  ].filter(Boolean).join(' ');
+    english
+      ? ''
+      : 'Some answers do not look like English. FairAnswer reads English only, so it may miss mistakes in them.',
+  ]
+    .filter(Boolean)
+    .join(' ');
   $('tiles').replaceChildren(
     tile(`${t.mentionedIn} of ${t.answers}`, `answers name ${n}`),
-    r.brand.domain ? tile(`${t.citedIn} of ${t.answers}`, 'cite your website') : tile('Not set', 'add your website in step 2 to count citations'),
+    r.brand.domain
+      ? tile(`${t.citedIn} of ${t.answers}`, 'cite your website')
+      : tile('Not set', 'add your website in step 2 to count citations'),
     tile(String(t.bySeverity.high), 'must fix', 'must'),
     tile(String(t.bySeverity.medium), 'should fix', 'should'),
     tile(String(t.bySeverity.low), 'to check', 'check'),
@@ -177,7 +219,13 @@ function renderResults() {
   sourceOf.clear();
   // A fact the page never states links to the line to add, so every finding Fix the source covers has a way there.
   sourceLine.clear();
-  if ($<HTMLTextAreaElement>('fill-text').value.trim()) fixesNow.forEach((f, i) => { for (const id of f.findings) { sourceOf.set(id, i); sourceLine.set(id, !!f.line); } });
+  if ($<HTMLTextAreaElement>('fill-text').value.trim())
+    fixesNow.forEach((f, i) => {
+      for (const id of f.findings) {
+        sourceOf.set(id, i);
+        sourceLine.set(id, !!f.line);
+      }
+    });
   $('result-answers').replaceChildren(...ordered.map(resultCard));
   renderVisibility(r);
   $('faq').replaceChildren(

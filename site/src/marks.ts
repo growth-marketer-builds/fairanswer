@@ -25,8 +25,7 @@ export function markUp(res: AnswerResult): Marked {
     if (host) {
       host.extra.push(m.f);
       host.e = Math.max(host.e, m.e);
-    }
-    else marks.push({ ...m, extra: [] });
+    } else marks.push({ ...m, extra: [] });
   }
   const whole = res.findings.filter(wholeAnswer);
   const order = [...marks.flatMap((m) => [m.f, ...m.extra]), ...whole];
@@ -65,11 +64,21 @@ export function answerDoc(res: AnswerResult, mk: Marked): HTMLLIElement[] {
       const words = plain(m.s, e);
       const cut = words.search(/\S+$/);
       if (cut > 0) parts.push(h('mark', { class: `${cls(m.f)} lead` }, words.slice(0, cut)));
-      parts.push(h('span', { class: 'nw' }, h('mark', { class: cut > 0 ? `${cls(m.f)} end` : cls(m.f) }, words.slice(Math.max(cut, 0)), ...pins)));
+      parts.push(
+        h(
+          'span',
+          { class: 'nw' },
+          h('mark', { class: cut > 0 ? `${cls(m.f)} end` : cls(m.f) }, words.slice(Math.max(cut, 0)), ...pins),
+        ),
+      );
       pos = e;
     }
     parts.push(plain(pos, end));
-    const li = h('li', { class: [item ? 'item' : '', heading ? 'heading' : '', gap ? 'gap' : ''].filter(Boolean).join(' ') }, ...parts);
+    const li = h(
+      'li',
+      { class: [item ? 'item' : '', heading ? 'heading' : '', gap ? 'gap' : ''].filter(Boolean).join(' ') },
+      ...parts,
+    );
     rows.push(li);
     gap = false;
   }

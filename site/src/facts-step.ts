@@ -12,7 +12,16 @@ import { nav } from './nav.js';
 // ---------- Facts form ----------
 
 type FieldDef =
-  | { key: string; label: string; kind: 'text'; hint?: string; wide?: boolean; placeholder?: string; more?: boolean; optional?: boolean }
+  | {
+      key: string;
+      label: string;
+      kind: 'text';
+      hint?: string;
+      wide?: boolean;
+      placeholder?: string;
+      more?: boolean;
+      optional?: boolean;
+    }
   | { key: string; label: string; kind: 'yesno'; yes: string; no: string; more?: boolean }
   | { key: string; label: string; kind: 'select'; options: [string, string][]; hint?: string };
 
@@ -36,9 +45,23 @@ const ROWS: RowSet[] = [
       { key: 'name', label: 'Product or feature', kind: 'text', placeholder: 'Such as: a free plan' },
       { key: 'yes', label: 'Do you offer it?', kind: 'yesno', yes: 'Yes, we offer it', no: 'No, we do not' },
       { key: 'words', label: 'Other words people use', kind: 'text', hint: 'Separate them with commas.', more: true },
-      { key: 'every', label: 'Is it on every plan, the free one too?', kind: 'yesno', yes: 'Yes', no: 'No', more: true },
+      {
+        key: 'every',
+        label: 'Is it on every plan, the free one too?',
+        kind: 'yesno',
+        yes: 'Yes',
+        no: 'No',
+        more: true,
+      },
       { key: 'risky', label: 'Can customers lose money with it?', kind: 'yesno', yes: 'Yes', no: 'No', more: true },
-      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and FairAnswer writes a plain sentence.', more: true },
+      {
+        key: 'note',
+        label: 'How you would say it',
+        kind: 'text',
+        wide: true,
+        hint: 'Used in the FAQ fix kit. Leave empty and FairAnswer writes a plain sentence.',
+        more: true,
+      },
     ],
   },
   {
@@ -51,8 +74,21 @@ const ROWS: RowSet[] = [
       { key: 'label', label: 'What it is', kind: 'text', placeholder: 'Such as: Pro plan price' },
       { key: 'value', label: 'The number now', kind: 'text', placeholder: 'Such as: $12 or 0.5%' },
       { key: 'was', label: 'Old values', kind: 'text', optional: true, hint: 'Separate them with commas.' },
-      { key: 'words', label: 'Other words people use', kind: 'text', hint: 'Such as: per user, monthly price.', more: true },
-      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and FairAnswer writes a plain sentence.', more: true },
+      {
+        key: 'words',
+        label: 'Other words people use',
+        kind: 'text',
+        hint: 'Such as: per user, monthly price.',
+        more: true,
+      },
+      {
+        key: 'note',
+        label: 'How you would say it',
+        kind: 'text',
+        wide: true,
+        hint: 'Used in the FAQ fix kit. Leave empty and FairAnswer writes a plain sentence.',
+        more: true,
+      },
     ],
   },
   {
@@ -65,7 +101,14 @@ const ROWS: RowSet[] = [
       { key: 'name', label: 'Place or group of customers', kind: 'text', placeholder: 'Such as: the US' },
       { key: 'yes', label: 'Are you available there?', kind: 'yesno', yes: 'Yes', no: 'No' },
       { key: 'words', label: 'Other words people use', kind: 'text', hint: 'Such as: USA, United States.', more: true },
-      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and FairAnswer writes a plain sentence.', more: true },
+      {
+        key: 'note',
+        label: 'How you would say it',
+        kind: 'text',
+        wide: true,
+        hint: 'Used in the FAQ fix kit. Leave empty and FairAnswer writes a plain sentence.',
+        more: true,
+      },
     ],
   },
   {
@@ -88,7 +131,14 @@ const ROWS: RowSet[] = [
         ],
         hint: 'Registered only means a narrow registration, such as for anti-money laundering. A UK bank is authorised by the PRA and regulated by the FCA.',
       },
-      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and FairAnswer writes a plain sentence.', more: true },
+      {
+        key: 'note',
+        label: 'How you would say it',
+        kind: 'text',
+        wide: true,
+        hint: 'Used in the FAQ fix kit. Leave empty and FairAnswer writes a plain sentence.',
+        more: true,
+      },
     ],
   },
   {
@@ -100,8 +150,21 @@ const ROWS: RowSet[] = [
     fields: [
       { key: 'scheme', label: 'Scheme', kind: 'select', options: SCHEMES.map((x) => [x, x]) },
       { key: 'covers', label: 'Does it cover your customers?', kind: 'yesno', yes: 'Yes', no: 'No' },
-      { key: 'partly', label: 'Covers only one part?', kind: 'text', hint: 'If you said no, but it covers one part, such as your investment arm, name that part here. Separate names with commas.', more: true },
-      { key: 'note', label: 'How you would say it', kind: 'text', wide: true, hint: 'Used in the FAQ fix kit. Leave empty and FairAnswer writes a plain sentence.', more: true },
+      {
+        key: 'partly',
+        label: 'Covers only one part?',
+        kind: 'text',
+        hint: 'If you said no, but it covers one part, such as your investment arm, name that part here. Separate names with commas.',
+        more: true,
+      },
+      {
+        key: 'note',
+        label: 'How you would say it',
+        kind: 'text',
+        wide: true,
+        hint: 'Used in the FAQ fix kit. Leave empty and FairAnswer writes a plain sentence.',
+        more: true,
+      },
     ],
   },
 ];
@@ -115,26 +178,52 @@ function renderRows(set: RowSet) {
       const id = `fld-${++fieldSeq}`;
       if (fd.kind === 'text') {
         const hintId = fd.hint ? `${id}-hint` : '';
-        const input = h('input', { id, value: String(row[fd.key] ?? ''), placeholder: fd.placeholder ?? '', 'aria-describedby': hintId || false });
+        const input = h('input', {
+          id,
+          value: String(row[fd.key] ?? ''),
+          placeholder: fd.placeholder ?? '',
+          'aria-describedby': hintId || false,
+        });
         input.addEventListener('input', () => {
           row[fd.key] = input.value;
           // A row the person has changed is theirs, not a guess from the page.
           delete row.guessed;
           persist();
         });
-        const label = h('label', { for: id }, fd.label, fd.optional ? h('span', { class: 'optional-tag' }, ' optional') : null);
-        return h('div', { class: `field${fd.wide ? ' wide' : ''}` }, label, input, fd.hint ? h('p', { class: 'hint', id: hintId }, fd.hint) : null);
+        const label = h(
+          'label',
+          { for: id },
+          fd.label,
+          fd.optional ? h('span', { class: 'optional-tag' }, ' optional') : null,
+        );
+        return h(
+          'div',
+          { class: `field${fd.wide ? ' wide' : ''}` },
+          label,
+          input,
+          fd.hint ? h('p', { class: 'hint', id: hintId }, fd.hint) : null,
+        );
       }
       if (fd.kind === 'select') {
         const selHint = fd.hint ? `${id}-hint` : '';
-        const sel = h('select', { id, 'aria-describedby': selHint || false }, ...fd.options.map(([v, l]) => h('option', { value: v, selected: row[fd.key] === v }, l)));
+        const sel = h(
+          'select',
+          { id, 'aria-describedby': selHint || false },
+          ...fd.options.map(([v, l]) => h('option', { value: v, selected: row[fd.key] === v }, l)),
+        );
         sel.addEventListener('change', () => {
           row[fd.key] = sel.value;
           delete row.guessed;
           persist();
           if (fd.key === 'regulator' || fd.key === 'scheme') renderRows(set);
         });
-        return h('div', { class: 'field' }, h('label', { for: id }, fd.label), sel, fd.hint ? h('p', { class: 'hint', id: selHint }, fd.hint) : null);
+        return h(
+          'div',
+          { class: 'field' },
+          h('label', { for: id }, fd.label),
+          sel,
+          fd.hint ? h('p', { class: 'hint', id: selHint }, fd.hint) : null,
+        );
       }
       const name = `yn-${id}`;
       const opt = (val: boolean, label: string) => {
@@ -147,7 +236,12 @@ function renderRows(set: RowSet) {
         });
         return h('label', { class: 'pill' }, input, h('span', {}, label));
       };
-      return h('fieldset', { class: 'field yesno' }, h('legend', {}, fd.label), h('div', { class: 'pills' }, opt(true, fd.yes), opt(false, fd.no)));
+      return h(
+        'fieldset',
+        { class: 'field yesno' },
+        h('legend', {}, fd.label),
+        h('div', { class: 'pills' }, opt(true, fd.yes), opt(false, fd.no)),
+      );
     });
     const remove = h(
       'button',
@@ -167,9 +261,24 @@ function renderRows(set: RowSet) {
     // Optional detail sits behind one "More detail" switch, so each row starts as one or two plain questions.
     const main = fields.filter((_, k) => !(set.fields[k] as { more?: boolean }).more);
     const extra = fields.filter((_, k) => (set.fields[k] as { more?: boolean }).more);
-    const filled = set.fields.some((fd) => (fd as { more?: boolean }).more && (typeof row[fd.key] === 'boolean' ? row[fd.key] === true : String(row[fd.key] ?? '').trim()));
+    const filled = set.fields.some(
+      (fd) =>
+        (fd as { more?: boolean }).more &&
+        (typeof row[fd.key] === 'boolean' ? row[fd.key] === true : String(row[fd.key] ?? '').trim()),
+    );
     const more = extra.length
-      ? h('details', { class: 'more-detail' }, h('summary', {}, 'More detail', h('span', { class: 'visually-hidden' }, ` for ${set.title(row, i)}`), h('span', { class: 'optional-tag' }, filled ? ' filled in' : ' optional')), h('div', { class: 'row-grid' }, ...extra))
+      ? h(
+          'details',
+          { class: 'more-detail' },
+          h(
+            'summary',
+            {},
+            'More detail',
+            h('span', { class: 'visually-hidden' }, ` for ${set.title(row, i)}`),
+            h('span', { class: 'optional-tag' }, filled ? ' filled in' : ' optional'),
+          ),
+          h('div', { class: 'row-grid' }, ...extra),
+        )
       : null;
     return h('li', { class: 'row-card' }, h('div', { class: 'row-grid' }, ...main), more, remove);
   });
@@ -223,11 +332,16 @@ export function syncForm() {
   bind('f-about', 'about');
   bind('f-rivals', 'rivals');
   bind('f-risk', 'riskNote');
-  document.querySelectorAll<HTMLInputElement>('input[name=category]').forEach((r) => (r.checked = r.value === f.category));
+  document
+    .querySelectorAll<HTMLInputElement>('input[name=category]')
+    .forEach((r) => (r.checked = r.value === f.category));
   const risky = $<HTMLInputElement>('f-risky');
   risky.checked = f.risky;
   $('f-risk-field').hidden = !f.risky;
-  $('money-q').hidden = !FINANCIAL.includes(f.category) && !f.regulation.some((r) => r.regulator.trim()) && !f.protection.some((p) => p.scheme.trim());
+  $('money-q').hidden =
+    !FINANCIAL.includes(f.category) &&
+    !f.regulation.some((r) => r.regulator.trim()) &&
+    !f.protection.some((p) => p.scheme.trim());
   for (const set of ROWS) renderRows(set);
 }
 
@@ -295,7 +409,9 @@ export function setupFacts() {
       return;
     }
     // The page is read in English only; another language would fill in little or nothing, with no reason given.
-    const foreign = looksEnglish(text) ? '' : ' This text does not look like English. FairAnswer reads English pages only, so check each row by hand.';
+    const foreign = looksEnglish(text)
+      ? ''
+      : ' This text does not look like English. FairAnswer reads English pages only, so check each row by hand.';
     const x = extractFacts(text);
     const wasRisky = state.form.risky;
     const { form, added, guessedCategory } = mergeFacts(state.form, x);
@@ -311,31 +427,44 @@ export function setupFacts() {
     syncForm();
     const found = [
       x.figures.length && plural(x.figures.length, 'number', 'numbers'),
-      x.products.filter((p) => p.yes).length && plural(x.products.filter((p) => p.yes).length, 'plan or product', 'plans or products'),
-      x.products.filter((p) => !p.yes).length && plural(x.products.filter((p) => !p.yes).length, 'thing you do not offer', 'things you do not offer'),
+      x.products.filter((p) => p.yes).length &&
+        plural(x.products.filter((p) => p.yes).length, 'plan or product', 'plans or products'),
+      x.products.filter((p) => !p.yes).length &&
+        plural(x.products.filter((p) => !p.yes).length, 'thing you do not offer', 'things you do not offer'),
       x.regulation.length && plural(x.regulation.length, 'regulator', 'regulators'),
       x.protection.length && plural(x.protection.length, 'protection scheme', 'protection schemes'),
       x.markets.length && plural(x.markets.length, 'place', 'places'),
     ].filter(Boolean) as string[];
-    const guess = guessedCategory ? ` Guessed the company type: ${CATEGORY_LABELS[guessedCategory].toLowerCase()}. Please confirm it in question 2.` : '';
-    const noName = state.form.name.trim() ? '' : ' FairAnswer could not tell the brand name, so please add it in question 1.';
-    const risk = form.risky && !wasRisky ? ' Ticked "Customers can lose money", so answers that leave out a risk warning are flagged. Untick it if that is wrong.' : '';
+    const guess = guessedCategory
+      ? ` Guessed the company type: ${CATEGORY_LABELS[guessedCategory].toLowerCase()}. Please confirm it in question 2.`
+      : '';
+    const noName = state.form.name.trim()
+      ? ''
+      : ' FairAnswer could not tell the brand name, so please add it in question 1.';
+    const risk =
+      form.risky && !wasRisky
+        ? ' Ticked "Customers can lose money", so answers that leave out a risk warning are flagged. Untick it if that is wrong.'
+        : '';
     const left = unusedLines(text, x);
-    const leftOut = left.length ? ` These lines were not turned into rows, so add them by hand if they matter: ${left.map((l) => `"${l.replace(/[.!]$/, '')}"`).join('; ')}.` : '';
+    const leftOut = left.length
+      ? ` These lines were not turned into rows, so add them by hand if they matter: ${left.map((l) => `"${l.replace(/[.!]$/, '')}"`).join('; ')}.`
+      : '';
     status.textContent = `Filled in ${found.length ? found.join(', ') : 'your website'}. Check each one below, and add anything people often get wrong.${guess}${risk}${noName}${leftOut}${foreign}`;
   });
   const starter = $<HTMLSelectElement>('starter');
   starter.replaceChildren(
     h('option', { value: '' }, 'Choose a starting point'),
     h('option', { value: 'blank' }, 'A blank form'),
-    ...DEMOS.map((d) => h('option', { value: d.id }, `Sample: ${d.facts.name}, ${CATEGORY_LABELS[d.facts.category].toLowerCase()}`)),
+    ...DEMOS.map((d) =>
+      h('option', { value: d.id }, `Sample: ${d.facts.name}, ${CATEGORY_LABELS[d.facts.category].toLowerCase()}`),
+    ),
   );
   starter.addEventListener('change', () => {
     const v = starter.value;
     if (!v) return;
     const d = DEMOS.find((x) => x.id === v);
     // A brand that already has checks is never overwritten: the sample or blank form becomes a new brand.
-    const kept = brand()?.runs.length || d ? brand()?.form.name.trim() ?? '' : '';
+    const kept = brand()?.runs.length || d ? (brand()?.form.name.trim() ?? '') : '';
     if (kept) state.current = '';
     // A sample stays a sample, and is not saved as one of your brands, until you give it your brand's name.
     state.demo = d ? d.id : '';
@@ -346,7 +475,8 @@ export function setupFacts() {
     syncForm();
     renderBrandBar();
     showFacts();
-    $('starter-status').textContent = `${d ? `Filled in the facts for ${d.facts.name}, a made-up sample. Change the brand name to your own and it is saved as your brand.` : 'Started a blank form.'}${kept ? ` ${kept} is kept in Your brands.` : ''}`;
+    $('starter-status').textContent =
+      `${d ? `Filled in the facts for ${d.facts.name}, a made-up sample. Change the brand name to your own and it is saved as your brand.` : 'Started a blank form.'}${kept ? ` ${kept} is kept in Your brands.` : ''}`;
     starter.value = '';
   });
 }

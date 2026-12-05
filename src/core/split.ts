@@ -40,7 +40,9 @@ export function splitReply(reply: string, questions: string[]): string[] | null 
     if (!t) continue;
     const plain = norm(t);
     // "1. Is X regulated?", "**Q2:** ...", "### 3) ...", "Question 4 - ..."
-    const num = /^(?:[#>*_\s]*)(?:q(?:uestion)?\s*)?(\d{1,2})\s*[.):\-\u2013]\s*(.*)$/i.exec(t.replace(/^[#>*_\s]+/, ''));
+    const num = /^(?:[#>*_\s]*)(?:q(?:uestion)?\s*)?(\d{1,2})\s*[.):\-\u2013]\s*(.*)$/i.exec(
+      t.replace(/^[#>*_\s]+/, ''),
+    );
     let q = -1;
     let rest = '';
     // A line that repeats a question, numbered or not, is a heading.
@@ -50,7 +52,13 @@ export function splitReply(reply: string, questions: string[]): string[] | null 
       const after = num ? num[2]! : t;
       // Anything after the repeated question on the same line is the start of the answer.
       const qEnd = after.replace(/[*_]/g, '').toLowerCase().indexOf('?');
-      rest = qEnd >= 0 ? after.replace(/[*_]/g, '').slice(qEnd + 1).trim() : '';
+      rest =
+        qEnd >= 0
+          ? after
+              .replace(/[*_]/g, '')
+              .slice(qEnd + 1)
+              .trim()
+          : '';
     } else if (num) {
       const n = Number(num[1]) - 1;
       if (n >= 0 && n < questions.length && !found.some((f) => f.q === n)) {

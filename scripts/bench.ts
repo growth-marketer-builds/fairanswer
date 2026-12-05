@@ -29,15 +29,33 @@ if (!SETS[SET]) throw new Error(`Unknown set: ${SET}. Use dev, holdout, reviewer
 const MUTATE = process.argv.includes('--mutate');
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const MUTATIONS: [string, (t: string) => string][] = [
-  ['verbs', (t) => t.replace(/\bcharges\b/g, 'takes').replace(/\bcosts\b/g, 'will set you back').replace(/\bpays\b/g, 'gives')],
+  [
+    'verbs',
+    (t) =>
+      t
+        .replace(/\bcharges\b/g, 'takes')
+        .replace(/\bcosts\b/g, 'will set you back')
+        .replace(/\bpays\b/g, 'gives'),
+  ],
   // Not in a name such as "SOC 2" or "Type 2", and not a list number at the start of a line.
-  ['number words', (t) => t.replace(/(?<![\d.,£$€])(?<![A-Z]{2,}\s)(?<!Type\s)(?<!^)(?<!\n)\b(10|[0-9])\b(?![.,]\d)(?!\.\s)(?!\s?%)/g, (_, n: string) => WORDS[Number(n)]!)],
+  [
+    'number words',
+    (t) =>
+      t.replace(
+        /(?<![\d.,£$€])(?<![A-Z]{2,}\s)(?<!Type\s)(?<!^)(?<!\n)\b(10|[0-9])\b(?![.,]\d)(?!\.\s)(?!\s?%)/g,
+        (_, n: string) => WORDS[Number(n)]!,
+      ),
+  ],
   ['percent', (t) => t.replace(/(\d+(?:\.\d+)?)\s?%/g, '$1 percent')],
 ];
 const base = await SETS[SET]();
 const CASES: Case[] = MUTATE
   ? base.flatMap((c) =>
-      MUTATIONS.map(([, f]) => ({ ...c, text: f(c.text), planted: c.planted.map((p) => ({ ...p, words: f(p.words) })) })).filter((m) => m.text !== c.text && m.planted.every((p) => m.text.includes(p.words))),
+      MUTATIONS.map(([, f]) => ({
+        ...c,
+        text: f(c.text),
+        planted: c.planted.map((p) => ({ ...p, words: f(p.words) })),
+      })).filter((m) => m.text !== c.text && m.planted.every((p) => m.text.includes(p.words))),
     )
   : base;
 
@@ -128,14 +146,16 @@ console.log(`Answers: ${CASES.length} (${cleanAnswers} with nothing planted)`);
 console.log(`Planted problems caught: ${caught} of ${planted} (${pct(caught, planted)})`);
 console.log(`False alarms: ${falseAlarms}. Clean answers with any finding: ${cleanWithAlarm} of ${cleanAnswers}`);
 console.log('\n| Check | Planted | Caught | Rate | False alarms |\n| --- | --- | --- | --- | --- |');
-for (const r of table) console.log(`| ${r.check} | ${r.planted} | ${r.caught} | ${pct(r.caught, r.planted)} | ${r.falseAlarms} |`);
+for (const r of table)
+  console.log(`| ${r.check} | ${r.planted} | ${r.caught} | ${pct(r.caught, r.planted)} | ${r.falseAlarms} |`);
 if (misses.length) console.log(`\nMissed:\n  ${misses.join('\n  ')}`);
 if (alarms.length) console.log(`\nFalse alarms:\n  ${alarms.join('\n  ')}`);
 
-if (!MUTATE) writeFileSync(
-  new URL(`../bench/results-${SET}.json`, import.meta.url),
-  `${JSON.stringify({ answers: CASES.length, clean: cleanAnswers, planted, caught, falseAlarms, cleanWithAlarm, byCheck: table }, null, 2)}\n`,
-);
+if (!MUTATE)
+  writeFileSync(
+    new URL(`../bench/results-${SET}.json`, import.meta.url),
+    `${JSON.stringify({ answers: CASES.length, clean: cleanAnswers, planted, caught, falseAlarms, cleanWithAlarm, byCheck: table }, null, 2)}\n`,
+  );
 
 // A regression set must stay fully caught with no false alarms, so CI fails on any slip.
 if (caught < planted || falseAlarms > 0) process.exit(1);

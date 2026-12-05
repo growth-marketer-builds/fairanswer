@@ -20,14 +20,33 @@ describe('page import', () => {
   const x = extractFacts(PAGE);
   const figs = x.figures.map((f) => `${f.label}=${f.value}`);
   it('keeps the monthly-billing price in the same row, and names the plan in normal capitals', () => {
-    expect(figs).toContain('Pro price=$15 per user per month billed annually, or $19 per user per month billed monthly');
+    expect(figs).toContain(
+      'Pro price=$15 per user per month billed annually, or $19 per user per month billed monthly',
+    );
   });
   it('accepts either price in an answer', () => {
     const facts = toFacts({ ...emptyForm(), name: 'Loomwell', category: 'software', figures: x.figures });
-    for (const text of ['Loomwell Pro is $19 per user per month when billed monthly.', 'Loomwell Pro costs $15 per user per month billed annually.']) {
-      expect(checkAnswer(facts, { id: 'a', assistant: 'T', question: 'How much does Loomwell Pro cost?', text }).findings.filter((f) => f.check === 'figure')).toEqual([]);
+    for (const text of [
+      'Loomwell Pro is $19 per user per month when billed monthly.',
+      'Loomwell Pro costs $15 per user per month billed annually.',
+    ]) {
+      expect(
+        checkAnswer(facts, {
+          id: 'a',
+          assistant: 'T',
+          question: 'How much does Loomwell Pro cost?',
+          text,
+        }).findings.filter((f) => f.check === 'figure'),
+      ).toEqual([]);
     }
-    expect(checkAnswer(facts, { id: 'a', assistant: 'T', question: 'How much does Loomwell Pro cost?', text: 'Loomwell Pro costs $25 per user per month.' }).findings.filter((f) => f.check === 'figure').length).toBe(1);
+    expect(
+      checkAnswer(facts, {
+        id: 'a',
+        assistant: 'T',
+        question: 'How much does Loomwell Pro cost?',
+        text: 'Loomwell Pro costs $25 per user per month.',
+      }).findings.filter((f) => f.check === 'figure').length,
+    ).toBe(1);
   });
   it('reads an uptime promise and a money-back guarantee, and never calls uptime a fee', () => {
     expect(figs).toContain('Uptime guarantee=99.9%');
@@ -42,10 +61,12 @@ describe('page import', () => {
 describe('split reply', () => {
   it('drops bold markers and the repeated question from each answer', () => {
     const qs = ['Is Loomwell available in the UK?', 'How much does Loomwell Pro cost?'];
-    expect(splitReply('**1. Is Loomwell available in the UK?** Yes, it is **available** there.\n\n2.\n**How much does Loomwell Pro cost?**\n$15 a month.', qs)).toEqual([
-      'Yes, it is available there.',
-      '$15 a month.',
-    ]);
+    expect(
+      splitReply(
+        '**1. Is Loomwell available in the UK?** Yes, it is **available** there.\n\n2.\n**How much does Loomwell Pro cost?**\n$15 a month.',
+        qs,
+      ),
+    ).toEqual(['Yes, it is available there.', '$15 a month.']);
   });
 });
 
@@ -85,11 +106,18 @@ describe('results', () => {
     ],
   });
   it('flags "a safe, FCA authorised exchange"', () => {
-    const f = checkAnswer(facts, { id: 'a', assistant: 'T', question: 'Is Kestrova safe?', text: 'Kestrova is a safe, FCA authorised exchange.' }).findings;
+    const f = checkAnswer(facts, {
+      id: 'a',
+      assistant: 'T',
+      question: 'Is Kestrova safe?',
+      text: 'Kestrova is a safe, FCA authorised exchange.',
+    }).findings;
     expect(f.some((x) => x.check.startsWith('safe-or-guaranteed') || /safe/i.test(x.plain))).toBe(true);
   });
   it('writes one availability sentence each way in the FAQ', () => {
-    const r = check(facts, [{ id: 'a', assistant: 'T', question: 'Where can I use Kestrova?', text: 'Kestrova is available in Japan.' }]);
+    const r = check(facts, [
+      { id: 'a', assistant: 'T', question: 'Where can I use Kestrova?', text: 'Kestrova is available in Japan.' },
+    ]);
     const where = r.faq.find((e) => e.question === 'Where is Kestrova available?');
     expect(where?.answer).toBe('Kestrova is available in the UK and the US. Kestrova is not available in Japan.');
   });
@@ -108,20 +136,44 @@ describe('compare with last time', () => {
     const run = (date: string, problems: string[][]): SavedRun =>
       ({
         date,
-        answers: problems.map((p, i) => ({ assistant: `A${i}`, question: 'How much is Loomwell Pro?', findings: p.map((plain) => ({ plain, severity: 'high' })) })),
+        answers: problems.map((p, i) => ({
+          assistant: `A${i}`,
+          question: 'How much is Loomwell Pro?',
+          findings: p.map((plain) => ({ plain, severity: 'high' })),
+        })),
       }) as unknown as SavedRun;
-    const [c] = compareRuns(run('2026-11-04', [['Old price', 'Wrong trial'], ['Old price', 'Wrong trial']]), run('2026-12-04', [[], []]));
+    const [c] = compareRuns(
+      run('2026-11-04', [
+        ['Old price', 'Wrong trial'],
+        ['Old price', 'Wrong trial'],
+      ]),
+      run('2026-12-04', [[], []]),
+    );
     expect(c).toMatchObject({ change: 'fixed', before: 4, after: 0, gone: ['Old price', 'Wrong trial'], answers: 2 });
   });
   it('says a mistake fewer answers make is still there, not gone', () => {
     const run = (date: string, problems: string[][]): SavedRun =>
       ({
         date,
-        answers: problems.map((p, i) => ({ assistant: `A${i}`, question: 'Can I use Loomwell in China?', findings: p.map((plain) => ({ plain, severity: 'high' })) })),
+        answers: problems.map((p, i) => ({
+          assistant: `A${i}`,
+          question: 'Can I use Loomwell in China?',
+          findings: p.map((plain) => ({ plain, severity: 'high' })),
+        })),
       }) as unknown as SavedRun;
-    const [c] = compareRuns(run('2026-11-04', [['Says Loomwell serves China.'], ['Says Loomwell serves China.']]), run('2026-12-04', [['Says Loomwell serves China.'], []]));
-    expect(c).toMatchObject({ change: 'better', gone: [], fewer: [{ problem: 'Says Loomwell serves China.', now: 1 }] });
-    const [w] = compareRuns(run('2026-11-04', [['Says Loomwell serves China.']]), run('2026-12-04', [['Says Loomwell serves China.'], ['Says Loomwell serves China.']]));
+    const [c] = compareRuns(
+      run('2026-11-04', [['Says Loomwell serves China.'], ['Says Loomwell serves China.']]),
+      run('2026-12-04', [['Says Loomwell serves China.'], []]),
+    );
+    expect(c).toMatchObject({
+      change: 'better',
+      gone: [],
+      fewer: [{ problem: 'Says Loomwell serves China.', now: 1 }],
+    });
+    const [w] = compareRuns(
+      run('2026-11-04', [['Says Loomwell serves China.']]),
+      run('2026-12-04', [['Says Loomwell serves China.'], ['Says Loomwell serves China.']]),
+    );
     expect(w).toMatchObject({ change: 'worse', added: [], more: [{ problem: 'Says Loomwell serves China.', now: 2 }] });
   });
 });
@@ -132,8 +184,25 @@ describe('Word report on a second check', () => {
     const { Packer } = await import('docx');
     const JSZip = (await import('jszip')).default;
     const facts = brand({ name: 'Loomwell', category: 'software' });
-    const r = check(facts, [{ id: 'a', assistant: 'T', question: 'Does Loomwell offer phone support?', text: 'Loomwell is a planning app.' }]);
-    const doc = reportDocument(r, { date: '2026-11-04', changes: [{ question: 'Does Loomwell offer phone support?', change: 'fixed', before: 1, after: 0, added: [], gone: ['Says Loomwell offers phone support.'], answers: 1, fewer: [], more: [] }] });
+    const r = check(facts, [
+      { id: 'a', assistant: 'T', question: 'Does Loomwell offer phone support?', text: 'Loomwell is a planning app.' },
+    ]);
+    const doc = reportDocument(r, {
+      date: '2026-11-04',
+      changes: [
+        {
+          question: 'Does Loomwell offer phone support?',
+          change: 'fixed',
+          before: 1,
+          after: 0,
+          added: [],
+          gone: ['Says Loomwell offers phone support.'],
+          answers: 1,
+          fewer: [],
+          more: [],
+        },
+      ],
+    });
     const xml = await (await JSZip.loadAsync(await Packer.toBuffer(doc))).file('word/document.xml')!.async('string');
     expect(xml).toContain('Since the last check on 4 November 2026');
     expect(xml).toContain('Gone: Says Loomwell offers phone support.');

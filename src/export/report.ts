@@ -20,7 +20,12 @@ const plainQuote = (q: string) =>
     .trim()
     .replace(/^(?:[-*\u2022]|\d+[.)])\s+/, '')
     // A row from a table in the reply ("| Pro | $25 |") reads as plain words.
-    .replace(/^\|\s*(.*?)\s*\|?$/, (_m, row: string) => row.split(/\s*\|\s*/).filter(Boolean).join(', '))
+    .replace(/^\|\s*(.*?)\s*\|?$/, (_m, row: string) =>
+      row
+        .split(/\s*\|\s*/)
+        .filter(Boolean)
+        .join(', '),
+    )
     .replace(/(\*\*|__)(.+?)\1/g, '$2')
     .replace(/(^|\s)\*(\S[^*]*?)\*(?=\s|[.,;:!?]|$)/g, '$1$2')
     // A quote can start or end inside bold text, which leaves half a marker behind.
@@ -32,38 +37,54 @@ const plainQuote = (q: string) =>
 const safeCell = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
 
 export function toCsv(r: Report): string {
-  const head = ['Assistant', 'Question', 'Severity', 'Problem', 'What it says', 'The words', 'Your facts', 'Why it matters', 'What to do', 'Source'];
+  const head = [
+    'Assistant',
+    'Question',
+    'Severity',
+    'Problem',
+    'What it says',
+    'The words',
+    'Your facts',
+    'Why it matters',
+    'What to do',
+    'Source',
+  ];
   // The same order as the page: the answers with the most serious problems first, and most serious first in each.
   const rank = (sv: string) => (sv === 'high' ? 3 : sv === 'medium' ? 2 : 1);
   const weight = (res: Report['results'][number]) => res.findings.reduce((sum, f) => sum + 10 ** rank(f.severity), 0);
-  const rows = [...r.results].sort((a, b) => weight(b) - weight(a)).flatMap((res) =>
-    [...res.findings].sort((a, b) => rank(b.severity) - rank(a.severity)).map((f) => [
-      res.answer.assistant,
-      res.answer.question,
-      SEVERITY_LABELS[f.severity],
-      KIND_LABELS[f.kind],
-      f.plain,
-      plainQuote(f.quote),
-      f.fact ?? '',
-      f.disputed ? `${f.why} Disputed by the AI read (${f.disputed.by}): ${f.disputed.reason}` : f.why,
-      f.fix,
-      f.source ? `${f.source.citation} ${f.source.url}` : '',
-    ]).concat(
-      // Findings the AI read thinks are fine are listed last for each answer, with its reason, so none is lost.
-      (res.cleared ?? []).map((f) => [
-        res.answer.assistant,
-        res.answer.question,
-        'AI read thinks this is fine',
-        KIND_LABELS[f.kind],
-        f.plain,
-        plainQuote(f.quote),
-        f.fact ?? '',
-        `The AI read (${f.by}): ${f.reason}`,
-        'Check it against your page.',
-        '',
-      ]),
-    ),
-  );
+  const rows = [...r.results]
+    .sort((a, b) => weight(b) - weight(a))
+    .flatMap((res) =>
+      [...res.findings]
+        .sort((a, b) => rank(b.severity) - rank(a.severity))
+        .map((f) => [
+          res.answer.assistant,
+          res.answer.question,
+          SEVERITY_LABELS[f.severity],
+          KIND_LABELS[f.kind],
+          f.plain,
+          plainQuote(f.quote),
+          f.fact ?? '',
+          f.disputed ? `${f.why} Disputed by the AI read (${f.disputed.by}): ${f.disputed.reason}` : f.why,
+          f.fix,
+          f.source ? `${f.source.citation} ${f.source.url}` : '',
+        ])
+        .concat(
+          // Findings the AI read thinks are fine are listed last for each answer, with its reason, so none is lost.
+          (res.cleared ?? []).map((f) => [
+            res.answer.assistant,
+            res.answer.question,
+            'AI read thinks this is fine',
+            KIND_LABELS[f.kind],
+            f.plain,
+            plainQuote(f.quote),
+            f.fact ?? '',
+            `The AI read (${f.by}): ${f.reason}`,
+            'Check it against your page.',
+            '',
+          ]),
+        ),
+    );
   return [head, ...rows].map((row) => row.map((v) => cell(safeCell(v))).join(',')).join('\r\n') + '\r\n';
 }
 
@@ -76,7 +97,11 @@ export function faqJsonLd(r: Report): string {
     {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
-      mainEntity: answered(r).map((e) => ({ '@type': 'Question', name: e.question, acceptedAnswer: { '@type': 'Answer', text: e.answer } })),
+      mainEntity: answered(r).map((e) => ({
+        '@type': 'Question',
+        name: e.question,
+        acceptedAnswer: { '@type': 'Answer', text: e.answer },
+      })),
     },
     null,
     2,
@@ -103,7 +128,9 @@ ${ld}
 <body>
 <main>
 <h1>${n}: questions and answers</h1>
-${answered(r).map((e) => `<h2>${esc(e.question)}</h2>\n<p>${esc(e.answer)}</p>`).join('\n')}
+${answered(r)
+  .map((e) => `<h2>${esc(e.question)}</h2>\n<p>${esc(e.answer)}</p>`)
+  .join('\n')}
 <p><small>Last checked ${esc(longDate(r.brand.asOf))}.</small></p>
 </main>
 </body>
@@ -119,15 +146,22 @@ export interface SinceLast {
 
 export function reportDocument(r: Report, since?: SinceLast): Document {
   const t = r.totals;
-  const p = (text: string, bold = false) => new Paragraph({ children: [new TextRun({ text, bold })], spacing: { after: 120 } });
+  const p = (text: string, bold = false) =>
+    new Paragraph({ children: [new TextRun({ text, bold })], spacing: { after: 120 } });
   const children: Paragraph[] = [
     new Paragraph({ text: `What AI assistants say about ${r.brand.name}`, heading: HeadingLevel.TITLE }),
-    p(`Checked ${t.answers} ${t.answers === 1 ? 'answer' : 'answers'} against the facts entered on ${longDate(r.brand.asOf)}. ${countLine(t.bySeverity)}`),
-    p(`${r.brand.name} was named in ${t.mentionedIn} of ${t.answers} answers, and its website was cited in ${t.citedIn}.`),
+    p(
+      `Checked ${t.answers} ${t.answers === 1 ? 'answer' : 'answers'} against the facts entered on ${longDate(r.brand.asOf)}. ${countLine(t.bySeverity)}`,
+    ),
+    p(
+      `${r.brand.name} was named in ${t.mentionedIn} of ${t.answers} answers, and its website was cited in ${t.citedIn}.`,
+    ),
   ];
   if (since?.changes.length) {
     const word = (k: number) => `${k} ${k === 1 ? 'problem' : 'problems'}`;
-    children.push(new Paragraph({ text: `Since the last check on ${longDate(since.date)}`, heading: HeadingLevel.HEADING_1 }));
+    children.push(
+      new Paragraph({ text: `Since the last check on ${longDate(since.date)}`, heading: HeadingLevel.HEADING_1 }),
+    );
     // The same one-line tally as the page.
     const count = (...cs: string[]) => since.changes.filter((c) => cs.includes(c.change)).length;
     const tally = (
@@ -142,7 +176,15 @@ export function reportDocument(r: Report, since?: SinceLast): Document {
     children.push(p(tally.length ? `${tally.map(([k, l]) => `${k} ${l}`).join(', ')}.` : 'Nothing changed.', true));
     for (const c of since.changes) {
       const counts = c.before === null ? word(c.after) : `${word(c.before)} before, ${c.after} now`;
-      children.push(new Paragraph({ children: [new TextRun({ text: `${CHANGE_LABELS[c.change]}: `, bold: true }), new TextRun(`${c.question} (${counts}${c.answers > 1 ? `, across ${c.answers} answers` : ''})`)], spacing: { before: 80, after: 40 } }));
+      children.push(
+        new Paragraph({
+          children: [
+            new TextRun({ text: `${CHANGE_LABELS[c.change]}: `, bold: true }),
+            new TextRun(`${c.question} (${counts}${c.answers > 1 ? `, across ${c.answers} answers` : ''})`),
+          ],
+          spacing: { before: 80, after: 40 },
+        }),
+      );
       for (const x of c.added) children.push(p(`New: ${x}`));
       if (c.change !== 'new-question') for (const x of c.gone) children.push(p(`Gone: ${x}`));
       for (const x of c.fewer) children.push(p(`Still in ${x.now} of ${c.answers} answers: ${x.problem}`));
@@ -153,22 +195,48 @@ export function reportDocument(r: Report, since?: SinceLast): Document {
   const rank = { high: 0, medium: 1, low: 2 } as const;
   const weight = (res: Report['results'][number]) => res.findings.reduce((s, f) => s + 10 ** (2 - rank[f.severity]), 0);
   const ordered = [...r.results].sort((a, b) => weight(b) - weight(a));
-  if (ordered.some((res) => res.findings.length)) children.push(p('Answers and problems are listed most serious first.'));
+  if (ordered.some((res) => res.findings.length))
+    children.push(p('Answers and problems are listed most serious first.'));
   for (const res of ordered) {
     children.push(new Paragraph({ text: res.answer.question, heading: HeadingLevel.HEADING_2 }));
-    children.push(new Paragraph({ children: [new TextRun({ text: `${res.answer.assistant}: `, bold: true }), new TextRun(res.answer.text.replace(/\*\*/g, ''))], spacing: { after: 160 } }));
-    if (!res.findings.length) children.push(p('Nothing flagged against your facts. Read it once yourself before you rely on it.'));
+    children.push(
+      new Paragraph({
+        children: [
+          new TextRun({ text: `${res.answer.assistant}: `, bold: true }),
+          new TextRun(res.answer.text.replace(/\*\*/g, '')),
+        ],
+        spacing: { after: 160 },
+      }),
+    );
+    if (!res.findings.length)
+      children.push(p('Nothing flagged against your facts. Read it once yourself before you rely on it.'));
     for (const f of [...res.findings].sort((a, b) => rank[a.severity] - rank[b.severity])) {
-      children.push(new Paragraph({ children: [new TextRun({ text: `${SEVERITY_LABELS[f.severity]}: `, bold: true }), new TextRun(f.plain)], spacing: { before: 120, after: 60 } }));
-      if (f.check !== 'missing-risk' && f.check !== 'missed-brand') children.push(p(`The words: "${plainQuote(f.quote)}"`));
+      children.push(
+        new Paragraph({
+          children: [new TextRun({ text: `${SEVERITY_LABELS[f.severity]}: `, bold: true }), new TextRun(f.plain)],
+          spacing: { before: 120, after: 60 },
+        }),
+      );
+      if (f.check !== 'missing-risk' && f.check !== 'missed-brand')
+        children.push(p(`The words: "${plainQuote(f.quote)}"`));
       if (f.fact) children.push(p(`Your facts: ${f.fact}`));
       children.push(p(`Why it matters: ${f.why}`));
-      if (f.disputed) children.push(p(`Disputed by the AI read (${f.disputed.by}): ${f.disputed.reason} This is a sure read of your facts, so it stays on the list. Check it against your page.`));
+      if (f.disputed)
+        children.push(
+          p(
+            `Disputed by the AI read (${f.disputed.by}): ${f.disputed.reason} This is a sure read of your facts, so it stays on the list. Check it against your page.`,
+          ),
+        );
       children.push(p(`What to do: ${f.fix}`));
       if (f.source) children.push(p(`Source: ${f.source.citation}, ${f.source.url}`));
     }
     for (const f of res.cleared ?? []) {
-      children.push(new Paragraph({ children: [new TextRun({ text: 'The AI read thinks this is fine: ', bold: true }), new TextRun(f.plain)], spacing: { before: 120, after: 60 } }));
+      children.push(
+        new Paragraph({
+          children: [new TextRun({ text: 'The AI read thinks this is fine: ', bold: true }), new TextRun(f.plain)],
+          spacing: { before: 120, after: 60 },
+        }),
+      );
       children.push(p(`The words: "${plainQuote(f.quote)}"`));
       children.push(p(`Why (the AI read, ${f.by}): ${f.reason}`));
     }
@@ -200,4 +268,3 @@ export function countLine(by: { high: number; medium: number; low: number }): st
   const check = by.low ? `${serious ? ' and ' : ''}${n(by.low, 'thing', 'things')} to check` : '';
   return `Found ${serious ? n(serious, 'problem', 'problems') : ''}${check}${serious ? `: ${by.high} must fix and ${by.medium} should fix` : ''}.`;
 }
-

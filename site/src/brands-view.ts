@@ -1,7 +1,17 @@
 // Saved brands and their checks over time.
 import { longDate } from '../../src/core/dates.js';
 import { emptyForm, type FactForm } from './facts.js';
-import { addRun, CHANGE_LABELS, compareRuns, nextDue, questionKey, reminderIcs, savedQuestions, trend, type SavedRun } from '../../src/core/history.js';
+import {
+  addRun,
+  CHANGE_LABELS,
+  compareRuns,
+  nextDue,
+  questionKey,
+  reminderIcs,
+  savedQuestions,
+  trend,
+  type SavedRun,
+} from '../../src/core/history.js';
 import { h, $, plural, download } from './ui.js';
 import { Brand, state, newDraft, brand, persist, today, setReport } from './state.js';
 import { nav } from './nav.js';
@@ -27,7 +37,9 @@ function startCheck(id: string) {
   const asked = savedQuestions(b.runs);
   const keys = new Set(asked.map((q) => questionKey(q.question)));
   // Questions added since the last check, not yet answered, are kept too.
-  const extra = b.drafts.filter((d) => d.question.trim() && !keys.has(questionKey(d.question))).map((d) => d.question.trim());
+  const extra = b.drafts
+    .filter((d) => d.question.trim() && !keys.has(questionKey(d.question)))
+    .map((d) => d.question.trim());
   state.drafts = [...asked.map((q) => newDraft(q.question)), ...[...new Set(extra)].map((q) => newDraft(q))];
   persist();
   nav.goTo(3);
@@ -53,14 +65,52 @@ export function renderMyBrands() {
       return h(
         'li',
         { class: 'brand-item' },
-        h('div', { class: 'brand-text' }, h('strong', {}, n), h('span', { class: 'hint' }, `${dueLine(b)} ${plural(savedQuestions(b.runs).length, 'saved question', 'saved questions')}.`)),
+        h(
+          'div',
+          { class: 'brand-text' },
+          h('strong', {}, n),
+          h(
+            'span',
+            { class: 'hint' },
+            `${dueLine(b)} ${plural(savedQuestions(b.runs).length, 'saved question', 'saved questions')}.`,
+          ),
+        ),
         h(
           'div',
           { class: 'brand-actions' },
           runs
-            ? h('button', { type: 'button', class: 'button primary small', onclick: () => startCheck(b.id) }, 'Start this check', h('span', { class: 'visually-hidden' }, ` for ${n}`))
-            : h('button', { type: 'button', class: 'button primary small', onclick: () => { switchBrand(b.id); nav.goTo(3); } }, 'Carry on', h('span', { class: 'visually-hidden' }, ` with ${n}`)),
-          h('button', { type: 'button', class: 'button ghost small', onclick: () => { switchBrand(b.id); nav.goTo(2); } }, 'Edit facts', h('span', { class: 'visually-hidden' }, ` for ${n}`)),
+            ? h(
+                'button',
+                { type: 'button', class: 'button primary small', onclick: () => startCheck(b.id) },
+                'Start this check',
+                h('span', { class: 'visually-hidden' }, ` for ${n}`),
+              )
+            : h(
+                'button',
+                {
+                  type: 'button',
+                  class: 'button primary small',
+                  onclick: () => {
+                    switchBrand(b.id);
+                    nav.goTo(3);
+                  },
+                },
+                'Carry on',
+                h('span', { class: 'visually-hidden' }, ` with ${n}`),
+              ),
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'button ghost small',
+              onclick: () => {
+                switchBrand(b.id);
+                nav.goTo(2);
+              },
+            },
+            'Edit facts',
+            h('span', { class: 'visually-hidden' }, ` for ${n}`),
+          ),
         ),
       );
     }),
@@ -72,7 +122,9 @@ export function renderBrandBar() {
   $('brand-pick-field').hidden = !mine.length;
   const pick = $<HTMLSelectElement>('brand-pick');
   pick.replaceChildren(
-    ...mine.map((b) => h('option', { value: b.id, selected: b.id === state.current && !state.demo }, b.form.name.trim())),
+    ...mine.map((b) =>
+      h('option', { value: b.id, selected: b.id === state.current && !state.demo }, b.form.name.trim()),
+    ),
     h('option', { value: '', selected: !brand() || !!state.demo }, 'A new brand'),
   );
   const del = $<HTMLButtonElement>('brand-delete');
@@ -83,13 +135,26 @@ export function renderBrandBar() {
 }
 
 function brandFile(b: Brand) {
-  return JSON.stringify({ fairanswer: 1, saved: today(), brand: { form: b.form, questions: savedQuestions(b.runs), drafts: b.drafts, runs: b.runs, every: b.every } }, null, 2);
+  return JSON.stringify(
+    {
+      fairanswer: 1,
+      saved: today(),
+      brand: { form: b.form, questions: savedQuestions(b.runs), drafts: b.drafts, runs: b.runs, every: b.every },
+    },
+    null,
+    2,
+  );
 }
 
 function saveBrandFile(status: HTMLElement) {
   const b = brand();
   if (!b) return;
-  const name = b.form.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'brand';
+  const name =
+    b.form.name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'brand';
   download(`${name}.fairanswer.json`, brandFile(b), 'application/json');
   status.textContent = `Saved ${b.form.name.trim()} with ${plural(b.runs.length, 'check', 'checks')}. Open this file on another computer to carry on there.`;
 }
@@ -100,10 +165,21 @@ async function openBrandFile(file: File, status: HTMLElement) {
     const data = JSON.parse(await file.text()) as Record<string, unknown> & { brand?: Partial<Brand> };
     const got = data.brand;
     // Files saved before the rename carry the earlier name as their marker.
-    if ((data.fairanswer ?? data.answerproof) !== 1 || !got?.form || typeof got.form.name !== 'string' || !got.form.name.trim()) throw new Error('shape');
+    if (
+      (data.fairanswer ?? data.answerproof) !== 1 ||
+      !got?.form ||
+      typeof got.form.name !== 'string' ||
+      !got.form.name.trim()
+    )
+      throw new Error('shape');
     const form: FactForm = { ...emptyForm(), ...got.form };
-    const runs = (Array.isArray(got.runs) ? got.runs : []).filter((r): r is SavedRun => typeof r?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && Array.isArray(r.answers));
-    const drafts = (Array.isArray(got.drafts) ? got.drafts : []).filter((d) => typeof d?.question === 'string').map((d) => newDraft(d.question, String(d.assistant ?? ''), String(d.text ?? '')));
+    const runs = (Array.isArray(got.runs) ? got.runs : []).filter(
+      (r): r is SavedRun =>
+        typeof r?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && Array.isArray(r.answers),
+    );
+    const drafts = (Array.isArray(got.drafts) ? got.drafts : [])
+      .filter((d) => typeof d?.question === 'string')
+      .map((d) => newDraft(d.question, String(d.assistant ?? ''), String(d.text ?? '')));
     const same = state.brands.find((b) => b.form.name.trim().toLowerCase() === form.name.trim().toLowerCase());
     if (same) {
       same.form = form;
@@ -112,7 +188,13 @@ async function openBrandFile(file: File, status: HTMLElement) {
       if (got.every === 'week' || got.every === 'month') same.every = got.every;
       switchBrand(same.id);
     } else {
-      const b: Brand = { id: `b${Date.now().toString(36)}`, form, drafts, runs: [...runs].sort((x, y) => x.date.localeCompare(y.date)), every: got.every === 'week' ? 'week' : 'month' };
+      const b: Brand = {
+        id: `b${Date.now().toString(36)}`,
+        form,
+        drafts,
+        runs: [...runs].sort((x, y) => x.date.localeCompare(y.date)),
+        every: got.every === 'week' ? 'week' : 'month',
+      };
       state.brands.push(b);
       switchBrand(b.id);
     }
@@ -145,7 +227,9 @@ export function setupBrands() {
     const id = (e.target as HTMLSelectElement).value;
     switchBrand(id);
     renderBrandBar();
-    $('brand-status').textContent = id ? `Showing the facts for ${brand()!.form.name.trim()}.` : 'Started a new brand. Enter its name below.';
+    $('brand-status').textContent = id
+      ? `Showing the facts for ${brand()!.form.name.trim()}.`
+      : 'Started a new brand. Enter its name below.';
   });
   // Deleting needs a second press, so a slip never loses a brand's history.
   const del = $<HTMLButtonElement>('brand-delete');
@@ -180,7 +264,11 @@ export function setupBrands() {
     if (!b || !last) return;
     const n = b.form.name.trim();
     const url = location.href.split('#')[0]!.split('?')[0]!;
-    download(`${n.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand'}-check-reminder.ics`, reminderIcs(n, nextDue(last.date, b.every), b.every, url), 'text/calendar;charset=utf-8');
+    download(
+      `${n.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand'}-check-reminder.ics`,
+      reminderIcs(n, nextDue(last.date, b.every), b.every, url),
+      'text/calendar;charset=utf-8',
+    );
     $('history-status').textContent = `Downloaded a reminder for every ${b.every}. Open it to add it to your calendar.`;
   });
 }
@@ -202,9 +290,15 @@ export function renderHistory() {
   $<HTMLSelectElement>('history-every').value = b.every;
   $('history-due').textContent = `Next check due ${longDate(nextDue(cur.date, b.every))}.`;
   if (!prev) {
-    $('history-h').textContent = updatedToday ? `Updated today's check for ${n}, saved in this browser` : `Saved in this browser as the first check for ${n}`;
+    $('history-h').textContent = updatedToday
+      ? `Updated today's check for ${n}, saved in this browser`
+      : `Saved in this browser as the first check for ${n}`;
     $('history-body').replaceChildren(
-      h('p', {}, `Next time, open FairAnswer and press Start this check next to ${n}. ${savedQuestions(runs).length === 1 ? 'The same question comes' : `The same ${savedQuestions(runs).length} questions come`} back ready to ask again, you can add new ones, and this page shows what got fixed since ${longDate(cur.date)}.`),
+      h(
+        'p',
+        {},
+        `Next time, open FairAnswer and press Start this check next to ${n}. ${savedQuestions(runs).length === 1 ? 'The same question comes' : `The same ${savedQuestions(runs).length} questions come`} back ready to ask again, you can add new ones, and this page shows what got fixed since ${longDate(cur.date)}.`,
+      ),
     );
     return;
   }
@@ -220,7 +314,11 @@ export function renderHistory() {
   ].filter(([k]) => k) as [number, string][];
   const tr = trend(runs).slice(-6);
   $('history-body').replaceChildren(
-    h('p', { class: 'history-sum' }, counts.length ? counts.map(([k, l]) => `${k} ${l}`).join(', ') + '.' : 'Nothing changed.'),
+    h(
+      'p',
+      { class: 'history-sum' },
+      counts.length ? counts.map(([k, l]) => `${k} ${l}`).join(', ') + '.' : 'Nothing changed.',
+    ),
     h(
       'ol',
       { class: 'changes' },
@@ -230,11 +328,33 @@ export function renderHistory() {
           { class: `change ${c.change}` },
           h('span', { class: `tag change-tag ${c.change}` }, CHANGE_LABELS[c.change]),
           h('span', { class: 'change-q' }, c.question),
-          h('span', { class: 'hint change-count' }, `${c.before === null ? plural(c.after, 'problem', 'problems') : `${plural(c.before, 'problem', 'problems')} before, ${c.after} now`}${c.answers > 1 ? `, across ${c.answers} answers` : ''}`),
+          h(
+            'span',
+            { class: 'hint change-count' },
+            `${c.before === null ? plural(c.after, 'problem', 'problems') : `${plural(c.before, 'problem', 'problems')} before, ${c.after} now`}${c.answers > 1 ? `, across ${c.answers} answers` : ''}`,
+          ),
           c.added.length ? h('ul', { class: 'change-list' }, ...c.added.map((x) => h('li', {}, `New: ${x}`))) : null,
-          c.gone.length && c.change !== 'new-question' ? h('ul', { class: 'change-list' }, ...c.gone.map((x) => h('li', {}, `Gone: ${x}`))) : null,
-          c.fewer.length ? h('ul', { class: 'change-list' }, ...c.fewer.map((x) => h('li', {}, `Still in ${x.now} of ${plural(c.answers, 'answer', 'answers')}: ${x.problem}`))) : null,
-          c.more.length ? h('ul', { class: 'change-list' }, ...c.more.map((x) => h('li', {}, `Now in ${x.now} of ${plural(c.answers, 'answer', 'answers')}: ${x.problem}`))) : null,
+          c.gone.length && c.change !== 'new-question'
+            ? h('ul', { class: 'change-list' }, ...c.gone.map((x) => h('li', {}, `Gone: ${x}`)))
+            : null,
+          c.fewer.length
+            ? h(
+                'ul',
+                { class: 'change-list' },
+                ...c.fewer.map((x) =>
+                  h('li', {}, `Still in ${x.now} of ${plural(c.answers, 'answer', 'answers')}: ${x.problem}`),
+                ),
+              )
+            : null,
+          c.more.length
+            ? h(
+                'ul',
+                { class: 'change-list' },
+                ...c.more.map((x) =>
+                  h('li', {}, `Now in ${x.now} of ${plural(c.answers, 'answer', 'answers')}: ${x.problem}`),
+                ),
+              )
+            : null,
         ),
       ),
     ),
@@ -242,8 +362,32 @@ export function renderHistory() {
       'table',
       { class: 'vis-table trend' },
       h('caption', {}, `Problems found in each check of ${n}`),
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Check'), h('th', { scope: 'col' }, 'Answers'), h('th', { scope: 'col' }, 'Must fix'), h('th', { scope: 'col' }, 'Should fix'))),
-      h('tbody', {}, ...tr.map((t) => h('tr', {}, h('th', { scope: 'row' }, longDate(t.date)), h('td', {}, String(t.answers)), h('td', {}, String(t.high)), h('td', {}, String(t.medium))))),
+      h(
+        'thead',
+        {},
+        h(
+          'tr',
+          {},
+          h('th', { scope: 'col' }, 'Check'),
+          h('th', { scope: 'col' }, 'Answers'),
+          h('th', { scope: 'col' }, 'Must fix'),
+          h('th', { scope: 'col' }, 'Should fix'),
+        ),
+      ),
+      h(
+        'tbody',
+        {},
+        ...tr.map((t) =>
+          h(
+            'tr',
+            {},
+            h('th', { scope: 'row' }, longDate(t.date)),
+            h('td', {}, String(t.answers)),
+            h('td', {}, String(t.high)),
+            h('td', {}, String(t.medium)),
+          ),
+        ),
+      ),
     ),
   );
 }

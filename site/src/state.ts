@@ -62,14 +62,26 @@ export const providerOf = (id: string) => PROVIDERS.find((p) => p.id === id) ?? 
 /** The AI company chosen in step 3, with the key and model typed for it. An empty model is that company's default. */
 export function aiChoice() {
   const p = providerOf($<HTMLSelectElement>('ai-provider').value);
-  return { p, key: $<HTMLInputElement>('ai-key').value.trim(), model: $<HTMLInputElement>('ai-model').value.trim() || p.model };
+  return {
+    p,
+    key: $<HTMLInputElement>('ai-key').value.trim(),
+    model: $<HTMLInputElement>('ai-model').value.trim() || p.model,
+  };
 }
 /** How each report was read for meaning: which company and model, and how many quick check flags it set aside. */
-export const readWith = new WeakMap<Report, { provider: string; model: string; cleared: number; disputed: number; added: number }>();
+export const readWith = new WeakMap<
+  Report,
+  { provider: string; model: string; cleared: number; disputed: number; added: number }
+>();
 /** Whether the person chose the full check, which reads the answers for meaning with their own key. */
 export const fullChosen = () => $<HTMLInputElement>('ai-read').checked;
 let draftSeq = Date.now();
-export const newDraft = (question = '', assistant = '', text = ''): Draft => ({ id: `d${++draftSeq}`, question, assistant, text });
+export const newDraft = (question = '', assistant = '', text = ''): Draft => ({
+  id: `d${++draftSeq}`,
+  question,
+  assistant,
+  text,
+});
 export const brand = () => state.brands.find((b) => b.id === state.current);
 export const persist = () => {
   // A sample given a new name has become someone's own brand.

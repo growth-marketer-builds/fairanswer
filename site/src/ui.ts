@@ -18,7 +18,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(c);
   // A screen reader user is told before a link opens a new tab.
   // A link that already says so in its own words is not told twice.
-  if (tag === 'a' && props.target === '_blank' && !/new tab/i.test(el.textContent ?? '')) el.append(h('span', { class: 'visually-hidden' }, ' (opens in a new tab)'));
+  if (tag === 'a' && props.target === '_blank' && !/new tab/i.test(el.textContent ?? ''))
+    el.append(h('span', { class: 'visually-hidden' }, ' (opens in a new tab)'));
   return el;
 }
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -41,7 +42,10 @@ export const CHEVRON = ['M9 6l6 6-6 6'];
 export const CATEGORY_ICON: Record<Category, string[]> = {
   software: ['M3 5h18v12H3z', 'M8 21h8M12 17v4'],
   consumer: ['M5 8h14l-1 12H6z', 'M9 8V6a3 3 0 0 1 6 0v2'],
-  'crypto-exchange': ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M9.5 8h4a2 2 0 0 1 0 4h-4m0 0h4.5a2 2 0 0 1 0 4H9.5zM9.5 8v8M11 6.5V8m0 8v1.5'],
+  'crypto-exchange': [
+    'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+    'M9.5 8h4a2 2 0 0 1 0 4h-4m0 0h4.5a2 2 0 0 1 0 4H9.5zM9.5 8v8M11 6.5V8m0 8v1.5',
+  ],
   bank: ['M3 10l9-6 9 6', 'M5 10v8M9.5 10v8M14.5 10v8M19 10v8', 'M3 20h18'],
   payments: ['M3 6h18v12H3z', 'M3 10h18', 'M7 15h4'],
   wealth: ['M4 19h16', 'M5 15l4-4 3 3 7-7', 'M15 7h4v4'],

@@ -1,7 +1,16 @@
 // Reading a number in an answer: whose it is, what unit it is in, and whether it matches.
 import { type Figure } from '../types.js';
 import { labelWords, placesIn } from '../variants.js';
-import { amounts, anyWord, escapeRe, inDays, NUMBER_WORDS_RE, numberFromWords, type Amount, type Span } from '../text.js';
+import {
+  amounts,
+  anyWord,
+  escapeRe,
+  inDays,
+  NUMBER_WORDS_RE,
+  numberFromWords,
+  type Amount,
+  type Span,
+} from '../text.js';
 import { type Ctx } from './context.js';
 
 // Words that only say what kind of number a figure is, or that open a sentence, so a label made of them names no
@@ -21,17 +30,21 @@ export const VAGUE_FIRST = new RegExp(
   'i',
 );
 
-
 /** A label that names no particular figure, such as "Price", "Discount" or "Otherwise price". */
 export function vagueLabel(label: string): boolean {
-  const words = label.trim().split(/[^A-Za-z0-9£$€%-]+/).filter(Boolean);
+  const words = label
+    .trim()
+    .split(/[^A-Za-z0-9£$€%-]+/)
+    .filter(Boolean);
   return !words.length || VAGUE_FIRST.test(words[0]!) || words.every((w) => VAGUE_WORDS.test(w));
 }
 
 /** Why a finding about a figure rests on a loose read of the facts, or nothing. */
 export function figureShaky(fig: Figure, exactOld = false): string | undefined {
-  if (fig.guessed) return 'This figure was named from the layout of your page, not its words, so the number may be about something else.';
-  if (!exactOld && vagueLabel(fig.label)) return `"${fig.label}" names no particular figure, so the number may be about something else.`;
+  if (fig.guessed)
+    return 'This figure was named from the layout of your page, not its words, so the number may be about something else.';
+  if (!exactOld && vagueLabel(fig.label))
+    return `"${fig.label}" names no particular figure, so the number may be about something else.`;
   return undefined;
 }
 
@@ -41,7 +54,9 @@ export function figureShaky(fig: Figure, exactOld = false): string | undefined {
  * £500 is not the Premium price.
  */
 export function ownHits(fig: Figure, text: string): RegExpExecArray[] {
-  return [...text.matchAll(new RegExp(ownRe(fig).source, 'g'))].filter((m) => !(fig.plans?.includes(m[0]) && planQualifier(text, m.index!, m[0].length)));
+  return [...text.matchAll(new RegExp(ownRe(fig).source, 'g'))].filter(
+    (m) => !(fig.plans?.includes(m[0]) && planQualifier(text, m.index!, m[0].length)),
+  );
 }
 
 // "on Plus and Premium accounts", "with the Pro and Team plans", "for Plus customers": plans named as the holders of something.
@@ -53,10 +68,17 @@ export const PLAN_HOLDERS = new RegExp(
 export function planQualifier(text: string, at: number, len: number): boolean {
   const before = text.slice(0, at);
   const after = text.slice(at + len);
-  const lead = /\b(?:on|with|in|across|to|for|of)\s+(?:the\s+|both\s+|all\s+|its\s+|their\s+|your\s+)?(?:[A-Z][\w-]*\s*(?:,|and|or|&)\s*)*$/.test(before);
+  const lead =
+    /\b(?:on|with|in|across|to|for|of)\s+(?:the\s+|both\s+|all\s+|its\s+|their\s+|your\s+)?(?:[A-Z][\w-]*\s*(?:,|and|or|&)\s*)*$/.test(
+      before,
+    );
   if (!lead || !PLAN_HOLDERS.test(after)) return false;
   // "$12 per month for the Solo plan" prices the plan: one plan, after "for", with no other plan named.
-  return !/\bfor\s+(?:the\s+)?$/.test(before) || /^\s*(?:,|and|or|&)/.test(after) || /^\s+(?:members|customers|users|subscribers|holders|cardholders)\b/.test(after);
+  return (
+    !/\bfor\s+(?:the\s+)?$/.test(before) ||
+    /^\s*(?:,|and|or|&)/.test(after) ||
+    /^\s+(?:members|customers|users|subscribers|holders|cardholders)\b/.test(after)
+  );
 }
 
 /** The currency of an amount as written, or nothing for a bare number. */
@@ -67,7 +89,13 @@ export function currencyOf(raw: string): string {
   if (local) return `${SAME[local[1]!] ?? local[1]}$`;
   if (/¥/.test(raw)) return '¥';
   if (/₹/.test(raw)) return '₹';
-  return /£|\bpounds?\b|\bquid\b|\bpence\b/i.test(raw) ? '£' : /€|\beuros?\b/i.test(raw) ? '€' : /\$|\bdollars?\b|\bbucks\b|\bcents?\b/i.test(raw) ? '$' : '';
+  return /£|\bpounds?\b|\bquid\b|\bpence\b/i.test(raw)
+    ? '£'
+    : /€|\beuros?\b/i.test(raw)
+      ? '€'
+      : /\$|\bdollars?\b|\bbucks\b|\bcents?\b/i.test(raw)
+        ? '$'
+        : '';
 }
 
 // The thing an amount is said to be: "an overdraft of up to £500", "a £500 overdraft". Common price words name no
@@ -137,7 +165,14 @@ export function lowestPlanPrice(ctx: Ctx): Figure | undefined {
 
 /** The brand's prices above nothing, such as plan prices: not fees, limits or rates. */
 export function planPrices(ctx: Ctx): Figure[] {
-  return ctx.facts.figures.filter((g) => !g.needs?.length && /\b(?:price|pricing|cost|subscription)$/i.test(g.label) && amounts(g.value)[0]?.unit === 'money' && amounts(g.value)[0]!.value > 0 && !LIMIT_LABEL.test(g.label));
+  return ctx.facts.figures.filter(
+    (g) =>
+      !g.needs?.length &&
+      /\b(?:price|pricing|cost|subscription)$/i.test(g.label) &&
+      amounts(g.value)[0]?.unit === 'money' &&
+      amounts(g.value)[0]!.value > 0 &&
+      !LIMIT_LABEL.test(g.label),
+  );
 }
 
 // Who pays or gets an amount, when it is a group of its own: "makers pay 0.10%", "startups get 20% off". Words for
@@ -151,7 +186,8 @@ export const ROLE_LIST = new RegExp(
   String.raw`(?:\band|\bwhile|\bwhereas|\bbut|,|;)\s+(?:the\s+)?([A-Za-z][a-z-]{2,}?)s\s+` +
     String.raw`(?:(?:a|an|just|only|about|around|roughly|a\s+flat|flat)\s+)*$`,
 );
-export const ROLE_SAID = /(?<![\w'’])([A-Za-z][a-z-]{2,}?)s\s+(?:pay|get|receive|earn|save|are\s+charged|are\s+billed)\b/g;
+export const ROLE_SAID =
+  /(?<![\w'’])([A-Za-z][a-z-]{2,}?)s\s+(?:pay|get|receive|earn|save|are\s+charged|are\s+billed)\b/g;
 export const ANYONE = new RegExp(
   String.raw`^(?:you|we|they|i|customer|user|client|people|everyone|anyone|member|subscriber|buyer|trader` +
     String.raw`|merchant|seller|business|businesse|compan|companie|team|individual|account|holder|who|which` +
@@ -224,14 +260,39 @@ export function roleOf(text: string, a: Amount, sentence?: string, at?: number):
  * share the head noun with the words next to the number.
  */
 export function otherOwner(fig: Figure, text: string, a: Amount, sentence?: string, at?: number): boolean {
-  const own = new Set(`${fig.label} ${fig.terms.join(' ')}`.toLowerCase().split(/[^a-z-]+/).filter(Boolean).flatMap((w) => [w, w.replace(/(?:es|s)$/, '')]));
+  const own = new Set(
+    `${fig.label} ${fig.terms.join(' ')}`
+      .toLowerCase()
+      .split(/[^a-z-]+/)
+      .filter(Boolean)
+      .flatMap((w) => [w, w.replace(/(?:es|s)$/, '')]),
+  );
   const role = roleOf(text, a, sentence, at)?.toLowerCase();
   if (role && !ANYONE.test(role) && !own.has(role) && !own.has(role.replace(/(?:es|s)$/, ''))) return true;
-  const noun = (NOUN_AFTER.exec(text.slice(a.index + a.raw.length)) ?? NOUN_BEFORE.exec(text.slice(0, a.index)))?.[1]?.toLowerCase();
+  const noun = (NOUN_AFTER.exec(text.slice(a.index + a.raw.length)) ??
+    NOUN_BEFORE.exec(text.slice(0, a.index)))?.[1]?.toLowerCase();
   if (!noun) return false;
   const head = noun === 'off' ? 'discount' : noun;
   // A "rate" and "interest" are one thing, as are a "fee" and a "charge".
-  const kin: Record<string, string[]> = { rate: ['interest', 'aer', 'apy', 'apr', 'yield'], interest: ['rate', 'aer', 'apy'], fee: ['charge', 'commission', 'cost', 'price', 'surcharge', 'markup', 'spread'], markup: ['fee', 'spread'], spread: ['fee', 'markup'], charge: ['fee', 'cost', 'price'], commission: ['fee'], discount: ['off', 'saving', 'savings'], aer: ['rate', 'interest'], apy: ['rate', 'interest'], apr: ['rate', 'interest'], return: ['yield', 'growth'], yield: ['rate', 'return', 'aer', 'apy'], cashback: ['reward', 'rewards'], bonus: ['reward', 'rewards'], rebate: ['refund', 'cashback'], surcharge: ['fee', 'charge'] };
+  const kin: Record<string, string[]> = {
+    rate: ['interest', 'aer', 'apy', 'apr', 'yield'],
+    interest: ['rate', 'aer', 'apy'],
+    fee: ['charge', 'commission', 'cost', 'price', 'surcharge', 'markup', 'spread'],
+    markup: ['fee', 'spread'],
+    spread: ['fee', 'markup'],
+    charge: ['fee', 'cost', 'price'],
+    commission: ['fee'],
+    discount: ['off', 'saving', 'savings'],
+    aer: ['rate', 'interest'],
+    apy: ['rate', 'interest'],
+    apr: ['rate', 'interest'],
+    return: ['yield', 'growth'],
+    yield: ['rate', 'return', 'aer', 'apy'],
+    cashback: ['reward', 'rewards'],
+    bonus: ['reward', 'rewards'],
+    rebate: ['refund', 'cashback'],
+    surcharge: ['fee', 'charge'],
+  };
   return !own.has(head) && !(kin[head] ?? []).some((k) => own.has(k));
 }
 
@@ -241,13 +302,20 @@ export function ownedElsewhere(fig: Figure, text: string, a: Amount): boolean {
   const owner = (before?.[1] ?? OWNER_AFTER.exec(text.slice(a.index + a.raw.length))?.[1] ?? '').toLowerCase();
   if (!owner || GENERIC_OWNER.test(owner)) return false;
   const stem = (w: string) => w.toLowerCase().replace(/(?:es|s)$/, '');
-  const mine = new Set(`${fig.label} ${fig.terms.join(' ')}`.toLowerCase().split(/[^a-z-]+/).filter((w) => w.length >= 3).map(stem));
+  const mine = new Set(
+    `${fig.label} ${fig.terms.join(' ')}`
+      .toLowerCase()
+      .split(/[^a-z-]+/)
+      .filter((w) => w.length >= 3)
+      .map(stem),
+  );
   return !mine.has(stem(owner));
 }
 
 // A sum worked through for the customer: "taking out £300 in one month would mean a £2 charge", "so on £1,000 you
 // would pay £5". The amounts are the customer's, not the brand's published figures.
-export const WORKED_WORDS = /\b(?:would|for\s+example|for\s+instance|e\.g\.|say\s+you|so\s+if|imagine|suppose|that\s+means|which\s+means|works?\s+out)\b/i;
+export const WORKED_WORDS =
+  /\b(?:would|for\s+example|for\s+instance|e\.g\.|say\s+you|so\s+if|imagine|suppose|that\s+means|which\s+means|works?\s+out)\b/i;
 export const CUSTOMER_SUM = new RegExp(
   String.raw`(?:\b(?:tak(?:e|es|ing)\s+out|withdraw(?:s|ing)?|spend(?:s|ing)?|send(?:s|ing)?` +
     String.raw`|deposit(?:s|ing)?|transfer(?:s|ring)?|pay(?:s|ing)?\s+in|invest(?:s|ing)?` +
@@ -256,7 +324,10 @@ export const CUSTOMER_SUM = new RegExp(
   'i',
 );
 export function worked(sentence: string): boolean {
-  return WORKED_WORDS.test(sentence) && amounts(sentence).some((x) => x.unit === 'money' && CUSTOMER_SUM.test(sentence.slice(0, x.index)));
+  return (
+    WORKED_WORDS.test(sentence) &&
+    amounts(sentence).some((x) => x.unit === 'money' && CUSTOMER_SUM.test(sentence.slice(0, x.index)))
+  );
 }
 
 export const ownCache = new WeakMap<Figure, RegExp>();
@@ -268,7 +339,14 @@ export function ownRe(fig: Figure): RegExp {
     const named = (fig.scope ?? []).filter((w) => !placesIn(w).length);
     // An uptime promise is named by its head noun, whatever percentage comes with it: "a 99.5% uptime SLA".
     const head = /\buptime\b/i.test(fig.label) ? [anyWord(['uptime', 'SLA', 'service level agreement']).source] : [];
-    re = new RegExp([anyWord(fig.terms).source, ...head, ...(fig.plans?.length ? [planSource(fig.plans)] : []), ...(named.length ? [scopeSource(named)] : [])].join('|'));
+    re = new RegExp(
+      [
+        anyWord(fig.terms).source,
+        ...head,
+        ...(fig.plans?.length ? [planSource(fig.plans)] : []),
+        ...(named.length ? [scopeSource(named)] : []),
+      ].join('|'),
+    );
     ownCache.set(fig, re);
   }
   return re;
@@ -294,7 +372,11 @@ export const EVERY_PLAN = new RegExp(
 );
 export function scopeRe(fig: Figure): RegExp {
   const src = scopeSource(fig.scope ?? []);
-  return new RegExp(fig.plans?.length || (fig.scope ?? []).some((w) => /^[A-Z][a-z]+$/.test(w.trim())) ? `${src}|${EVERY_PLAN.source}` : src);
+  return new RegExp(
+    fig.plans?.length || (fig.scope ?? []).some((w) => /^[A-Z][a-z]+$/.test(w.trim()))
+      ? `${src}|${EVERY_PLAN.source}`
+      : src,
+  );
 }
 
 /**
@@ -303,7 +385,13 @@ export function scopeRe(fig: Figure): RegExp {
  */
 export function inScope(ctx: Ctx, fig: Figure, sentence: string, at: number): boolean {
   if (!fig.scope?.length) return true;
-  const any = new RegExp(ctx.facts.figures.filter((g) => g.scope?.length).map((g) => scopeSource(g.scope!)).join('|'), 'g');
+  const any = new RegExp(
+    ctx.facts.figures
+      .filter((g) => g.scope?.length)
+      .map((g) => scopeSource(g.scope!))
+      .join('|'),
+    'g',
+  );
   const hits = [...sentence.matchAll(any)];
   if (!hits.length && EVERY_PLAN.test(sentence) && fig.scope.some((w) => /^[A-Z][a-z]+$/.test(w.trim()))) return true;
   const near = hits.filter((m) => m.index! < at).pop() ?? hits.find((m) => m.index! >= at);
@@ -320,7 +408,12 @@ export function planSource(plans: string[]): string {
 
 /** The earliest match of any of the patterns. */
 export function firstOf(res: RegExp[], text: string): RegExpExecArray | null {
-  return res.map((r) => r.exec(text)).filter((m): m is RegExpExecArray => !!m).sort((a, b) => a.index - b.index)[0] ?? null;
+  return (
+    res
+      .map((r) => r.exec(text))
+      .filter((m): m is RegExpExecArray => !!m)
+      .sort((a, b) => a.index - b.index)[0] ?? null
+  );
 }
 
 /** Whether an amount in an answer is the same kind of number as the brand's: a price said as "39 a month" is money. */
@@ -334,7 +427,7 @@ export function sameKind(a: Amount, want: Amount, all: Amount[]): boolean {
 
 /** Two amounts are the same after lengths of time are put in days: "two weeks" is "14 days", not "30 days". */
 export function same(a: Amount, b: Amount): boolean {
-  const v = (x: Amount) => (x.time && (a.time && b.time) ? inDays(x.value, x.time) : x.value);
+  const v = (x: Amount) => (x.time && a.time && b.time ? inDays(x.value, x.time) : x.value);
   return Math.abs(v(a) - v(b)) < 1e-9;
 }
 
@@ -348,7 +441,8 @@ export const ABOUT_BEFORE = new RegExp(
     String.raw`|an\s+estimated|estimated\s+at|on\s+the\s+order\s+of|more\s+or\s+less)|~)\s*$`,
   'i',
 );
-export const ABOUT_AFTER = /^(?:-?ish\b|\s*(?:or\s+so|or\s+thereabouts|give\s+or\s+take|ballpark|roughly|approx(?:imately)?)\b)/i;
+export const ABOUT_AFTER =
+  /^(?:-?ish\b|\s*(?:or\s+so|or\s+thereabouts|give\s+or\s+take|ballpark|roughly|approx(?:imately)?)\b)/i;
 export const JUST_UNDER = new RegExp(
   String.raw`\b(?:(?:a\s+)?(?:little|bit|touch|tad|hair)\s+(?:under|below|less\s+than|short\s+of)` +
     String.raw`|just\s+(?:under|below|shy\s+of|short\s+of|less\s+than)|slightly\s+(?:under|below|less\s+than)` +
@@ -415,7 +509,11 @@ export function roughly(text: string, a: Amount, want: Amount, fig: Figure, all:
 
 /** What a price is counted by, such as "seat" in "$25 per seat" or "practitioner" in "$45/practitioner", or nothing. */
 export function countUnit(after: string): string {
-  const m = /^\s*(?:\/\s*|(?:per|a|an|each|every|for\s+(?:each|every))\s+)(?:active\s+|additional\s+|extra\s+)?(?:\d[\d,]*\s+)?(?:active\s+|additional\s+|extra\s+)?([a-z]{3,})\b/i.exec(after);
+  const m = new RegExp(
+    String.raw`^\s*(?:\/\s*|(?:per|a|an|each|every|for\s+(?:each|every))\s+)(?:active\s+|additional\s+` +
+      String.raw`|extra\s+)?(?:\d[\d,]*\s+)?(?:active\s+|additional\s+|extra\s+)?([a-z]{3,})\b`,
+    'i',
+  ).exec(after);
   const w = m?.[1]?.toLowerCase() ?? '';
   if (!w || /^(?:month|year|week|day|annum|quarter|mo|yr|time|piece|go|one|the|and|with)s?$/.test(w)) return '';
   return w.replace(/(?:ies)$/, 'y').replace(/s$/, '');
@@ -476,10 +574,17 @@ export function historical(text: string, a: Amount, all: Amount[] = amounts(text
   const lead = text.slice(0, a.index);
   const tail = text.slice(a.index + a.raw.length);
   // "and Scale from $149 to $199": in a change from one value to another, the earlier value is the old one.
-  const fromTo = /\bfrom\s*$/i.test(lead) && /^\s*(?:a\s+month\s+|per\s+month\s+)?(?:to|up\s+to)\s+[£$€]?\s?\d/i.test(tail);
+  const fromTo =
+    /\bfrom\s*$/i.test(lead) && /^\s*(?:a\s+month\s+|per\s+month\s+)?(?:to|up\s+to)\s+[£$€]?\s?\d/i.test(tail);
   if (fromTo || WAS_WORDS.test(lead) || UNTIL_DATE.test(tail)) return true;
   // "Pro was priced at $7.99 until June": "was ... until" gives the old value, though "was priced at" alone may not.
-  if (/\b(?:was|were)\s+(?:priced|charged|set|listed|billed|sold|available)\s+(?:at|for)\s*(?:just\s+|only\s+)?$/i.test(lead) && /^\s*(?:[\w%/.,]+\s+){0,5}?(?:until|till|before\s+(?:the\s+)?(?:price|rise|increase|change))\b/i.test(tail)) return true;
+  if (
+    /\b(?:was|were)\s+(?:priced|charged|set|listed|billed|sold|available)\s+(?:at|for)\s*(?:just\s+|only\s+)?$/i.test(
+      lead,
+    ) &&
+    /^\s*(?:[\w%/.,]+\s+){0,5}?(?:until|till|before\s+(?:the\s+)?(?:price|rise|increase|change))\b/i.test(tail)
+  )
+    return true;
   const prev = all.filter((b) => b.index + b.raw.length <= a.index).pop();
   const next = all.find((b) => b.index >= a.index + a.raw.length);
   const before = text.slice(prev ? prev.index + prev.raw.length : 0, a.index);
@@ -493,11 +598,18 @@ export const ANNUAL_WORDS = /\b(?:annual(?:ly)?|yearly|per\s+(?:year|annum)|a\s+
 /** Whether the brand gives this amount only as a price billed annually: "$49 a month, or $39 a month billed annually". */
 export function annualOnly(value: string, a: Amount): boolean {
   const xs = amounts(value);
-  return xs.some((x, i) => same(x, a) && ANNUAL_WORDS.test(value.slice(x.index + x.raw.length, xs[i + 1]?.index ?? value.length).split(/,|\bor\b/)[0]!));
+  return xs.some(
+    (x, i) =>
+      same(x, a) &&
+      ANNUAL_WORDS.test(value.slice(x.index + x.raw.length, xs[i + 1]?.index ?? value.length).split(/,|\bor\b/)[0]!),
+  );
 }
 
 // "A team of 10", "ten users", "a 12-person team", "for 25 seats": how many people a total price is for.
-export const TEAM_SIZE = new RegExp(`\\bteam\\s+of\\s+(\\d+|${NUMBER_WORDS_RE})\\b|\\b(\\d+|${NUMBER_WORDS_RE})[\\s-]+(?:people|persons?|person|users?|seats?|members?|employees|staff|agents?|editors?)\\b`, 'gi');
+export const TEAM_SIZE = new RegExp(
+  `\\bteam\\s+of\\s+(\\d+|${NUMBER_WORDS_RE})\\b|\\b(\\d+|${NUMBER_WORDS_RE})[\\s-]+(?:people|persons?|person|users?|seats?|members?|employees|staff|agents?|editors?)\\b`,
+  'gi',
+);
 export function teamSizes(sentence: string): number[] {
   const out: number[] = [];
   for (const m of sentence.matchAll(TEAM_SIZE)) {
@@ -529,7 +641,14 @@ export const stemOfWord = (w: string) => w.toLowerCase().replace(/(?:ies|es|s)$/
 /** The free limit a percentage fee follows: one whose label shares a word with the fee's, as "Free withdrawals limit" and "Withdrawal fee". */
 export function tieredLimit(ctx: Ctx, fig: Figure, sharedOnly = false): Figure | undefined {
   if (amounts(fig.value)[0]?.unit !== 'percent' || /\b(?:limit|allowance|cap)\b/i.test(fig.label)) return undefined;
-  const limits = ctx.facts.figures.filter((g) => g !== fig && !g.needs?.length && /\bfree\b/i.test(g.label) && /\b(?:limit|allowance|cap)\b/i.test(g.label) && amounts(g.value)[0]?.unit === 'money');
+  const limits = ctx.facts.figures.filter(
+    (g) =>
+      g !== fig &&
+      !g.needs?.length &&
+      /\bfree\b/i.test(g.label) &&
+      /\b(?:limit|allowance|cap)\b/i.test(g.label) &&
+      amounts(g.value)[0]?.unit === 'money',
+  );
   const mine = labelWords(fig.label).map(stemOfWord);
   const shared = limits.filter((g) => labelWords(g.label).some((w) => mine.includes(stemOfWord(w))));
   if (shared.length === 1) return shared[0];
@@ -550,12 +669,51 @@ export function tierMatch(ctx: Ctx, fig: Figure, s: Span, c: Span, sharedOnly = 
 
 // A cap or limit on a fee is only read where the answer names the cap, so "£48 account fee" is not read as the cap.
 export function priceWords(fig: Figure): string[] {
-  return /\b(?:fee|price|cost|charge)/i.test(fig.label) && !/\b(?:cap|limit|max(?:imum)?|min(?:imum)?)\b/i.test(fig.label)
-    ? ['fee', 'fees', 'charge', 'charges', 'charged', 'charging', 'cost', 'costs', 'price', 'priced at', 'you pay', 'you will pay', "you'll pay", 'you’ll pay', 'you would pay', 'customers pay', 'users pay', 'traders pay', 'pay a flat', 'a cut of',
+  return /\b(?:fee|price|cost|charge)/i.test(fig.label) &&
+    !/\b(?:cap|limit|max(?:imum)?|min(?:imum)?)\b/i.test(fig.label)
+    ? [
+        'fee',
+        'fees',
+        'charge',
+        'charges',
+        'charged',
+        'charging',
+        'cost',
+        'costs',
+        'price',
+        'priced at',
+        'you pay',
+        'you will pay',
+        "you'll pay",
+        'you’ll pay',
+        'you would pay',
+        'customers pay',
+        'users pay',
+        'traders pay',
+        'pay a flat',
+        'a cut of',
         // How assistants put a price: "will set you back", "runs you", "you're looking at", "starts at".
-        'set you back', 'sets you back', 'run you', 'runs you', "you're looking at", 'you’re looking at', 'expect to pay', 'pricing', 'priced', 'starts at', 'starting at', 'starts from', 'starting from', 'start at', 'start from', 'costing',
+        'set you back',
+        'sets you back',
+        'run you',
+        'runs you',
+        "you're looking at",
+        'you’re looking at',
+        'expect to pay',
+        'pricing',
+        'priced',
+        'starts at',
+        'starting at',
+        'starts from',
+        'starting from',
+        'start at',
+        'start from',
+        'costing',
         // A fee is also what the brand "takes": "Kestrova takes 1% per trade".
-        ...(/\b(?:fee|commission|charge)\b/i.test(fig.label) ? ['takes', 'take', 'taking', 'per trade', 'per transaction', 'on each trade', 'on every trade'] : [])]
+        ...(/\b(?:fee|commission|charge)\b/i.test(fig.label)
+          ? ['takes', 'take', 'taking', 'per trade', 'per transaction', 'on each trade', 'on every trade']
+          : []),
+      ]
     : [];
 }
 
@@ -572,7 +730,8 @@ export function ownSpots(g: Figure, text: string): (readonly [number, number])[]
   return ownHits(g, text).map((x) => [x.index!, x.index! + x[0].length] as const);
 }
 
-export const gapTo = (a: { index: number; raw: string }, at: readonly [number, number]) => (a.index >= at[1] ? a.index - at[1] : Math.max(0, at[0] - (a.index + a.raw.length)));
+export const gapTo = (a: { index: number; raw: string }, at: readonly [number, number]) =>
+  a.index >= at[1] ? a.index - at[1] : Math.max(0, at[0] - (a.index + a.raw.length));
 
 /** The figure whose own words end last before a position in the sentence: a number belongs to its nearest label. */
 export function boundTo(ctx: Ctx, text: string, at: number): Figure | undefined {
@@ -589,19 +748,33 @@ export function boundTo(ctx: Ctx, text: string, at: number): Figure | undefined 
  * A figure named by its own words comes before one matched only by a common word such as "costs", so in
  * "the Team plan costs $15 and the Business plan is $59", $15 is the Team price and $59 the Business price.
  */
-export function nearest<T extends { index: number; raw: string }>(ctx: Ctx, fig: Figure, text: string, found: T[]): T[] {
+export function nearest<T extends { index: number; raw: string }>(
+  ctx: Ctx,
+  fig: Figure,
+  text: string,
+  found: T[],
+): T[] {
   const spots = (g: Figure): { tier: number; at: (readonly [number, number])[] } => {
     const own = ownSpots(g, text);
     if (own.length) return { tier: 0, at: own };
     const words = priceWords(g);
-    return { tier: 1, at: words.length ? [...text.matchAll(new RegExp(anyWord(words).source, 'g'))].map((x) => [x.index!, x.index! + x[0].length] as const) : [] };
+    return {
+      tier: 1,
+      at: words.length
+        ? [...text.matchAll(new RegExp(anyWord(words).source, 'g'))].map(
+            (x) => [x.index!, x.index! + x[0].length] as const,
+          )
+        : [],
+    };
   };
   const score = (g: Figure, a: T): [number, number] => {
     const { tier, at } = spots(g);
     return [at.length ? tier : 2, Math.min(Infinity, ...at.map((x) => gapTo(a, x)))];
   };
   const le = (x: [number, number], y: [number, number]) => x[0] < y[0] || (x[0] === y[0] && x[1] <= y[1]);
-  const others = ctx.facts.figures.filter((g) => g !== fig && !g.needs?.length && g.value && amounts(g.value)[0]?.unit === amounts(fig.value)[0]?.unit);
+  const others = ctx.facts.figures.filter(
+    (g) => g !== fig && !g.needs?.length && g.value && amounts(g.value)[0]?.unit === amounts(fig.value)[0]?.unit,
+  );
   return found.filter((a) => others.every((g) => le(score(fig, a), score(g, a))));
 }
 
@@ -612,12 +785,17 @@ export const TIME_UNITS = /^(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|w
  * "API rate limit" of "600 per minute". The unit has to be a thing counted ("requests", "users") or a rate
  * ("per minute"), so a length of time such as "30 days" is never matched this way.
  */
-export function unitMatch(fig: Figure, text: string): { m: RegExpExecArray; amounts: ReturnType<typeof amounts> } | undefined {
+export function unitMatch(
+  fig: Figure,
+  text: string,
+): { m: RegExpExecArray; amounts: ReturnType<typeof amounts> } | undefined {
   const want = amounts(fig.value)[0];
   if (!want || want.unit !== 'number') return undefined;
   const after = fig.value.slice(want.index + want.raw.length).toLowerCase();
   const rate = /\b(?:per|a|an|each|every)\s+([a-z]+)/.exec(after)?.[1];
-  const nouns = (after.split(/\s+(?:per|a|an|each|every)\s+/)[0] ?? '').split(/[\s/]+/).filter((w) => /^[a-z]{2,}$/.test(w) && !TIME_UNITS.test(w));
+  const nouns = (after.split(/\s+(?:per|a|an|each|every)\s+/)[0] ?? '')
+    .split(/[\s/]+/)
+    .filter((w) => /^[a-z]{2,}$/.test(w) && !TIME_UNITS.test(w));
   if (!nouns.length && !(rate && TIME_UNITS.test(rate))) return undefined;
   const words = labelWords(fig.label);
   if (!words.length) return undefined;
@@ -631,6 +809,8 @@ export function unitMatch(fig: Figure, text: string): { m: RegExpExecArray; amou
     ].join('|')})`,
     'i',
   );
-  const found = amounts(text).filter((a) => a.unit === 'number' && unitRe.test(text.slice(a.index + a.raw.length, a.index + a.raw.length + 40)));
+  const found = amounts(text).filter(
+    (a) => a.unit === 'number' && unitRe.test(text.slice(a.index + a.raw.length, a.index + a.raw.length + 40)),
+  );
   return found.length ? { m, amounts: found } : undefined;
 }

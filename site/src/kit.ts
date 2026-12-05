@@ -54,7 +54,12 @@ jobs:
 
 export function workflowFor(every: 'month' | 'week'): string {
   return every === 'month'
-    ? WORKFLOW.replace("# Ask AI assistants your customers' questions every Monday", "# Ask AI assistants your customers' questions on the first day of every month").replace("name: FairAnswer weekly check", "name: FairAnswer monthly check").replace("- cron: '0 7 * * 1'", "- cron: '0 7 1 * *'")
+    ? WORKFLOW.replace(
+        "# Ask AI assistants your customers' questions every Monday",
+        "# Ask AI assistants your customers' questions on the first day of every month",
+      )
+        .replace('name: FairAnswer weekly check', 'name: FairAnswer monthly check')
+        .replace("- cron: '0 7 * * 1'", "- cron: '0 7 1 * *'")
     : WORKFLOW;
 }
 
@@ -80,7 +85,9 @@ export async function kitZip(facts: BrandFacts, questions: string[], every: 'mon
   // The kit already holds the facts and questions, so the workflow's own setup notes say only what is left to do.
   const setup = workflowFor(every).replace(
     /# To use it:\n[\s\S]*?# 3\. Add any of ANTHROPIC_API_KEY, OPENAI_API_KEY and GEMINI_API_KEY as repository secrets\.\n/,
-    '# Your facts and questions are in the fairanswer folder next to this kit. Add any of ANTHROPIC_API_KEY,\n# OPENAI_API_KEY and GEMINI_API_KEY as repository secrets, as README.txt explains.\n',
+    '# Your facts and questions are in the fairanswer folder next to this kit. Add any of ' +
+      'ANTHROPIC_API_KEY,\n# OPENAI_API_KEY and GEMINI_API_KEY as repository secrets, as ' +
+      'README.txt explains.\n',
   );
   zip.file('.github/workflows/fairanswer.yml', setup);
   zip.file('README.txt', README(facts.name, every));

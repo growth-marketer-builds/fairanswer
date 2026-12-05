@@ -10,13 +10,36 @@ const files = execSync('git ls-files --cached --others --exclude-standard', { en
 
 // Rule packs and tests quote the words they look for, so hype words are only checked in prose and UI.
 const HYPE = [
-  'revolutionary', 'game-changing', 'game changer', 'cutting-edge', 'seamless', 'seamlessly', 'robust',
-  'leverage', 'unlock', 'supercharge', 'effortless', 'world-class', 'best-in-class', 'delve', 'elevate',
-  'empower', 'streamline', 'next-generation', 'blazing', 'magic', 'magical',
+  'revolutionary',
+  'game-changing',
+  'game changer',
+  'cutting-edge',
+  'seamless',
+  'seamlessly',
+  'robust',
+  'leverage',
+  'unlock',
+  'supercharge',
+  'effortless',
+  'world-class',
+  'best-in-class',
+  'delve',
+  'elevate',
+  'empower',
+  'streamline',
+  'next-generation',
+  'blazing',
+  'magic',
+  'magical',
 ];
 const hypeRe = new RegExp(`\\b(${HYPE.join('|')})\\b`, 'i');
 // Sample and example fact sheets use "leverage" in its financial sense, and benchmark answers quote what customers ask.
-const proseOnly = (f) => !f.startsWith('tests/') && !f.startsWith('bench/') && !f.startsWith('src/samples/') && !f.startsWith('examples/') && f !== 'src/core/rules.ts';
+const proseOnly = (f) =>
+  !f.startsWith('tests/') &&
+  !f.startsWith('bench/') &&
+  !f.startsWith('src/samples/') &&
+  !f.startsWith('examples/') &&
+  f !== 'src/core/rules.ts';
 // Quoting the word, as in the rule never to say "compliant", is allowed.
 const saysCompliant = (line) =>
   /\bcompliant\b/i.test(line) && !/\b(not|never|non)\b|n't|non-compliant|"compliant"/i.test(line);

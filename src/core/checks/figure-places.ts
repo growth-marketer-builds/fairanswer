@@ -56,9 +56,14 @@ export function placed(fig: Figure): boolean {
 
 // The words that name what a figure is, without its place or a common price word: "large parcel" in "Large parcel
 // price in Australia".
-export const COMMON_NAME_WORD = /^(?:prices?|pricing|fees?|rates?|charges?|costs?|the|and|per|plan|plans|monthly|yearly|annual|price)$/i;
+export const COMMON_NAME_WORD =
+  /^(?:prices?|pricing|fees?|rates?|charges?|costs?|the|and|per|plan|plans|monthly|yearly|annual|price)$/i;
 export function nameWords(fig: Figure): string[] {
-  return fig.label.replace(/\s(?:in|for)\s+.*$/, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !COMMON_NAME_WORD.test(w));
+  return fig.label
+    .replace(/\s(?:in|for)\s+.*$/, '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3 && !COMMON_NAME_WORD.test(w));
 }
 export function namedIn(fig: Figure, text: string): boolean {
   const ws = nameWords(fig);
@@ -85,7 +90,9 @@ export function regionOfAmount(figs: Figure[], sentence: string, at: number, len
   const hits: { at: number; end: number; name: string }[] = [];
   for (const name of names) {
     const re = new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}\\b`, 'gi');
-    for (const m of sentence.matchAll(re)) if (!hits.some((h) => m.index! < h.end && h.at < m.index! + m[0].length)) hits.push({ at: m.index!, end: m.index! + m[0].length, name });
+    for (const m of sentence.matchAll(re))
+      if (!hits.some((h) => m.index! < h.end && h.at < m.index! + m[0].length))
+        hits.push({ at: m.index!, end: m.index! + m[0].length, name });
   }
   hits.sort((a, b) => a.at - b.at);
   const after = hits.find((h) => h.at >= at + len && PLACE_AFTER.test(sentence.slice(at + len, h.at)));
@@ -112,7 +119,8 @@ export function placeOfAmount(sentence: string, at: number, len: number): Place 
   const ms = placeMentions(sentence);
   if (!ms.length) return undefined;
   const all = amounts(sentence);
-  const tiedAfter = (m: { at: number }) => all.some((b) => b.index + b.raw.length <= m.at && PLACE_AFTER.test(sentence.slice(b.index + b.raw.length, m.at)));
+  const tiedAfter = (m: { at: number }) =>
+    all.some((b) => b.index + b.raw.length <= m.at && PLACE_AFTER.test(sentence.slice(b.index + b.raw.length, m.at)));
   const after = ms.find((m) => m.at >= at + len && PLACE_AFTER.test(sentence.slice(at + len, m.at)));
   if (after) return after;
   const before = ms.filter((m) => m.end <= at && !tiedAfter(m)).pop();
@@ -124,7 +132,8 @@ export function placeOfAmount(sentence: string, at: number, len: number): Place 
 
 // The period a price is given for, in a figure's name or value or next to an amount in an answer.
 export const MONTH_WORDS = /\b(?:monthly|per\s+month|a\s+month|an?\s+month|month[- ]to[- ]month)\b|\/\s*mo(?:nth)?\b/i;
-export const YEAR_WORDS = /\b(?:yearly|annual(?:ly)?|per\s+(?:year|annum)|a\s+year|each\s+year|every\s+year)\b|\/\s*(?:yr|year)\b/i;
+export const YEAR_WORDS =
+  /\b(?:yearly|annual(?:ly)?|per\s+(?:year|annum)|a\s+year|each\s+year|every\s+year)\b|\/\s*(?:yr|year)\b/i;
 export function periodIn(text: string): 'month' | 'year' | undefined {
   const mo = MONTH_WORDS.exec(text);
   const yr = YEAR_WORDS.exec(text);
@@ -136,7 +145,10 @@ export function figurePeriod(fig: Figure): 'month' | 'year' | undefined {
 }
 /** The period said for an amount: right after it ("$89.99 a year"), or in the words before it ("Plus yearly is $69.99"). */
 export function periodOfAmount(text: string, a: Amount): 'month' | 'year' | undefined {
-  const next = /^\s*(?:(?:a|an|per|each|every)\s+(month|year|annum)\b|\/\s*(mo|month|yr|year)\b|(?:billed\s+|paid\s+)?(monthly|yearly|annually)\b)/i.exec(text.slice(a.index + a.raw.length));
+  const next =
+    /^\s*(?:(?:a|an|per|each|every)\s+(month|year|annum)\b|\/\s*(mo|month|yr|year)\b|(?:billed\s+|paid\s+)?(monthly|yearly|annually)\b)/i.exec(
+      text.slice(a.index + a.raw.length),
+    );
   if (next) return /^(?:month|mo|monthly)$/i.test(next[1] ?? next[2] ?? next[3] ?? '') ? 'month' : 'year';
   const lead = text.slice(0, a.index);
   const words = [...lead.matchAll(/\b(monthly|yearly|annual(?:ly)?|per\s+month|per\s+year)\b/gi)].pop();

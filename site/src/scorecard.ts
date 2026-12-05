@@ -20,9 +20,15 @@ const SHOULD = '#8a4f00';
 export function headline(r: Report) {
   const t = r.totals;
   const clean = r.results.filter((x) => !x.findings.some((f) => f.severity !== 'low')).length;
-  return { clean, answers: t.answers, must: t.bySeverity.high, should: t.bySeverity.medium, named: t.mentionedIn, cited: t.citedIn };
+  return {
+    clean,
+    answers: t.answers,
+    must: t.bySeverity.high,
+    should: t.bySeverity.medium,
+    named: t.mentionedIn,
+    cited: t.citedIn,
+  };
 }
-
 
 export async function scorecardPng(r: Report, trend: TrendPoint[], when: string): Promise<Blob> {
   await document.fonts.ready;
@@ -46,10 +52,18 @@ export async function scorecardPng(r: Report, trend: TrendPoint[], when: string)
   g.fillStyle = INK;
   g.font = serif(76);
   // The headline is what needs doing, with the sample size beside it, not a grade.
-  g.fillText(h.must ? `${h.must} must-fix ${h.must === 1 ? 'problem' : 'problems'} to correct` : 'No must-fix problems found', 90, 205);
+  g.fillText(
+    h.must ? `${h.must} must-fix ${h.must === 1 ? 'problem' : 'problems'} to correct` : 'No must-fix problems found',
+    90,
+    205,
+  );
   g.fillStyle = SOFT;
   g.font = sans(28);
-  g.fillText(`From ${h.answers} ${h.answers === 1 ? 'answer' : 'answers'} checked ${when} against ${r.brand.name}'s own facts. ${h.clean} had nothing to fix.`, 90, 260);
+  g.fillText(
+    `From ${h.answers} ${h.answers === 1 ? 'answer' : 'answers'} checked ${when} against ${r.brand.name}'s own facts. ${h.clean} had nothing to fix.`,
+    90,
+    260,
+  );
 
   const tiles: [string, string, string][] = [
     [String(h.must), 'must fix', MUST],
@@ -112,5 +126,7 @@ export async function scorecardPng(r: Report, trend: TrendPoint[], when: string)
   g.font = sans(22);
   g.textAlign = 'right';
   g.fillText('Made with FairAnswer', W - 90, 870);
-  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The image could not be made.'))), 'image/png'));
+  return new Promise((ok, no) =>
+    c.toBlob((b) => (b ? ok(b) : no(new Error('The image could not be made.'))), 'image/png'),
+  );
 }

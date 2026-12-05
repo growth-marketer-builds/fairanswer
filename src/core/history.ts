@@ -49,7 +49,12 @@ export const CHANGE_LABELS: Record<Change, string> = {
 };
 
 /** Questions match whatever the spacing, case or end punctuation. */
-export const questionKey = (q: string) => q.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[?.!\s]+$/, '');
+export const questionKey = (q: string) =>
+  q
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/[?.!\s]+$/, '');
 
 const serious = (f: SavedFinding) => f.severity !== 'low';
 
@@ -104,7 +109,17 @@ export function compareRuns(prev: SavedRun, cur: SavedRun): QuestionChange[] {
     const was = before.get(k);
     const after = now.problems.length;
     if (!was) {
-      out.push({ question: now.question, change: 'new-question', before: null, after, added: uniq(now.problems), gone: [], answers: now.answers, fewer: [], more: [] });
+      out.push({
+        question: now.question,
+        change: 'new-question',
+        before: null,
+        after,
+        added: uniq(now.problems),
+        gone: [],
+        answers: now.answers,
+        fewer: [],
+        more: [],
+      });
       continue;
     }
     const left = [...was.problems];
@@ -115,14 +130,39 @@ export function compareRuns(prev: SavedRun, cur: SavedRun): QuestionChange[] {
       else added.push(p);
     }
     const b = was.problems.length;
-    const change: Change = !b && !after ? 'still-fine' : !after ? 'fixed' : !b ? 'new-problem' : after < b ? 'better' : after > b ? 'worse' : 'same';
+    const change: Change =
+      !b && !after
+        ? 'still-fine'
+        : !after
+          ? 'fixed'
+          : !b
+            ? 'new-problem'
+            : after < b
+              ? 'better'
+              : after > b
+                ? 'worse'
+                : 'same';
     // Two assistants making the same mistake count as two problems, but the mistake is listed once. A mistake
     // fewer answers make is "still there", not gone.
     const times = (xs: string[], p: string) => xs.filter((x) => x === p).length;
     const gone = uniq(left).filter((p) => !now.problems.includes(p));
-    const fewer = uniq(left).filter((p) => now.problems.includes(p)).map((p) => ({ problem: p, now: times(now.problems, p) }));
-    const more = uniq(added).filter((p) => was.problems.includes(p)).map((p) => ({ problem: p, now: times(now.problems, p) }));
-    out.push({ question: now.question, change, before: b, after, added: uniq(added).filter((p) => !was.problems.includes(p)), gone, answers: now.answers, fewer, more });
+    const fewer = uniq(left)
+      .filter((p) => now.problems.includes(p))
+      .map((p) => ({ problem: p, now: times(now.problems, p) }));
+    const more = uniq(added)
+      .filter((p) => was.problems.includes(p))
+      .map((p) => ({ problem: p, now: times(now.problems, p) }));
+    out.push({
+      question: now.question,
+      change,
+      before: b,
+      after,
+      added: uniq(added).filter((p) => !was.problems.includes(p)),
+      gone,
+      answers: now.answers,
+      fewer,
+      more,
+    });
   }
   // What needs work first: new and worse, then still wrong, then better, then fixed, then fine.
   const order: Change[] = ['new-problem', 'worse', 'same', 'new-question', 'better', 'fixed', 'still-fine'];
@@ -152,27 +192,38 @@ export function nextDue(last: string, every: 'month' | 'week'): string {
 }
 
 /** A calendar file with a repeating reminder. It holds the brand name and nothing else about the user. */
-export function reminderIcs(brand: string, start: string, every: 'month' | 'week', url: string, now = new Date()): string {
+export function reminderIcs(
+  brand: string,
+  start: string,
+  every: 'month' | 'week',
+  url: string,
+  now = new Date(),
+): string {
   const day = start.replace(/-/g, '');
-  const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const stamp = now
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}/, '');
   const esc = (s: string) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
   const uid = `${day}-${brand.toLowerCase().replace(/[^a-z0-9]+/g, '-')}@fairanswer`;
-  return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//FairAnswer//Check reminder//EN',
-    'BEGIN:VEVENT',
-    `UID:${uid}`,
-    `DTSTAMP:${stamp}`,
-    `DTSTART;VALUE=DATE:${day}`,
-    `RRULE:FREQ=${every === 'week' ? 'WEEKLY' : 'MONTHLY'}`,
-    `SUMMARY:${esc(`FairAnswer check: ${brand}`)}`,
-    `DESCRIPTION:${esc(`Ask your saved questions again and compare with last time. Open FairAnswer, pick ${brand}, and press Start this check. ${url}`)}`,
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ]
-    .map(fold)
-    .join('\r\n') + '\r\n';
+  return (
+    [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//FairAnswer//Check reminder//EN',
+      'BEGIN:VEVENT',
+      `UID:${uid}`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${day}`,
+      `RRULE:FREQ=${every === 'week' ? 'WEEKLY' : 'MONTHLY'}`,
+      `SUMMARY:${esc(`FairAnswer check: ${brand}`)}`,
+      `DESCRIPTION:${esc(`Ask your saved questions again and compare with last time. Open FairAnswer, pick ${brand}, and press Start this check. ${url}`)}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ]
+      .map(fold)
+      .join('\r\n') + '\r\n'
+  );
 }
 
 /** Calendar lines longer than 75 bytes are folded onto the next line, as the calendar standard (RFC 5545) asks. */

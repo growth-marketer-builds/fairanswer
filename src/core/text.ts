@@ -115,7 +115,13 @@ function buildAnyWord(words: string[]): RegExp {
   const parts = words.filter(Boolean).map((w) => {
     if (ACRONYM.test(w)) return escapeRe(w);
     return [...w]
-      .map((ch) => (/\s/.test(ch) ? '\\s+' : ch.toLowerCase() !== ch.toUpperCase() ? `[${ch.toLowerCase()}${ch.toUpperCase()}]` : escapeRe(ch)))
+      .map((ch) =>
+        /\s/.test(ch)
+          ? '\\s+'
+          : ch.toLowerCase() !== ch.toUpperCase()
+            ? `[${ch.toLowerCase()}${ch.toUpperCase()}]`
+            : escapeRe(ch),
+      )
       .join('')
       .replace(/(?:\\s\+)+/g, '\\s+');
   });
@@ -134,10 +140,37 @@ export interface Amount {
 }
 
 const ONES: Record<string, number> = {
-  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
-  thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+  zero: 0,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
 };
-const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const TENS: Record<string, number> = {
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
+};
 const SCALES: Record<string, number> = { hundred: 100, thousand: 1e3, million: 1e6, billion: 1e9 };
 const DIGIT_WORD = `(?:${[...Object.keys(TENS), ...Object.keys(ONES)].join('|')})`;
 const NUM_WORD = `(?:${DIGIT_WORD}|hundred|thousand|million|billion)`;
@@ -149,7 +182,11 @@ export const NUMBER_WORDS_RE = `(?:(?:a|an)[\\s-]+(?:hundred|thousand|million|bi
 
 /** The value of a number written in words, or nothing when the words are not a number. */
 export function numberFromWords(words: string): number | undefined {
-  const toks = words.toLowerCase().trim().split(/[\s-]+/).filter(Boolean);
+  const toks = words
+    .toLowerCase()
+    .trim()
+    .split(/[\s-]+/)
+    .filter(Boolean);
   if (!toks.length) return undefined;
   let total = 0;
   let part = 0;
@@ -196,8 +233,11 @@ export function numberFromWords(words: string): number | undefined {
 
 const MONEY_WORD = '(?:pounds?|quid|dollars?|bucks|euros?|pence|cents?)';
 const TIME_WORD = '(?:days?|weeks?|fortnights?|months?|years?)';
-const COUNT_WORD = '(?:users?|seats?|agents?|members?|people|persons?|transfers?|withdrawals?|trades?|transactions?)';
-const RATE_AFTER = '(?=\\s*(?:(?:a|an|per|each|every)\\s+(?:month|year|week|user|seat|agent|member|person)\\b|monthly\\b|annually\\b|yearly\\b|\\/\\s*(?:mo|month|yr|year)\\b))';
+const COUNT_WORD =
+  '(?:users?|seats?|agents?|members?|people|persons?|teammates?|team\\s+members?|colleagues?' +
+  '|employees?|staff|collaborators?|editors?|transfers?|withdrawals?|trades?|transactions?)';
+const RATE_AFTER =
+  '(?=\\s*(?:(?:a|an|per|each|every)\\s+(?:month|year|week|user|seat|agent|member|person)\\b|monthly\\b|annually\\b|yearly\\b|\\/\\s*(?:mo|month|yr|year)\\b))';
 // A number in words counts when a unit follows ("two percent", "nine dollars", "a two-week trial") or it is said
 // as a rate ("fifteen a month"), so "one of the best" is never read as 1.
 const WORD_AMOUNT = new RegExp(
@@ -233,32 +273,59 @@ export function amounts(text: string): Amount[] {
   while ((m = re.exec(text))) {
     const scale = (s?: string) => {
       const k = (s ?? '').toLowerCase();
-      return k === 'k' || k === 'thousand' ? 1e3 : k === 'm' || k === 'million' ? 1e6 : k === 'bn' || k === 'billion' ? 1e9 : 1;
+      return k === 'k' || k === 'thousand'
+        ? 1e3
+        : k === 'm' || k === 'million'
+          ? 1e6
+          : k === 'bn' || k === 'billion'
+            ? 1e9
+            : 1;
     };
     const num = (s: string) => Number(s.replace(/,/g, ''));
     if (m[2]) out.push({ value: num(m[2]) * scale(m[3]), unit: 'money', raw: m[0].trim(), index: m.index });
     else if (m[4]) out.push({ value: num(m[4]), unit: 'percent', raw: m[0].trim(), index: m.index });
-    else if (m[6]) out.push({ value: num(m[6]) * unitOfWord(m[7]!).scale, unit: 'money', raw: m[0].trim(), index: m.index });
+    else if (m[6])
+      out.push({ value: num(m[6]) * unitOfWord(m[7]!).scale, unit: 'money', raw: m[0].trim(), index: m.index });
     else if (m[8]) {
       const after = text.slice(m.index + m[0].length);
       // "Fixed 12 tariff", "Pay in 3", "Pro 2 plan": a number that is part of a name is not an amount.
       const prevWord = /(?:^|[^.!?:;]\s)([A-Z][A-Za-z-]+)\s$/.exec(text.slice(Math.max(0, m.index - 30), m.index));
-      if (/^\s+(?:tariff|plan|package|bundle|edition|version|series|fix|deal|account|card|saver|bond)s?\b/i.test(after) || (prevWord && !/^(?:The|A|An|It|Its|This|That|And|But|Or|For|From|Up|To|Only|Just|About|Around|Over|Under|With)$/.test(prevWord[1]!))) continue;
+      if (
+        /^\s+(?:tariff|plan|package|bundle|edition|version|series|fix|deal|account|card|saver|bond)s?\b/i.test(after) ||
+        (prevWord &&
+          !/^(?:The|A|An|It|Its|This|That|And|But|Or|For|From|Up|To|Only|Just|About|Around|Over|Under|With)$/.test(
+            prevWord[1]!,
+          ))
+      )
+        continue;
       // "5 million events", "1.2 billion": a scale word after a number is part of it.
       const big = /^\s+(million|billion|thousand)\b/i.exec(after);
       const rest = big ? after.slice(big[0].length) : after;
       const time = /^[\s-]*(day|week|month|year)s?\b/i.exec(rest)?.[1]?.toLowerCase() as Amount['time'] | undefined;
       const rate = new RegExp(`^${RATE_AFTER}`, 'i').test(rest);
-      out.push({ value: num(m[8]) * scale(big?.[1]), unit: 'number', raw: big ? `${m[0]}${big[0]}`.trim() : m[0].trim(), index: m.index, ...(time ? { time } : {}), ...(rate ? { rate } : {}) });
+      out.push({
+        value: num(m[8]) * scale(big?.[1]),
+        unit: 'number',
+        raw: big ? `${m[0]}${big[0]}`.trim() : m[0].trim(),
+        index: m.index,
+        ...(time ? { time } : {}),
+        ...(rate ? { rate } : {}),
+      });
     }
   }
   // Currency codes ("AED 45", "45 SGD") and pence ("45p a day", "24.1p per kWh") are money too. A plain number read
   // inside one of them is dropped, so "24.1p" is never also the number 24.
   const extra: Amount[] = [];
   const CODE = '(?:AED|SAR|SGD|HKD|CAD|AUD|NZD|USD|GBP|EUR|CHF|JPY|INR|ZAR|QAR|KWD|BHD|OMR)';
-  for (const c of text.matchAll(new RegExp(`\\b${CODE}\\s?(\\d+(?:,\\d{3})*(?:\\.\\d+)?)\\b|(?<![\\w.$£€])(\\d+(?:,\\d{3})*(?:\\.\\d+)?)\\s?${CODE}\\b`, 'g')))
+  for (const c of text.matchAll(
+    new RegExp(
+      `\\b${CODE}\\s?(\\d+(?:,\\d{3})*(?:\\.\\d+)?)\\b|(?<![\\w.$£€])(\\d+(?:,\\d{3})*(?:\\.\\d+)?)\\s?${CODE}\\b`,
+      'g',
+    ),
+  ))
     extra.push({ value: Number((c[1] ?? c[2])!.replace(/,/g, '')), unit: 'money', raw: c[0].trim(), index: c.index! });
-  for (const c of text.matchAll(/(?<![\w.£$€])(\d{1,4}(?:\.\d+)?)p\b(?![\w-])/g)) extra.push({ value: Math.round(Number(c[1]) * 100) / 10000, unit: 'money', raw: c[0], index: c.index! });
+  for (const c of text.matchAll(/(?<![\w.£$€])(\d{1,4}(?:\.\d+)?)p\b(?![\w-])/g))
+    extra.push({ value: Math.round(Number(c[1]) * 100) / 10000, unit: 'money', raw: c[0], index: c.index! });
   const inside = (a: Amount) => extra.some((e) => a.index >= e.index && a.index < e.index + e.raw.length);
   const kept = out.filter((a) => !inside(a));
   kept.push(...extra, ...wordAmounts(text).filter((a) => !inside(a)));
@@ -268,7 +335,10 @@ export function amounts(text: string): Amount[] {
 // "Half off", "half price", "a quarter off": a share said in words, which is a percentage.
 const SHARE_OFF = /\b(?:(half)|(?:a\s+)?(third|quarter))(?:[\s-]+(?:off|price)\b)/gi;
 // "One dollar fifty", "two pounds and twenty pence", "three euros 50": money said in words with its smaller part.
-const MONEY_AND_CENTS = new RegExp(`(?<![A-Za-z])(${NUMBER_WORDS_RE}|\\d+)[\\s-]+(dollars?|bucks|pounds?|quid|euros?)[\\s-]+(?:and[\\s-]+)?(${NUMBER_WORDS_RE}|\\d{1,2})(?:[\\s-]+(?:cents?|pence|p))?\\b`, 'gi');
+const MONEY_AND_CENTS = new RegExp(
+  `(?<![A-Za-z])(${NUMBER_WORDS_RE}|\\d+)[\\s-]+(dollars?|bucks|pounds?|quid|euros?)[\\s-]+(?:and[\\s-]+)?(${NUMBER_WORDS_RE}|\\d{1,2})(?:[\\s-]+(?:cents?|pence|p))?\\b`,
+  'gi',
+);
 
 /** Money said in words with its smaller part, such as "one dollar fifty", as a value. */
 export function moneyAndCents(text: string): { value: number; raw: string; index: number; unit: string }[] {
@@ -285,7 +355,13 @@ export function moneyAndCents(text: string): { value: number; raw: string; index
 /** Amounts written in words, such as "a thirty-day trial", "two percent", "a thousand pounds" or "fifteen a month". */
 function wordAmounts(text: string): Amount[] {
   const out: Amount[] = [];
-  for (const m of text.matchAll(SHARE_OFF)) out.push({ value: m[1] ? 50 : m[2]!.toLowerCase() === 'third' ? 33.33 : 25, unit: 'percent', raw: m[0].trim(), index: m.index! });
+  for (const m of text.matchAll(SHARE_OFF))
+    out.push({
+      value: m[1] ? 50 : m[2]!.toLowerCase() === 'third' ? 33.33 : 25,
+      unit: 'percent',
+      raw: m[0].trim(),
+      index: m.index!,
+    });
   const cents = moneyAndCents(text);
   for (const c of cents) out.push({ value: c.value, unit: 'money', raw: c.raw, index: c.index });
   const inCents = (i: number) => cents.some((c) => i >= c.index && i < c.index + c.raw.length);
@@ -297,7 +373,13 @@ function wordAmounts(text: string): Amount[] {
       continue;
     }
     const u = unitOfWord(m[2]);
-    out.push({ value: value * u.scale, unit: u.unit, raw: m[0].trim(), index: m.index!, ...(u.time ? { time: u.time } : {}) });
+    out.push({
+      value: value * u.scale,
+      unit: u.unit,
+      raw: m[0].trim(),
+      index: m.index!,
+      ...(u.time ? { time: u.time } : {}),
+    });
   }
   return out;
 }
@@ -308,13 +390,20 @@ function wordAmounts(text: string): Amount[] {
  */
 export function wordsToFigures(text: string): string {
   // "one dollar fifty" is "$1.50", and "half off" is "50% off", "a quarter off" is "25% off".
-  for (const c of moneyAndCents(text).reverse()) text = `${text.slice(0, c.index)}${signOfMoneyWord(c.unit)}${c.value.toFixed(2)}${text.slice(c.index + c.raw.length)}`;
-  text = text.replace(/\bhalf[\s-]+off\b/gi, '50% off').replace(/\ba\s+quarter[\s-]+off\b/gi, '25% off').replace(/\ba\s+third[\s-]+off\b/gi, '33% off');
-  const digits = text.replace(new RegExp(`(?<![\\w.£$€])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(${MONEY_WORD})\\b`, 'gi'), (all: string, n: string, unit: string) => {
-    const u = unitOfWord(unit);
-    const v = Number(n.replace(/,/g, '')) * u.scale;
-    return `${signOfMoneyWord(unit)}${v.toLocaleString('en-GB', { minimumFractionDigits: u.scale < 1 || !Number.isInteger(v) ? 2 : 0, maximumFractionDigits: 2 })}`;
-  });
+  for (const c of moneyAndCents(text).reverse())
+    text = `${text.slice(0, c.index)}${signOfMoneyWord(c.unit)}${c.value.toFixed(2)}${text.slice(c.index + c.raw.length)}`;
+  text = text
+    .replace(/\bhalf[\s-]+off\b/gi, '50% off')
+    .replace(/\ba\s+quarter[\s-]+off\b/gi, '25% off')
+    .replace(/\ba\s+third[\s-]+off\b/gi, '33% off');
+  const digits = text.replace(
+    new RegExp(`(?<![\\w.£$€])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(${MONEY_WORD})\\b`, 'gi'),
+    (all: string, n: string, unit: string) => {
+      const u = unitOfWord(unit);
+      const v = Number(n.replace(/,/g, '')) * u.scale;
+      return `${signOfMoneyWord(unit)}${v.toLocaleString('en-GB', { minimumFractionDigits: u.scale < 1 || !Number.isInteger(v) ? 2 : 0, maximumFractionDigits: 2 })}`;
+    },
+  );
   return digits.replace(WORD_AMOUNT, (all: string, words: string, unit?: string) => {
     const value = numberFromWords(words);
     if (value === undefined) return all;
@@ -323,7 +412,10 @@ export function wordsToFigures(text: string): string {
     const u = unitOfWord(unit);
     if (u.unit === 'percent') return `${n}%`;
     if (u.unit === 'money') {
-      const v = (value * u.scale).toLocaleString('en-GB', { minimumFractionDigits: u.scale < 1 ? 2 : 0, maximumFractionDigits: 2 });
+      const v = (value * u.scale).toLocaleString('en-GB', {
+        minimumFractionDigits: u.scale < 1 ? 2 : 0,
+        maximumFractionDigits: 2,
+      });
       return `${signOfMoneyWord(unit)}${v}`;
     }
     const sep = /-/.test(all.slice(words.length, all.length - unit.length)) ? '-' : ' ';
@@ -345,20 +437,32 @@ export interface Count {
 }
 
 const COUNT_NUMBER = `(\\d[\\d,]*|(?:${Object.keys(TENS).join('|')}|${Object.keys(ONES).join('|')})(?:[\\s-]+${NUM_WORD})*)`;
-const COUNT_HEDGE = '(more\\s+than|over|at\\s+least|upwards\\s+of|fewer\\s+than|less\\s+than|under|up\\s+to|as\\s+many\\s+as|around|about|roughly|nearly|almost|approximately|some)';
+const COUNT_HEDGE =
+  '(more\\s+than|over|at\\s+least|upwards\\s+of|fewer\\s+than|less\\s+than|under|up\\s+to' +
+  '|as\\s+many\\s+as|around|about|roughly|nearly|almost|approximately|some)';
 
 /** Counts of a thing, in figures or words: "12 currencies", "over forty currencies", "about 1,000 supported currencies". */
 export function countsOf(text: string, nouns: string[]): Count[] {
   if (!nouns.length) return [];
   const noun = anyWord(nouns).source;
-  const re = new RegExp(`(?:\\b${COUNT_HEDGE}\\s+)?(?<![\\w.,])${COUNT_NUMBER}\\s+(?:(?:different|supported|major|main|other|global|world|foreign|local)\\s+){0,2}${noun}`, 'gi');
+  const re = new RegExp(
+    `(?:\\b${COUNT_HEDGE}\\s+)?(?<![\\w.,])${COUNT_NUMBER}\\s+(?:(?:different|supported|major|main|other|global|world|foreign|local)\\s+){0,2}${noun}`,
+    'gi',
+  );
   const out: Count[] = [];
   for (const m of text.matchAll(re)) {
     const value = /^\d/.test(m[2]!) ? Number(m[2]!.replace(/,/g, '')) : numberFromWords(m[2]!);
     if (value === undefined || !Number.isFinite(value)) continue;
     const h = (m[1] ?? '').toLowerCase().replace(/\s+/g, ' ');
-    const qualifier =
-      !h ? 'exact' : /^(?:more than|over|at least|upwards of)$/.test(h) ? 'more' : /^(?:fewer than|less than|under)$/.test(h) ? 'less' : /^(?:up to|as many as)$/.test(h) ? 'atMost' : 'about';
+    const qualifier = !h
+      ? 'exact'
+      : /^(?:more than|over|at least|upwards of)$/.test(h)
+        ? 'more'
+        : /^(?:fewer than|less than|under)$/.test(h)
+          ? 'less'
+          : /^(?:up to|as many as)$/.test(h)
+            ? 'atMost'
+            : 'about';
     out.push({ value, qualifier, raw: m[0].trim(), index: m.index! });
   }
   return out;
@@ -390,7 +494,11 @@ export function urls(text: string): string[] {
 }
 
 export function hostOf(u: string): string {
-  return u.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0]!.toLowerCase();
+  return u
+    .replace(/^https?:\/\//i, '')
+    .replace(/^www\./i, '')
+    .split(/[/?#]/)[0]!
+    .toLowerCase();
 }
 
 // Plan names that read as names, and places, keep their capital mid-sentence: "the Pro plan price".
@@ -409,7 +517,10 @@ export const PLAN_PRICE = new RegExp(
 /** The brand name or alias a label starts with, as the brand writes it, or nothing. */
 export function nameAtStart(label: string, names: string[]): string | undefined {
   const t = label.trim();
-  return names.filter(Boolean).sort((a, b) => b.length - a.length).find((n) => new RegExp(`^${escapeRe(n.trim()).replace(/\s+/g, '\\s+')}(?![A-Za-z0-9])`, 'i').test(t));
+  return names
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length)
+    .find((n) => new RegExp(`^${escapeRe(n.trim()).replace(/\s+/g, '\\s+')}(?![A-Za-z0-9])`, 'i').test(t));
 }
 
 /**
@@ -420,7 +531,8 @@ export function nameAtStart(label: string, names: string[]): string | undefined 
 export function labelMidSentence(label: string, names: string[] = []): string {
   const t = label.trim();
   const name = nameAtStart(t, names);
-  if (name) return `${name.trim()}${t.slice(t.match(new RegExp(`^${escapeRe(name.trim()).replace(/\s+/g, '\\s+')}`, 'i'))![0].length)}`;
+  if (name)
+    return `${name.trim()}${t.slice(t.match(new RegExp(`^${escapeRe(name.trim()).replace(/\s+/g, '\\s+')}`, 'i'))![0].length)}`;
   const first = /^[A-Za-z][\w'’-]*/.exec(t)?.[0];
   if (!first || /[A-Z]/.test(first.slice(1)) || /\d/.test(first) || KEEP_CAPITAL.test(first)) return t;
   // A plan's price is named by the plan, and the brand writes the plan with a capital: "the Team price", "the Solo plan price".
@@ -428,7 +540,14 @@ export function labelMidSentence(label: string, names: string[] = []): string {
   const second = t.slice(first.length).trim().split(/\s+/)[0] ?? '';
   if (/^[A-Z][a-z]/.test(first) && /^[A-Z][a-z]/.test(second)) return t;
   // "Fibre 100 speed", "Plan 2 fee": a capitalised word with a number after it is a product name.
-  if (/^[A-Z][a-z]/.test(first) && /^\d/.test(second) && !/^(?:fixed|variable|standard|basic|annual|monthly|weekly|first|next|last|top|minimum|maximum|over|under|up|all|any|each|every)$/i.test(first)) return t;
+  if (
+    /^[A-Z][a-z]/.test(first) &&
+    /^\d/.test(second) &&
+    !/^(?:fixed|variable|standard|basic|annual|monthly|weekly|first|next|last|top|minimum|maximum|over|under|up|all|any|each|every)$/i.test(
+      first,
+    )
+  )
+    return t;
   return first.charAt(0).toLowerCase() + t.slice(1);
 }
 
@@ -439,7 +558,11 @@ export function brandLabel(brand: string, label: string, aliases: string[] = [])
 }
 
 // Short words that turn up in almost any English text, and in few other languages.
-const ENGLISH_WORDS = new Set('the and is are to of a in for you your it with on can per this that be not or as at by from have has we our they their will what which how there no yes'.split(' '));
+const ENGLISH_WORDS = new Set(
+  'the and is are to of a in for you your it with on can per this that be not or as at by from have has we our they their will what which how there no yes'.split(
+    ' ',
+  ),
+);
 
 /**
  * Whether a text looks like English, which is the only language the checks read. A short text, or one that is mostly
@@ -449,7 +572,8 @@ const ENGLISH_WORDS = new Set('the and is are to of a in for you your it with on
 export function looksEnglish(text: string): boolean {
   // Scripts written without spaces, such as Japanese, are told by their letters, not their words.
   const letters = text.match(/\p{L}/gu) ?? [];
-  if (letters.length >= 20 && letters.filter((c) => /\p{Script=Latin}/u.test(c)).length < letters.length * 0.6) return false;
+  if (letters.length >= 20 && letters.filter((c) => /\p{Script=Latin}/u.test(c)).length < letters.length * 0.6)
+    return false;
   const all = text.match(/\p{L}+/gu) ?? [];
   if (all.length < 12) return true;
   const latin = all.filter((w) => /^[\p{Script=Latin}]+$/u.test(w));

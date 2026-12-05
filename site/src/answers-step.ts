@@ -4,7 +4,18 @@ import { suggestQuestions, toFacts } from './facts.js';
 import { PROVIDERS } from '../../src/ask.js';
 import { splitReply } from '../../src/core/split.js';
 import { h, $, plural, MAX_ANSWER, store, save, copyText } from './ui.js';
-import { state, report, keyMemory, modelMemory, providerOf, aiChoice, fullChosen, newDraft, brand, persist } from './state.js';
+import {
+  state,
+  report,
+  keyMemory,
+  modelMemory,
+  providerOf,
+  aiChoice,
+  fullChosen,
+  newDraft,
+  brand,
+  persist,
+} from './state.js';
 import { part } from './results-panels.js';
 import { lastRun } from './brands-view.js';
 import { nav } from './nav.js';
@@ -35,7 +46,9 @@ export function renderDrafts() {
   const b = brand();
   const last = b && !state.demo ? lastRun(b) : undefined;
   $('check-note').hidden = !last;
-  if (b && last) $('check-note').textContent = `${b.form.name.trim()} was last checked on ${longDate(last.date)}. Questions from earlier checks stay here, so you can ask them again and compare. Add new ones at the bottom.`;
+  if (b && last)
+    $('check-note').textContent =
+      `${b.form.name.trim()} was last checked on ${longDate(last.date)}. Questions from earlier checks stay here, so you can ask them again and compare. Add new ones at the bottom.`;
   const list = $('answers');
   list.replaceChildren(
     ...state.drafts.map((d, i) => {
@@ -73,41 +86,60 @@ export function renderDrafts() {
           { class: 'answer-fields' },
           h('div', { class: 'field wide' }, h('label', { for: qId }, `Question ${i + 1}`), q),
           h('div', { class: 'field' }, h('label', { for: aId }, 'Which assistant answered'), who),
-          h('div', { class: 'ask-in' }, h('span', { class: 'hint' }, 'Ask in'), ...ASK_IN.map((a) => h('a', {
-            class: 'button secondary small',
-            href: a.url(d.question.trim()),
-            target: '_blank',
-            rel: 'noopener noreferrer',
-            onclick: (e: Event) => {
-              // The question may have been edited since the card was drawn.
-              (e.currentTarget as HTMLAnchorElement).href = a.url(d.question.trim());
-              if (!d.assistant.trim()) {
-                d.assistant = a.name;
-                who.value = a.name;
-                persist();
-              }
-            },
-          }, a.name, h('span', { class: 'visually-hidden' }, ` (question ${i + 1}, opens in a new tab)`)))),
+          h(
+            'div',
+            { class: 'ask-in' },
+            h('span', { class: 'hint' }, 'Ask in'),
+            ...ASK_IN.map((a) =>
+              h(
+                'a',
+                {
+                  class: 'button secondary small',
+                  href: a.url(d.question.trim()),
+                  target: '_blank',
+                  rel: 'noopener noreferrer',
+                  onclick: (e: Event) => {
+                    // The question may have been edited since the card was drawn.
+                    (e.currentTarget as HTMLAnchorElement).href = a.url(d.question.trim());
+                    if (!d.assistant.trim()) {
+                      d.assistant = a.name;
+                      who.value = a.name;
+                      persist();
+                    }
+                  },
+                },
+                a.name,
+                h('span', { class: 'visually-hidden' }, ` (question ${i + 1}, opens in a new tab)`),
+              ),
+            ),
+          ),
           h('div', { class: 'field wide' }, h('label', { for: tId }, 'Its answer, pasted in'), text),
-          h('div', { class: 'paste-row' },
-            h('button', {
-              type: 'button',
-              class: 'button secondary small',
-              onclick: async () => {
-                const status = $(`ps-${d.id}`);
-                try {
-                  const got = (await navigator.clipboard.readText()).trim();
-                  if (!got) throw new Error('empty');
-                  d.text = got.slice(0, MAX_ANSWER);
-                  text.value = d.text;
-                  persist();
-                  status.textContent = got.length > MAX_ANSWER ? tooLong : 'Pasted.';
-                } catch {
-                  text.focus();
-                  status.textContent = 'Your browser did not allow it. Paste into the box instead.';
-                }
+          h(
+            'div',
+            { class: 'paste-row' },
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'button secondary small',
+                onclick: async () => {
+                  const status = $(`ps-${d.id}`);
+                  try {
+                    const got = (await navigator.clipboard.readText()).trim();
+                    if (!got) throw new Error('empty');
+                    d.text = got.slice(0, MAX_ANSWER);
+                    text.value = d.text;
+                    persist();
+                    status.textContent = got.length > MAX_ANSWER ? tooLong : 'Pasted.';
+                  } catch {
+                    text.focus();
+                    status.textContent = 'Your browser did not allow it. Paste into the box instead.';
+                  }
+                },
               },
-            }, 'Paste answer', h('span', { class: 'visually-hidden' }, ` for question ${i + 1}`)),
+              'Paste answer',
+              h('span', { class: 'visually-hidden' }, ` for question ${i + 1}`),
+            ),
             h('span', { class: 'status', id: `ps-${d.id}`, role: 'status', 'aria-live': 'polite' }),
           ),
           h(
@@ -134,7 +166,15 @@ export function renderDrafts() {
 }
 
 export function setupAnswers() {
-  document.body.append(h('datalist', { id: 'assistant-names' }, ...['ChatGPT', 'Gemini', 'Claude', 'Perplexity', 'Copilot', 'Google AI Overview', 'Meta AI', 'Grok'].map((n) => h('option', { value: n }))));
+  document.body.append(
+    h(
+      'datalist',
+      { id: 'assistant-names' },
+      ...['ChatGPT', 'Gemini', 'Claude', 'Perplexity', 'Copilot', 'Google AI Overview', 'Meta AI', 'Grok'].map((n) =>
+        h('option', { value: n }),
+      ),
+    ),
+  );
   $('add-answer').addEventListener('click', () => {
     for (const x of state.drafts) x.auto = false;
     state.drafts.push(newDraft());
@@ -145,7 +185,11 @@ export function setupAnswers() {
   });
   $('copy-questions').addEventListener('click', () =>
     copyText(
-      `Answer each question on its own, under its number.\n\n${state.drafts.map((d) => d.question.trim()).filter(Boolean).map((q, i) => `${i + 1}. ${q}`).join('\n')}`,
+      `Answer each question on its own, under its number.\n\n${state.drafts
+        .map((d) => d.question.trim())
+        .filter(Boolean)
+        .map((q, i) => `${i + 1}. ${q}`)
+        .join('\n')}`,
       $('copy-status'),
       'Copied. Paste them into an assistant, then paste its whole reply into the box below and FairAnswer splits it.',
     ),
@@ -160,9 +204,13 @@ export function setupAnswers() {
       $('bulk-text').focus();
       return;
     }
-    const parts = splitReply(reply, asked.map((d) => d.question));
+    const parts = splitReply(
+      reply,
+      asked.map((d) => d.question),
+    );
     if (!parts) {
-      status.textContent = 'FairAnswer could not find the questions in that reply. Paste each answer under its own question instead.';
+      status.textContent =
+        'FairAnswer could not find the questions in that reply. Paste each answer under its own question instead.';
       return;
     }
     let filled = 0;
@@ -271,7 +319,9 @@ export function setupAnswers() {
         try {
           const text = await ask(p.id, choice.key, choice.model, q, $<HTMLInputElement>('ask-search').checked);
           // Asking again replaces this assistant's last answer, so a second run never doubles the cards.
-          const target = state.drafts.find((d) => d.question.trim() === q && d.assistant.trim() === label) ?? state.drafts.find((d) => d.question.trim() === q && !d.text.trim());
+          const target =
+            state.drafts.find((d) => d.question.trim() === q && d.assistant.trim() === label) ??
+            state.drafts.find((d) => d.question.trim() === q && !d.text.trim());
           if (target) Object.assign(target, { assistant: label, text });
           else state.drafts.push(newDraft(q, label, text));
           got++;
@@ -280,7 +330,9 @@ export function setupAnswers() {
           const stopAsking = () => (done += questions.length - questions.indexOf(q) - 1);
           // Some company accounts block use from a web page. The key is fine, so it is not called wrong.
           if (/\bCORS\b|from (?:a|the) browser|browser access/i.test(message)) {
-            failed.push(`Your ${p.name} account does not allow use from a web page. An admin can allow it, or use a personal key.`);
+            failed.push(
+              `Your ${p.name} account does not allow use from a web page. An admin can allow it, or use a personal key.`,
+            );
             stopAsking();
             break;
           }
@@ -291,7 +343,9 @@ export function setupAnswers() {
             break;
           }
           // A wrong key fails every question the same way, so stop asking this assistant.
-          if (/\b(?:401|403)\b|api[\s_-]?key|unauthori[sz]ed|authentication|permission|invalid.{0,20}key/i.test(message)) {
+          if (
+            /\b(?:401|403)\b|api[\s_-]?key|unauthori[sz]ed|authentication|permission|invalid.{0,20}key/i.test(message)
+          ) {
             failed.push(`Your ${p.name} key was not accepted. Check that you copied the whole key.`);
             done += questions.length - questions.indexOf(q) - 1;
             break;
@@ -301,9 +355,12 @@ export function setupAnswers() {
             failed.push(`${p.name} said the account has hit its usage limit or has no credit left.`);
             done += questions.length - questions.indexOf(q) - 1;
             break;
-          } else if (/timed?\s?out|timeout|aborted/i.test(message)) failed.push(`${p.name} took too long to answer. Try again, or ask fewer questions at once.`);
-          else if (/failed to fetch|network|load failed|connection/i.test(message)) failed.push(`Could not reach ${p.name}. Check your connection and try again.`);
-          else if (/\b5\d\d\b|overloaded|server error|unavailable|returned 5/i.test(message)) failed.push(`${p.name} is busy right now. Try again in a few minutes.`);
+          } else if (/timed?\s?out|timeout|aborted/i.test(message))
+            failed.push(`${p.name} took too long to answer. Try again, or ask fewer questions at once.`);
+          else if (/failed to fetch|network|load failed|connection/i.test(message))
+            failed.push(`Could not reach ${p.name}. Check your connection and try again.`);
+          else if (/\b5\d\d\b|overloaded|server error|unavailable|returned 5/i.test(message))
+            failed.push(`${p.name} is busy right now. Try again in a few minutes.`);
           else failed.push(`${p.name}: ${message}`);
         }
       }
@@ -312,8 +369,9 @@ export function setupAnswers() {
     renderDrafts();
     btn.disabled = false;
     const problems = [...new Set(failed)];
-    status.textContent = got === total
-      ? `Got all ${total} answers. They are in the list above.`
-      : `Got ${got} of ${total} answers. ${problems.join(' ')}`;
+    status.textContent =
+      got === total
+        ? `Got all ${total} answers. They are in the list above.`
+        : `Got ${got} of ${total} answers. ${problems.join(' ')}`;
   });
 }

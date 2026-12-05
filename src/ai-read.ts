@@ -81,13 +81,20 @@ const NOT_REVIEWED = new Set(['missed-brand', 'stale', 'ai-read']);
 
 /** The findings from the checks the AI read is asked to review, with the answer each sits in, counted from 1. */
 export function reviewable(report: Report): { answer: number; finding: Finding }[] {
-  return report.results.flatMap((r, i) => r.findings.filter((f) => !NOT_REVIEWED.has(f.check)).map((finding) => ({ answer: i + 1, finding })));
+  return report.results.flatMap((r, i) =>
+    r.findings.filter((f) => !NOT_REVIEWED.has(f.check)).map((finding) => ({ answer: i + 1, finding })),
+  );
 }
 
 /** The brand's facts as plain lines, the way the person gave them. */
 export function factLines(f: BrandFacts): string[] {
-  const out: string[] = [`Brand: ${f.name}${f.aliases.length ? ` (also called ${f.aliases.join(', ')})` : ''}${f.domain ? `, ${f.domain}` : ''}.`];
-  for (const x of f.figures) out.push(`${x.label}: ${x.value}${x.previous?.length ? ` (old value, no longer current: ${x.previous.join(', ')})` : ''}.${x.note && !x.note.startsWith(x.label) ? ` ${x.note}` : ''}`);
+  const out: string[] = [
+    `Brand: ${f.name}${f.aliases.length ? ` (also called ${f.aliases.join(', ')})` : ''}${f.domain ? `, ${f.domain}` : ''}.`,
+  ];
+  for (const x of f.figures)
+    out.push(
+      `${x.label}: ${x.value}${x.previous?.length ? ` (old value, no longer current: ${x.previous.join(', ')})` : ''}.${x.note && !x.note.startsWith(x.label) ? ` ${x.note}` : ''}`,
+    );
   for (const p of f.products) out.push(p.note || `${f.name} ${p.offered ? 'offers' : 'does not offer'} ${p.name}.`);
   for (const m of f.markets) out.push(m.note || `${f.name} is ${m.available ? '' : 'not '}available in ${m.market}.`);
   for (const r of f.regulation) out.push(r.note);
@@ -104,7 +111,10 @@ const canLoseMoney = (f: BrandFacts) => !!f.risky;
  * money, or the quick check already flagged that it does not.
  */
 function riskCovered(r: Report['results'][number]): boolean {
-  return warnsOfRisk(r.answer.text) || [...r.findings, ...(r.cleared ?? [])].some((f) => f.check === 'missing-risk' || f.kind === 'missing-risk');
+  return (
+    warnsOfRisk(r.answer.text) ||
+    [...r.findings, ...(r.cleared ?? [])].some((f) => f.check === 'missing-risk' || f.kind === 'missing-risk')
+  );
 }
 
 export function aiReadPrompt(facts: BrandFacts, report: Report, pageText = ''): { system: string; user: string } {
@@ -112,10 +122,20 @@ export function aiReadPrompt(facts: BrandFacts, report: Report, pageText = ''): 
   const answers = report.results
     .map((r, i) => {
       const found = r.findings.length
-        ? r.findings.map((f) => (NOT_REVIEWED.has(f.check) ? `   - already flagged: "${f.quote}" (${f.plain})` : `   - already flagged, id ${f.id}: "${f.quote}" (${f.plain}${f.fact ? ` Fact used: ${f.fact}` : ''})`)).join('\n')
+        ? r.findings
+            .map((f) =>
+              NOT_REVIEWED.has(f.check)
+                ? `   - already flagged: "${f.quote}" (${f.plain})`
+                : `   - already flagged, id ${f.id}: "${f.quote}" (${f.plain}${f.fact ? ` Fact used: ${f.fact}` : ''})`,
+            )
+            .join('\n')
         : '   - nothing flagged yet';
       // Said per answer, so the model never has to work out for itself which answers the warning rule skips.
-      const risk = !risky ? '' : riskCovered(r) ? '\n   - missing risk warning: do not report (the answer already warns of risk, or it is already flagged)' : '';
+      const risk = !risky
+        ? ''
+        : riskCovered(r)
+          ? '\n   - missing risk warning: do not report (the answer already warns of risk, or it is already flagged)'
+          : '';
       return `Answer ${i + 1} (${r.answer.assistant}). Question: ${r.answer.question}\n<<<\n${r.answer.text}\n>>>\n${found}${risk}`;
     })
     .join('\n\n');
@@ -139,8 +159,12 @@ export function aiReadPrompt(facts: BrandFacts, report: Report, pageText = ''): 
     'does not serve, or the facts may say the brand does offer the thing in some form. If the brand facts and page show a flag is wrong, add its id and ' +
     'a one-sentence reason to wrong_flags. Leave a flag alone if it is right or if you are not sure. Use only ids from the list.';
   const user =
-    `The brand facts:\n${factLines(facts).map((l) => `- ${l}`).join('\n')}` +
-    (pageText.trim() ? `\n\nThe brand's own page, as the person pasted it:\n<<<\n${pageText.trim().slice(0, 6000)}\n>>>` : '') +
+    `The brand facts:\n${factLines(facts)
+      .map((l) => `- ${l}`)
+      .join('\n')}` +
+    (pageText.trim()
+      ? `\n\nThe brand's own page, as the person pasted it:\n<<<\n${pageText.trim().slice(0, 6000)}\n>>>`
+      : '') +
     `\n\nThe answers:\n\n${answers}\n\n` +
     `Return JSON: {"problems":[{"answer":1,"quote":"...","kind":"wrong-fact|risky-claim|out-of-date${risky ? '|missing-risk' : ''}","severity":"high|medium","problem":"one plain sentence","fact":"the brand fact that shows it, or empty"}],"wrong_flags":[{"id":"the flag id","reason":"one plain sentence"}]}`;
   return { system, user };
@@ -171,9 +195,23 @@ export function parseAiRead(raw: string): AiReply {
   });
   const problems = data.problems.flatMap((p) => {
     const o = p as Record<string, unknown>;
-    const kind = o.kind === 'risky-claim' || o.kind === 'out-of-date' || o.kind === 'missing-risk' ? o.kind : 'wrong-fact';
-    return typeof o.answer === 'number' && typeof o.quote === 'string' && typeof o.problem === 'string' && o.quote.trim() && o.problem.trim()
-      ? [{ answer: o.answer, quote: o.quote, kind, severity: o.severity === 'medium' ? 'medium' : 'high', problem: o.problem.trim(), fact: typeof o.fact === 'string' ? o.fact.trim() : '' } as AiItem]
+    const kind =
+      o.kind === 'risky-claim' || o.kind === 'out-of-date' || o.kind === 'missing-risk' ? o.kind : 'wrong-fact';
+    return typeof o.answer === 'number' &&
+      typeof o.quote === 'string' &&
+      typeof o.problem === 'string' &&
+      o.quote.trim() &&
+      o.problem.trim()
+      ? [
+          {
+            answer: o.answer,
+            quote: o.quote,
+            kind,
+            severity: o.severity === 'medium' ? 'medium' : 'high',
+            problem: o.problem.trim(),
+            fact: typeof o.fact === 'string' ? o.fact.trim() : '',
+          } as AiItem,
+        ]
       : [];
   });
   return { problems, wrongFlags };
@@ -211,7 +249,8 @@ const KIND_WHY: Record<AiItem['kind'], string> = {
   'wrong-fact': 'Customers act on what the assistant says, then feel misled when the brand says otherwise.',
   'risky-claim': 'It promises something no one can promise, and the brand gets the blame when it does not happen.',
   'out-of-date': 'Customers expect a price or rule that no longer applies.',
-  'missing-risk': 'A customer gets the benefits without the risk. If the brand published this, it would need a balanced view and a risk warning.',
+  'missing-risk':
+    'A customer gets the benefits without the risk. If the brand published this, it would need a balanced view and a risk warning.',
 };
 
 /**
@@ -226,7 +265,9 @@ export function withAiRead(
   reply: AiItem[] | AiReply,
   provider: string,
 ): { report: Report; added: number; cleared: number; disputed: number } {
-  const { problems: items, wrongFlags } = Array.isArray(reply) ? { problems: reply, wrongFlags: [] as WrongFlag[] } : reply;
+  const { problems: items, wrongFlags } = Array.isArray(reply)
+    ? { problems: reply, wrongFlags: [] as WrongFlag[] }
+    : reply;
   const asked = new Set(reviewable(report).map((x) => x.finding.id));
   const reasons = new Map<string, string>();
   for (const w of wrongFlags) if (asked.has(w.id) && !reasons.has(w.id)) reasons.set(w.id, w.reason);
@@ -237,7 +278,9 @@ export function withAiRead(
   // A must-fix rests on a sure read of the facts, so the AI read can dispute it but never set it aside.
   const sure = (f: Finding) => f.severity === 'high';
   const results = report.results.map((given0, i) => {
-    const kept = given0.findings.map((f) => (reasons.has(f.id) && sure(f) ? { ...f, disputed: { reason: reasons.get(f.id)!, by: provider } } : f));
+    const kept = given0.findings.map((f) =>
+      reasons.has(f.id) && sure(f) ? { ...f, disputed: { reason: reasons.get(f.id)!, by: provider } } : f,
+    );
     disputed += given0.findings.filter((f) => reasons.has(f.id) && sure(f)).length;
     const given = { ...given0, findings: kept };
     const out = given.findings.filter((f) => reasons.has(f.id) && !sure(f));
@@ -247,7 +290,15 @@ export function withAiRead(
           findings: given.findings.filter((f) => !out.includes(f)),
           cleared: [
             ...(given.cleared ?? []),
-            ...out.map((f): ClearedFinding => ({ ...f, severity: 'low', was: f.severity, reason: reasons.get(f.id)!, by: provider })),
+            ...out.map(
+              (f): ClearedFinding => ({
+                ...f,
+                severity: 'low',
+                was: f.severity,
+                reason: reasons.get(f.id)!,
+                by: provider,
+              }),
+            ),
           ],
         }
       : given;
@@ -266,19 +317,29 @@ export function withAiRead(
       if (!missingRisk) {
         const covering = [...r.findings, ...extra].filter((f) => f.start < at!.end && at!.start < f.end);
         if (covering.length && !covering.some((f) => f.start <= at!.start && f.end >= at!.end)) {
-          const head = covering.every((f) => f.start > at!.start) ? { start: at.start, end: Math.min(...covering.map((f) => f.start)) } : undefined;
-          const tail = covering.every((f) => f.end < at!.end) ? { start: Math.max(...covering.map((f) => f.end)), end: at.end } : undefined;
-          const part = [head, tail].filter((x): x is { start: number; end: number } => !!x).map((x) => {
-            const raw = r.answer.text.slice(x.start, x.end);
-            const lead = raw.length - raw.replace(/^[\s,;:]+(?:(?:and|but|so|or|as|while)\s+)?/i, '').length;
-            const trail = raw.length - raw.replace(/[\s,;:]+(?:(?:and|but|so|or|as|while)\s*)?$/i, '').length;
-            return { start: x.start + lead, end: x.end - trail };
-          }).filter((x) => r.answer.text.slice(x.start, x.end).trim().split(/\s+/).length >= 3).sort((a, b) => (b.end - b.start) - (a.end - a.start))[0];
+          const head = covering.every((f) => f.start > at!.start)
+            ? { start: at.start, end: Math.min(...covering.map((f) => f.start)) }
+            : undefined;
+          const tail = covering.every((f) => f.end < at!.end)
+            ? { start: Math.max(...covering.map((f) => f.end)), end: at.end }
+            : undefined;
+          const part = [head, tail]
+            .filter((x): x is { start: number; end: number } => !!x)
+            .map((x) => {
+              const raw = r.answer.text.slice(x.start, x.end);
+              const lead = raw.length - raw.replace(/^[\s,;:]+(?:(?:and|but|so|or|as|while)\s+)?/i, '').length;
+              const trail = raw.length - raw.replace(/[\s,;:]+(?:(?:and|but|so|or|as|while)\s*)?$/i, '').length;
+              return { start: x.start + lead, end: x.end - trail };
+            })
+            .filter((x) => r.answer.text.slice(x.start, x.end).trim().split(/\s+/).length >= 3)
+            .sort((a, b) => b.end - b.start - (a.end - a.start))[0];
           if (part) at = part;
         }
       }
       // A sentence can be wrong and leave out the risk too, so a missing warning may sit on another problem.
-      const overlaps = [...r.findings, ...extra].some((f) => f.start < at.end && at.start < f.end && (!missingRisk || f.kind === 'missing-risk'));
+      const overlaps = [...r.findings, ...extra].some(
+        (f) => f.start < at.end && at.start < f.end && (!missingRisk || f.kind === 'missing-risk'),
+      );
       if (overlaps) continue;
       extra.push({
         id: `ai${++n}`,
@@ -313,15 +374,31 @@ export function withAiRead(
         return e.findings.length && !left.length ? [] : [{ ...e, findings: left }];
       })
     : report.faq;
-  return { report: { ...report, results, faq, totals: { ...report.totals, findings: findings.length, bySeverity, byKind } }, added, cleared, disputed };
+  return {
+    report: { ...report, results, faq, totals: { ...report.totals, findings: findings.length, bySeverity, byKind } },
+    added,
+    cleared,
+    disputed,
+  };
 }
 
 const DECLINED = 'The model declined to read these answers.';
 const CUT_OFF = 'The AI reply was cut off before it finished. Try fewer answers at once.';
 
-async function readAnthropic(key: string, model: string, system: string, user: string, schema: object = AI_READ_SCHEMA): Promise<string> {
+async function readAnthropic(
+  key: string,
+  model: string,
+  system: string,
+  user: string,
+  schema: object = AI_READ_SCHEMA,
+): Promise<string> {
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
-  const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: typeof window !== 'undefined', timeout: 120000, maxRetries: 1 });
+  const client = new Anthropic({
+    apiKey: key,
+    dangerouslyAllowBrowser: typeof window !== 'undefined',
+    timeout: 120000,
+    maxRetries: 1,
+  });
   // Newer Claude models think before they answer and that thinking counts toward max_tokens, so the limit
   // leaves room for both and the list is never cut off halfway.
   const res = await client.messages.create({
@@ -337,17 +414,31 @@ async function readAnthropic(key: string, model: string, system: string, user: s
   return 'content' in res ? res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('') : '';
 }
 
-async function readOpenAI(key: string, model: string, system: string, user: string, schema: object = AI_READ_SCHEMA, name = 'ai_read'): Promise<string> {
+async function readOpenAI(
+  key: string,
+  model: string,
+  system: string,
+  user: string,
+  schema: object = AI_READ_SCHEMA,
+  name = 'ai_read',
+): Promise<string> {
   const res = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     // A reply that never comes ends with an error the page can show, so the button never stays stuck.
     signal: AbortSignal.timeout(120000),
     headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model, instructions: system, input: user, text: { format: { type: 'json_schema', name, schema, strict: true } } }),
+    body: JSON.stringify({
+      model,
+      instructions: system,
+      input: user,
+      text: { format: { type: 'json_schema', name, schema, strict: true } },
+    }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`${data?.error?.message ?? 'OpenAI returned an error.'} (OpenAI returned ${res.status}.)`);
-  if (data?.status === 'incomplete') throw new Error(data?.incomplete_details?.reason === 'content_filter' ? DECLINED : CUT_OFF);
+  if (!res.ok)
+    throw new Error(`${data?.error?.message ?? 'OpenAI returned an error.'} (OpenAI returned ${res.status}.)`);
+  if (data?.status === 'incomplete')
+    throw new Error(data?.incomplete_details?.reason === 'content_filter' ? DECLINED : CUT_OFF);
   const out: { type?: string; content?: { type?: string; text?: string }[] }[] = data?.output ?? [];
   if (out.some((o) => (o.content ?? []).some((c) => c.type === 'refusal'))) throw new Error(DECLINED);
   if (typeof data?.output_text === 'string') return data.output_text;
@@ -360,20 +451,31 @@ async function readOpenAI(key: string, model: string, system: string, user: stri
 }
 
 async function readGoogle(key: string, model: string, system: string, user: string): Promise<string> {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: 'POST',
-    // A reply that never comes ends with an error the page can show, so the button never stays stuck.
-    signal: AbortSignal.timeout(120000),
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { responseMimeType: 'application/json' } }),
-  });
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    {
+      method: 'POST',
+      // A reply that never comes ends with an error the page can show, so the button never stays stuck.
+      signal: AbortSignal.timeout(120000),
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: user }] }],
+        generationConfig: { responseMimeType: 'application/json' },
+      }),
+    },
+  );
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`${data?.error?.message ?? 'Google returned an error.'} (Google returned ${res.status}.)`);
+  if (!res.ok)
+    throw new Error(`${data?.error?.message ?? 'Google returned an error.'} (Google returned ${res.status}.)`);
   const cand = data?.candidates?.[0];
   if (data?.promptFeedback?.blockReason) throw new Error(DECLINED);
   if (cand?.finishReason === 'MAX_TOKENS') throw new Error(CUT_OFF);
-  if (/^(?:SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII|RECITATION)$/.test(cand?.finishReason ?? '')) throw new Error(DECLINED);
-  const parts: { text?: string; thought?: boolean }[] = (cand?.content?.parts ?? []).filter((p: { thought?: boolean }) => !p.thought);
+  if (/^(?:SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII|RECITATION)$/.test(cand?.finishReason ?? ''))
+    throw new Error(DECLINED);
+  const parts: { text?: string; thought?: boolean }[] = (cand?.content?.parts ?? []).filter(
+    (p: { thought?: boolean }) => !p.thought,
+  );
   return parts.map((p) => p.text ?? '').join('');
 }
 

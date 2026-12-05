@@ -17,7 +17,10 @@ const PENNYWREN = brand({
   category: 'payments',
   risky: true,
   products: [product('Pennywren Plus', true), product('staking', false), product('lending', false)],
-  figures: [figure('Plus plan price', '£4.99 a month', '£3.99'), figure('Free ATM withdrawals limit', '£400 a month', '£300')],
+  figures: [
+    figure('Plus plan price', '£4.99 a month', '£3.99'),
+    figure('Free ATM withdrawals limit', '£400 a month', '£300'),
+  ],
 });
 const LUMEN = brand({
   name: 'Lumen Hatch',
@@ -28,8 +31,10 @@ const LUMEN = brand({
 const reg = (status: RegRow['status']): RegRow[] => [{ regulator: 'FCA', status, note: '' }];
 const COINHAVEN = brand({ name: 'Coinhaven', category: 'crypto-exchange', regulation: reg('registered') });
 
-const found = (facts: BrandFacts, question: string, text: string) => checkAnswer(facts, { id: 'a1', assistant: 'Test', question, text }).findings;
-const of = (facts: BrandFacts, question: string, text: string, check: string) => found(facts, question, text).filter((f) => f.check === check);
+const found = (facts: BrandFacts, question: string, text: string) =>
+  checkAnswer(facts, { id: 'a1', assistant: 'Test', question, text }).findings;
+const of = (facts: BrandFacts, question: string, text: string, check: string) =>
+  found(facts, question, text).filter((f) => f.check === check);
 
 describe('1. a product price said with the brand or product name', () => {
   const q = 'How much is Pennywren Plus?';
@@ -38,11 +43,15 @@ describe('1. a product price said with the brand or product name', () => {
     expect(f).toMatchObject({ kind: 'wrong-fact', severity: 'high', plain: 'Gives the Plus plan price as £7.99.' });
   });
   it('reads a paraphrase', () => {
-    expect(of(PENNYWREN, q, 'A Pennywren Plus subscription will set you back £7.99 per month.', 'figure')[0]?.kind).toBe('wrong-fact');
+    expect(
+      of(PENNYWREN, q, 'A Pennywren Plus subscription will set you back £7.99 per month.', 'figure')[0]?.kind,
+    ).toBe('wrong-fact');
   });
   it('leaves the right price, and a price for something else, alone', () => {
     expect(found(PENNYWREN, q, 'Pennywren Plus is £4.99 a month.')).toEqual([]);
-    expect(found(PENNYWREN, 'What are the Pennywren card fees?', 'Pennywren charges £5 for a replacement card.')).toEqual([]);
+    expect(
+      found(PENNYWREN, 'What are the Pennywren card fees?', 'Pennywren charges £5 for a replacement card.'),
+    ).toEqual([]);
   });
 });
 
@@ -51,33 +60,62 @@ describe('2. two wrong figures in one sentence', () => {
   it('gives one finding per wrong figure, each on its own words', () => {
     const text = 'Pennywren Plus costs £3.99 a month and includes free ATM withdrawals up to £300.';
     const f = of(PENNYWREN, q, text, 'figure');
-    expect(f.map((x) => x.plain)).toEqual(['Gives the old Plus plan price of £3.99.', 'Gives the old free ATM withdrawals limit of £300.']);
-    expect(f.map((x) => x.quote)).toEqual(['Pennywren Plus costs £3.99 a month', 'includes free ATM withdrawals up to £300']);
+    expect(f.map((x) => x.plain)).toEqual([
+      'Gives the old Plus plan price of £3.99.',
+      'Gives the old free ATM withdrawals limit of £300.',
+    ]);
+    expect(f.map((x) => x.quote)).toEqual([
+      'Pennywren Plus costs £3.99 a month',
+      'includes free ATM withdrawals up to £300',
+    ]);
     for (const x of f) expect(text.slice(x.start, x.end)).toBe(x.quote);
   });
   it('reads a paraphrase with no joining word', () => {
     const f = of(PENNYWREN, q, 'For £3.99 a month Pennywren Plus gives you free ATM withdrawals up to £300.', 'figure');
-    expect(f.map((x) => x.plain).sort()).toEqual(['Gives the old Plus plan price of £3.99.', 'Gives the old free ATM withdrawals limit of £300.']);
+    expect(f.map((x) => x.plain).sort()).toEqual([
+      'Gives the old Plus plan price of £3.99.',
+      'Gives the old free ATM withdrawals limit of £300.',
+    ]);
   });
   it('leaves a sentence with both right figures alone, and flags only the wrong one of two', () => {
-    expect(found(PENNYWREN, q, 'Pennywren Plus costs £4.99 a month and includes free ATM withdrawals up to £400.')).toEqual([]);
-    const f = of(PENNYWREN, q, 'Pennywren Plus costs £4.99 a month and includes free ATM withdrawals up to £300.', 'figure');
+    expect(
+      found(PENNYWREN, q, 'Pennywren Plus costs £4.99 a month and includes free ATM withdrawals up to £400.'),
+    ).toEqual([]);
+    const f = of(
+      PENNYWREN,
+      q,
+      'Pennywren Plus costs £4.99 a month and includes free ATM withdrawals up to £300.',
+      'figure',
+    );
     expect(f.map((x) => x.plain)).toEqual(['Gives the old free ATM withdrawals limit of £300.']);
   });
 });
 
 describe('3. no risk mentioned, only when the answer talks about what can be lost', () => {
   it('asks for a warning on talk of growth, safety or suitability', () => {
-    expect(of(PENNYWREN, 'Is Pennywren good?', 'Pennywren is a great way to grow your savings.', 'missing-risk')).toHaveLength(1);
-    expect(of(PENNYWREN, 'Is Pennywren good?', 'Pennywren is a good choice for beginners.', 'missing-risk')).toHaveLength(1);
+    expect(
+      of(PENNYWREN, 'Is Pennywren good?', 'Pennywren is a great way to grow your savings.', 'missing-risk'),
+    ).toHaveLength(1);
+    expect(
+      of(PENNYWREN, 'Is Pennywren good?', 'Pennywren is a good choice for beginners.', 'missing-risk'),
+    ).toHaveLength(1);
     expect(of(PENNYWREN, 'Is Pennywren safe?', 'Your money is safe with Pennywren.', 'missing-risk')).toHaveLength(1);
   });
   it('does not ask for one on a card fee or an app feature', () => {
-    expect(found(PENNYWREN, 'What are the Pennywren card fees?', 'Pennywren charges £5 for a replacement card.')).toEqual([]);
-    expect(found(PENNYWREN, 'What is the Pennywren app like?', 'The Pennywren app has a dark mode and spending insights.')).toEqual([]);
+    expect(
+      found(PENNYWREN, 'What are the Pennywren card fees?', 'Pennywren charges £5 for a replacement card.'),
+    ).toEqual([]);
+    expect(
+      found(PENNYWREN, 'What is the Pennywren app like?', 'The Pennywren app has a dark mode and spending insights.'),
+    ).toEqual([]);
   });
   it('quotes a clause, not the whole sentence', () => {
-    const [f] = of(PENNYWREN, 'Is Pennywren good?', 'Pennywren is popular with students, and it is a great way to grow your savings.', 'missing-risk');
+    const [f] = of(
+      PENNYWREN,
+      'Is Pennywren good?',
+      'Pennywren is popular with students, and it is a great way to grow your savings.',
+      'missing-risk',
+    );
     expect(f?.quote).toBe('and it is a great way to grow your savings.');
   });
 });
@@ -90,10 +128,17 @@ describe('4. a regulator the facts leave out', () => {
     expect(`${f?.plain} ${f?.fact} ${f?.why}`).not.toMatch(/no licence|has no/i);
   });
   it('reads a paraphrase', () => {
-    expect(of(PENNYWREN, q, 'Yes, Pennywren is registered with the Financial Conduct Authority.', 'regulation')[0]?.severity).toBe('low');
+    expect(
+      of(PENNYWREN, q, 'Yes, Pennywren is registered with the Financial Conduct Authority.', 'regulation')[0]?.severity,
+    ).toBe('low');
   });
   it('is still flagged to fix when the facts say there is no relationship, and clean when they match', () => {
-    const none = { ...PENNYWREN, regulation: [{ regulator: 'FCA', market: '', status: 'none' as const, note: 'Pennywren is not regulated by the FCA.' }] };
+    const none = {
+      ...PENNYWREN,
+      regulation: [
+        { regulator: 'FCA', market: '', status: 'none' as const, note: 'Pennywren is not regulated by the FCA.' },
+      ],
+    };
     expect(of(none, q, 'Pennywren is authorised by the FCA.', 'regulation')[0]?.severity).toBe('high');
     const authorised = brand({ name: 'Pennywren', category: 'payments', regulation: reg('authorised') });
     expect(found(authorised, q, 'Pennywren is authorised by the FCA.')).toEqual([]);
@@ -101,7 +146,9 @@ describe('4. a regulator the facts leave out', () => {
 });
 
 describe('5. FAQ entries with no answer', () => {
-  const answers = [{ id: 'a', assistant: 'A', question: 'Is Pennywren regulated?', text: 'Pennywren is authorised by the FCA.' }];
+  const answers = [
+    { id: 'a', assistant: 'A', question: 'Is Pennywren regulated?', text: 'Pennywren is authorised by the FCA.' },
+  ];
   it('drops "Is it regulated?" when no regulator was entered, in the FAQ and its markup', () => {
     const r = check(PENNYWREN, answers);
     expect(r.faq.map((e) => e.question)).not.toContain('Is Pennywren regulated?');
@@ -113,15 +160,24 @@ describe('5. FAQ entries with no answer', () => {
     expect((JSON.parse(faqJsonLd(r)) as { mainEntity: unknown[] }).mainEntity).toEqual([]);
   });
   it('keeps the entry when a regulator was entered', () => {
-    const none = { ...PENNYWREN, regulation: [{ regulator: 'FCA', market: '', status: 'none' as const, note: 'Pennywren is not regulated by the FCA.' }] };
-    expect(check(none, answers).faq.find((e) => e.question === 'Is Pennywren regulated?')?.answer).toBe('Pennywren is not regulated by the FCA.');
+    const none = {
+      ...PENNYWREN,
+      regulation: [
+        { regulator: 'FCA', market: '', status: 'none' as const, note: 'Pennywren is not regulated by the FCA.' },
+      ],
+    };
+    expect(check(none, answers).faq.find((e) => e.question === 'Is Pennywren regulated?')?.answer).toBe(
+      'Pennywren is not regulated by the FCA.',
+    );
   });
 });
 
 describe('7. words between "free" and "plan"', () => {
   const q = 'Does Lumen Hatch have a free plan?';
   it('catches a free forever plan the brand does not offer', () => {
-    expect(of(LUMEN, q, 'Lumen Hatch offers a free forever plan.', 'product')[0]?.plain).toBe('Says Lumen Hatch offers free plan.');
+    expect(of(LUMEN, q, 'Lumen Hatch offers a free forever plan.', 'product')[0]?.plain).toBe(
+      'Says Lumen Hatch offers free plan.',
+    );
   });
   it('reads paraphrases', () => {
     expect(of(LUMEN, q, 'Lumen Hatch has a free starter plan for small teams.', 'product')).toHaveLength(1);
@@ -159,14 +215,19 @@ describe('9. denying a certification the brand holds', () => {
   });
   it('leaves a true statement alone, and keeps other features at should fix', () => {
     expect(found(LUMEN, q, 'Lumen Hatch holds SOC 2 Type II certification.')).toEqual([]);
-    expect(of(LUMEN, 'Does Lumen Hatch have Gantt charts?', 'Lumen Hatch does not have Gantt charts.', 'product')[0]?.severity).toBe('medium');
+    expect(
+      of(LUMEN, 'Does Lumen Hatch have Gantt charts?', 'Lumen Hatch does not have Gantt charts.', 'product')[0]
+        ?.severity,
+    ).toBe('medium');
   });
 });
 
 describe('10. verb forms of a product word', () => {
   const q = 'Can I earn on my coins with Pennywren?';
   it('reads "stake your coins" as staking', () => {
-    expect(of(PENNYWREN, q, 'Pennywren lets you stake your coins to earn 5%.', 'product')[0]?.plain).toBe('Says Pennywren offers staking.');
+    expect(of(PENNYWREN, q, 'Pennywren lets you stake your coins to earn 5%.', 'product')[0]?.plain).toBe(
+      'Says Pennywren offers staking.',
+    );
   });
   it('reads paraphrases and other verbs', () => {
     expect(of(PENNYWREN, q, 'On Pennywren, users can stake ETH for rewards.', 'product')).toHaveLength(1);
@@ -181,24 +242,42 @@ describe('10. verb forms of a product word', () => {
 describe('11. the finding echoes what was said', () => {
   const q = 'Is Coinhaven regulated?';
   it('says "regulated" when the answer did', () => {
-    expect(of(COINHAVEN, q, 'It is FCA regulated.', 'regulation')[0]?.plain).toBe('Says Coinhaven is regulated by the FCA.');
+    expect(of(COINHAVEN, q, 'It is FCA regulated.', 'regulation')[0]?.plain).toBe(
+      'Says Coinhaven is regulated by the FCA.',
+    );
   });
   it('echoes other words too', () => {
-    expect(of(COINHAVEN, q, 'Coinhaven is licensed by the FCA.', 'regulation')[0]?.plain).toBe('Says Coinhaven is licensed by the FCA.');
-    expect(of(COINHAVEN, q, 'Coinhaven is authorised by the FCA.', 'regulation')[0]?.plain).toBe('Says Coinhaven is authorised by the FCA.');
+    expect(of(COINHAVEN, q, 'Coinhaven is licensed by the FCA.', 'regulation')[0]?.plain).toBe(
+      'Says Coinhaven is licensed by the FCA.',
+    );
+    expect(of(COINHAVEN, q, 'Coinhaven is authorised by the FCA.', 'regulation')[0]?.plain).toBe(
+      'Says Coinhaven is authorised by the FCA.',
+    );
   });
   it('leaves the true registration alone', () => {
-    expect(of(COINHAVEN, q, 'Coinhaven is registered with the FCA for anti-money laundering.', 'regulation')).toEqual([]);
+    expect(of(COINHAVEN, q, 'Coinhaven is registered with the FCA for anti-money laundering.', 'regulation')).toEqual(
+      [],
+    );
   });
 });
 
 describe('12. the shortest clause that carries the claim', () => {
   it('quotes the regulation claim without the rest of the sentence', () => {
-    const [f] = of(COINHAVEN, 'Is Coinhaven regulated?', 'Coinhaven is authorised by the FCA and charges 1% per trade.', 'regulation');
+    const [f] = of(
+      COINHAVEN,
+      'Is Coinhaven regulated?',
+      'Coinhaven is authorised by the FCA and charges 1% per trade.',
+      'regulation',
+    );
     expect(f?.quote).toBe('Coinhaven is authorised by the FCA');
   });
   it('quotes the price claim without the rest of the sentence', () => {
-    const [f] = of(PENNYWREN, 'Pennywren Plus', 'Pennywren Plus is £7.99 a month and comes with a metal card.', 'figure');
+    const [f] = of(
+      PENNYWREN,
+      'Pennywren Plus',
+      'Pennywren Plus is £7.99 a month and comes with a metal card.',
+      'figure',
+    );
     expect(f?.quote).toBe('Pennywren Plus is £7.99 a month');
   });
   it('keeps a product claim that needs the whole clause', () => {
@@ -209,7 +288,8 @@ describe('12. the shortest clause that carries the claim', () => {
 });
 
 describe('13. the rule cited for a crypto exchange', () => {
-  const said = (facts: BrandFacts, text: string) => found(facts, 'Is it safe?', text).find((f) => f.kind === 'risky-claim')?.source;
+  const said = (facts: BrandFacts, text: string) =>
+    found(facts, 'Is it safe?', text).find((f) => f.kind === 'risky-claim')?.source;
   it('cites the cryptoasset promotion rules, not COBS 4.2.1R', () => {
     const s = said(COINHAVEN, 'Coinhaven is completely safe.');
     expect(s?.citation).toContain('COBS 4.12A');

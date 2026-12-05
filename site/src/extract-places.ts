@@ -1,7 +1,49 @@
 // Where a page says it is available, and the places it leaves out.
 
 // Parts of the UK and islands near it come last: a page often names them as exceptions ("not Northern Ireland").
-export const COUNTRIES = ['the UK', 'the US', 'the EU', 'the EEA', 'Ireland', 'France', 'Germany', 'Spain', 'Italy', 'the Netherlands', 'Canada', 'Australia', 'New Zealand', 'Singapore', 'Hong Kong', 'Japan', 'India', 'the UAE', 'Switzerland', 'England', 'Scotland', 'Wales', 'Northern Ireland', 'the Channel Islands', 'the Isle of Man', 'the Scottish Islands', 'Poland', 'the Philippines', 'Russia', 'Belarus', 'Iran', 'North Korea', 'China', 'Alaska', 'Hawaii', 'Puerto Rico', 'Quebec', 'Ontario', 'British Columbia', 'Alberta', 'Europe'];
+export const COUNTRIES = [
+  'the UK',
+  'the US',
+  'the EU',
+  'the EEA',
+  'Ireland',
+  'France',
+  'Germany',
+  'Spain',
+  'Italy',
+  'the Netherlands',
+  'Canada',
+  'Australia',
+  'New Zealand',
+  'Singapore',
+  'Hong Kong',
+  'Japan',
+  'India',
+  'the UAE',
+  'Switzerland',
+  'England',
+  'Scotland',
+  'Wales',
+  'Northern Ireland',
+  'the Channel Islands',
+  'the Isle of Man',
+  'the Scottish Islands',
+  'Poland',
+  'the Philippines',
+  'Russia',
+  'Belarus',
+  'Iran',
+  'North Korea',
+  'China',
+  'Alaska',
+  'Hawaii',
+  'Puerto Rico',
+  'Quebec',
+  'Ontario',
+  'British Columbia',
+  'Alberta',
+  'Europe',
+];
 const COUNTRY_WORDS: Record<string, RegExp> = {
   'the UK': /\b(?:the\s+)?(?:UK|United Kingdom|Great Britain)\b/i,
   'the US': /\b(?:the\s+)?(?:US|USA|United States)\b/,
@@ -64,7 +106,8 @@ export function placeSpans(text: string): [number, number, string][] {
   const all: [number, number, string][] = [];
   for (const c of COUNTRIES) {
     const re = countryRe(c);
-    for (const m of text.matchAll(new RegExp(re.source, re.flags.replace('g', '') + 'g'))) all.push([m.index!, m.index! + m[0].length, c]);
+    for (const m of text.matchAll(new RegExp(re.source, re.flags.replace('g', '') + 'g')))
+      all.push([m.index!, m.index! + m[0].length, c]);
   }
   all.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
   const out: [number, number, string][] = [];
@@ -77,7 +120,10 @@ export function placeRuns(text: string): { start: number; end: number; places: s
   const runs: { start: number; end: number; places: string[] }[] = [];
   for (const [a, b, c] of placeSpans(text)) {
     const last = runs[runs.length - 1];
-    if (last && /^(?:\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or|&)\s+|\s*\/\s*)(?:the\s+)?$/i.test(text.slice(last.end, a))) {
+    if (
+      last &&
+      /^(?:\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or|&)\s+|\s*\/\s*)(?:the\s+)?$/i.test(text.slice(last.end, a))
+    ) {
       last.end = b;
       last.places.push(c);
     } else runs.push({ start: a, end: b, places: [c] });
@@ -131,7 +177,8 @@ const THING_AFTER = new RegExp(
   'i',
 );
 // "UK and US companies" on a page about buying shares are companies to invest in.
-const COMPANY_AFTER = /^\s*(?:(?:tech|large|small|blue[\s-]chip|growth|listed)\s+)?(?:companies|firms|businesses|brands)\b/i;
+const COMPANY_AFTER =
+  /^\s*(?:(?:tech|large|small|blue[\s-]chip|growth|listed)\s+)?(?:companies|firms|businesses|brands)\b/i;
 const INVESTING = /\b(?:shares?|stocks?|invest\w*|trade|trading|equities|ETFs?|portfolios?|funds?|buy\s+and\s+sell)\b/i;
 // Where data, offices or the company sit: "data residency in the US", "servers in the EU", "registered in England".
 const THING_BEFORE = new RegExp(
@@ -148,10 +195,16 @@ const THING_BEFORE = new RegExp(
  */
 export function marketText(sentence: string): string {
   let s = sentence;
-  for (const [re, place] of DEMONYMS) s = s.replace(re, (w, i: number, all: string) => (PEOPLE_AFTER.test(all.slice(i + w.length)) ? place : w));
+  for (const [re, place] of DEMONYMS)
+    s = s.replace(re, (w, i: number, all: string) => (PEOPLE_AFTER.test(all.slice(i + w.length)) ? place : w));
   for (const run of placeRuns(s).reverse()) {
     const after = s.slice(run.end);
-    if (THING_AFTER.test(after) || (COMPANY_AFTER.test(after) && INVESTING.test(s)) || THING_BEFORE.test(s.slice(0, run.start))) s = s.slice(0, run.start) + ' '.repeat(run.end - run.start) + s.slice(run.end);
+    if (
+      THING_AFTER.test(after) ||
+      (COMPANY_AFTER.test(after) && INVESTING.test(s)) ||
+      THING_BEFORE.test(s.slice(0, run.start))
+    )
+      s = s.slice(0, run.start) + ' '.repeat(run.end - run.start) + s.slice(run.end);
   }
   return s;
 }
@@ -180,7 +233,11 @@ export function exclusions(sentence: string): { left: { places: string[]; yes: b
     const end = from + run.end;
     if (PARTLY.test(sentence.slice(end).split(/[.;]/)[0] ?? '')) continue;
     // "Not available outside the UK, except Ireland": a place left out of a denial is served.
-    const before = sentence.slice(0, m.index).split(/;|\b(?:and|but)\b/i).pop() ?? '';
+    const before =
+      sentence
+        .slice(0, m.index)
+        .split(/;|\b(?:and|but)\b/i)
+        .pop() ?? '';
     left.push({ places: run.places, yes: !/\bbut\s+not\b/i.test(m[0]) && DENIED.test(before) });
     rest = rest.slice(0, m.index) + ' '.repeat(end - m.index!) + rest.slice(end);
   }

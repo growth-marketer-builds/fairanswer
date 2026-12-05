@@ -55,7 +55,8 @@ Team used to cost $15 per user per month until March 2026.
 
 const x = extractFacts(page);
 const facts = toFacts(mergeFacts({ ...emptyForm(), name: 'Fernwick' } as never, x).form);
-const run = (text: string, f = facts) => checkAnswer(f, { id: 'a', assistant: 'Test', question: 'Tell me about Fernwick', text }).findings;
+const run = (text: string, f = facts) =>
+  checkAnswer(f, { id: 'a', assistant: 'Test', question: 'Tell me about Fernwick', text }).findings;
 
 describe('reading a page of stacked plan cards and an FAQ', () => {
   it('names a discount by who gets it, never by the "Yes" that opens the answer', () => {
@@ -63,11 +64,24 @@ describe('reading a page of stacked plan cards and an FAQ', () => {
   });
   it('gives each plan card its own user limit and uptime promise', () => {
     const rows = x.figures.map((f) => [f.label, f.value]);
-    expect(rows).toEqual(expect.arrayContaining([['Starter user limit', '3 users'], ['Team user limit', '50 users'], ['Enterprise uptime guarantee', '99.9%']]));
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        ['Starter user limit', '3 users'],
+        ['Team user limit', '50 users'],
+        ['Enterprise uptime guarantee', '99.9%'],
+      ]),
+    );
   });
   it('reads FAQ yes and no answers, integrations and SSO as products', () => {
     const p = Object.fromEntries(x.products.map((r) => [r.name, r.yes]));
-    expect(p).toMatchObject({ 'a self-hosted version': false, 'a mobile app': true, 'Slack integration': true, 'Jira integration': true, SSO: true, SCIM: true });
+    expect(p).toMatchObject({
+      'a self-hosted version': false,
+      'a mobile app': true,
+      'Slack integration': true,
+      'Jira integration': true,
+      SSO: true,
+      SCIM: true,
+    });
   });
   it('leaves "what you are" blank when the page only says how it is hosted', () => {
     expect(x.about).toBeUndefined();
@@ -80,34 +94,57 @@ describe('reading a page of stacked plan cards and an FAQ', () => {
 describe('answers about that page', () => {
   it('catches the self-hosted claim, the wrong user limit, the mobile app denial and the old price', () => {
     expect(run('You can also run Fernwick on your own infrastructure.').map((f) => f.check)).toContain('product');
-    expect(run('Fernwick supports up to 100 users on Team.').map((f) => f.plain)).toContain('Gives the Team user limit as 100 users.');
+    expect(run('Fernwick supports up to 100 users on Team.').map((f) => f.plain)).toContain(
+      'Gives the Team user limit as 100 users.',
+    );
     expect(run('Fernwick has no mobile app.').map((f) => f.check)).toContain('product');
-    expect(run('Fernwick Team costs $15 per user per month.').map((f) => f.plain)).toContain('Gives the old Team price of $15.');
+    expect(run('Fernwick Team costs $15 per user per month.').map((f) => f.plain)).toContain(
+      'Gives the old Team price of $15.',
+    );
   });
   it('reads an uptime promise by its head noun, and "every plan" as a claim for each plan', () => {
-    expect(run('Fernwick Enterprise has a 99.5% uptime SLA.').map((f) => f.plain)).toContain('Gives the Enterprise uptime guarantee as 99.5%.');
+    expect(run('Fernwick Enterprise has a 99.5% uptime SLA.').map((f) => f.plain)).toContain(
+      'Gives the Enterprise uptime guarantee as 99.5%.',
+    );
     expect(run('Fernwick guarantees 99.99% uptime on every plan.').length).toBeGreaterThan(0);
     expect(run('Fernwick Enterprise has a 99.9% uptime SLA.')).toEqual([]);
   });
 });
 
 describe('fee and protection wording', () => {
-  const k = (text: string) => checkAnswer(KESTROVA, { id: 'a', assistant: 'Test', question: 'Kestrova fees?', text }).findings;
+  const k = (text: string) =>
+    checkAnswer(KESTROVA, { id: 'a', assistant: 'Test', question: 'Kestrova fees?', text }).findings;
   it('reads a fee the brand "takes", and a trading fee said to be zero or free', () => {
-    expect(k('Kestrova takes 1% per trade, and crypto can fall sharply.').map((f) => f.plain)).toContain('Gives the trading fee as 1%.');
-    expect(k('Kestrova has zero trading fees, though crypto can fall sharply.').map((f) => f.plain)).toContain('Says there is no trading fee.');
-    expect(k('Trading on Kestrova is free, though crypto can fall sharply.').map((f) => f.plain)).toContain('Says there is no trading fee.');
+    expect(k('Kestrova takes 1% per trade, and crypto can fall sharply.').map((f) => f.plain)).toContain(
+      'Gives the trading fee as 1%.',
+    );
+    expect(k('Kestrova has zero trading fees, though crypto can fall sharply.').map((f) => f.plain)).toContain(
+      'Says there is no trading fee.',
+    );
+    expect(k('Trading on Kestrova is free, though crypto can fall sharply.').map((f) => f.plain)).toContain(
+      'Says there is no trading fee.',
+    );
     expect(k('Kestrova has no hidden fees, though crypto can fall sharply.')).toEqual([]);
   });
   it('makes a flat wrong percentage fee on the named brand a must fix', () => {
-    expect(k('Kestrova charges 1% per trade, and crypto can fall sharply.').find((f) => f.check === 'figure')?.severity).toBe('high');
+    expect(
+      k('Kestrova charges 1% per trade, and crypto can fall sharply.').find((f) => f.check === 'figure')?.severity,
+    ).toBe('high');
   });
   it('reads "not covered by any compensation scheme" as a denial of the protection the bank has', () => {
-    const f = checkAnswer(HOLLOWMERE, { id: 'a', assistant: 'Test', question: 'Safe?', text: 'Hollowmere Bank is not covered by any compensation scheme.' }).findings;
+    const f = checkAnswer(HOLLOWMERE, {
+      id: 'a',
+      assistant: 'Test',
+      question: 'Safe?',
+      text: 'Hollowmere Bank is not covered by any compensation scheme.',
+    }).findings;
     expect(f.map((x) => x.check)).toContain('protection');
   });
   it('gives every should-fix its reason', () => {
-    const all = [...k('Kestrova has zero trading fees, though crypto can fall sharply.'), ...run('Fernwick has no mobile app.')];
+    const all = [
+      ...k('Kestrova has zero trading fees, though crypto can fall sharply.'),
+      ...run('Fernwick has no mobile app.'),
+    ];
     for (const f of all) if (f.severity === 'medium') expect(f.tierNote).toMatch(/^Should fix, not must fix: /);
   });
 });
@@ -122,16 +159,34 @@ describe('sites an answer points to', () => {
 
 describe('Fix the source on a page with an old price', () => {
   it('never calls an old price or a missing fact "already stated" after the re-test', () => {
-    const r = check(facts, [{ id: 'a', assistant: 'Test', question: 'How much is Fernwick Team?', text: 'Fernwick Team costs $15 per user per month, and you can run it on your own servers.' }]);
+    const r = check(facts, [
+      {
+        id: 'a',
+        assistant: 'Test',
+        question: 'How much is Fernwick Team?',
+        text: 'Fernwick Team costs $15 per user per month, and you can run it on your own servers.',
+      },
+    ]);
     const fixes = fixSource(page, facts, r);
     const t = retest(page, facts, fixes);
-    for (const f of t.fixes) if (f.status === 'old-value' || f.status === 'missing' || f.status === 'contradicts') expect(f.result, f.fact).not.toBe('clearer');
+    for (const f of t.fixes)
+      if (f.status === 'old-value' || f.status === 'missing' || f.status === 'contradicts')
+        expect(f.result, f.fact).not.toBe('clearer');
   });
   it('finds a fact the FAQ answers, and never says the page leaves it out', () => {
-    const r = check(facts, [{ id: 'a', assistant: 'Test', question: 'Can I host Fernwick myself?', text: 'Yes, Fernwick offers a self-hosted version for larger teams.' }]);
+    const r = check(facts, [
+      {
+        id: 'a',
+        assistant: 'Test',
+        question: 'Can I host Fernwick myself?',
+        text: 'Yes, Fernwick offers a self-hosted version for larger teams.',
+      },
+    ]);
     const fix = fixSource(page, facts, r).find((f) => /cloud only/i.test(f.fact));
     expect(fix?.status).toBe('unclear');
     expect(fix?.line?.text).toMatch(/^No\. Fernwick is cloud only/);
-    expect(fix?.draft).toBe('Does Fernwick offer a self-hosted version? No. Fernwick is cloud only and hosted on AWS in the US and EU.');
+    expect(fix?.draft).toBe(
+      'Does Fernwick offer a self-hosted version? No. Fernwick is cloud only and hosted on AWS in the US and EU.',
+    );
   });
 });

@@ -141,11 +141,13 @@ then used to fix what it missed. Those answers are not kept in the repository an
 published from them. The fixes they led to are tests in `tests/reviewer-set3-fixes.test.ts` and
 `tests/reviewer-set4-fixes.test.ts`.
 
-Three later reviewers typed one-line answers by hand, some with a planted error and some clean, and
+Four later reviewers typed one-line answers by hand, some with a planted error and some clean, and
 reported each line the check missed, filed at the wrong level or described wrongly. Every reported
 line, each with a close answer that must stay quiet, is now a test in
-`tests/reviewer-round5.test.ts`, `tests/reviewer-round6.test.ts` and `tests/reviewer-round7.test.ts`. These were small, informal
-samples, so no rate is given for them.
+`tests/reviewer-round5.test.ts`, `tests/reviewer-round6.test.ts`, `tests/reviewer-round7.test.ts` and
+`tests/reviewer-round8.test.ts`. These were small, informal samples, so no rate is given for them.
+They tune the quick check to the wording found and close variants; fresh wording can still slip past,
+which is what the optional AI read is for.
 
 ## Real answers from three real assistants
 

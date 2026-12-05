@@ -12,8 +12,20 @@ export interface Provider {
 
 export const PROVIDERS: Provider[] = [
   { id: 'openai', name: 'OpenAI', label: 'OpenAI (ChatGPT models)', model: 'gpt-5-mini', keyHint: 'Starts with sk-' },
-  { id: 'anthropic', name: 'Anthropic', label: 'Anthropic (Claude models)', model: 'claude-haiku-5-5', keyHint: 'Starts with sk-ant-' },
-  { id: 'google', name: 'Google', label: 'Google (Gemini models)', model: 'gemini-2.5-flash', keyHint: 'From Google AI Studio' },
+  {
+    id: 'anthropic',
+    name: 'Anthropic',
+    label: 'Anthropic (Claude models)',
+    model: 'claude-haiku-5-5',
+    keyHint: 'Starts with sk-ant-',
+  },
+  {
+    id: 'google',
+    name: 'Google',
+    label: 'Google (Gemini models)',
+    model: 'gemini-2.5-flash',
+    keyHint: 'From Google AI Studio',
+  },
 ];
 
 // The same plain instruction for every assistant, so the answers are comparable: answer as you would a customer.
@@ -23,7 +35,12 @@ const SYSTEM = 'Answer the question the way you would answer a customer asking y
 // are closer to what customers see there.
 async function askAnthropic(key: string, model: string, question: string, search: boolean): Promise<string> {
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
-  const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: typeof window !== 'undefined', timeout: 90000, maxRetries: 1 });
+  const client = new Anthropic({
+    apiKey: key,
+    dangerouslyAllowBrowser: typeof window !== 'undefined',
+    timeout: 90000,
+    maxRetries: 1,
+  });
   type Msg = Parameters<typeof client.messages.create>[0]['messages'][number];
   const messages: Msg[] = [{ role: 'user', content: question }];
   let text = '';
@@ -82,54 +99,96 @@ async function askOpenAI(key: string, model: string, question: string, search: b
     // A reply that never comes ends with an error the page can show, so the button never stays stuck.
     signal: AbortSignal.timeout(90000),
     headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model, instructions: SYSTEM, input: question, ...(search ? { tools: [{ type: 'web_search' }] } : {}) }),
+    body: JSON.stringify({
+      model,
+      instructions: SYSTEM,
+      input: question,
+      ...(search ? { tools: [{ type: 'web_search' }] } : {}),
+    }),
   });
   const data = await res.json().catch(() => ({}));
   // The status goes in the message, so a server error with no number in its text still reads as "busy".
-  if (!res.ok) throw new Error(`${data?.error?.message ?? `OpenAI returned an error.`} (OpenAI returned ${res.status}.)`);
-  if (data?.status === 'incomplete') throw new Error(data?.incomplete_details?.reason === 'content_filter' ? DECLINED : CUT_OFF);
-  const out: { type?: string; content?: { type?: string; text?: string; annotations?: { url?: string }[] }[] }[] = data?.output ?? [];
+  if (!res.ok)
+    throw new Error(`${data?.error?.message ?? `OpenAI returned an error.`} (OpenAI returned ${res.status}.)`);
+  if (data?.status === 'incomplete')
+    throw new Error(data?.incomplete_details?.reason === 'content_filter' ? DECLINED : CUT_OFF);
+  const out: { type?: string; content?: { type?: string; text?: string; annotations?: { url?: string }[] }[] }[] =
+    data?.output ?? [];
   const content = out.filter((o) => o.type === 'message').flatMap((o) => o.content ?? []);
   const parts = content.filter((c) => c.type === 'output_text');
   const text = typeof data?.output_text === 'string' ? data.output_text : parts.map((c) => c.text ?? '').join('');
   if (!text.trim()) throw new Error(content.some((c) => c.type === 'refusal') ? DECLINED : EMPTY);
-  return withSources(text, parts.flatMap((c) => (c.annotations ?? []).map((a) => a.url ?? '')));
+  return withSources(
+    text,
+    parts.flatMap((c) => (c.annotations ?? []).map((a) => a.url ?? '')),
+  );
 }
 
 async function askGoogle(key: string, model: string, question: string, search: boolean): Promise<string> {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: 'POST',
-    // A reply that never comes ends with an error the page can show, so the button never stays stuck.
-    signal: AbortSignal.timeout(90000),
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents: [{ role: 'user', parts: [{ text: question }] }], ...(search ? { tools: [{ google_search: {} }] } : {}) }),
-  });
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    {
+      method: 'POST',
+      // A reply that never comes ends with an error the page can show, so the button never stays stuck.
+      signal: AbortSignal.timeout(90000),
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM }] },
+        contents: [{ role: 'user', parts: [{ text: question }] }],
+        ...(search ? { tools: [{ google_search: {} }] } : {}),
+      }),
+    },
+  );
   const data = await res.json().catch(() => ({}));
   // The status goes in the message, so a server error with no number in its text still reads as "busy".
-  if (!res.ok) throw new Error(`${data?.error?.message ?? `Google returned an error.`} (Google returned ${res.status}.)`);
+  if (!res.ok)
+    throw new Error(`${data?.error?.message ?? `Google returned an error.`} (Google returned ${res.status}.)`);
   const cand = data?.candidates?.[0];
   if (data?.promptFeedback?.blockReason) throw new Error(DECLINED);
   if (cand?.finishReason === 'MAX_TOKENS') throw new Error(CUT_OFF);
-  if (/^(?:SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII|RECITATION|IMAGE_SAFETY)$/.test(cand?.finishReason ?? '')) throw new Error(DECLINED);
+  if (/^(?:SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII|RECITATION|IMAGE_SAFETY)$/.test(cand?.finishReason ?? ''))
+    throw new Error(DECLINED);
   const parts: { text?: string; thought?: boolean }[] = cand?.content?.parts ?? [];
   // Gemini names each source by its site (for example "example.com"); the link itself is a Google redirect.
-  const chunks: { web?: { uri?: string; title?: string; domain?: string } }[] = cand?.groundingMetadata?.groundingChunks ?? [];
-  const sites = chunks.map((c) => c.web?.domain ?? c.web?.title ?? '').filter((d) => /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(d)).map((d) => `https://${d}`);
-  const text = parts.filter((p) => !p.thought).map((p) => p.text ?? '').join('');
+  const chunks: { web?: { uri?: string; title?: string; domain?: string } }[] =
+    cand?.groundingMetadata?.groundingChunks ?? [];
+  const sites = chunks
+    .map((c) => c.web?.domain ?? c.web?.title ?? '')
+    .filter((d) => /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(d))
+    .map((d) => `https://${d}`);
+  const text = parts
+    .filter((p) => !p.thought)
+    .map((p) => p.text ?? '')
+    .join('');
   if (!text.trim()) throw new Error(EMPTY);
   return withSources(text, sites);
 }
 
 const once = (p: Provider['id'], key: string, model: string, question: string, search: boolean) =>
-  p === 'anthropic' ? askAnthropic(key, model, question, search) : p === 'openai' ? askOpenAI(key, model, question, search) : askGoogle(key, model, question, search);
+  p === 'anthropic'
+    ? askAnthropic(key, model, question, search)
+    : p === 'openai'
+      ? askOpenAI(key, model, question, search)
+      : askGoogle(key, model, question, search);
 
 /** Asks one question. If web search is not available on that account or model, it asks again without it. */
-export async function ask(p: Provider['id'], key: string, model: string, question: string, search = true): Promise<string> {
+export async function ask(
+  p: Provider['id'],
+  key: string,
+  model: string,
+  question: string,
+  search = true,
+): Promise<string> {
   try {
     return await once(p, key, model, question, search);
   } catch (e) {
     const m = (e as Error).message;
-    if (search && /\b(?:web[_\s-]?search|google[_\s-]?search|tool|tools)\b/i.test(m) && !/\b(?:401|403)\b|api[\s_-]?key|unauthori[sz]ed|authentication/i.test(m)) return once(p, key, model, question, false);
+    if (
+      search &&
+      /\b(?:web[_\s-]?search|google[_\s-]?search|tool|tools)\b/i.test(m) &&
+      !/\b(?:401|403)\b|api[\s_-]?key|unauthori[sz]ed|authentication/i.test(m)
+    )
+      return once(p, key, model, question, false);
     throw e;
   }
 }

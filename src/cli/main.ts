@@ -66,11 +66,18 @@ function readJson<T>(path: string): T {
   }
 }
 
-const ENV: Record<string, string> = { anthropic: 'ANTHROPIC_API_KEY', openai: 'OPENAI_API_KEY', google: 'GEMINI_API_KEY' };
+const ENV: Record<string, string> = {
+  anthropic: 'ANTHROPIC_API_KEY',
+  openai: 'OPENAI_API_KEY',
+  google: 'GEMINI_API_KEY',
+};
 
 async function runAsk(opts: Record<string, string>) {
   const facts = readJson<BrandFacts>(need(opts, 'facts'));
-  const questions = readText(need(opts, 'questions')).split(/\r?\n/).map((q) => q.trim()).filter(Boolean);
+  const questions = readText(need(opts, 'questions'))
+    .split(/\r?\n/)
+    .map((q) => q.trim())
+    .filter(Boolean);
   const providers = PROVIDERS.filter((p) => process.env[ENV[p.id]!]);
   if (!providers.length) {
     console.error('Set at least one of ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY.');
@@ -96,7 +103,12 @@ async function runAsk(opts: Record<string, string>) {
 async function runCheck(opts: Record<string, string>) {
   const facts = readJson<BrandFacts>(need(opts, 'facts'));
   const raw = readJson<Partial<Answer>[]>(need(opts, 'answers'));
-  const answers: Answer[] = raw.map((a, i) => ({ id: a.id ?? `a${i + 1}`, assistant: a.assistant ?? `Assistant ${i + 1}`, question: a.question ?? '', text: a.text ?? '' }));
+  const answers: Answer[] = raw.map((a, i) => ({
+    id: a.id ?? `a${i + 1}`,
+    assistant: a.assistant ?? `Assistant ${i + 1}`,
+    question: a.question ?? '',
+    text: a.text ?? '',
+  }));
   const r = check(facts, answers);
   const t = r.totals;
   console.log(`${facts.name}: ${t.answers} answers checked, named in ${t.mentionedIn}, website cited in ${t.citedIn}.`);
@@ -106,7 +118,9 @@ async function runCheck(opts: Record<string, string>) {
   const all = r.results.flatMap((res) => res.findings.map((f) => ({ res, f })));
   all.sort((a, b) => rank[a.f.severity] - rank[b.f.severity]);
   for (const { res, f } of all) {
-    console.log(`[${SEVERITY_LABELS[f.severity]}] ${res.answer.assistant} | ${res.answer.question}\n  ${f.plain}${f.fact ? `\n  Your facts: ${f.fact}` : ''}\n`);
+    console.log(
+      `[${SEVERITY_LABELS[f.severity]}] ${res.answer.assistant} | ${res.answer.question}\n  ${f.plain}${f.fact ? `\n  Your facts: ${f.fact}` : ''}\n`,
+    );
   }
   if (opts.out) {
     const dir = opts.out;
