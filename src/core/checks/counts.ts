@@ -114,7 +114,8 @@ export function spanYears(text: string): number | undefined {
     if (one) return one[1]!.toLowerCase() === 'week' ? 1 / 52 : one[1]!.toLowerCase() === 'month' ? 1 / 12 : 1;
     if (!m) return undefined;
   }
-  const n = /^\d+$/.test(m[1]!) ? Number(m[1]) : NUMBER_WORDS.indexOf(m[1]!.toLowerCase());
+  // "For a year", "over an entire month": one of the stretch.
+  const n = /^\d+$/.test(m[1]!) ? Number(m[1]) : /^an?$/i.test(m[1]!) ? 1 : NUMBER_WORDS.indexOf(m[1]!.toLowerCase());
   if (!(n > 0)) return undefined;
   const unit = m[2]!.toLowerCase();
   return unit === 'week' ? n / 52 : unit === 'month' ? n / 12 : n;

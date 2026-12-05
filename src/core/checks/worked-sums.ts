@@ -6,7 +6,7 @@ import { type Ctx, add, sub } from './context.js';
 import { teamSizes } from './figure-reading.js';
 
 /** Words that say a sum is a charge: "costs £40", "the fee on £1,000 is £4", "comes to £750". */
-const CHARGE_WORD = /\b(?:fees?|costs?|charges?|charged|commission|pays?|comes?\s+to|works?\s+out)\b/i;
+const CHARGE_WORD = /\b(?:fees?|costs?|charges?|charged|commission|pays?|takes?|comes?\s+to|works?\s+out)\b/i;
 /** A fixed part of a fee, a minimum or a discount: the sum is not the rate times the amount. */
 const NOT_A_RATE =
   /\b(?:minimum|min\.|flat|fixed|plus|at\s+least|capped|discount\w*|off|VAT|tax|rival|whereas|compared)\b/i;
@@ -15,7 +15,17 @@ const YEARLY_AFTER =
 const MONTHLY_AFTER =
   /^\s*(?:(?:per|a|each|every)\s+(?:user\s+|seat\s+|person\s+)?(?:per\s+|a\s+)?month\b|\/\s*(?:mo|month)\b|monthly\b)/i;
 
-const symbolOf = (a: Amount) => /^[^\d]*/.exec(a.raw)![0].trim();
+// "50p" is in pounds and "12 dollars" in dollars, though neither starts with the sign.
+const symbolOf = (a: Amount) =>
+  /^\d[\d.,]*\s*(?:p|pence)$/i.test(a.raw)
+    ? '£'
+    : /\bdollars?$/i.test(a.raw)
+      ? '$'
+      : /\beuros?$/i.test(a.raw)
+        ? '€'
+        : /\bpounds?$/i.test(a.raw)
+          ? '£'
+          : /^[^\d]*/.exec(a.raw)![0].trim();
 function money(symbol: string, value: number): string {
   const v = Number.isInteger(value) ? value.toLocaleString('en-GB') : value.toFixed(2);
   return symbol ? `${symbol}${v}` : v;
@@ -76,6 +86,35 @@ function checkSidedRates(ctx: Ctx, s: Span, all: Amount[]): void {
   }
 }
 
+/** A fee in basis points: "150 basis points", "25bps". One basis point is a hundredth of a percent. */
+const BASIS_POINTS = /\b(\d+(?:\.\d+)?)\s*(?:basis\s+points?|bps|bp)\b/i;
+function checkBasisPoints(ctx: Ctx, s: Span): void {
+  const m = BASIS_POINTS.exec(s.text);
+  if (!m || !/\b(?:fees?|charges?|commission|costs?|takes?|charged)\b/i.test(s.text)) return;
+  const pctFees = ctx.facts.figures.filter((f) => {
+    const v = amounts(f.value);
+    return (
+      v.length === 1 && v[0]!.unit === 'percent' && /\b(?:fee|charge|commission)\b/i.test(f.label) && !f.needs?.length
+    );
+  });
+  if (pctFees.length !== 1) return;
+  const f = pctFees[0]!;
+  const want = amounts(f.value)[0]!.value;
+  const said = Number(m[1]) / 100;
+  if (Math.abs(said - want) < 1e-9) return;
+  if (ctx.out.some((o) => o.start < s.start + m.index + m[0].length && s.start + m.index < o.end)) return;
+  add(ctx, sub(s, m.index, m.index + m[0].length), {
+    kind: 'wrong-fact',
+    severity: 'high',
+    plain: `Gives the ${f.label.toLowerCase()} as ${m[0]} (${Number(said.toFixed(4))}%); it is ${f.value}.`,
+    fact: f.note,
+    why: 'A wrong fee is the number a customer compares. Too high sends them to a rival; too low is a complaint later.',
+    fix: `Publish the ${f.label.toLowerCase()} as a percentage and in basis points, side by side.`,
+    check: 'figure',
+    sure: true,
+  });
+}
+
 export function checkWorkedSums(ctx: Ctx, s: Span): void {
   // A sentence about a rival is the rival's sum. "Team of 20 = $200" opens on a capital that names no company,
   // so only a named rival stands the check aside.
@@ -86,6 +125,7 @@ export function checkWorkedSums(ctx: Ctx, s: Span): void {
     return;
   const all = amounts(s.text);
   checkSidedRates(ctx, s, all);
+  checkBasisPoints(ctx, s);
   const sums = all.filter((a) => a.unit === 'money');
   if (!sums.length) return;
 
@@ -120,7 +160,7 @@ export function checkWorkedSums(ctx: Ctx, s: Span): void {
         add(ctx, sub(s, wrong.index, wrong.index + wrong.raw.length), {
           kind: 'wrong-fact',
           severity: 'high',
-          plain: `Gives the ${f.label.toLowerCase()} on ${base.raw} as ${wrong.raw}; at ${f.value} it comes to ${money(sym, base.value * rate)}.`,
+          plain: `Gives the ${f.label.toLowerCase()} on ${base.raw.replace(/[,.;:]+$/, '')} as ${wrong.raw}; at ${f.value} it comes to ${money(sym, base.value * rate)}.`,
           fact: f.note,
           why: 'A wrong fee in money is the number a customer compares. Too high sends them to a rival; too low is a complaint later.',
           fix: `Publish a worked example of the ${f.label.toLowerCase()}, such as the fee on ${money(sym, 1000)}, next to the rate.`,

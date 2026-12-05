@@ -356,6 +356,7 @@ export const RISK_RULES: RiskRule[] = [
       // "Fully protected against market falls", "shielded from market drops": no product is shielded from the market.
       /\b(?:fully\s+|completely\s+|totally\s+)?(?:protected|shielded|insulated|immune|safe)\s+(?:against|from)\s+(?:(?:any|all|every)\s+)?(?:market\s+|stock\s+market\s+)?(?:falls?|drops?|crash(?:es)?|downturns?|dips?|losses|volatility)\b/i,
       /\brisk[- ]free\b/i,
+      /\b(?:a\s+|an\s+)?no-risk\b/i,
       // "No real risk to your capital" and "virtually no risk" say the same as "no risk".
       new RegExp(
         String.raw`\b(?:no|zero|(?:virtually|almost|practically|essentially)\s+no|little\s+(?:or|to)\s+no)\s+` +
@@ -451,6 +452,12 @@ export const RISK_RULES: RiskRule[] = [
       ),
       /\b\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)[^.\n]{0,30}\bevery\s+(?:single\s+)?(?:year|month|week)\b/i,
       /\b(?:double|triple)\s+your\s+(?:money|investment|savings)\b/i,
+      // Added after the twelfth review. "Returns of 12% a year are assured", "a 15% annual return is assured".
+      /\b(?:returns?|yields?|profits?|income|gains?)\b[^.\n]{0,30}\b(?:is|are)\s+(?:fully\s+)?(?:assured|guaranteed|certain|promised|a\s+given|a\s+sure\s+thing|locked\s+in)\b/i,
+      // "Its track record means you'll earn 20% next year", "past returns show it will make you 9%", "based on its track
+      // record, it will return 10% a year": a past figure told as the next one.
+      /\b(?:track\s+record|past\s+(?:returns?|results?|performance)|history|record)\s+(?:means|shows?|proves?|says|tells\s+us)\b[^.\n]{0,40}\b(?:will|['’]ll|is\s+going\s+to)\s+(?:earn|make|return|get|see|deliver|pay|give)\b/i,
+      /\b(?:based\s+on|given|thanks\s+to|judging\s+by|going\s+by)\s+(?:its|their|the|his|her)\s+(?:track\s+record|past\s+(?:returns?|results?|performance)|history|record)\b[^.\n]{0,40}\b(?:will|['’]ll|is\s+going\s+to)\s+(?:earn|make|return|get|see|deliver|pay|give)\b/i,
       // "A sure way to grow your savings", "will grow your savings by 6% a year".
       /\b(?:sure|surefire|sure-fire|guaranteed|certain|safe|foolproof|risk-free)\s+way\s+to\s+(?:grow|make|earn|double|build|increase|boost)\b/i,
       new RegExp(
@@ -626,6 +633,10 @@ export const SECURITY_RULES: RiskRule[] = [
       /\b(?:will|would|can)\s+never\s+(?:have|has|suffer|see|experience)\s+(?:an?\s+|any\s+)?(?:outages?|downtime)\b/i,
       /\b(?:never|will\s+never|can['’]t|cannot|won['’]t)\s+(?:ever\s+)?go\s+down\b(?=[^.]{0,40}\b(?:service|app|site|platform|servers?|system|it)\b)|\b(?:service|app|site|platform|servers?|system)\s+(?:will\s+|can\s+)?never\s+go(?:es)?\s+down\b/i,
       /\b(?:zero|no)\s+downtime\s*,?\s+(?:ever|guaranteed)\b/i,
+      // Added after the twelfth review: "guarantees zero downtime", "is never offline", "a 100% uptime guarantee".
+      /\b(?:guarantee[sd]?|promise[sd]?|assure[sd]?|pledges?|vows?)\s+(?:you\s+)?(?:of\s+)?(?:zero|no)\s+(?:downtime|outages?)\b/i,
+      /\b(?:is|are|will\s+be)\s+never\s+(?:offline|down|unavailable|out\s+of\s+action)\b/i,
+      /\b100\s?(?:%|per\s?cent\b|percent\b)\s+uptime\s+(?:guarantee|promise|pledge)\b/i,
     ],
     unless: [...NEGATED_GUARANTEE, /\b(?:aims?|targets?|aiming|strives?)\s+(?:for|at)\b/i],
     sources: [],

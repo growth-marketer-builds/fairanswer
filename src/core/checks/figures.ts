@@ -3,7 +3,17 @@
 
 import { type Figure } from '../types.js';
 import { placeTitle } from '../variants.js';
-import { amounts, anyWord, escapeRe, labelMidSentence, negatedBefore, type Amount, type Span } from '../text.js';
+import {
+  amounts,
+  anyWord,
+  escapeRe,
+  labelMidSentence,
+  negatedBefore,
+  NUMBER_WORDS_RE,
+  numberFromWords,
+  type Amount,
+  type Span,
+} from '../text.js';
 import { type Ctx, aboutBrand, add, claimSpan, rivalOnly, sub } from './context.js';
 import { nextSentenceEnd } from './status.js';
 import { CORRECTED, checkFreeClaims } from './free-claims.js';
@@ -156,6 +166,34 @@ export function checkLaterPrice(ctx: Ctx, s: Span): void {
   }
 }
 
+function checkFreeLimitWords(ctx: Ctx, s: Span): void {
+  const m = FREE_LIMIT_WORDS.exec(s.text);
+  if (!m || negatedBefore(s.text, m.index)) return;
+  const n = numberFromWords(m[1]!);
+  const fig = ctx.facts.figures.find((f) => /\blimit\b/i.test(f.label) && f.terms.some((t) => /^free\b/i.test(t)));
+  const want = fig ? amounts(fig.value).find((a) => a.unit === 'number') : undefined;
+  if (!fig || !want || n === undefined || n === want.value) return;
+  const at = m.index + m[0].length - m[1]!.length;
+  if (ctx.out.some((f) => f.start <= s.start + at && s.start + at < f.end)) return;
+  add(ctx, sub(s, at, at + m[1]!.length), {
+    kind: 'wrong-fact',
+    severity: 'medium',
+    plain: `Gives the free plan limit as ${m[1]}.`,
+    fact: fig.note,
+    why: 'A team plans around a free plan it will outgrow, then feels misled when it has to pay.',
+    fix: 'Say the free plan limit on the pricing page in one plain line.',
+    check: 'figure',
+  });
+}
+/** A team said to be past a limit: "too big for the free plan", "can't use the free plan", "outgrows it". */
+const OVER_LIMIT =
+  /\btoo\s+(?:big|large|many)\s+(?:for|to\s+(?:use|fit|stay))\b|\b(?:can['’]?t|cannot|can\s+not|couldn['’]?t|won['’]?t\s+be\s+able\s+to)\s+(?:use|stay\s+on|fit\s+(?:on|in|into))\b|\boutgr(?:ow|ows|own|ew)\b|\b(?:over|past|above|beyond)\s+(?:the|its)\s+(?:free\s+)?(?:limit|cap)\b|\bexceeds?\s+(?:the|its)\b/i;
+/** A shorter period right after a rate: "0.75% a month", "0.75% every quarter", "0.25% monthly". */
+const RATE_PERIOD_AFTER =
+  /^\s*(?:(?:a|per|each|every)\s+(?<unit>month|quarter|week|day)\b|(?<adj>monthly|quarterly|weekly|daily)\b)/i;
+/** A stretch said for a total, not a billing period: "for a year", "over one month", "across the whole year". */
+const STRETCH =
+  /\b(?:for|over|across|during)\s+(?:a|an|one|the)\s+(?:full\s+|whole\s+|entire\s+)?(?:year|month|week)\b/gi;
 const CURRENCY_NAME: Record<string, string> = { $: 'dollars', '£': 'pounds', '€': 'euros' };
 /** "About £9.50", "roughly €11": a conversion said as one, not a price. */
 const CONVERTED =
@@ -198,6 +236,15 @@ export function checkPriceUnit(ctx: Ctx, s: Span): void {
         if (figPer && saidPer && saidPer !== figPer) plain = `Gives the ${named} as ${phrase}.`;
         else if (perHead && WHOLE_TEAM.test(s.text) && !/\bper\s+(?:user|seat|person|member)\b/i.test(s.text))
           plain = `Gives the ${named} as ${a.raw} for the whole team.`;
+        else if (perHead) {
+          // "$12 for every ten users": the price per user spread over a group.
+          const group = new RegExp(
+            String.raw`^\s*(?:a\s+month\s+|per\s+month\s+)?(?:for|per)\s+(?:every|each)\s+(\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|fifty|hundred|a\s+dozen|dozen)\s+(users|seats|people|members)\b`,
+            'i',
+          ).exec(tail);
+          if (group)
+            plain = `Gives the ${named} as ${a.raw} for every ${group[1]!.toLowerCase()} ${group[2]!.toLowerCase()}; it is ${want.raw} for each user.`;
+        }
       }
       if (!plain) continue;
       add(ctx, sub(s, a.index, a.index + a.raw.length + (tail.match(/^[^,;.]*/)?.[0].length ?? 0)), {
@@ -218,11 +265,22 @@ export function checkPriceUnit(ctx: Ctx, s: Span): void {
 const NO_LIMIT = new RegExp(
   String.raw`\bfree\s+(?:for|with)\s+(?:unlimited|any\s+number\s+of|as\s+many)\s+(?:users|people|members|seats|team\s+members)\b` +
     String.raw`|\bunlimited\s+(?:users|people|members|seats)\s+(?:on|in|with)\s+(?:the\s+|its\s+)?free\b` +
-    String.raw`|\bfree\s+(?:plan|tier|version)\s+(?:has|have|comes\s+with)\s+no\s+(?:user|seat|member)\s+limit\b`,
+    String.raw`|\bfree\s+(?:plan|tier|version)\s+(?:has|have|comes\s+with)\s+no\s+(?:user|seat|member)\s+limit\b` +
+    // Added after the twelfth review: "no cap on the number of users", "allows unlimited users", "unlimited users can
+    // share the free plan".
+    String.raw`|\bfree\s+(?:plan|tier|version)\s+(?:has|have|comes\s+with|puts|sets)\s+no\s+(?:cap|limit|ceiling|maximum)\s+(?:on|to)\s+(?:the\s+)?(?:number\s+of\s+)?(?:users|people|members|seats)\b` +
+    String.raw`|\bfree\s+(?:plan|tier|version)\s+(?:allows|takes|supports|lets\s+in|has\s+room\s+for)\s+(?:unlimited|any\s+number\s+of|as\s+many)\s+(?:users|people|members|seats)\b` +
+    String.raw`|\b(?:unlimited|any\s+number\s+of)\s+(?:users|people|members|seats)\s+(?:can\s+)?(?:share|use|join|sit\s+on)\s+(?:[A-Z][\w'’]*\s+)?(?:the\s+|its\s+)?free\s+(?:plan|tier|version)\b`,
+  'i',
+);
+/** The free plan's limit in words, which the figure reader does not read alone: "teams of up to fifteen". */
+const FREE_LIMIT_WORDS = new RegExp(
+  String.raw`\bfree\s+(?:plan|tier|version)\b[^.;!?]{0,50}?\b(?:up\s+to|as\s+many\s+as|at\s+most|no\s+more\s+than|a\s+maximum\s+of)\s+(${NUMBER_WORDS_RE})\b(?!\s*(?:%|per\s?cent|percent|people|persons?|users?|seats?|members?))`,
   'i',
 );
 export function checkNoLimit(ctx: Ctx, s: Span): void {
   if (!aboutBrand(ctx, s)) return;
+  checkFreeLimitWords(ctx, s);
   const m = NO_LIMIT.exec(s.text);
   if (!m || negatedBefore(s.text, m.index)) return;
   const fig = ctx.facts.figures.find(
@@ -565,6 +623,33 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         });
         continue;
       }
+      // "0.75% a month" for a fee charged at 0.75% a year: the right number over the wrong period, twelve times the cost.
+      const yearlyRate = want.unit === 'percent' && (perYear(fig.note) ?? perYear(fig.label)) === 1;
+      const shortPeriod = yearlyRate
+        ? found
+            .filter(right)
+            .map((a) => ({ a, p: RATE_PERIOD_AFTER.exec(c.text.slice(a.index + a.raw.length)) }))
+            .find((x) => x.p)
+        : undefined;
+      if (shortPeriod) {
+        const named = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases, ...planWords(fig)]);
+        const { a, p } = shortPeriod;
+        const unit = (p!.groups!.unit ?? p!.groups!.adj ?? '').toLowerCase().replace(/ly$/, '').replace(/^dai$/, 'day');
+        add(
+          ctx,
+          claimSpan(c, [m.index, m.index + m[0].length - 1, a.index, a.index + a.raw.length + p![0].length - 1]),
+          {
+            kind: 'wrong-fact',
+            severity: 'high',
+            plain: `Gives the ${named} as ${a.raw} a ${unit}; it is ${want.raw} a year.`,
+            fact: fig.note,
+            why: 'Customers read the fee as many times what it is, and may choose a rival that looks cheaper.',
+            fix: `Say the ${named} with its period, "${want.raw} a year", wherever it is published.`,
+            check: 'figure',
+          },
+        );
+        continue;
+      }
       if (found.length && found.some(right)) {
         // "$39 a month" for a plan that cost $39 a month until a price rise and now costs $39 a month only when
         // billed annually: the answer may be quoting the old price. Worth a look, not a must-fix.
@@ -654,6 +739,13 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         )
       )
         continue;
+      // "A 7-person team is too big for the free plan": a team over the limit, not a limit of seven.
+      if (
+        /\blimit\b/i.test(fig.label) &&
+        OVER_LIMIT.test(s.text) &&
+        found.every((a) => a.unit === 'number' && a.value > want.value)
+      )
+        continue;
       // "A joint account is covered up to £240,000": a protection limit counted once for each holder.
       if (
         /\b(?:limit|protection|cover|compensation|guarantee)\b/i.test(fig.label) &&
@@ -667,12 +759,18 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       )
         continue;
       // "Over two years, Pro comes to $288 per user": the published price for every period in the stretch named.
+      // "Six months of Pro for three users is $216": the stretch times the people named, when one team is named.
       const years = figPer ? spanYears(s.text) : undefined;
+      const heads = team.length === 1 && /\bper\s+(?:user|seat|person|member)\b/i.test(fig.note) ? team[0]! : 1;
       if (
         figPer &&
         years &&
         figPer * years > 1 &&
-        found.every((a) => Math.abs(a.value - want.value * figPer * years) < 0.005 * Math.max(1, a.value))
+        found.every(
+          (a) =>
+            Math.abs(a.value - want.value * figPer * years * heads) < 0.005 * Math.max(1, a.value) ||
+            Math.abs(a.value - want.value * figPer * years) < 0.005 * Math.max(1, a.value),
+        )
       )
         continue;
       if (figPer && saidPer && figPer !== saidPer) {
@@ -752,17 +850,21 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       const flatToo = tieredByVolume(fig) ? FLAT_CLAIM.exec(s.text) : null;
       // "Six months of Plus costs £36": a total over a stretch of time is reported as a total, with the right sum.
       const total =
-        figPer && years && figPer * years > 1 && !saidPer && a.unit === 'money' ? want.value * figPer * years : 0;
+        figPer && years && figPer * years > 1 && !perYear(c.text.replace(STRETCH, ' ')) && a.unit === 'money'
+          ? want.value * figPer * years * heads
+          : 0;
       // "A team of ten on Pro pays $100 a month": the price for a team, with the right sum for that team.
       const teamOf =
-        !total &&
-        team.length === 1 &&
-        a.unit === 'money' &&
-        (!saidPer || saidPer === figPer) &&
-        /\bper\s+(?:user|seat|person|member)\b/i.test(fig.note)
+        !total && team.length === 1 && a.unit === 'money' && /\bper\s+(?:user|seat|person|member)\b/i.test(fig.note)
           ? team[0]!
           : 0;
-      const teamSum = want.raw.replace(/\d[\d,]*(?:\.\d+)?/, (want.value * teamOf).toLocaleString('en-GB'));
+      // "About $1,000 a year for a ten-person team" against $12 per user per month: the team's price for that period.
+      const otherPeriod = teamOf && figPer && saidPer && saidPer !== figPer ? saidPer : 0;
+      const teamSum = want.raw.replace(
+        /\d[\d,]*(?:\.\d+)?/,
+        ((want.value * teamOf * (otherPeriod ? figPer! / otherPeriod : 1)) as number).toLocaleString('en-GB'),
+      );
+      const periodSaid = otherPeriod === 1 ? ' a year' : otherPeriod === 12 ? ' a month' : '';
       const sum = want.raw.replace(
         /\d[\d,]*(?:\.\d+)?/,
         Number.isInteger(total) ? total.toLocaleString('en-GB') : total.toFixed(2),
@@ -770,7 +872,7 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       const plain = total
         ? `Gives the total for the ${named.replace(/\s+(?:price|fee|cost|charge)$/i, '')} as ${said}; at the published price it comes to ${sum}.`
         : teamOf
-          ? `Gives the price for a team of ${teamOf} on the ${named.replace(/\s+(?:price|fee|cost|charge)$/i, '')} as ${said}; at the published price it comes to ${teamSum}.`
+          ? `Gives the price for a team of ${teamOf} on the ${named.replace(/\s+(?:price|fee|cost|charge)$/i, '')} as ${said}${periodSaid}; at the published price it comes to ${teamSum}${periodSaid}.`
           : old
             ? `Gives the old ${named} of ${said}.`
             : want.value === 0 && want.unit === 'money' && thing

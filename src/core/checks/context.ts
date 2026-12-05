@@ -42,7 +42,7 @@ export const OFFER_WORDS = new RegExp(
     String.raw`|provides?|gives?|giving|runs?|running|arrang(?:es?|ing)|handles?|sells?|issues?|opens?` +
     String.raw`|supports?|lets?\s+(?:you|your\s+[a-z]+|(?:[A-Z]{2,3}\s+|[A-Z][a-z]+\s+)?[a-z]{3,}s)|allows?\s+(?:you|users|customers)|you\s+can` +
     String.raw`|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?` +
-    String.raw`|added|adds|launched|comes\s+with|come\s+with|ships\s+with|bundles?|(?:also\s+)?does` +
+    String.raw`|added|adds|launched|comes\s+with|come\s+with|ships\s+with|ships|shipping|releases?|bundles?|(?:also\s+)?does` +
     String.raw`|can\s+(?:also\s+|even\s+)?|helps?\s+(?:you\s+|clinics\s+|teams\s+|users\s+)?with|covers?` +
     String.raw`|takes?\s+care\s+of|works?\s+with|integrates?\s+with|connects?\s+(?:to|with)|syncs?\s+with` +
     String.raw`|plugs?\s+into|gives?\s+(?:you|users|customers)|you\s+get|get\s+access\s+to|there\s+(?:is|are)` +
@@ -70,8 +70,8 @@ export const AVAILABLE_WORDS = new RegExp(
     String.raw`|shops|stores|anyone|consumers|patients|freelancers|those)\s+` +
     String.raw`(?:in|from|across|throughout|based\s+in|living\s+in|located\s+in)|residents` +
     String.raw`|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in` +
-    // "Not sold in the UK", "popular with American traders".
-    String.raw`|sold\s+(?:in|across|throughout|to)|sells?\s+(?:in|across|throughout|to)|popular\s+(?:with|among|in))\b`,
+    // "Not sold in the UK", "isn't offered in Europe", "popular with American traders".
+    String.raw`|(?:sold|offered)\s+(?:in|across|throughout|to)|sells?\s+(?:in|across|throughout|to)|popular\s+(?:with|among|in))\b`,
   'i',
 );
 // "Has pulled out of Britain", "left the UK market", "stopped serving US customers": a market the brand has left.

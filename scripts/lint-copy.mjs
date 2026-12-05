@@ -34,12 +34,14 @@ const HYPE = [
 ];
 const hypeRe = new RegExp(`\\b(${HYPE.join('|')})\\b`, 'i');
 // Sample and example fact sheets use "leverage" in its financial sense, and benchmark answers quote what customers ask.
+// The rules and the product word lists match it in answers, as in "5x leverage".
 const proseOnly = (f) =>
   !f.startsWith('tests/') &&
   !f.startsWith('bench/') &&
   !f.startsWith('src/samples/') &&
   !f.startsWith('examples/') &&
-  f !== 'src/core/rules.ts';
+  f !== 'src/core/rules.ts' &&
+  f !== 'src/core/variants.ts';
 // Quoting the word, as in the rule never to say "compliant", is allowed.
 const saysCompliant = (line) =>
   /\bcompliant\b/i.test(line) && !/\b(not|never|non)\b|n't|non-compliant|"compliant"/i.test(line);

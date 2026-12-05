@@ -524,7 +524,7 @@ export function countUnit(after: string): string {
 // Words that give a number as an earlier value: "it was $9", "down from 4.4%", "previously £300", "Pro used to cost
 // $7.99", "the former price of $7.99", "an older price of twenty-nine pounds".
 export const WAS_WORDS = new RegExp(
-  String.raw`(?:\bwas|\bwere|\bused\s+to\s+(?:be|cost|charge|pay)(?:\s+(?:you|customers|users))?` +
+  String.raw`(?:\bwas|\bwere|\bused\s+to\s+(?:be|cost|charge|pay|have|give|get|offer|cover|protect|allow|take)(?:\s+(?:you|customers|users|savers|up\s+to))?` +
     String.raw`|\b(?:previously|formerly|originally)` +
     String.raw`(?:\s+(?:cost|costs|charged|priced\s+at|was|were|been|at|set\s+at))?` +
     String.raw`|\bonce\s+(?:cost|costs|charged|priced\s+at|was|were)` +

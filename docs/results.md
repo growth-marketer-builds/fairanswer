@@ -141,18 +141,22 @@ then used to fix what it missed. Those answers are not kept in the repository an
 published from them. The fixes they led to are tests in `tests/reviewer-set3-fixes.test.ts` and
 `tests/reviewer-set4-fixes.test.ts`.
 
-Seven later reviewers typed one-line answers by hand, some with a planted error and some clean, and
+Eight later reviewers typed one-line answers by hand, some with a planted error and some clean, and
 reported each line the check missed, filed at the wrong level or described wrongly. Every reported
 line, each with a close answer that must stay quiet, is now a test in
 `tests/reviewer-round5.test.ts`, `tests/reviewer-round6.test.ts`, `tests/reviewer-round7.test.ts`,
-`tests/reviewer-round8.test.ts`, `tests/reviewer-round9.test.ts`, `tests/reviewer-round10.test.ts`
-and `tests/reviewer-round11.test.ts`.
+`tests/reviewer-round8.test.ts`, `tests/reviewer-round9.test.ts`, `tests/reviewer-round10.test.ts`,
+`tests/reviewer-round11.test.ts` and `tests/reviewer-round12.test.ts`.
 The tenth added a paid feature offered in a list of plan features, a price quoted in another currency
 or for another period, "no limit" on a capped figure, a myth the answer then rebuts, and one card for
 one claim said twice in a sentence. The eleventh added a fee or team total worked out wrong in money
 ("sending £1,000 costs £40" at 0.4%), a rate said as a fraction in words, a fee said to differ between
 buying and selling, a lower SOC 2 report, protection said to have no limit, return and safety promises
-in new words, and two cards from one rule in one sentence that now quote their own words. These were small, informal
+in new words, and two cards from one rule in one sentence that now quote their own words. The twelfth
+added team and period totals worked out for everyone named ("six months for three users"), a team too big
+for the free plan read as a team, not a limit, an old scheme limit said as old, a yearly rate said "a month",
+plan gates and regulator denials in new words, a scheme limit said per account or once for a joint account,
+and facts that sat only in a note: a scheme limit, safeguarding and the EU market. These were small, informal
 samples, so no rate is given for them. They tune the quick check to the wording found and close
 variants; fresh wording can still slip past, which is what the optional AI read is for.
 

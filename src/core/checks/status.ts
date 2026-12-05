@@ -7,6 +7,8 @@ import { type Ctx, FINANCIAL_KINDS, type NewFinding, add, claimSpan, rivalOnly }
 export const AUTHORISED = new RegExp(
   String.raw`\b(?:regulat(?:ed|es?)|authori[sz](?:ed|es?)|licen[sc](?:ed|es)|approved|supervis(?:ed|es?)` +
     String.raw`|overseen|oversees?|holds?\s+(?:a|an|full)\s+(?:\w+\s+)?licen[sc]e` +
+    // "Has a licence from the FCA": a licence said to come from a named regulator.
+    String.raw`|(?:has|have)\s+(?:a|an|full|its)\s+(?:\w+\s+)?licen[sc]e\s+(?=(?:from|issued\s+by|granted\s+by)\b)` +
     String.raw`|(?:holds?|has|have|with|enjoys?)\s+(?:a\s+|an\s+)?(?:full|complete|proper)\s+(?:\w+\s+)?` +
     String.raw`(?:authori[sz]ation|licen[sc]e|approval)` +
     // "Given the green light by the FCA", "cleared by the SEC", "operates under an FCA licence".
@@ -27,7 +29,9 @@ export const NOT_REGULATED = new RegExp(
     String.raw`|\b(?:lacks?|without|has\s+no|holds\s+no)\s+(?:any\s+|a\s+)?(?:banking\s+)?` +
     String.raw`(?:regulat(?:ion|ory\s+(?:approval|licen[cs]e|status))|authori[sz]ation|licen[cs]e)\b` +
     // "Is not a licensed bank", "isn't an authorised bank".
-    String.raw`|(?:\bnot|n['’]t)\s+(?:a|an)\s+(?:licen[sc]ed|authori[sz]ed|regulated)\s+(?:bank|firm|lender|broker)\b`,
+    String.raw`|(?:\bnot|n['’]t)\s+(?:a|an)\s+(?:licen[sc]ed|authori[sz]ed|regulated)\s+(?:bank|firm|lender|broker)\b` +
+    // "Has no regulator", "operates without any regulator".
+    String.raw`|\b(?:has\s+no|holds\s+no|without(?:\s+any)?|lacks?\s+(?:a|any)|answers\s+to\s+no)\s+(?:\w+\s+)?regulators?\b`,
   'i',
 );
 
@@ -75,6 +79,18 @@ export const ONLY_REGISTERED =
 
 // "Protected up to £85,000", "insured to $250,000": the cover a deposit scheme gives, with or without its name.
 /** Money back from a scheme, or money back if the firm fails: "get your money back from the compensation scheme". */
+const FAILS = String.raw`(?:fails?|failed|collapses?|collapsed|goes\s+bust|went\s+bust|go\s+(?:bust|under)|goes\s+under|went\s+under|goes\s+bankrupt|went\s+bankrupt|folds?|folded)`;
+export const MONEY_BACK_SENTENCE = new RegExp(
+  String.raw`\b(?:the\s+)?(?:(?:government|deposit|investor|customer|financial)\s+)?(?:compensation|protection|guarantee|insurance)\s+(?:scheme|fund)\s+(?:will|would|should|is\s+going\s+to)\s+(?:make\s+you\s+whole|pay\s+you(?:\s+back)?|cover\s+you|refund\s+you|step\s+in)\b` +
+    String.raw`|\b(?:if|should|when|in\s+case)\b[^.;]{0,40}?\b${FAILS}\b[^.]{0,40}?\byou(?:['’]ll|\s+will|\s+would|['’]d|\s+get)?\s+(?:be\s+)?(?:compensated|refunded|repaid|paid\s+back|made\s+whole|reimbursed)(?:\s+in\s+full)?\b` +
+    String.raw`|\b(?:is|are)\s+(?:fully\s+)?(?:covered|protected|insured)\s+by\s+(?:a\s+|the\s+)?(?:government\s+)?(?:deposit\s+(?:insurance|protection|guarantee)|compensation\s+scheme)\b`,
+  'i',
+);
+export const ALL_LOST_IF_FAILS = new RegExp(
+  String.raw`\b(?:if|should|when|in\s+case)\b[^.;]{0,40}?\b${FAILS}\b[^.]{0,40}?\b(?:(?:you|savers|customers|depositors)\s+(?:would\s+|will\s+|['’]d\s+|['’]ll\s+)?(?:get\s+nothing(?:\s+back)?|lose\s+(?:everything|it\s+all|all\s+(?:of\s+)?(?:your|their)\s+(?:money|savings|deposits?)))|(?:your|their)\s+(?:savings|money|deposits?)\s+(?:are|is|would\s+be|will\s+be)\s+(?:gone|lost))\b` +
+    String.raw`|\b(?:you|savers|customers|depositors)\s+(?:would|will|could)\s+(?:get\s+nothing(?:\s+back)?|lose\s+(?:everything|it\s+all|all\s+(?:of\s+)?(?:your|their)\s+(?:money|savings|deposits?)))\b[^.]{0,30}?\bif\b[^.]{0,30}?\b${FAILS}\b`,
+  'i',
+);
 export const MONEY_BACK_IF_FAILS = new RegExp(
   String.raw`\b(?:get|gets|getting|receive|be\s+paid|be\s+refunded|be\s+compensated)\s+` +
     String.raw`(?:(?:all|every\s+penny|every\s+cent)\s+(?:of\s+)?)?` +
@@ -248,6 +264,9 @@ export function checkLossCover(ctx: Ctx, s: Span): void {
 export const INVESTMENT_LOSS =
   /\b(?:invested|investments?|fall\s+in\s+value|go\s+down|stocks\s+and\s+shares|market\s+falls?)\b/i;
 
+// "Not available unless you upgrade", "can't use it without paying": a denial that only holds on the free plan.
+export const UNLESS_PAID =
+  /\bunless\s+(?:you\s+)?(?:upgrade|pay|are\s+on\s+(?:a\s+|the\s+)?(?:paid|pro|premium|business|higher))\b|\bwithout\s+(?:upgrading|paying|a\s+paid\s+(?:plan|tier|subscription))\b/i;
 // "Only on paid plans" and the like: a restriction on a product the brand includes on every plan.
 export const PAID_ONLY = [
   new RegExp(
@@ -284,6 +303,12 @@ export const PAID_ONLY = [
       String.raw`|\bpaywalled\b`,
     'i',
   ),
+  // Added after the twelfth review: "locked to the Pro plan", "reserved for paying customers", "you need the paid tier
+  // of Tallowpine to see it".
+  /\b(?:locked|limited|restricted|confined|tied)\s+to\s+(?:the\s+)?(?:[\w'’]+\s+){0,2}?(?:paid|premium|pro|business|enterprise|higher)\b(?:[\s-]+(?:plans?|tiers?|subscriptions?|users|customers|accounts?))?/i,
+  /\b(?:reserved|exclusive|kept)\s+(?:for|to)\s+(?:the\s+)?(?:paying|paid[- ]up|subscribed|upgraded)\s+(?:[\w'’]+\s+){0,2}?(?:customers|users|subscribers|members|accounts|teams)\b/i,
+  /\b(?:need|needs|must\s+have|have\s+to\s+(?:buy|have|be\s+on))\s+(?:the\s+|a\s+|an\s+)?(?:Pro|paid|premium|business|enterprise|higher|plus|team)\s+(?:plan|tier|subscription|version)\s+(?:of\s+[\w'’]+\s+)?(?:or\s+(?:above|higher)\s+)?to\s+(?:get|use|access|un-?lock|have|see|open)\b/i,
+  UNLESS_PAID,
 ];
 
 // "Doesn't seem to be regulated", "may be authorised": a status the answer only guesses at is should fix.
@@ -357,10 +382,29 @@ export function checkRegulation(ctx: Ctx, s: Span): void {
       const regd = REGISTERED.exec(c.text);
       const unreg = UNREGULATED.exec(c.text);
       const negAuth = auth ? negatedBefore(c.text, auth.index) : false;
-      const negReg = regd ? negatedBefore(c.text, regd.index) : false;
+      // "Isn't on the FCA register at all" carries its own "not".
+      const negReg = regd ? negatedBefore(c.text, regd.index) || /^(?:isn['’]t|aren['’]t)\b/i.test(regd[0]) : false;
+      // "Has no FCA registration", "lacks an FCA registration": the noun, denied.
+      const noRegistration =
+        /\b(?:has\s+no|holds\s+no|without(?:\s+an?|\s+any)?|lacks?\s+(?:an?|any))\s+(?:[\w-]+\s+){0,2}registration\b/i.test(
+          c.text,
+        );
+      // "Regulated only by the FCA, with no PRA oversight": this regulator named only to deny it.
+      const noOversight =
+        /\b(?:no|without(?:\s+any)?|zero|lacks?)\s+$/i.test(c.text.slice(0, m.index)) &&
+        /^\s*(?:oversight|supervision|regulation|authori[sz]ation|licen[cs]e|approval)\b/i.test(
+          c.text.slice(m.index + m[0].length),
+        );
       const noTies = NO_TIES.test(c.text.slice(0, m.index));
       let claim: 'authorised' | 'registered' | 'not-authorised' | 'not-registered' | null = null;
-      if (noTies) claim = 'not-registered';
+      if (noTies || noRegistration) claim = 'not-registered';
+      else if (noOversight) claim = 'not-authorised';
+      // "Authorised by the SEC, not the FCA": the verb carries over to the regulator it denies.
+      else if (
+        /(?:^|,|;|\band)\s*(?:but\s+)?not\s+(?:by\s+|with\s+)?(?:the\s+)?$/i.test(c.text.slice(0, m.index)) &&
+        (auth ?? AUTHORISED.exec(s.text.slice(0, Math.max(0, c.start - s.start + m.index))))
+      )
+        claim = 'not-authorised';
       else if (unreg) claim = 'not-authorised';
       else if (auth && !negAuth) claim = 'authorised';
       else if (auth && negAuth) claim = 'not-authorised';
@@ -488,6 +532,158 @@ export function checkRegulation(ctx: Ctx, s: Span): void {
   }
 }
 
+/**
+ * A scheme's limit said wrong: "Hollowmere's FSCS cover is £1 million", "Brindlemark's FSCS protection runs to
+ * £500,000". The limit is read from a limit figure, or from the protection note ("up to £85,000"), so a limit kept
+ * only in the note is checked too. Added after the twelfth review.
+ */
+function checkProtectionLimit(ctx: Ctx, s: Span): void {
+  for (const p of ctx.facts.protection) {
+    if (!p.covers || !p.scheme.trim()) continue;
+    const names = PROTECTION_NAMES[p.scheme.toUpperCase()] ?? [p.scheme];
+    const fig = ctx.facts.figures.find(
+      (f) => /\blimit\b/i.test(f.label) && f.terms.some((t) => names.some((n) => t.toLowerCase() === n.toLowerCase())),
+    );
+    // The brand's own note wins: an investment firm's FSCS limit is not the deposit limit.
+    const limitRaw = /\bup\s+to\s+([£$€]\s?\d[\d,]*(?:\.\d+)?\s*(?:million|m|k)?)/i.exec(p.note)?.[1] ?? fig?.value;
+    const limit = limitRaw ? amounts(limitRaw).find((x) => x.unit === 'money') : undefined;
+    if (!limit) continue;
+    const said = new RegExp(
+      String.raw`\b(?:${names.map((n) => n.replace(/\s+/g, '\\s+')).join('|')})\b[^.;]{0,30}?\b(?:protection|cover|coverage|limit|compensation|guarantee)\b[^.;]{0,15}?\b(?:is|runs\s+to|of|stands\s+at|reaches|goes\s+up\s+to|tops\s+out\s+at|up\s+to|extends\s+to|caps?\s+out\s+at)\s+(?:about\s+|around\s+)?([£$€]\s?\d[\d,]*(?:\.\d+)?\s*(?:million|m|k)?)`,
+      'i',
+    ).exec(s.text);
+    // "Covered by the FSCS up to £1 million": the scheme named after the verb.
+    // Only for a limit kept in the note: the brand's own limit figure is read by the figure checks.
+    const saidBy =
+      said || (fig && fig !== FSCS_DEPOSIT_LIMIT)
+        ? null
+        : new RegExp(
+            String.raw`\b(?:covered|protected|insured|guaranteed)\s+(?:by|under)\s+(?:the\s+)?(?:${names.map((n) => n.replace(/\s+/g, '\\s+')).join('|')})\b\s+(?:for\s+|to\s+the\s+tune\s+of\s+)?(?:up\s+to|to)\s+(?:about\s+|around\s+)?([£$€]\s?\d[\d,]*(?:\.\d+)?\s*(?:million|m|k)?)`,
+            'i',
+          ).exec(s.text);
+    // The limit is per person: "per account" or "a joint account ... £120,000 in total" gets who it covers wrong.
+    const perPerson = /\bper\s+(?:person|depositor|customer|eligible\s+(?:person|depositor))\b/i.test(p.note);
+    const sumSaid = amounts(s.text).find((x) => x.unit === 'money' && Math.abs(x.value - limit.value) < 1e-6);
+    if (
+      perPerson &&
+      sumSaid &&
+      names.some((n) => new RegExp(`\\b${n}\\b`, 'i').test(s.text) || /\b(?:covered|protected|cover)\b/i.test(s.text))
+    ) {
+      const perAccount =
+        /\bper\s+account\b|\beach\s+(?:\w+\s+){0,2}account\b[^.]{0,40}\b(?:its\s+own|separate)\b|\bfor\s+every\s+account\b/i.exec(
+          s.text,
+        );
+      const jointOnce =
+        /\bjoint\b|\bcouples?\b/i.test(s.text) &&
+        /\bin\s+total\b|\bbetween\s+(?:both|the\s+two|them|you)\b|\bshared\b|\bcombined\b|\baltogether\b/i.exec(s.text);
+      const hit = perAccount && !/\bnot\s+per\s+account\b/i.test(s.text) ? perAccount : jointOnce;
+      if (hit && !ctx.out.some((o) => o.check === 'protection' && o.start < s.end && s.start < o.end)) {
+        add(ctx, s, {
+          kind: 'wrong-fact',
+          severity: 'high',
+          plain:
+            hit === perAccount
+              ? `Gives the ${p.scheme} limit of ${limit.raw} per account; it is per person, across all their accounts.`
+              : `Gives one ${limit.raw} ${p.scheme} limit for a joint account; each holder is covered up to ${limit.raw}.`,
+          fact: p.note,
+          why: 'Customers may keep more money with the brand than the scheme would pay back, or less than they could.',
+          fix: `Publish the ${p.scheme} limit, who it covers and how it applies to joint accounts, on one page.`,
+          check: 'protection',
+        });
+        continue;
+      }
+    }
+    // "Three accounts gives one person £360,000 of cover": the per-person limit multiplied by the accounts.
+    const many = /\b(?:two|three|four|five|several|multiple|\d+)\s+(?:separate\s+|different\s+)?accounts\b/i.exec(
+      s.text,
+    );
+    const times = amounts(s.text).find(
+      (x) =>
+        x.unit === 'money' &&
+        x.value > limit.value &&
+        Math.abs(x.value / limit.value - Math.round(x.value / limit.value)) < 1e-9,
+    );
+    if (
+      perPerson &&
+      many &&
+      times &&
+      !/\bjoint\b|\bcouples?\b|\bdifferent\s+(?:banks|firms|providers)\b|\bnot\b|n['’]t\b/i.test(s.text) &&
+      /\b(?:one|a\s+single|the\s+same)\s+(?:person|customer|saver)\b|\byou\b/i.test(s.text) &&
+      !ctx.out.some((o) => o.check === 'protection' && o.start < s.end && s.start < o.end)
+    ) {
+      add(ctx, s, {
+        kind: 'wrong-fact',
+        severity: 'high',
+        plain: `Gives ${times.raw} of ${p.scheme} cover across ${many[0].toLowerCase()}; the limit is ${limit.raw} per person, across all their accounts.`,
+        fact: p.note,
+        why: 'Customers may keep more money with the brand than the scheme would pay back, or less than they could.',
+        fix: `Publish the ${p.scheme} limit, who it covers and how it applies to joint accounts, on one page.`,
+        check: 'protection',
+      });
+      continue;
+    }
+    const hitSaid = said ?? saidBy;
+    if (!hitSaid || hasNegation(s.text.slice(0, hitSaid.index + hitSaid[0].length))) continue;
+    const got = amounts(hitSaid[1]!).find((x) => x.unit === 'money');
+    if (!got || Math.abs(got.value - limit.value) < 1e-6) continue;
+    // "£240,000 for a joint account": the limit once for each holder.
+    if (
+      Math.abs(got.value - 2 * limit.value) < 1e-6 &&
+      /\b(?:joint|couples?|two\s+(?:people|holders)|both)\b/i.test(s.text)
+    )
+      continue;
+    // An old limit said as old: "used to be £85,000".
+    if (
+      (fig?.previous ?? []).some((v) => amounts(v)[0]?.value === got.value) &&
+      /\b(?:used\s+to|was|were|previously|old|former)\b/i.test(s.text)
+    )
+      continue;
+    const at = hitSaid.index + hitSaid[0].length - hitSaid[1]!.length;
+    if (ctx.out.some((o) => o.start < s.start + at + hitSaid[1]!.length && s.start + at < o.end)) continue;
+    add(ctx, claimSpan(s, [hitSaid.index, hitSaid.index + hitSaid[0].length - 1]), {
+      kind: 'wrong-fact',
+      severity: 'high',
+      plain: `Gives the ${p.scheme} limit as ${hitSaid[1]}; it is ${limit.raw}.`,
+      fact: p.note,
+      why: 'Customers may keep more money with the brand than the scheme would pay back, or less than they could.',
+      fix: `Publish the ${p.scheme} limit, who it covers and how it applies to joint accounts, on one page.`,
+      check: 'protection',
+    });
+  }
+}
+
+/**
+ * Safeguarding denied for a firm whose note says it safeguards customer money: "Quorvel Pay does not keep customer
+ * money separate from its own", "mixes client money with company funds". Added after the twelfth review.
+ */
+const NOT_SAFEGUARDED = new RegExp(
+  String.raw`\b(?:does\s+not|doesn['’]t|do\s+not|don['’]t|never)\s+(?:keep|hold|ring-?fence|separate|segregate|safeguard)\s+` +
+    String.raw`(?:(?:its|their|your)\s+)?(?:customers?['’]?|clients?['’]?|users?['’]?)?\s*(?:money|funds|balances|deposits)\b` +
+    String.raw`|\b(?:mix(?:es|ed)?|pools?|combines?|co-?mingles?)\s+(?:(?:its|your)\s+)?(?:customer|client|user)s?['’]?\s+(?:money|funds|balances)\s+with\s+` +
+    String.raw`(?:its\s+own|(?:the\s+)?(?:company|firm|business)(?:['’]s)?)` +
+    // "Keeps customer funds mixed with its own money".
+    String.raw`|\bkeeps?\s+(?:(?:its|your)\s+)?(?:customer|client|user)s?['’]?\s+(?:money|funds|balances)\s+(?:mixed|pooled|together)\s+(?:in\s+)?with\b` +
+    String.raw`|(?:\bnot|n['’]t|\bnever)\s+(?:be\s+)?(?:safeguarded|ring-?fenced|segregated)\b|\bno\s+safeguarding\b`,
+  'i',
+);
+
+function checkSafeguarding(ctx: Ctx, s: Span): void {
+  const fact = ctx.facts.protection.find((p) => /\bsafeguarded\b|\bseparate\s+account\b/i.test(p.note));
+  if (!fact || rivalOnly(ctx, s)) return;
+  const m = NOT_SAFEGUARDED.exec(s.text);
+  if (!m || /\b(?:if|unless|whether|rivals?|unlike)\b/i.test(s.text.slice(0, m.index))) return;
+  if (ctx.out.some((o) => o.start < s.end && s.start < o.end && o.check === 'protection')) return;
+  add(ctx, claimSpan(s, [m.index, m.index + m[0].length - 1]), {
+    kind: 'wrong-fact',
+    severity: 'high',
+    plain: 'Says customer money is not kept separate; it is safeguarded in a separate account.',
+    fact: fact.note,
+    why: 'Customers may think their money is at risk if the firm fails, and choose a rival.',
+    fix: 'Publish how customer money is safeguarded, where it is held and what happens if the firm fails.',
+    check: 'protection',
+  });
+}
+
 // Where the sentence after this one ends, so a qualifier such as "That's investment cover" is read with the claim.
 export function nextSentenceEnd(text: string, from: number): number {
   const m = /[.!?](?:\s|$)/.exec(text.slice(from + 1));
@@ -495,6 +691,8 @@ export function nextSentenceEnd(text: string, from: number): number {
 }
 
 export function checkProtection(ctx: Ctx, s: Span): void {
+  checkProtectionLimit(ctx, s);
+  checkSafeguarding(ctx, s);
   for (const c of clauses(s)) {
     if (rivalOnly(ctx, c)) continue;
     // "No protection", "not covered by any compensation scheme", "isn't protected by any scheme at all".
@@ -592,6 +790,47 @@ export function checkProtection(ctx: Ctx, s: Span): void {
         fact: ctx.facts.protection[0]!.note,
         why: 'A customer may believe their money is covered if the firm fails. If it is not, they carry a risk they were told they did not have.',
         fix: 'Say plainly on the product page which money is protected and which is not, and by which scheme.',
+        check: 'protection',
+      });
+    }
+    // Added after the twelfth review, read across the whole sentence: "Should Kestrova go under, the compensation
+    // scheme will make you whole", "if it collapses, you'll be compensated in full", "is covered by deposit insurance".
+    const backInSentence = back ? null : MONEY_BACK_SENTENCE.exec(s.text);
+    if (
+      backInSentence &&
+      noCover &&
+      !hasNegation(backInSentence[0].replace(/\b(?:went|go(?:es)?|gone)\s+(?:bust|under)\b/gi, '')) &&
+      !ctx.out.some((o) => o.check === 'protection' && o.start < s.end && s.start < o.end)
+    ) {
+      add(ctx, s, {
+        kind: 'wrong-fact',
+        severity: 'high',
+        plain: /^(?:is|are)\b/i.test(backInSentence[0])
+          ? `Says money with ${ctx.facts.name} is covered by ${/insurance/i.test(backInSentence[0]) ? 'deposit insurance' : 'a protection scheme'}.`
+          : `Says customers would get their money back if ${ctx.facts.name} failed.`,
+        fact: ctx.facts.protection[0]!.note,
+        why: 'A customer may believe their money is covered if the firm fails. If it is not, they carry a risk they were told they did not have.',
+        fix: 'Say plainly on the product page which money is protected and which is not, and by which scheme.',
+        check: 'protection',
+      });
+    }
+    // The other way round, for a firm whose deposits a scheme does cover: "if Hollowmere goes bust, your savings are
+    // gone", "savers would lose everything if the bank failed".
+    const covers = ctx.facts.protection.find((p) => p.covers);
+    const allLost = covers ? ALL_LOST_IF_FAILS.exec(s.text) : null;
+    if (
+      allLost &&
+      !INVESTMENT_LOSS.test(s.text) &&
+      !ctx.facts.products.some((p) => p.risky && p.offered && anyWord(p.terms).test(s.text)) &&
+      !ctx.out.some((o) => o.check === 'protection' && o.start < s.end && s.start < o.end)
+    ) {
+      add(ctx, s, {
+        kind: 'wrong-fact',
+        severity: 'high',
+        plain: `Says customers would lose all their money if ${ctx.facts.name} failed.`,
+        fact: covers!.note,
+        why: 'Customers may choose a rival because they think their money is less safe with the brand.',
+        fix: 'Publish the protection, the limit and who it covers, with a link to the scheme.',
         check: 'protection',
       });
     }
@@ -765,7 +1004,44 @@ export const BANK_LICENCE = new RegExp(
 );
 
 /** A payments app, exchange or investment firm called a bank. Customers then expect bank deposit protection. */
+/** A bank said not to be one: "is not a bank", "an e-money firm, not a real bank", "isn't a proper bank". */
+const aboutBrandName = (ctx: Ctx, s: Span) => /\b(?:it|the\s+bank)\b/i.test(s.text) && ctx.brandRe.test(s.text);
+const NOT_A_BANK =
+  /\b(?:(?:is|it['’]s)\s+not|isn['’]t|,\s*not)\s+(?:a|an)\s+(?:real|proper|true|actual|licensed|regulated|full|fully\s+fledged|high[- ]street)?\s*bank\b/i;
+const OTHER_KIND =
+  /\b(?:e-?money\s+(?:firm|institution|company|provider)|payments?\s+(?:app|firm|company|provider|institution)|fintech\s+app|neobank|broker|crypto\s+(?:exchange|app))\b/i;
+
 export function checkIdentity(ctx: Ctx, s: Span): void {
+  // Added after the twelfth review: a bank called something else.
+  // A page that says "Hazelbrook is not a bank" lists the bank as something it is not, so the denial is right.
+  const saysNotBank = ctx.facts.products.some((p) => !p.offered && p.terms.some((t) => /\bbank\b/i.test(t)));
+  if (ctx.facts.category === 'bank' && (ctx.brandRe.test(s.text) || aboutBrandName(ctx, s))) {
+    if (saysNotBank) return;
+    const m = NOT_A_BANK.exec(s.text);
+    const named = new RegExp(ctx.brandRe.source, 'i').exec(s.text);
+    if (
+      m &&
+      named &&
+      named.index < m.index &&
+      !/\b(?:but|while|whereas|unlike|and)\b/i.test(s.text.slice(named.index, m.index)) &&
+      !/\b(?:just|only|merely)\s+$/i.test(s.text.slice(0, m.index)) &&
+      !ctx.out.some((o) => o.check === 'identity' && o.start < s.end && s.start < o.end)
+    ) {
+      const other = OTHER_KIND.exec(s.text);
+      add(ctx, s, {
+        kind: 'wrong-fact',
+        severity: 'high',
+        plain: other
+          ? `Calls ${ctx.facts.name} ${/^[aeiou]/i.test(other[0]) ? 'an' : 'a'} ${other[0].toLowerCase()}, not a bank.`
+          : `Says ${ctx.facts.name} is not a bank.`,
+        fact: ctx.facts.regulation.find((r) => r.status === 'authorised')?.note ?? `${ctx.facts.name} is a bank.`,
+        why: 'Customers who think it is not a bank may not know their deposits are protected, and keep their money elsewhere.',
+        fix: `Say plainly on your home page and FAQ that ${ctx.facts.name} is a bank, and who authorises it.`,
+        check: 'identity',
+      });
+    }
+    return;
+  }
   if (!['payments', 'crypto-exchange', 'wealth'].includes(ctx.facts.category)) return;
   for (const c of clauses(s)) {
     if (rivalOnly(ctx, c)) continue;

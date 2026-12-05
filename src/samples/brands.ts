@@ -241,6 +241,12 @@ export const QUORVEL: BrandFacts = {
       note: 'Quorvel Pay is available in the UK and the EU.',
     },
     {
+      market: 'the EU',
+      terms: ['EU', 'European Union', 'Europe'],
+      available: true,
+      note: 'Quorvel Pay is available in the UK and the EU.',
+    },
+    {
       market: 'the US',
       terms: ['US', 'USA', 'United States'],
       available: false,

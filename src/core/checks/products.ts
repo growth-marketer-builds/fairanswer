@@ -1,9 +1,10 @@
+import { teamSizes } from './figure-reading.js';
 import type { Product } from '../types.js';
 import { RISK_WORDS } from '../rules.js';
 import { namedPlaces, placesIn, productRe } from '../variants.js';
 import { anyWord, clauses, escapeRe, hasNegation, negatedBefore, type Span } from '../text.js';
 import { type Ctx, FINANCIAL_KINDS, OFFER_WORDS, add, claimSpan, rivalOnly, sub, aboutBrand } from './context.js';
-import { PAID_ONLY, addOrWiden } from './status.js';
+import { PAID_ONLY, UNLESS_PAID, addOrWiden } from './status.js';
 
 /** "Dropped its free plan", "scrapped the SIPP": the product said to be gone, with no "not" in sight. */
 const DROPPED = new RegExp(
@@ -432,8 +433,13 @@ export function checkProducts(ctx: Ctx, s: Span): void {
       const paidOnly =
         p.offered &&
         p.everyPlan &&
-        (!negated || /\bfree\s+(?:plan\s+)?(?:users|accounts?|plan|tier|version|members|customers)\b/i.test(c.text))
-          ? PAID_ONLY.map((re) => re.exec(c.text)).find((x) => x && !negatedBefore(c.text, x.index))
+        (!negated ||
+          /\bfree\s+(?:plan\s+)?(?:users|accounts?|plan|tier|version|members|customers)\b/i.test(c.text) ||
+          UNLESS_PAID.test(s.text))
+          ? (PAID_ONLY.map((re) => re.exec(c.text)).find((x) => x && !negatedBefore(c.text, x.index)) ??
+            // "Aren't available unless you upgrade": the "unless" may sit in a clause of its own.
+            (negated ? UNLESS_PAID.exec(s.text) : null) ??
+            undefined)
           : undefined;
       if (paidOnly) {
         addOrWiden(ctx, s, c, {
@@ -577,6 +583,14 @@ export function checkProducts(ctx: Ctx, s: Span): void {
             /\b(?:until|before|unless|to\s+(?:check|see|show|get|view)|when\s+(?:you\s+)?(?:check|apply)|for\s+(?:checking|a\s+quote)|affect)/i.test(
               c.text,
             ))
+        )
+          continue;
+        // "An 8-person team can't use the free plan": a team over its limit, not the plan denied.
+        if (
+          teamSizes(s.text).length &&
+          /\b(?:can['’]?t|cannot|can\s+not|couldn['’]?t)\s+(?:use|stay\s+on|fit\s+(?:on|in|into))\b|\btoo\s+(?:big|large|many)\b/i.test(
+            c.text,
+          )
         )
           continue;
         const credential = CREDENTIAL.test(`${p.name} ${p.terms.join(' ')}`);

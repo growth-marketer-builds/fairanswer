@@ -830,6 +830,11 @@ export function productRe(terms: string[]): {
       ),
     );
   }
+  // "5x margin", "trade on margin": margin trading said without the word "trading".
+  if (terms.some((t) => /^(?:margin\s+(?:trading|accounts?)|leverage(?:d\s+trading)?)$/i.test(t.trim())))
+    res.push(
+      /\b(?:\d+(?:\.\d+)?\s*x\s+(?:margin|leverage)|(?:trade|trading|buy|buying|sell|selling|invest|investing)\s+on\s+margin)\b/i,
+    );
   // "Pays 3% on your balance" is interest, said without the word.
   if (terms.some((t) => /^interest$/i.test(t.trim())))
     res.push(

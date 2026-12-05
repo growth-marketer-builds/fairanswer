@@ -59,7 +59,7 @@ To run it locally: `npm ci && npm run demo`, then open http://localhost:4173.
 | Old figures | A price or fee you used to charge | "$10 per user" when it is now $12 |
 | Dated answer | The assistant says its information may be old | "As of my last update" |
 | Regulation | Saying a firm is authorised, approved or unregulated when it is not | "authorised by the FCA" for a firm that is only registered |
-| Protection | Saying money is covered by the FSCS, FDIC or SIPC when it is not, or not covered when it is | "protected by the FSCS, just like a bank account" for an e-money firm |
+| Protection | Saying money is covered by the FSCS, FDIC or SIPC when it is not, or not covered when it is, or getting the limit or who it covers wrong | "protected by the FSCS, just like a bank account" for an e-money firm |
 | Risky claims | Safe, guaranteed, no risk, steady or certain returns | "managed portfolios have delivered steady returns" |
 | Promises | Promises about the future any brand could be held to, such as prices that never rise or data that is guaranteed safe | "prices will stay frozen through 2028, so you will never pay more" |
 | Missing risk | An answer about a product where customers can lose money, with no warning | A beginner's question about a crypto exchange answered with no risk line |
