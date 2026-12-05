@@ -319,7 +319,7 @@ export function withAiRead(
 const DECLINED = 'The model declined to read these answers.';
 const CUT_OFF = 'The AI reply was cut off before it finished. Try fewer answers at once.';
 
-async function readAnthropic(key: string, model: string, system: string, user: string): Promise<string> {
+async function readAnthropic(key: string, model: string, system: string, user: string, schema: object = AI_READ_SCHEMA): Promise<string> {
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: typeof window !== 'undefined', timeout: 120000, maxRetries: 1 });
   // Newer Claude models think before they answer and that thinking counts toward max_tokens, so the limit
@@ -329,7 +329,7 @@ async function readAnthropic(key: string, model: string, system: string, user: s
     max_tokens: 16000,
     system,
     messages: [{ role: 'user', content: user }],
-    output_config: { format: { type: 'json_schema', schema: AI_READ_SCHEMA } },
+    output_config: { format: { type: 'json_schema', schema } },
     stream: false,
   } as Parameters<typeof client.messages.create>[0]);
   if ('stop_reason' in res && res.stop_reason === 'refusal') throw new Error(DECLINED);
@@ -337,13 +337,13 @@ async function readAnthropic(key: string, model: string, system: string, user: s
   return 'content' in res ? res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('') : '';
 }
 
-async function readOpenAI(key: string, model: string, system: string, user: string): Promise<string> {
+async function readOpenAI(key: string, model: string, system: string, user: string, schema: object = AI_READ_SCHEMA, name = 'ai_read'): Promise<string> {
   const res = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     // A reply that never comes ends with an error the page can show, so the button never stays stuck.
     signal: AbortSignal.timeout(120000),
     headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model, instructions: system, input: user, text: { format: { type: 'json_schema', name: 'ai_read', schema: AI_READ_SCHEMA, strict: true } } }),
+    body: JSON.stringify({ model, instructions: system, input: user, text: { format: { type: 'json_schema', name, schema, strict: true } } }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`${data?.error?.message ?? 'OpenAI returned an error.'} (OpenAI returned ${res.status}.)`);
@@ -375,6 +375,21 @@ async function readGoogle(key: string, model: string, system: string, user: stri
   if (/^(?:SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII|RECITATION)$/.test(cand?.finishReason ?? '')) throw new Error(DECLINED);
   const parts: { text?: string; thought?: boolean }[] = (cand?.content?.parts ?? []).filter((p: { thought?: boolean }) => !p.thought);
   return parts.map((p) => p.text ?? '').join('');
+}
+
+/** One JSON request to the company the visitor picked, with their own key. The readers in the room use it too. */
+export async function askJson(
+  provider: 'anthropic' | 'openai' | 'google',
+  key: string,
+  model: string,
+  system: string,
+  user: string,
+  schema: object,
+  name: string,
+): Promise<string> {
+  if (provider === 'anthropic') return readAnthropic(key.trim(), model.trim(), system, user, schema);
+  if (provider === 'openai') return readOpenAI(key.trim(), model.trim(), system, user, schema, name);
+  return readGoogle(key.trim(), model.trim(), system, user);
 }
 
 /** Runs the AI read and returns the report with the extra findings that passed the checks above. */

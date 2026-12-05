@@ -3907,3 +3907,86 @@ section.step.dropping {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Five readers push back. */
+.room {
+  margin-top: 28px;
+}
+
+.room-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.room-card {
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.room-card.reply {
+  margin-top: 12px;
+  background: var(--surface-2);
+}
+
+.room-card p {
+  margin: 0 0 6px;
+  line-height: 1.55;
+}
+
+.room-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.room-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.room-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  border: 1px solid currentColor;
+}
+
+.room-badge.checked {
+  color: var(--go);
+  background: var(--go-bg);
+}
+
+.room-badge.opinion {
+  color: var(--ink-2);
+}
+
+.room-card .says {
+  font-size: 1.0625rem;
+}
+
+.room-answer {
+  margin-top: 10px;
+}
+
+.room-answer textarea {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.room-drop {
+  margin-top: 12px;
+}

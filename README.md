@@ -146,6 +146,19 @@ page, an FAQ, a help article) and FairAnswer reads it with the same checks it us
 
 You download the fixed page as text and decide what goes live.
 
+## Five readers push back
+
+Under the results, five readers push on the report: your head of comms, your compliance lead, a
+customer who asked, your head of growth and a sceptical board member. With no key, their points are
+built from the report, so each one is tied to a finding in an answer, a rival named where you were not,
+or a count of answers with the same problem. With your own key an AI writes the points and you can
+answer back, and every line it writes goes through the same check:
+
+- **Checked** points match something in the report, and **Show the answer** takes you to it.
+- **Opinion** points quote an answer but no check covers them, so they are one reader's view.
+- **Dropped** points quote words or numbers the answers and your facts do not have, or get a count
+  wrong, and are listed with the reason.
+
 ## How it works
 
 The checks are rules, not a second AI judging the first. Each answer is split into sentences and
