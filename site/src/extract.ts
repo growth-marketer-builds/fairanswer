@@ -127,6 +127,8 @@ export interface Extracted {
   about?: string;
   /** The page warns that customers can lose money, or the firm is a kind where they can: tick "Customers can lose money". */
   risky?: boolean;
+  /** The page itself warns that customers of the firm can lose money, rather than about one product. */
+  riskWarned?: boolean;
   /** The page's own risk warning, for the risk sentence. */
   riskNote?: string;
   /** Other companies the page names, such as a lookalike it says not to confuse with the brand. */
@@ -731,6 +733,11 @@ export function extractFacts(text: string): Extracted {
         continue;
       }
       const after = line.slice(at + a[0].length);
+      // "Earn 1 point per £10 spent", "£1 per £100": a sum after "per" is what a rate is counted in, not a price.
+      if (/\b\d[\d,.]*\s+[a-z]+\s+per\s*$/i.test(line.slice(Math.max(0, at - 30), at))) {
+        from = at + a[0].length;
+        continue;
+      }
       const isPct = PERCENT.test(a[0]) && !MONEY.test(a[0]);
       // The sentence the number sits in, from its start to the number.
       const sentAt = Math.max(
@@ -1379,8 +1386,17 @@ export function extractFacts(text: string): Extracted {
     }
 
     // Regulators, by short or full name ("the Financial Conduct Authority"), with the status the page states.
+    // "Metals services are provided by Velmora Ltd and are not regulated by the FCA" is about one product, not
+    // about the firm, so it gives no status for the firm.
+    const sentenceAt = (i: number) => {
+      const from = Math.max(line.lastIndexOf('. ', i), line.lastIndexOf('! ', i), line.lastIndexOf('? ', i));
+      return line.slice(from < 0 ? 0 : from + 2, i);
+    };
+    const PRODUCT_SUBJECT =
+      /^\s*(?:the\s+|our\s+|these\s+)?(?:[A-Z][\w&-]*\s+){0,3}(?:services?|products?|trading|investments?|plans?)\s+(?:is|are|isn['’]t|aren['’]t|provided|offered)\b/;
     for (const { reg: r, index } of regulatorsIn(line)) {
       const near = line.slice(Math.max(0, index - 90), index);
+      if (PRODUCT_SUBJECT.test(sentenceAt(index)) && /\bnot\b/i.test(sentenceAt(index))) continue;
       // "Varnholt Holdings Ltd (trading as Varnholt) is registered with the FCA" names the firm customers deal with, so its status
       // wins over a sister company's line earlier on the page.
       const trading = /\btrading\s+as\b/i.test(near);
@@ -1400,6 +1416,8 @@ export function extractFacts(text: string): Extracted {
     }
     for (const s of SCHEMES) {
       if (!anyWord(PROTECTION_NAMES[s] ?? [s]).test(line) || out.protection.some((x) => x.scheme === s)) continue;
+      const at = anyWord(PROTECTION_NAMES[s] ?? [s]).exec(line)!.index;
+      if (PRODUCT_SUBJECT.test(sentenceAt(at)) && /\bnot\b/i.test(sentenceAt(at))) continue;
       const covers = !new RegExp(
         String.raw`\b(?:not|isn't|is not|aren't|are not|no)\b[^.]{0,40}\b(?:protected|covered|insured)\b` +
           String.raw`|\bnot\s+(?:FSCS|FDIC|SIPC)\b|\b(?:FSCS|FDIC|SIPC|protection` +
@@ -1692,14 +1710,24 @@ export function extractFacts(text: string): Extracted {
     out.products = out.products.filter((p) => !(/^(?:an?\s+)?bank$/i.test(p.name.trim()) && !p.yes));
   // A page that warns customers they can lose money, or a crypto or investment firm, puts customers' money at risk.
   const warning = RISK_WARNING.exec(text);
-  if (warning || kind === 'crypto-exchange' || kind === 'wealth') {
-    out.risky = true;
-    const said = warning
-      ? text
-          .slice(0, warning.index)
-          .split(/(?<=[.!?])\s+|\n/)
-          .pop()! + text.slice(warning.index).split(/(?<=[.!?])\s|\n/)[0]!
-      : '';
+  // "Metals fee: 0.99% ... Capital at risk." warns about one product, not the whole firm: that product is marked
+  // as one where customers can lose money. A crypto or investment firm is still risky as a whole.
+  const line = warning ? text.slice(text.lastIndexOf('\n', warning.index) + 1, warning.index) : '';
+  const product = warning
+    ? /^\s*([A-Z][A-Za-z&' -]{2,40}?)(?:\s+(?:fees?|services?|costs?|trading|accounts?|rates?))?\s*:/.exec(line)?.[1]
+    : undefined;
+  const one =
+    product && !/^(?:risk|important|warning|note|notes|disclaimer|key\s+facts)$/i.test(product) ? product : '';
+  if (one && !out.products.some((p) => p.name.toLowerCase() === one.toLowerCase()))
+    out.products.push({ name: one, words: one.toLowerCase(), yes: true, risky: true, note: '' });
+  if (warning && !one) out.riskWarned = true;
+  if ((warning && !one) || kind === 'crypto-exchange' || kind === 'wealth') out.risky = true;
+  if (warning) {
+    const said =
+      text
+        .slice(0, warning.index)
+        .split(/(?<=[.!?])\s+|\n/)
+        .pop()! + text.slice(warning.index).split(/(?<=[.!?])\s|\n/)[0]!;
     if (said.trim() && words(said) <= 40) out.riskNote = said.trim();
   }
   if (kind) out.category = kind;
@@ -1771,7 +1799,9 @@ export function mergeFacts(
   if (guessed) next.category = guessed;
   // A risky kind of firm, or a page that warns customers they can lose money, ticks "Customers can lose money", the
   // same as choosing the crypto or investment card does.
-  if (x.risky || (guessed && RISKY_CATEGORIES.includes(guessed))) {
+  // A kind the person chose that is not risky, such as a bank, is kept unless the page itself warns about the firm.
+  const chosenSafe = !guessed && form.category !== 'software' && !RISKY_CATEGORIES.includes(form.category);
+  if ((x.risky && (!chosenSafe || x.riskWarned)) || (guessed && RISKY_CATEGORIES.includes(guessed))) {
     next.risky = true;
     if (!next.riskNote.trim() && x.riskNote) next.riskNote = x.riskNote;
   }

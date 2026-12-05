@@ -19,6 +19,15 @@ interface Cell {
   end: number;
 }
 
+/** A table cell that says a row is not part of a plan: "No", "None", "Not included", "Pay-per-visit". */
+export const NO_CELL =
+  /^(?:no|none|not\s+(?:included|available|offered)|n\/a|x|\u2717|\u2718|\u00d7|pay[\s-]+as[\s-]+you[\s-]+go|pay[\s-]+per[\s-]+(?:visit|use)|paid|available\s+(?:for\s+purchase|to\s+buy))\b/i;
+
+/** What a table cell says, from a span read out of a table, or undefined for any other span. */
+export function cellValue(s: { text: string; col?: string }): string | undefined {
+  return s.col ? s.text.slice(s.col.length).replace(/^\s*is\s+/, '') : undefined;
+}
+
 function cells(line: string, at: number): Cell[] {
   const out: Cell[] = [];
   const re = /\t|\|/g;
@@ -363,7 +372,7 @@ export function signOfMoneyWord(w: string): string {
 export function amounts(text: string): Amount[] {
   const out: Amount[] = [];
   const re = new RegExp(
-    `((?<![A-Za-z])(?:CA|C|AU|A|NZ|SG|S|HK|US|MX|R)\\$|[£$€¥₹])\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|m|bn|million|billion|thousand)?(?:\\b|(?=ish\\b))|(\\d[\\d,]*(?:\\.\\d+)?)\\s*(%|per\\s?cent|percent)|(?<![\\w.])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(${MONEY_WORD})\\b|(?<![\\w.])(\\d[\\d,]*(?:\\.\\d+)?)(?![\\w%])`,
+    `((?<![A-Za-z])(?:CA|C|AU|A|NZ|SG|S|HK|US|MX|R)\\$|[£$€¥₹])\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|m|bn|million|billion|thousand)?(?:\\b|(?=ish\\b))|(\\d[\\d,]*(?:\\.\\d+)?)\\s*(%|per\\s?cent|percent)|(?<![\\w.])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(${MONEY_WORD})\\b|(?<![\\w.])(\\d[\\d,]*(?:\\.\\d+)?)(?:(?=[KMGT]B\\b)|(?![\\w%]))`,
     'gi',
   );
   let m: RegExpExecArray | null;

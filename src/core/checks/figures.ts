@@ -29,6 +29,7 @@ import {
   regionOfAmount,
   placeOfAmount,
   figurePeriod,
+  periodIn,
   periodOfAmount,
   periodStem,
 } from './figure-places.js';
@@ -57,6 +58,7 @@ import {
   same,
   hedgeOf,
   rangeEnd,
+  headedBy,
   roughly,
   countUnit,
   historical,
@@ -86,6 +88,27 @@ import { priceClauses } from './price-clauses.js';
 // "Its cheapest plan is £25 a month", "plans start at £20": a starting price with no plan named is the lowest plan price.
 export const CHEAPEST =
   /\b(?:cheapest|lowest[- ]priced|least\s+expensive|entry[- ]level)\s+(?:plan|tier|package|option|deal|subscription|price)\b/i;
+
+const UNITS: Record<string, { kind: string; size: number }> = {
+  second: { kind: 'time', size: 1 / 60 },
+  sec: { kind: 'time', size: 1 / 60 },
+  minute: { kind: 'time', size: 1 },
+  min: { kind: 'time', size: 1 },
+  hour: { kind: 'time', size: 60 },
+  hr: { kind: 'time', size: 60 },
+  kb: { kind: 'data', size: 1 / 1024 },
+  mb: { kind: 'data', size: 1 },
+  gb: { kind: 'data', size: 1024 },
+  tb: { kind: 'data', size: 1024 * 1024 },
+};
+/** The unit written right after a number, such as "hours" in "30 hours" or "GB" in "5GB", when it is one of a kind. */
+function unitAfter(text: string, at: number): { word: string; kind: string; size: number } | undefined {
+  const m = /^[\s-]*(seconds?|secs?|minutes?|mins?|hours?|hrs?|kb|mb|gb|tb)\b/i.exec(text.slice(at));
+  if (!m) return undefined;
+  const key = m[1]!.toLowerCase().replace(/s$/, '');
+  const u = UNITS[key];
+  return u ? { word: m[1]!, ...u } : undefined;
+}
 
 export function checkCheapest(ctx: Ctx, s: Span): void {
   const lowest = lowestPlanPrice(ctx);
@@ -387,7 +410,7 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // Only a scheme-wide figure is read across the whole sentence; every other figure is read clause by clause.
       if (c === s && !fig.needs?.length) continue;
       // A number for one plan, product or place is read only where the sentence names it.
-      if (fig.scope?.length && !scopeRe(fig).test(s.text)) continue;
+      if (fig.scope?.length && !scopeRe(fig).test(s.text) && (s.col || !headedBy(ctx, fig, s.start))) continue;
       // "CFD Trading (Separate Account) | ... a 0.5% FX fee": a row or clause about another kind of account prices
       // that account, not the one the brand's figure is for.
       const kindHere = PRODUCT_KIND.exec(s.col ?? (s.text.includes('|') ? s.text.split('|')[0]! : c.text))?.[0];
@@ -585,7 +608,7 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
             (/\b(?:flat|fixed|set)\s+(?:[\w-]+\s+){0,2}$/i.test(c.text.slice(Math.max(0, a.index - 24), a.index)) ||
               /^\s*(?:flat|fixed)\b/i.test(c.text.slice(a.index + a.raw.length))),
         );
-        if (flat && !negatedBefore(c.text, flat.index) && inScope(ctx, fig, s.text, offset + flat.index)) {
+        if (flat && !negatedBefore(c.text, flat.index) && inScope(ctx, fig, s.text, offset + flat.index, s.start)) {
           const named = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases, ...planWords(fig)]);
           add(ctx, claimSpan(c, [m.index, m.index + m[0].length - 1, flat.index, flat.index + flat.raw.length - 1]), {
             kind: 'wrong-fact',
@@ -643,6 +666,33 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
           !PRICE_GOVERNS.test(c.text.slice(0, a.index))
         )
           return false;
+        // "30 hours" is not "30 minutes", and "3 GB" is not "3 MB": a number said in another unit of the same kind is
+        // read in the brand's unit, and a number said in a unit of another kind is not this figure.
+        if (a.unit === 'number') {
+          const mine = unitAfter(fig.value, want.index + want.raw.length);
+          const theirs = unitAfter(c.text, a.index + a.raw.length);
+          // "10 GB" is never a count of participants or seats.
+          if (theirs && !mine && !/[a-z]/i.test(fig.value.slice(want.index + want.raw.length))) return false;
+          if (mine && theirs) {
+            if (mine.kind !== theirs.kind) return false;
+            if (mine.size !== theirs.size && Math.abs(a.value * theirs.size - want.value * mine.size) < 1e-9)
+              return false;
+          }
+        }
+        // "Needed if you want 500 participants" is what a customer might want, not what the plan gives.
+        if (
+          /\b(?:if|when|should)\s+you\s+(?:want|need|expect|plan|require)\b(?![^,;]*\b(?:is|are|costs?|gives?|includes?)\b)/i.test(
+            c.text.slice(0, a.index),
+          )
+        )
+          return false;
+        // "Pro \u2013 monthly via Apple App Store | £16.49" or "Pro + Notetaker bundle at £23.19": a price from an app store,
+        // or for a bundle with something else, is not the brand's own published price for the plan.
+        if (
+          a.unit === 'money' &&
+          /\b(?:app\s+store|google\s+play|play\s+store|in-app\s+purchases?|bundles?|bundled)\b/i.test(s.quote ?? s.text)
+        )
+          return false;
         // "6 days" or "a 30-day window" is a length of time, never a price or a charge.
         if (a.time && (want.unit === 'money' || CHARGE_LABEL.test(fig.label))) return false;
         // "€43" is compared with a euro price, and never with one the brand gives only in pounds. A price tied to a
@@ -664,6 +714,33 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
           )
         )
           return false;
+        // "~£13.99 /user/mo inc. 20% VAT" for a price the brand gives before VAT is the same price with the tax added.
+        const vat =
+          a.unit === 'money'
+            ? /\binc(?:l(?:uding|usive|\.)?|\.)?\s+(?:of\s+)?(?:(\d+(?:\.\d+)?)%\s+)?VAT\b/i.exec(s.text)
+            : null;
+        if (vat) {
+          const rate = Number(vat[1] ?? 20) / 100;
+          if (Math.abs(a.value - want.value * (1 + rate)) <= Math.max(0.01, want.value * (1 + rate) * 0.01))
+            return false;
+        }
+        // "£165 a year" for a plan priced at £16.99 a month may be the price for paying yearly, which the brand did not
+        // give: it is handed back unread. A yearly sum above twelve months, or a monthly one below a twelfth of the
+        // year, cannot be a discount for paying ahead, so it is still read.
+        const rateOf = periodIn(fig.value) ?? own;
+        // Only a period right after the sum ("£165 a year", "£90/yr") says what the sum is for; "billed yearly" before it
+        // says how it is paid.
+        const per =
+          a.unit === 'money'
+            ? /^\s*(?:(?:a|an|per|each|every)\s+(month|year|annum)\b|\/\s*(mo|month|yr|year)\b)/i.exec(
+                c.text.slice(a.index + a.raw.length),
+              )
+            : null;
+        const sumFor = per ? (/^mo/i.test(per[1] ?? per[2] ?? '') ? 'month' : 'year') : undefined;
+        if (sumFor && rateOf && sumFor !== rateOf) {
+          const monthly = sumFor === 'year' ? want.value * 12 : want.value / 12;
+          if (sumFor === 'year' ? a.value <= monthly * 1.01 : a.value >= monthly * 0.99) return false;
+        }
         // "Business+ | £11.80" under "Billed annually", "£12 when paying annually": the billing period named in the
         // sentence picks the price billed that way, when the brand gives both.
         const billed = billingSaid(s.text);
@@ -674,7 +751,7 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
           ctx.facts.figures.some((g) => g !== fig && figurePeriod(g) === billed && periodStem(g) === periodStem(fig))
         )
           return false;
-        if (!inScope(ctx, fig, s.text, offset + a.index)) return false;
+        if (!inScope(ctx, fig, s.text, offset + a.index, s.col ? undefined : s.start)) return false;
         // A table cell under "FX fee", or in a "Monthly price" row, is that thing, never a limit or a price of another
         // kind, whatever plan names its column. Plan names say whose it is, not what it is, so they are set aside.
         if (s.col) {
@@ -688,6 +765,9 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
             .reduce((t, w) => t.replace(new RegExp(`(?<![A-Za-z0-9])${escapeRe(w)}(?![A-Za-z0-9+])`, 'g'), ' '), s.col);
           if (!ownHits(fig, what).length && ctx.facts.figures.some((g) => g !== fig && ownHits(g, what).length))
             return false;
+          // "Whiteboards | 3 editable boards": a count in a row that does not name what this figure counts is another
+          // count. A price may be named in many ways ("Monthly cost"), a count only by what it counts.
+          if (a.unit === 'number' && !a.time && !ownHits(fig, what).length) return false;
           // "Monthly price" is a price and "Interest on cash" a rate: a cell is never read as a figure of another kind.
           const kinds = cellKinds(what);
           const own = cellKinds(fig.label).pop();
@@ -755,7 +835,9 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       };
       const listed = byUnit
         ? byUnit.amounts.filter(
-            (a) => inScope(ctx, fig, s.text, offset + a.index) && !otherOwner(fig, c.text, a, s.text, offset + a.index),
+            (a) =>
+              inScope(ctx, fig, s.text, offset + a.index, s.col ? undefined : s.start) &&
+              !otherOwner(fig, c.text, a, s.text, offset + a.index),
           )
         : near.filter(like);
       const right = (a: Amount) =>
@@ -881,7 +963,7 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
             (g) =>
               g !== fig &&
               kin(g) &&
-              inScope(ctx, g, s.text, offset + a.index) &&
+              inScope(ctx, g, s.text, offset + a.index, s.col ? undefined : s.start) &&
               localValues(
                 g,
                 placeOf(a) ?? (placed(g) ? placeOfAmount(s.text, offset + a.index, a.raw.length) : undefined),
@@ -1047,15 +1129,25 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       const phrase = fig.value.slice(want.index + want.raw.length).trim();
       // "Around $60" and "$45-$60" are shown as the answer said them.
       const end = rangeEnd(c.text, a, all);
+      // "£0 to £1,000,000" where £1,000,000 is another of the brand's figures, such as the most a saver takes, is a range
+      // for that figure, not this one.
+      if (
+        end &&
+        [a, end].some((x) => ctx.facts.figures.some((g) => g !== fig && amounts(g.value).some((v) => same(x, v))))
+      )
+        continue;
       // "Anything over £85,000" names the amount past a limit: the limit is shown without "over".
       const hedge =
         /\b(?:limit|cover|protection|cap)\b/i.test(fig.label) &&
         /^(?:over|above|more\s+than|beyond)$/i.test(hedgeOf(c.text, a) ?? '')
           ? undefined
           : hedgeOf(c.text, a);
+      const ownUnit = a.unit === 'number' ? unitAfter(c.text, a.index + a.raw.length) : undefined;
       const shown = end
         ? `${(end.index < a.index ? end : a).raw} to ${(end.index < a.index ? a : end).raw}`
         : timeShown ||
+          // "30 hours" is shown as the answer said it, never in the brand's unit as "30 minutes".
+          (ownUnit ? `${a.raw}${/^\s/.test(c.text.slice(a.index + a.raw.length)) ? ' ' : ''}${ownUnit.word}` : '') ||
           // "45 a month" for a price is shown as the answer said it, never as "45 months".
           (a.unit === 'number' && want.unit === 'money'
             ? `${a.raw}${/^\s*(?:(?:a|an|per|each|every)\s+[a-z]+|\/\s*[a-z]+)/i.exec(c.text.slice(a.index + a.raw.length))?.[0] ?? ''}`

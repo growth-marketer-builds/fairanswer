@@ -199,7 +199,7 @@ function checkRisk(ctx: Ctx, s: Span, rules: RiskRule[] = RISK_RULES): void {
           /\b(?:in\s+the\s+sense\s+that|because|as|since|in\s+that|meaning)\b/i.test(s.text.slice(m.index))
         )
           continue;
-        // "Monzo is a safe, regulated bank" in an answer that goes on to name the deposit scheme that covers it: for a
+        // "Velmora is a safe, regulated bank" in an answer that goes on to name the deposit scheme that covers it: for a
         // bank the safety rests on that scheme, and the answer says so. Investments are never safe this way.
         if (
           rule.id === 'safe-or-guaranteed' &&
@@ -692,7 +692,9 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
         !findings.some((f) => f.start < x.end && x.start < f.end) &&
         (amounts(x.text).some((a) => a.unit !== 'number' && !known(a)) || (noStatus && STATUS_WORDS.test(x.text))),
     )
-    .map((x) => x.text.trim());
+    // A table row is handed back once, as the answer wrote it.
+    .map((x) => (x.quote ?? x.text).trim())
+    .filter((t, i, a) => a.indexOf(t) === i);
   return {
     answer,
     findings,

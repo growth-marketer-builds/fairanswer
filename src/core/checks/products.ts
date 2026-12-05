@@ -2,7 +2,7 @@ import { teamSizes } from './figure-reading.js';
 import type { Product } from '../types.js';
 import { RISK_WORDS } from '../rules.js';
 import { namedPlaces, placesIn, productRe } from '../variants.js';
-import { anyWord, clauses, escapeRe, hasNegation, negatedBefore, type Span } from '../text.js';
+import { NO_CELL, anyWord, cellValue, clauses, escapeRe, hasNegation, negatedBefore, type Span } from '../text.js';
 import { type Ctx, FINANCIAL_KINDS, OFFER_WORDS, add, claimSpan, rivalOnly, sub, aboutBrand } from './context.js';
 import { PAID_ONLY, UNLESS_PAID, addOrWiden } from './status.js';
 
@@ -520,7 +520,7 @@ export function checkProducts(ctx: Ctx, s: Span): void {
       }
       // "SSO is included from the Growth plan upwards" for a feature the brand keeps to one plan.
       const onlyPlan =
-        p.offered && !negated
+        p.offered && !negated && !NO_CELL.test(cellValue(s) ?? '')
           ? /^Only on ([A-Z][\w-]*(?:(?:,\s*|\s+and\s+|\s+or\s+)[A-Z][\w-]*)*)\.$/.exec(p.note)
           : null;
       if (onlyPlan) {
