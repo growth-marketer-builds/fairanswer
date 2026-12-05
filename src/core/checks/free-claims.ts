@@ -171,3 +171,94 @@ export function checkFreeClaims(ctx: Ctx, s: Span): void {
     }
   }
 }
+
+// Added after the thirteenth review. "Kestrova charges nothing to trade", "Quorvel Pay does not charge for transfers",
+// "Brindlemark manages your money for free", "Quorvel Pay is free to use": the brand said to charge nothing, with no
+// fee named in the clause for the fee check above to find.
+const BRAND_FREE_AFTER = new RegExp(
+  String.raw`^[\s'’s]*(?:(?:only|also|now|still|actually)\s+)?(?:` +
+    String.raw`charges?\s+(?:you\s+)?(?:nothing|zero|no\s+(?:fees?|commission))` +
+    String.raw`|(?:does\s+not|doesn['’]t|never|won['’]t|will\s+not)\s+charge(?:\s+(?:you|a\s+fee|anything|a\s+penny))?(?:\s+(?:for|on)\b|\s*[.,;]|\s*$)` +
+    String.raw`|(?:is|are)\s+(?:completely\s+|totally\s+|entirely\s+)?free\s+to\s+use\b` +
+    String.raw`|(?:manages?|runs?|handles?|sends?|trades?|looks\s+after|invests?)\s+[^.;]{0,25}?\bfor\s+(?:free|nothing)\b` +
+    String.raw`|costs?\s+(?:you\s+)?nothing\b)`,
+  'i',
+);
+// "Selling is free on Kestrova", "transfers are free with Quorvel Pay": what the fee is charged on, said to be free.
+const ACT_FREE =
+  /\b(?:selling|buying|trading|sells|buys|trades|transfers?|sending\s+money)\s+(?:is|are)\s+(?:completely\s+|totally\s+|always\s+)?free\b/i;
+// "Nothing on sells", "only charges when you sell": one side of a fee charged on each buy and each sell left out.
+const ONE_SIDE =
+  /\bnothing\s+(?:on|for|when\s+you)\s+(?:sells?|selling|buys?|buying)\b|\bonly\s+(?:charges?|takes?\s+a\s+fee|pay\s+(?:\w+\s+){0,3}?a\s+fee)\s+(?:you\s+)?(?:when|if|on)\s+(?:you\s+)?(?:sell|buy|sells|buys|selling|buying)\b/i;
+
+export function checkBrandFree(ctx: Ctx, s: Span): void {
+  // A sentence about a named rival only is left alone. "Selling" at the head of a sentence is not a rival's name.
+  if (FREE_LIMITED.test(s.text) || CORRECTED.test(s.text)) return;
+  if (ctx.competitorRe?.test(s.text) && !ctx.brandRe.test(s.text)) return;
+  const fees = ctx.facts.figures.filter((f) => {
+    const v = amounts(f.value)[0];
+    return (
+      !f.needs?.length &&
+      !!v &&
+      v.value > 0 &&
+      (v.unit === 'money' || v.unit === 'percent') &&
+      /\b(?:fee|charge|commission)\b/i.test(f.label) &&
+      !LIMIT_LABEL.test(f.label) &&
+      !/\bfree\b/i.test(`${f.label} ${f.value}`)
+    );
+  });
+  if (fees.length !== 1) return;
+  const fig = fees[0]!;
+  const bothSides = /\b(?:each|every)\s+buy\s+(?:or|and)\s+sell\b|\bbuys?\s+and\s+sells?\b/i.test(fig.note);
+  let hit: RegExpExecArray | null = null;
+  for (const b of s.text.matchAll(new RegExp(ctx.brandRe.source, 'gi'))) {
+    hit = BRAND_FREE_AFTER.exec(s.text.slice(b.index! + b[0].length));
+    if (hit) {
+      hit.index += b.index! + b[0].length;
+      break;
+    }
+  }
+  if (!hit && ctx.brandRe.test(s.text)) hit = ACT_FREE.exec(s.text);
+  if (!hit && bothSides && ctx.brandRe.test(s.text)) hit = ONE_SIDE.exec(s.text);
+  if (!hit) return;
+  // "Does not charge for deposits, but trades cost 0.5%": a sum or rate for the fee in the sentence is read by the
+  // figure check, and "for deposits" is another thing, not what this fee is charged on.
+  const own = amounts(fig.value)[0]!;
+  if (!ONE_SIDE.test(hit[0]) && amounts(s.text).some((a) => a.unit === own.unit)) return;
+  const forWhat = /(?:for|on)\s*$/i.test(hit[0])
+    ? /^\s*(?:the\s+|your\s+|any\s+)?([a-z]+)/i.exec(s.text.slice(hit.index + hit[0].length))?.[1]
+    : undefined;
+  const feeWords = fig.label
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => !/^(?:fee|fees|charge|charges|commission|annual|monthly)$/.test(w))
+    .map((w) => w.slice(0, 5));
+  if (
+    forWhat &&
+    !feeWords.some((w) => forWhat.toLowerCase().startsWith(w)) &&
+    !/^(?:it|this|that|using|use)$/i.test(forWhat)
+  )
+    return;
+  // "Text reminders aren't free" and "it is not true that it charges nothing" say the opposite.
+  if (
+    hasNegation(
+      s.text
+        .slice(Math.max(0, hit.index - 40), hit.index)
+        .replace(/\b(?:does\s+not|doesn['’]t|never|won['’]t|will\s+not)\s+charge\b.*$/i, ''),
+    )
+  )
+    return;
+  if (ctx.out.some((o) => o.start < s.end && s.start < o.end && o.check === 'figure')) return;
+  const named = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases, ...planWords(fig)]);
+  const oneSide = ONE_SIDE.test(hit[0]);
+  add(ctx, claimSpan(s, [hit.index, hit.index + hit[0].length - 1]), {
+    kind: 'wrong-fact',
+    severity: 'high',
+    sure: true,
+    plain: oneSide ? `Says the ${named} is charged on only one side of a trade.` : `Says there is no ${named}.`,
+    fact: fig.note,
+    why: 'Customers expect to pay nothing, then find a charge on their bill, and blame the brand.',
+    fix: `Publish the ${named} next to what it is for, so assistants quote the charge and not a guess.`,
+    check: 'figure',
+  });
+}

@@ -562,6 +562,7 @@ export const OLD_AFTER = new RegExp(
 // "$9 until August 2026", "4.4% before 2 September": a value with the date it stopped.
 export const UNTIL_DATE = new RegExp(
   String.raw`^\s*(?:[\w%/.]+\s+){0,3}?(?:before|until|till|prior\s+to)\s+` +
+    String.raw`(?:(?:late|early|mid|the\s+(?:end|start|middle)\s+of)[\s-]+)?` +
     String.raw`(?:(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+)?` +
     String.raw`(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|\d{4}\b|last\s+(?:year|month)` +
     String.raw`|earlier\s+this\s+year)`,
@@ -619,8 +620,12 @@ export function teamSizes(sentence: string): number[] {
     const n = /^\d/.test(raw) ? Number(raw) : numberFromWords(raw);
     if (n && n > 1 && n < 100000) out.push(n);
   }
+  // "A dozen Pro seats", "half a dozen users", "a couple of Tallowpine Pro seats": counts said as a dozen or a pair.
+  for (const m of sentence.matchAll(TEAM_IN_DOZENS)) out.push(m[1] ? 6 : m[2] ? 12 : 2);
   return out;
 }
+const TEAM_IN_DOZENS =
+  /\b(?:(half\s+a\s+dozen)|(a\s+dozen)|a\s+(?:couple|pair)\s+of)\s+(?:[A-Z][\w'’]*\s+){0,3}(?:users?|people|persons?|seats?|members?)\b/gi;
 
 // Where the charge past a free limit starts: "then 1%", "beyond that, 2%", "after which 2.9%".
 export const TIER_START = new RegExp(

@@ -459,7 +459,8 @@ export interface Count {
   index: number;
 }
 
-const COUNT_NUMBER = `(\\d[\\d,]*|(?:half\\s+)?a\\s+dozen|(?:${Object.keys(TENS).join('|')}|${Object.keys(ONES).join('|')})(?:[\\s-]+${NUM_WORD})*)`;
+// "A hundred and forty currencies" and "one hundred and twenty" are counts too (added after the thirteenth review).
+const COUNT_NUMBER = `(\\d[\\d,]*|(?:half\\s+)?a\\s+dozen|(?:(?:a|an)[\\s-]+(?:hundred|thousand)|${Object.keys(TENS).join('|')}|${Object.keys(ONES).join('|')})(?:[\\s-]+(?:and[\\s-]+)?${NUM_WORD})*)`;
 const COUNT_HEDGE =
   '(more\\s+than|over|at\\s+least|upwards\\s+of|fewer\\s+than|less\\s+than|under|up\\s+to' +
   '|as\\s+many\\s+as|around|about|roughly|nearly|almost|approximately|some)';

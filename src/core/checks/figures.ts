@@ -16,7 +16,7 @@ import {
 } from '../text.js';
 import { type Ctx, aboutBrand, add, claimSpan, rivalOnly, sub } from './context.js';
 import { nextSentenceEnd } from './status.js';
-import { CORRECTED, checkFreeClaims } from './free-claims.js';
+import { CORRECTED, checkBrandFree, checkFreeClaims } from './free-claims.js';
 import {
   samePlace,
   figurePlace,
@@ -166,10 +166,15 @@ export function checkLaterPrice(ctx: Ctx, s: Span): void {
   }
 }
 
+/** "The free plan has room for a team of six", "the free tier fits seven people". Added after the thirteenth review. */
+const FREE_LIMIT_ROOM = new RegExp(
+  String.raw`\bfree\s+(?:plan|tier|version)\b[^.;!?]{0,20}?\b(?:has\s+(?:room|space|seats?)\s+for|fits|lets\s+in|takes|holds|seats|works\s+for|is\s+(?:built|made)\s+for)\s+(?:a\s+team\s+of\s+|teams\s+of\s+|groups?\s+of\s+)?(?:up\s+to\s+)?(${NUMBER_WORDS_RE}|\d+)\b(?!\s*(?:%|per\s?cent|percent))`,
+  'i',
+);
 function checkFreeLimitWords(ctx: Ctx, s: Span): void {
-  const m = FREE_LIMIT_WORDS.exec(s.text);
+  const m = FREE_LIMIT_WORDS.exec(s.text) ?? FREE_LIMIT_ROOM.exec(s.text);
   if (!m || negatedBefore(s.text, m.index)) return;
-  const n = numberFromWords(m[1]!);
+  const n = /^\d/.test(m[1]!) ? Number(m[1]) : numberFromWords(m[1]!);
   const fig = ctx.facts.figures.find((f) => /\blimit\b/i.test(f.label) && f.terms.some((t) => /^free\b/i.test(t)));
   const want = fig ? amounts(fig.value).find((a) => a.unit === 'number') : undefined;
   if (!fig || !want || n === undefined || n === want.value) return;
@@ -187,13 +192,20 @@ function checkFreeLimitWords(ctx: Ctx, s: Span): void {
 }
 /** A team said to be past a limit: "too big for the free plan", "can't use the free plan", "outgrows it". */
 const OVER_LIMIT =
-  /\btoo\s+(?:big|large|many)\s+(?:for|to\s+(?:use|fit|stay))\b|\b(?:can['’]?t|cannot|can\s+not|couldn['’]?t|won['’]?t\s+be\s+able\s+to)\s+(?:use|stay\s+on|fit\s+(?:on|in|into))\b|\boutgr(?:ow|ows|own|ew)\b|\b(?:over|past|above|beyond)\s+(?:the|its)\s+(?:free\s+)?(?:limit|cap)\b|\bexceeds?\s+(?:the|its)\b/i;
+  /\btoo\s+(?:big|large|many)\s+(?:for|to\s+(?:use|fit|stay))\b|\b(?:can['’]?t|cannot|can\s+not|couldn['’]?t|won['’]?t\s+be\s+able\s+to)\s+(?:use|stay\s+on|fit\s+(?:on|in|into))\b|\boutgr(?:ow|ows|own|ew)\b|\b(?:over|past|above|beyond)\s+(?:the|its)\s+(?:free\s+)?(?:limit|cap)\b|\bexceeds?\s+(?:the|its)\b|\b(?:won['’]?t|will\s+not|doesn['’]?t|does\s+not|isn['’]?t\s+(?:built|big\s+enough))\s+(?:work|do|fit)?\s*for\b(?!\s+(?:more\s+than|over|above|beyond|upwards\s+of|any\s+team\s+(?:of\s+)?(?:more|over|above)))/i;
+/** An amount the customer holds, said to sit inside a limit: "savings of £90,000 sit fully inside the FSCS limit". */
+const UNDER_LIMIT =
+  /\b(?:inside|within|under|below|beneath)\s+(?:the|its|this|that)\s+(?:[A-Z]{2,}\s+|free\s+|protection\s+|compensation\s+|deposit\s+)*(?:limit|cap|ceiling|threshold)\b|\b(?:all|every\s+(?:pound|penny|euro|dollar))\s+of\s+it\s+(?:is|would\s+be|stays?)\s+(?:covered|protected)\b/i;
 /** A shorter period right after a rate: "0.75% a month", "0.75% every quarter", "0.25% monthly". */
 const RATE_PERIOD_AFTER =
-  /^\s*(?:(?:a|per|each|every)\s+(?<unit>month|quarter|week|day)\b|(?<adj>monthly|quarterly|weekly|daily)\b)/i;
+  /^\s*(?:of\s+(?:your|the|its|their|a|each)\s+(?:[\w'’-]+\s+){0,2}?[\w'’-]+\s+)?(?:(?:a|per|each|every)\s+(?<unit>month|quarter|week|day)\b|(?<adj>monthly|quarterly|weekly|daily)\b)/i;
+/** The same period said first: "Each quarter Brindlemark charges 0.75%", "every month, 0.25% comes off". */
+const RATE_PERIOD_BEFORE = /\b(?:each|every|per)\s+(?<unit>month|quarter|week|day)\b[^.;%]{0,40}$/i;
 /** A stretch said for a total, not a billing period: "for a year", "over one month", "across the whole year". */
 const STRETCH =
   /\b(?:for|over|across|during)\s+(?:a|an|one|the)\s+(?:full\s+|whole\s+|entire\s+)?(?:year|month|week)\b/gi;
+/** "A year of Pro", "one full month of Plus": a stretch named before the plan, not a billing period. */
+const STRETCH_OF = /\b(?:a|one)\s+(?:full\s+|whole\s+)?(?:year|month|quarter|week)\s+of\b/gi;
 const CURRENCY_NAME: Record<string, string> = { $: 'dollars', '£': 'pounds', '€': 'euros' };
 /** "About £9.50", "roughly €11": a conversion said as one, not a price. */
 const CONVERTED =
@@ -318,6 +330,7 @@ function withCorrection(s: Span, c: Span): Span {
 
 export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
   if (!schemeOnly) checkFreeClaims(ctx, s);
+  if (!schemeOnly) checkBrandFree(ctx, s);
   // A scheme-wide figure such as the FSCS limit often sits in a "which protects ... up to" clause after the
   // scheme's name, so it is read across the whole sentence.
   const sentenceWide = ctx.facts.figures.some((f) => f.needs?.length);
@@ -628,7 +641,12 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       const shortPeriod = yearlyRate
         ? found
             .filter(right)
-            .map((a) => ({ a, p: RATE_PERIOD_AFTER.exec(c.text.slice(a.index + a.raw.length)) }))
+            .map((a) => ({
+              a,
+              p:
+                RATE_PERIOD_AFTER.exec(c.text.slice(a.index + a.raw.length)) ??
+                RATE_PERIOD_BEFORE.exec(c.text.slice(0, a.index)),
+            }))
             .find((x) => x.p)
         : undefined;
       if (shortPeriod) {
@@ -637,7 +655,12 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         const unit = (p!.groups!.unit ?? p!.groups!.adj ?? '').toLowerCase().replace(/ly$/, '').replace(/^dai$/, 'day');
         add(
           ctx,
-          claimSpan(c, [m.index, m.index + m[0].length - 1, a.index, a.index + a.raw.length + p![0].length - 1]),
+          claimSpan(c, [
+            m.index,
+            m.index + m[0].length - 1,
+            p!.index > 0 ? p!.index : a.index,
+            a.index + a.raw.length + (p!.index > 0 ? 0 : p![0].length) - 1,
+          ]),
           {
             kind: 'wrong-fact',
             severity: 'high',
@@ -746,6 +769,13 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         found.every((a) => a.unit === 'number' && a.value > want.value)
       )
         continue;
+      // "Savings of £90,000 sit fully inside the FSCS limit": an amount held below the limit, not the limit itself.
+      if (
+        /\b(?:limit|protection|cover|compensation|cap)\b/i.test(fig.label) &&
+        UNDER_LIMIT.test(s.text) &&
+        found.every((a) => a.unit === want.unit && a.value < want.value)
+      )
+        continue;
       // "A joint account is covered up to £240,000": a protection limit counted once for each holder.
       if (
         /\b(?:limit|protection|cover|compensation|guarantee)\b/i.test(fig.label) &&
@@ -850,7 +880,11 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       const flatToo = tieredByVolume(fig) ? FLAT_CLAIM.exec(s.text) : null;
       // "Six months of Plus costs £36": a total over a stretch of time is reported as a total, with the right sum.
       const total =
-        figPer && years && figPer * years > 1 && !perYear(c.text.replace(STRETCH, ' ')) && a.unit === 'money'
+        figPer &&
+        years &&
+        figPer * years > 1 &&
+        !perYear(c.text.replace(STRETCH, ' ').replace(STRETCH_OF, ' ')) &&
+        a.unit === 'money'
           ? want.value * figPer * years * heads
           : 0;
       // "A team of ten on Pro pays $100 a month": the price for a team, with the right sum for that team.

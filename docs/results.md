@@ -146,7 +146,7 @@ reported each line the check missed, filed at the wrong level or described wrong
 line, each with a close answer that must stay quiet, is now a test in
 `tests/reviewer-round5.test.ts`, `tests/reviewer-round6.test.ts`, `tests/reviewer-round7.test.ts`,
 `tests/reviewer-round8.test.ts`, `tests/reviewer-round9.test.ts`, `tests/reviewer-round10.test.ts`,
-`tests/reviewer-round11.test.ts` and `tests/reviewer-round12.test.ts`.
+`tests/reviewer-round11.test.ts`, `tests/reviewer-round12.test.ts` and `tests/reviewer-round13.test.ts`.
 The tenth added a paid feature offered in a list of plan features, a price quoted in another currency
 or for another period, "no limit" on a capped figure, a myth the answer then rebuts, and one card for
 one claim said twice in a sentence. The eleventh added a fee or team total worked out wrong in money
@@ -156,7 +156,13 @@ in new words, and two cards from one rule in one sentence that now quote their o
 added team and period totals worked out for everyone named ("six months for three users"), a team too big
 for the free plan read as a team, not a limit, an old scheme limit said as old, a yearly rate said "a month",
 plan gates and regulator denials in new words, a scheme limit said per account or once for a joint account,
-and facts that sat only in a note: a scheme limit, safeguarding and the EU market. These were small, informal
+and facts that sat only in a note: a scheme limit, safeguarding and the EU market. The thirteenth added team
+totals with counts in words ("a dozen seats") or over a quarter, an amount held under a limit that is not the
+limit, a figure denied or dated that is not a denial of cover ("no longer £85,000; it is £120,000"), a fee with
+its period that is not a promise of returns, a sum worked from the rate in the same sentence ("0.4%, so £1,000
+costs £40"), a limit in another currency, the brand said to charge nothing or only on one side of a trade, plan
+gates, regulator claims and promises in new words, and a card that now gives the yearly total for a yearly team
+price. These were small, informal
 samples, so no rate is given for them. They tune the quick check to the wording found and close
 variants; fresh wording can still slip past, which is what the optional AI read is for.
 
@@ -302,3 +308,9 @@ failing. What it found was fixed as general rules, and every case is a test in `
 - **Meaning.** The checks read wording, not meaning. An answer that implies something wrong without
   saying it will pass.
 - **Size.** 160 answers in total is small. Treat the results as a direction, not a guarantee.
+- **New wording.** Each fresh reviewer still finds false answers the quick check misses. The thirteenth
+  reviewer's first pass, written before seeing any output, left 26 of 176 false lines with no finding on the
+  claim itself (19 with no finding at all, 7 with only the general risk note) and flagged 4 of 116 correct
+  lines. Across that review's follow-up lines too, it was 63 of 260 false lines and 12 of 158 correct ones.
+  Every one of those is fixed and kept as a test, so the next reviewer will find others. The full check is
+  the answer to wording the rules have not seen.

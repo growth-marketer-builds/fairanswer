@@ -105,20 +105,22 @@ export const NUMBER_WORDS = [
 export function spanYears(text: string): number | undefined {
   // "Over two years", "for 18 months", and "six months of Pro".
   const m =
-    /\b(?:over|for|across|during|in|of)\s+(?:the\s+|a\s+|an\s+)?(?:first\s+|full\s+|whole\s+)?(\d+|[a-z]+)[\s-]+(week|month|year)s?\b/i.exec(
+    /\b(?:over|for|across|during|in|of)\s+(?:the\s+|a\s+|an\s+)?(?:first\s+|full\s+|whole\s+)?(\d+|[a-z]+)[\s-]+(week|month|quarter|year)s?\b/i.exec(
       text,
-    ) ?? /\b(\d+|[a-z]+)[\s-]+(week|month|year)s?\s+of\b/i.exec(text);
+    ) ?? /\b(\d+|[a-z]+)[\s-]+(week|month|quarter|year)s?\s+of\b/i.exec(text);
   // "A year of Pro", "one full year of Pro".
   if (!m || (m[1]!.toLowerCase() === 'a' && /^(?:a|an)$/i.test(m[1]!))) {
     const one = /\b(?:a|one)\s+(?:full\s+|whole\s+)?(week|month|year)\s+of\b/i.exec(text);
     if (one) return one[1]!.toLowerCase() === 'week' ? 1 / 52 : one[1]!.toLowerCase() === 'month' ? 1 / 12 : 1;
     if (!m) return undefined;
   }
+  // "For a quarter": three months.
+  if (/^an?$/i.test(m[1]!) && m[2]!.toLowerCase() === 'quarter') return 1 / 4;
   // "For a year", "over an entire month": one of the stretch.
   const n = /^\d+$/.test(m[1]!) ? Number(m[1]) : /^an?$/i.test(m[1]!) ? 1 : NUMBER_WORDS.indexOf(m[1]!.toLowerCase());
   if (!(n > 0)) return undefined;
   const unit = m[2]!.toLowerCase();
-  return unit === 'week' ? n / 52 : unit === 'month' ? n / 12 : n;
+  return unit === 'week' ? n / 52 : unit === 'month' ? n / 12 : unit === 'quarter' ? n / 4 : n;
 }
 export function perYear(text: string): number | undefined {
   const unit = new RegExp(

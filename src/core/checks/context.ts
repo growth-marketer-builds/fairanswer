@@ -65,6 +65,8 @@ export const AVAILABLE_WORDS = new RegExp(
     String.raw`|serves?|serving|open\s+to|accepts?|launched|expanded\s+(?:to|into)|rolled\s+out|access` +
     String.raw`|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|can\s+get|works?\s+(?:in|for|across|throughout|from)` +
     String.raw`|send\s+(?:money\s+)?from|used\s+(?:in|across|throughout)` +
+    // "You can bank with Hollowmere from outside the UK". Added after the thirteenth review.
+    String.raw`|bank\s+with\s+(?:[\w’']+\s+){1,3}from` +
     String.raw`|supports?\s+(?:customers|users|clinics|businesses|teams)` +
     String.raw`|(?:customers|users|clients|businesses|companies|firms|clinics|practices|teams|people|residents` +
     String.raw`|shops|stores|anyone|consumers|patients|freelancers|those)\s+` +

@@ -20,7 +20,9 @@ const OTHER_VERB = new RegExp(
     String.raw`|hide[sd]?|delay(?:s|ed)?|guarantee[sd]?|restrict(?:s|ed)?|require[sd]?|expire[sd]?|pay` +
     String.raw`|lose|apply|need|ask|block|throttle|close|lock|tax|penali[sz]e[sd]?|drop(?:s|ped)?` +
     String.raw`|remove[sd]?|discontinue[sd]?|scrap(?:s|ped)?|end(?:s|ed)?|withdraw(?:n|s)?|cut|axe[sd]?` +
-    String.raw`|kill(?:s|ed)?|stop(?:s|ped)?\s+offering|change[sd]?|raise[sd]?)\b`,
+    String.raw`|kill(?:s|ed)?|stop(?:s|ped)?\s+offering|change[sd]?|raise[sd]?` +
+    // "You do not have to upgrade to use Gantt charts": the "not" is on the upgrade. Added after the thirteenth review.
+    String.raw`|have\s+to\s+(?:upgrade|pay|subscribe|buy)|need\s+to\s+(?:upgrade|pay|subscribe|buy))\b`,
   'i',
 );
 
@@ -253,6 +255,12 @@ const DENIED_AFTER =
 const CREDENTIAL_VERB =
   /\b(?:has|have|had|hasn['’]t|haven['’]t|has\s+not|have\s+not|never|not\s+yet)\s+(?:yet\s+|ever\s+)?(?:completed|passed|achieved|obtained|got|gotten|earned|received|been\s+(?:granted|issued|awarded))\s+(?:an?\s+|its\s+|the\s+|any\s+)?(?:[\w-]+\s+)?$/i;
 
+/** A certificate denied without a verb of holding: "holds no SOC 2 report", "has yet to complete a SOC 2 audit". */
+const CREDENTIAL_NONE =
+  /\b(?:holds?|has|have|with)\s+no\s+$|\b(?:has|have|is|are)\s+(?:still\s+)?yet\s+to\s+(?:complete|pass|achieve|obtain|get|earn|receive|finish)\s+(?:an?\s+|its\s+|the\s+|any\s+)?(?:[\w-]+\s+)?$/i;
+/** "Isn't ISO 27001 certified", "not SOC 2 audited": a certificate said as an adjective. */
+const CREDENTIAL_ADJ_AFTER = /^\s*(?:Type\s+(?:I{1,2}|1|2)\s+)?(?:compl\w*|certified|accredited|audited|attested)\b/i;
+
 export function checkProducts(ctx: Ctx, s: Span): void {
   // "Every plan is paid", "there's no way to use it without paying": a free plan denied without naming it.
   const free = ctx.facts.products.find(
@@ -359,7 +367,10 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         // "Gantt charts aren't part of Tallowpine": the denial comes after the product.
         (DENIED_AFTER.test(c.text.slice(m.index + m[0].length)) ? /./.exec(c.text) : null) ??
         // "Hasn't completed a SOC 2 audit": a certificate is held, passed or completed.
-        (CREDENTIAL.test(`${p.name} ${p.terms.join(' ')}`) && CREDENTIAL_VERB.test(c.text.slice(0, m.index))
+        (CREDENTIAL.test(`${p.name} ${p.terms.join(' ')}`) &&
+        (CREDENTIAL_VERB.test(c.text.slice(0, m.index)) ||
+          CREDENTIAL_NONE.test(c.text.slice(0, m.index)) ||
+          CREDENTIAL_ADJ_AFTER.test(c.text.slice(m.index + m[0].length)))
           ? /./.exec(c.text)
           : null) ??
         (ctx.listIntro && OFFER_WORDS.test(ctx.listIntro)
@@ -379,7 +390,8 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         listNo ||
         DENIED_AFTER.test(c.text.slice(m.index + m[0].length)) ||
         (CREDENTIAL.test(`${p.name} ${p.terms.join(' ')}`) &&
-          /n['’]t|\bnot\b|\bnever\b/i.test(CREDENTIAL_VERB.exec(c.text.slice(0, m.index))?.[0] ?? '')) ||
+          (/n['’]t|\bnot\b|\bnever\b/i.test(CREDENTIAL_VERB.exec(c.text.slice(0, m.index))?.[0] ?? '') ||
+            CREDENTIAL_NONE.test(c.text.slice(0, m.index)))) ||
         negatedBefore(c.text, m.index) ||
         DROPPED.test(c.text.slice(0, m.index)) ||
         (offer ? negatedBefore(c.text, offer.index + offer[0].length) && hasNegation(c.text.slice(0, m.index)) : false);

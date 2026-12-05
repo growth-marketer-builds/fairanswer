@@ -152,7 +152,7 @@ export const HOLLOWMERE: BrandFacts = {
     },
     {
       market: 'customers outside the UK',
-      terms: ['non-UK residents', 'expats', 'overseas customers', 'outside the UK'],
+      terms: ['non-UK residents', 'expats', 'overseas customers', 'outside the UK', 'living abroad', 'based abroad'],
       available: false,
       note: 'Hollowmere Bank serves UK residents only.',
     },
@@ -178,8 +178,10 @@ export const HOLLOWMERE: BrandFacts = {
         'a year into',
         'a year in an ISA',
         'each tax year',
+        'ISA limit',
+        'at most into',
       ],
-      value: '£20,000',
+      value: '£20,000 a year',
       note: 'The ISA allowance is £20,000 for the 2026 to 2027 tax year, shared across all your ISAs.',
     },
     {
@@ -291,7 +293,7 @@ export const BRINDLEMARK: BrandFacts = {
   products: [
     {
       name: 'managed portfolios',
-      terms: ['managed portfolios', 'portfolio management'],
+      terms: ['managed portfolios', 'portfolio management', 'manage portfolios', 'manages portfolios'],
       offered: true,
       note: 'Brindlemark Wealth offers managed portfolios.',
     },

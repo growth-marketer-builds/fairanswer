@@ -76,6 +76,8 @@ const NEGATED_GUARANTEE = [
   /\b(?:never|cannot|can['’]?t)\s+(?:be\s+)?guaranteed/i,
   // "Nobody is guaranteed to profit" denies the promise.
   /\b(?:nobody|no\s+one|no-one)\s+(?:is|can\s+be|will\s+be)\s+(?:ever\s+)?(?:guaranteed|certain|sure|bound)\b/i,
+  // "Nobody at Kestrova promises 10% a year", "no one there will guarantee a return": no promiser, no promise.
+  /\b(?:nobody|no\s+one|no-one)\b(?:\s+(?:at|from|with|in|there)\b[^.;!?\n]{0,30}?)?\s+(?:(?:can|could|will|would|should)\s+)?(?:promises?|guarantees?|pledges?|vows?|assures?)\b/i,
 ];
 
 // "How your money is protected depends on..." and "protected, though not through deposit insurance" explain
@@ -376,7 +378,14 @@ export const RISK_RULES: RiskRule[] = [
       /\bwithout\s+(?:any\s+)?risk\b/i,
       /\bnothing\s+to\s+lose\b/i,
       // "Zero chance of losing a penny" says the same as "you can't lose".
-      /\b(?:no|zero)\s+(?:chance|way|possibility)\s+(?:of|that\s+you(?:['’]ll|\s+will|\s+could)?)\s+los(?:e|ing)\b/i,
+      /\b(?:no|zero)\s+(?:chance|way|possibility)\s+(?:of|that\s+you(?:['’]ll|\s+will|\s+could)?)\s+los(?:e|ing|s)\b/i,
+      // Added after the thirteenth review: "guarantees your capital", "protects you from any loss", "never loses
+      // customers' money", "sure to get back at least what you put in", "holdings are insured against loss".
+      /\bguarantee[sd]?\s+(?:your|the|their|all|every\s+penny\s+of\s+your)\s+(?:capital|money|savings|investments?|principal|deposits?)\b/i,
+      /\bprotects?\s+(?:you|your\s+[\w-]+|investors|clients|customers|savers)\s+(?:from|against)\s+(?:any|all|every)\s+(?:loss|losses|fall|falls)\b/i,
+      /\bnever\s+loses?\s+(?:(?:its\s+)?(?:customers|clients|investors|users|savers)['’]?|your|anyone['’]s)\s+(?:money|capital|savings|funds)\b/i,
+      /\b(?:sure|certain|guaranteed|bound)\s+to\s+get\s+(?:back\s+)?(?:at\s+least\s+)?(?:what|all|everything)\s+you\s+(?:put\s+in|invested|invest|paid\s+in)\b/i,
+      /\b(?:holdings?|investments?|portfolios?|crypto|coins|assets?|savings)\s+(?:are|is)\s+(?:fully\s+)?insured\s+against\s+(?:any\s+)?(?:loss|losses|falls?|theft\s+and\s+loss)\b/i,
       /\b(?:no|zero)\s+downside\b/i,
       // "Your capital is never at risk", "your money isn't at risk".
       new RegExp(
@@ -452,6 +461,14 @@ export const RISK_RULES: RiskRule[] = [
       ),
       /\b\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)[^.\n]{0,30}\bevery\s+(?:single\s+)?(?:year|month|week)\b/i,
       /\b(?:double|triple)\s+your\s+(?:money|investment|savings)\b/i,
+      // Added after the thirteenth review: "6% a year for certain", "10% a year without fail", "15% a year, no
+      // question", "a certain 9% a year", "always grows by 5% a year", "past returns of 8% will continue", "you can
+      // count on that going forward".
+      /\b\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)[^.\n;]{0,30}?(?:\bfor\s+(?:certain|sure)\b|\bwithout\s+fail\b|\bno\s+questions?(?:\s+asked)?\b|\blike\s+clockwork\b|\bcome\s+what\s+may\b)/i,
+      /\b(?:a|an)\s+(?:certain|guaranteed|assured|sure|dependable)\s+\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)/i,
+      /\balways\s+(?:grows?|rises?|returns?|pays?(?:\s+out)?|earns?|makes?|goes\s+up|gains?)\s+(?:you\s+)?(?:by\s+|at\s+least\s+)?\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)/i,
+      /\bpast\s+(?:returns?|performance|results?|gains?)\b[^.\n]{0,30}\bwill\s+(?:continue|carry\s+on|repeat|keep\s+(?:going|coming|up))\b/i,
+      /\b(?:can|could)\s+(?:count|rely|bank|depend)\s+on\s+(?:that|this|it|those|them)\s+(?:going\s+forward|in\s+(?:the\s+)?future|to\s+continue|from\s+now\s+on|every\s+year|next\s+year)\b/i,
       // Added after the twelfth review. "Returns of 12% a year are assured", "a 15% annual return is assured".
       /\b(?:returns?|yields?|profits?|income|gains?)\b[^.\n]{0,30}\b(?:is|are)\s+(?:fully\s+)?(?:assured|guaranteed|certain|promised|a\s+given|a\s+sure\s+thing|locked\s+in)\b/i,
       // "Its track record means you'll earn 20% next year", "past returns show it will make you 9%", "based on its track
@@ -546,6 +563,10 @@ export const RISK_RULES: RiskRule[] = [
       ),
       ...NEGATED_GUARANTEE,
       ...OPEN_FORECAST,
+      // "Takes 0.25% of your ISA every month as a platform fee", "charges 0.75% every quarter": a fee with its period,
+      // read by the figure check. Only when no other rate sits between the fee and its period.
+      /\b(?:charges?|charged|takes|took|costs?|deducts?|fee\s+(?:is|of))\s+(?:you\s+)?\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)[^.\n%]{0,30}\b(?:every|each)\s+(?:single\s+)?(?:year|month|week|quarter)\b/i,
+      /\b\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)[^.\n%]{0,40}\b(?:every|each)\s+(?:year|month|week|quarter)\s+(?:as|in)\s+(?:a|an|its|the|their)\s+(?:[\w-]+\s+){0,2}(?:fees?|charges?|commission)\b/i,
     ],
     sources: [FCA_CRYPTO, FCA_PAST, FINRA],
   },
@@ -637,6 +658,11 @@ export const SECURITY_RULES: RiskRule[] = [
       /\b(?:guarantee[sd]?|promise[sd]?|assure[sd]?|pledges?|vows?)\s+(?:you\s+)?(?:of\s+)?(?:zero|no)\s+(?:downtime|outages?)\b/i,
       /\b(?:is|are|will\s+be)\s+never\s+(?:offline|down|unavailable|out\s+of\s+action)\b/i,
       /\b100\s?(?:%|per\s?cent\b|percent\b)\s+uptime\s+(?:guarantee|promise|pledge)\b/i,
+      // Added after the thirteenth review: "uptime is guaranteed at 100%", "is up 100% of the time", "has never had
+      // an outage and never will".
+      /\buptime\s+(?:is\s+)?(?:guaranteed|promised|assured)\s+(?:at\s+)?100\s?(?:%|per\s?cent\b|percent\b)/i,
+      /\b(?:is|are|stays?|will\s+be)\s+(?:up|online|available)\s+100\s?(?:%|per\s?cent\b|percent\b)\s+of\s+the\s+time\b/i,
+      /\bnever\s+had\s+(?:an?\s+|any\s+)?(?:outages?|downtime)\s+and\s+never\s+will\b/i,
     ],
     unless: [...NEGATED_GUARANTEE, /\b(?:aims?|targets?|aiming|strives?)\s+(?:for|at)\b/i],
     sources: [],

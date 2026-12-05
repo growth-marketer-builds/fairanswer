@@ -35,10 +35,13 @@ const close = (a: number, b: number) => Math.abs(a - b) <= Math.max(0.01, 0.005 
 /** Months named in the sentence: "two years" is 24, "half a year" is 6, "18 months" is 18. */
 function monthsSaid(text: string): number[] {
   const out: number[] = [];
-  for (const m of text.matchAll(new RegExp(`\\b(\\d+|${NUMBER_WORDS_RE})[\\s-]+(month|year)s?\\b`, 'gi'))) {
+  for (const m of text.matchAll(new RegExp(`\\b(\\d+|${NUMBER_WORDS_RE})[\\s-]+(month|quarter|year)s?\\b`, 'gi'))) {
     const n = /^\d/.test(m[1]!) ? Number(m[1]) : numberFromWords(m[1]!);
-    if (n && n > 0) out.push(m[2]!.toLowerCase() === 'year' ? 12 * n : n);
+    const u = m[2]!.toLowerCase();
+    if (n && n > 0) out.push(u === 'year' ? 12 * n : u === 'quarter' ? 3 * n : n);
   }
+  // "For a quarter", "over one full quarter": three months. "A quarter of a percent" is a share, not a stretch.
+  if (/\b(?:a|one)\s+(?:full\s+|whole\s+)?quarter\b(?!\s+of\b)/i.test(text)) out.push(3);
   if (/\bhalf\s+a\s+year\b/i.test(text)) out.push(6);
   if (/\b(?:a|one)\s+(?:full\s+|whole\s+)?year\b/i.test(text)) out.push(12);
   return out;
@@ -138,12 +141,19 @@ export function checkWorkedSums(ctx: Ctx, s: Span): void {
   });
   if (pctFees.length && sums.length >= 2 && CHARGE_WORD.test(s.text) && !NOT_A_RATE.test(s.text)) {
     // A rate said in the sentence is read by the figure check; a sum worked from another rate is not this one.
+    // "0.4%, so £1,000 costs £40": a rate said in the sentence is worked through only when it is the brand's own, so
+    // the sum is checked against the rate the answer gave. Another rate is the figure check's to read.
     const saidRates = all.filter((a) => a.unit === 'percent');
+    const own = pctFees.filter((f) => saidRates.some((r) => close(r.value, amounts(f.value)[0]!.value)));
     const sym = symbolOf(sums[0]!);
-    if (!saidRates.length && sums.every((a) => symbolOf(a) === sym)) {
+    if (
+      (!saidRates.length ||
+        (own.length && saidRates.every((r) => own.some((f) => close(r.value, amounts(f.value)[0]!.value))))) &&
+      sums.every((a) => symbolOf(a) === sym)
+    ) {
       const base = sums.reduce((x, y) => (y.value > x.value ? y : x));
       const fees = sums.filter((a) => a !== base && a.value < base.value);
-      const rates = pctFees.map((f) => ({ f, rate: amounts(f.value)[0]!.value / 100 }));
+      const rates = (saidRates.length ? own : pctFees).map((f) => ({ f, rate: amounts(f.value)[0]!.value / 100 }));
       // Any sum in the sentence, or the part past a free allowance ("£3 on the £200 over the limit"), can be the base.
       const bases = sums.flatMap((x) => [
         x.value,

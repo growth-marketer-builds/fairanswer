@@ -107,6 +107,10 @@ words and "%" written as "percent", so a rule that only matches one phrasing sho
 catches a mistake in the words your facts use and the common ways of saying it; the full check reads for
 meaning. Every run, and every answer key correction, is in [the results](docs/results.md).
 
+Fresh reviewers who write their own answers still find gaps. The latest one's first pass left 26 of 176 false
+answers with no finding on the claim, and flagged 4 of 116 correct ones. Each line found is fixed and kept as
+a test, but new wording will keep getting past the quick check, which is what the full check is for.
+
 ```sh
 npm test                 # unit tests
 npm run bench            # the practice regression set
