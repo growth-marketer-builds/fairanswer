@@ -339,9 +339,14 @@ export function ownRe(fig: Figure): RegExp {
     const named = (fig.scope ?? []).filter((w) => !placesIn(w).length);
     // An uptime promise is named by its head noun, whatever percentage comes with it: "a 99.5% uptime SLA".
     const head = /\buptime\b/i.test(fig.label) ? [anyWord(['uptime', 'SLA', 'service level agreement']).source] : [];
+    // "£4 fixed + 0.33%": the first word of a fee's name, right after an amount, names that fee.
+    const lead = /^([A-Za-z]{4,})\s+(?:[a-z]+\s+)?(?:fee|charge|commission)$/i.exec(fig.label.trim())?.[1];
+    if (lead && !/^(?:annual|monthly|yearly|total|standard)$/i.test(lead))
+      head.push(String.raw`(?<=\d%?\s?)${lead.toLowerCase()}(?![A-Za-z])`);
     re = new RegExp(
       [
-        anyWord(fig.terms).source,
+        // "Custom orders" names the "custom order" fee: a fact's words match their plural too.
+        anyWord(fig.terms.flatMap((t) => (/[a-rt-z]$/i.test(t) && /\s/.test(t) ? [t, `${t}s`] : [t]))).source,
         ...head,
         ...(fig.plans?.length ? [planSource(fig.plans)] : []),
         ...(named.length ? [scopeSource(named)] : []),
@@ -755,6 +760,10 @@ export function boundTo(ctx: Ctx, text: string, at: number): Figure | undefined 
  * A figure named by its own words comes before one matched only by a common word such as "costs", so in
  * "the Team plan costs $15 and the Business plan is $59", $15 is the Team price and $59 the Business price.
  */
+// A fee named only by a common phrase, such as "trading fee" or "commission".
+export const GENERIC_FEE =
+  /^(?:(?:trading|transaction|trade|platform|account|service|standard)\s+)?(?:fees?|charges?|commissions?|costs?)$/i;
+
 export function nearest<T extends { index: number; raw: string }>(
   ctx: Ctx,
   fig: Figure,
@@ -763,7 +772,12 @@ export function nearest<T extends { index: number; raw: string }>(
 ): T[] {
   const spots = (g: Figure): { tier: number; at: (readonly [number, number])[] } => {
     const own = ownSpots(g, text);
-    if (own.length) return { tier: 0, at: own };
+    // "Custom orders carry a 2.5% trading fee": a fact named by its own thing ("custom orders") outranks one named only
+    // by a common fee phrase ("trading fee") that several facts could share.
+    const common = (x: readonly [number, number]) => GENERIC_FEE.test(text.slice(x[0], x[1]));
+    const own1 = own.filter((x) => !common(x));
+    if (own1.length) return { tier: 0, at: own1 };
+    if (own.length) return { tier: 0.5, at: own };
     const words = priceWords(g);
     return {
       tier: 1,

@@ -221,6 +221,8 @@ export function checkBrandFree(ctx: Ctx, s: Span): void {
   if (!hit && ctx.brandRe.test(s.text)) hit = ACT_FREE.exec(s.text);
   if (!hit && bothSides && ctx.brandRe.test(s.text)) hit = ONE_SIDE.exec(s.text);
   if (!hit) return;
+  if (/\bcommission/i.test(hit[0]) && !/\b(?:commission|trad(?:e|ing))/i.test(`${fig.label} ${fig.terms.join(' ')}`))
+    return;
   // "Does not charge for deposits, but trades cost 0.5%": a sum or rate for the fee in the sentence is read by the
   // figure check, and "for deposits" is another thing, not what this fee is charged on.
   const own = amounts(fig.value)[0]!;

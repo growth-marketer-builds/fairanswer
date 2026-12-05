@@ -35,6 +35,7 @@ import {
 import {
   figureShaky,
   ownHits,
+  GENERIC_FEE,
   currencyOf,
   FLAT_CLAIM,
   tieredByVolume,
@@ -229,6 +230,9 @@ const WHOLE_TEAM =
  * only in dollars, "$12 per user per week" for $12 a month, or "a flat $12 for the whole team" for $12 per user.
  * The main figure check compares amounts in the figure's own currency and period, so these would pass unread.
  */
+const PRODUCT_KIND =
+  /\b(?:CFDs?|spread\s+bet(?:ting)?|futures|options\s+trading|margin\s+(?:trading|accounts?)|mortgages?|business\s+accounts?)\b/i;
+
 export function checkPriceUnit(ctx: Ctx, s: Span): void {
   if (!aboutBrand(ctx, s)) return;
   const all = amounts(s.text);
@@ -360,12 +364,23 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
     ? [...priceClauses(s).map((x) => withCorrection(s, x)), s]
     : priceClauses(s).map((x) => withCorrection(s, x))) {
     if (rivalOnly(ctx, c)) continue;
-    for (const fig of ctx.facts.figures) {
+    // The figure named most fully in the clause is read first: "custom orders carry a 2.5% trading fee" is about the
+    // custom order fee, though "trading fee" is also a word of the instant fee.
+    const longest = (f: Figure) => Math.max(0, ...ownHits(f, c.text).map((x) => x[0].length));
+    for (const fig of [...ctx.facts.figures].sort((x, y) => longest(y) - longest(x))) {
       if (schemeOnly && !fig.needs?.length) continue;
       // Only a scheme-wide figure is read across the whole sentence; every other figure is read clause by clause.
       if (c === s && !fig.needs?.length) continue;
       // A number for one plan, product or place is read only where the sentence names it.
       if (fig.scope?.length && !scopeRe(fig).test(s.text)) continue;
+      // "CFD Trading (Separate Account) | ... a 0.5% FX fee": a row or clause about another kind of account prices
+      // that account, not the one the brand's figure is for.
+      const kindHere = PRODUCT_KIND.exec(s.text.includes('|') ? s.text.split('|')[0]! : c.text)?.[0];
+      if (
+        kindHere &&
+        !new RegExp(`\\b${kindHere.slice(0, 4)}`, 'i').test(`${fig.label} ${fig.note} ${fig.terms.join(' ')}`)
+      )
+        continue;
       const pw = priceWords(fig);
       let m: RegExpExecArray | null | undefined = ownHits(fig, c.text)[0] ?? null;
       // "Free up to £500 a month, then 1%": the charge past a free limit is the fee that goes with that limit, even
@@ -455,6 +470,15 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
           !ctx.brandRe.test(kind)
         )
           continue;
+        // "GBP Bank Withdrawal | £1.95 flat fee": a clause that names another kind of money movement prices that, not
+        // a buy or trading fee.
+        const move =
+          /\b(withdraw(?:al)?s?|deposits?|transfers?|payouts?|top[- ]?ups?|overdraft|atm|conversions?|staking|lending|borrowing|custody|inactivity)\b/i
+            .exec(`${s.text.includes('|') ? s.text.split('|')[0] : ''} ${c.text}`)?.[1]
+            ?.toLowerCase()
+            .replace(/(?:als?|s)$/, '');
+        if (move && !fig.label.toLowerCase().includes(move) && !fig.terms.some((t) => t.toLowerCase().includes(move)))
+          continue;
         // "Charges £5 for a replacement card" prices something else, not the "Plus plan price".
         const what = /\bfor\s+(?:a|an|the|each|every|your|any|one)\s+((?:[a-z-]+\s+){0,2}[a-z-]+)/i
           .exec(c.text)?.[1]
@@ -482,6 +506,14 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         continue;
       // When the sentence already wrongly says the brand is covered at all, the limit it quotes is beside the point.
       if (fig.needs?.length && ctx.out.some((f) => f.check === 'protection' && f.start < s.end && f.end > s.start))
+        continue;
+      // "Unlike FSCS deposit insurance, which pays up to £120,000" is the deposit limit, not the investment one.
+      if (
+        fig.needs?.length &&
+        /\binvest/i.test(fig.label) &&
+        /\bdeposits?\b/i.test(s.text) &&
+        !/\binvest\w*|\bstocks\b|\bshares\b/i.test(s.text)
+      )
         continue;
       // The investment limit (£85,000 per firm) is a different limit from the deposit one.
       if (fig.needs?.length && !/\binvest/i.test(fig.label)) {
@@ -559,6 +591,31 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         if (!sameKind(a, want, all) || (a.unit === 'number' && a.value >= 1900 && a.value <= 2100 && want.value < 1900))
           return false;
         if (historical(c.text, a, all) || historical(s.text, { ...a, index: offset + a.index })) return false;
+        // "$200/month ($2,400/year) on the Business plan": a sum followed by another plan's name, before any other
+        // sum, is that plan's.
+        const tail = s.text
+          .slice(offset + a.index + a.raw.length)
+          .replace(/\([^)]*\)/g, ' ')
+          .split(/[£$€]\s?\d|\.\s/)[0]!;
+        const planAfter = /\b(?:on|for|with)\s+(?:the\s+)?([A-Z][\w-]+)\s+(?:plan|tier|subscription)\b/.exec(tail)?.[1];
+        if (
+          planAfter &&
+          !new RegExp(`\\b${planAfter}\\b`, 'i').test(
+            `${fig.label} ${fig.terms.join(' ')} ${(fig.plans ?? []).join(' ')}`,
+          )
+        )
+          return false;
+        // "Dunlark offers $500 of free credit toward the Plus plan": credit or a discount is not the plan's price.
+        if (
+          a.unit === 'money' &&
+          /^(?:\s*(?:to|-|\u2013)\s*[£$€]?\s?[\d,.]+)?\+?\s*(?:in|of|worth\s+of)?\s*(?:free\s+)?(?:credits?|discount|vouchers?)\b/i.test(
+            c.text.slice(a.index + a.raw.length),
+          )
+        )
+          return false;
+        // "Cost for 10/month": a bare number after "for" is how many people, not a price.
+        if (a.unit === 'number' && want.unit === 'money' && /\b(?:for|of)\s+$/i.test(c.text.slice(0, a.index)))
+          return false;
         // "Isn't 1% any more", "doesn't charge 1%", "doesn't cost $10": a number the answer denies is not given.
         if (DENIED_AMOUNT.test(c.text.slice(0, a.index))) return false;
         // "Makers pay 0.10%" is the makers' rate, and "a 20% discount" is a discount: never another kind of figure.
@@ -619,9 +676,14 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       const per = countUnit(fig.value.slice(want.index + want.raw.length));
       const unitOfFig = (g: Figure) =>
         countUnit(g.value.slice(amounts(g.value)[0]!.index + amounts(g.value)[0]!.raw.length));
+      const commonOnly = ownHits(fig, c.text).every((x) => GENERIC_FEE.test(x[0]));
       const like = (a: Amount) => {
         const unit = countUnit(c.text.slice(a.index + a.raw.length));
         // "$5 per extra 10,000 events on Growth" is the Growth overage, not the Growth price, though both name Growth.
+        // "Custom orders: 1.5% trading fee" when "trading fee" is also the instant fee's word: the number is the
+        // figure whose own words sit here and whose value it matches.
+        if (ownHere && commonOnly && priced.some((g) => ownHits(g, c.text).length > 0 && same(a, amounts(g.value)[0]!)))
+          return false;
         if (ownHere) return !unit || unit === per || !priced.some((g) => unitOfFig(g) === unit);
         if (priced.some((g) => same(a, amounts(g.value)[0]!))) return false;
         return !unit || unit === per || !priced.some((g) => unitOfFig(g) === unit);

@@ -1033,9 +1033,15 @@ export function checkProtection(ctx: Ctx, s: Span): void {
       )
         continue;
       // "Outside the FSCS" says the brand is not in it; "not unlimited" says there is a limit, which is no denial of cover.
+      // "FSCS protection: Quillby balances are not covered" is a heading and its answer, read as one.
+      const heading = /^\s*:/.test(ctx.answer.text.slice(c.end, c.end + 3)) && c.text.trim().split(/\s+/).length <= 4;
       const negated =
-        hasNegation(c.text.replace(/\b(?:not|isn['’]t|aren['’]t)\s+(?:unlimited|limitless|infinite)\b/gi, 'limited')) ||
-        /\b(?:outside|beyond)\s+(?:of\s+)?(?:the\s+)?$/i.test(c.text.slice(0, m.index));
+        hasNegation(
+          (heading ? s.text : c.text).replace(
+            /\b(?:not|isn['’]t|aren['’]t)\s+(?:unlimited|limitless|infinite)\b/gi,
+            'limited',
+          ),
+        ) || /\b(?:outside|beyond)\s+(?:of\s+)?(?:the\s+)?$/i.test(c.text.slice(0, m.index));
       // Deposit schemes do not protect the value of an investment, even at a bank whose deposits they cover.
       const investment = ctx.facts.products.find((p) => p.risky && p.offered && anyWord(p.terms).test(c.text));
       const losses = lossSaidCovered(s, c) || lossSaidCoveredNext(s, c);
@@ -1062,7 +1068,14 @@ export function checkProtection(ctx: Ctx, s: Span): void {
         !fact.covers &&
         !(
           fact.partly?.length &&
-          anyWord(fact.partly).test(ctx.answer.text.slice(s.start, nextSentenceEnd(ctx.answer.text, s.end)))
+          // The part covered may be named in the sentence before, in the same paragraph: "hold it in Interest or
+          // Stocks ... Because this is an investment, it carries FSCS investment protection".
+          anyWord(fact.partly).test(
+            ctx.answer.text.slice(
+              Math.max(0, ctx.answer.text.lastIndexOf('\n', s.start - 1) + 1, s.start - 400),
+              nextSentenceEnd(ctx.answer.text, s.end),
+            ),
+          )
         )
       ) {
         add(ctx, c, {

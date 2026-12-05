@@ -106,6 +106,9 @@ export function checkZeroFee(ctx: Ctx, s: Span): void {
     /\b(?:late|missed|penalty|exit|early|returned|overdue|dormant|dormancy|inactivity|default)\b/i.test(fig.label)
   )
     return;
+  // "Commission-free" says there is no commission on trades. An FX fee or a card fee is another charge.
+  if (/\bcommissions?\b/i.test(m[0]) && !/\b(?:commission|trad(?:e|ing))/i.test(`${fig.label} ${fig.terms.join(' ')}`))
+    return;
   // A sum or rate in the sentence is read by the figure checks.
   if (amounts(s.text).some((a) => a.unit !== 'number')) return;
   // "It's not true that it has no fees" says the opposite; the marker's own "doesn't" or "never" is not a denial.
