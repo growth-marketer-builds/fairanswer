@@ -380,9 +380,18 @@ export function figureVariants(terms: string[], names: string[] = []): string[] 
       out.add(verb).add(`${head}s${rest}`).add(`${head!.replace(/e$/, '')}ing${rest}`);
     }
   }
+  // "Late fee" is said as "late payments cost £8" or "£8 per missed payment": a fee named by what triggers it.
+  for (const t of [...out]) for (const [re, said] of SAID_AS) if (re.test(t)) for (const w of said) out.add(w);
   for (const t of [...out]) for (const v of productVariants(t)) out.add(v);
   return [...out];
 }
+
+const SAID_AS: [RegExp, string[]][] = [
+  [/^late(?:\s+payment)?\s+(?:fees?|charges?)$/, ['late payment', 'late payments', 'missed payment', 'missed payments', 'paying late', 'pay late', 'payment is late']],
+  [/^(?:exit|early\s+(?:exit|termination|repayment|cancellation))\s+(?:fees?|charges?)$/, ['leave early', 'leaving early', 'early exit', 'exit early', 'end the contract early', 'break the contract', 'early termination', 'switch away early']],
+  [/^cancell?ation\s+(?:fees?|charges?)$/, ['cancel', 'cancelling', 'canceling', 'cancellation']],
+  [/^overdraft\s+(?:fees?|charges?)$/, ['overdrawn', 'go overdrawn', 'overdraw']],
+];
 
 const RATE_WORDS = /\b(?:interest|aer|apr|apy|yield|return)\b/gi;
 const PLAN_WORDS = /\b(?:plan|tier|subscription|package|membership)\b/gi;

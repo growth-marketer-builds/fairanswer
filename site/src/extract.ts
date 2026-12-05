@@ -55,6 +55,8 @@ const TRAILING = /\s+(?:costs?|is|are|was|will\s+cost|at|from|for|only|just|now|
 // Words that make the number a limit: "Free ATM withdrawals up to £400".
 const LIMIT_WORDS = /\s+(?:up\s+to|upto|max(?:imum)?(?:\s+of)?|limit(?:ed)?\s+(?:of|to|at)|capped\s+at|no\s+more\s+than)\s*$/i;
 // Words that make the number an earlier value of the one before it: "(was £3.99)", "previously £300".
+const LAUNCH_AT = /\b(?:launched|introduced|started|debuted|went\s+live|came\s+out|first\s+(?:sold|offered))\b[^.!?]{0,40}?\bat\s*$/i;
+const LATER_CHANGE = /\b(?:rose|went\s+up|increased|has\s+(?:since\s+)?(?:risen|gone\s+up|increased|changed|dropped|fallen)|changed|was\s+(?:raised|cut|lowered|increased)|dropped|fell|came\s+down)\b/i;
 const PREVIOUS = /(?:\bwas|\bwere|\bused\s+to\s+(?:be|charge|cost)|\bpreviously|\bformerly|\boriginally|\b(?:up|down|reduced|increased|raised|lowered|dropped|changed|rising|falling|cut)\s+(?:it\s+|them\s+)?from)\s*:?\s*$/i;
 // "$9 until August 2026", "4.4% AER before 2 September 2026": a value with the date it stopped applying.
 const UNTIL_DATE = /^\s*(?:[\w%/.]+\s+){0,4}?(?:before|until|till|prior\s+to)\s+(?:(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|\d{4}\b|last\s+(?:year|month))/i;
@@ -212,6 +214,8 @@ export function tidyLabel(lab: string): string {
   if (offers) l = offers[1]!;
   const least = /^(.+?)\s+of\s+at\s+least(?:\s+(?:price|fee))?$/i.exec(l);
   if (least) l = `Minimum ${least[1]!.toLowerCase()}`;
+  // "After that a late fee", "So the monthly price": a linking word before the thing priced is not part of its name.
+  l = l.replace(/^(?:so|then|next|also|plus|otherwise|instead|now|after\s+(?:that|this|which)|after\s+(?:\d+|a|one|two|three)\s+(?:days?|weeks?|months?|years?))\s*,?\s+(?=(?:a|an|the|every|each|any|our|your)\s)/i, '');
   l = l.replace(/^(?:a|an|the|every|each|any|our|your)\s+/i, '');
   l = l.replace(/\s+(?:runs|costs?|is|are|applies|starts)(?=\s+(?:price|fee)$|$)/i, '');
   if (/^(?:it|its|about|on|when|have|has|had|so|which|that|this|there|they|we|then|second|third|fourth|both|also|per)\b/i.test(l)) return '';
@@ -512,6 +516,29 @@ function denied(line: string): string[] {
     }
     if (TIME_RULE.test(item)) continue;
     if (item.split(/\s+/).length <= 4 && !NOT_A_PRODUCT.test(item) && !/\b(?:required|needed|problem|worries|questions|surprises|strings)\b/i.test(item)) push(item);
+  }
+  // "No futures, no options and no margin trading": a list where each item has its own "no".
+  for (const m of line.matchAll(/(?:^|[.;!?]\s+|[•·|]\s*)No\s+([a-z][^.;!?]{2,140}?)\s*(?=[.;!?]|$)/g)) {
+    const pieces = m[1]!.split(/\s*,\s*(?:and\s+|or\s+|nor\s+)?|\s+(?:and|or|nor)\s+/);
+    if (pieces.length < 2 || !pieces.slice(1).every((x) => /^no\s+[a-z]/i.test(x))) continue;
+    for (const raw of pieces) {
+      const item = raw.replace(/^no\s+/i, '').trim();
+      if (item && item.split(/\s+/).length <= 4 && !NOT_A_PRODUCT.test(item) && !COUNTRIES.some((c) => countryRe(c).test(item))) push(item);
+    }
+  }
+  // "What we do not offer: cryptocurrencies, options, futures, margin lending or CFDs": a denial that leads a list.
+  for (const m of line.matchAll(/\b(?:do(?:es)?\s+not|do(?:es)?n['’]t|never|not)\s+(?:offer|sell|provide|support|do|include|have)\s*(?:\*\*)?\s*:\s*(?:\*\*)?\s*([^.;!?]{3,200})/gi)) {
+    for (const raw of m[1]!.split(/\s*,\s*(?:and\s+|or\s+|nor\s+)?|\s+(?:and|or|nor)\s+/)) {
+      const item = raw.trim().replace(/^(?:and|or|nor)\s+/i, '').replace(/^(?:no|not|any|a|an)\s+/i, '');
+      if (item && item.split(/\s+/).length <= 4 && /[a-z]/i.test(item) && !NOT_A_PRODUCT.test(item) && !COUNTRIES.some((c) => countryRe(c).test(item))) push(item);
+    }
+  }
+  // "A pension (SIPP) is coming soon but is not available today": not offered yet, by either name.
+  for (const m of line.matchAll(/(?:^|[.;:!?]\s+)(?:(?:[Aa]n?|[Tt]he|[Oo]ur)\s+)?([A-Za-z][\w&'’ -]{1,40}?)(?:\s+\(([A-Z][\w&-]{1,12})\))?\s+(?:is|are)\s+(?:coming\s+soon|launching\s+(?:soon|later|next\s+\w+|in\s+\w+)|on\s+(?:the|its)\s+way|not\s+(?:yet\s+)?(?:live|launched)|in\s+development)\b/g)) {
+    const item = m[1]!.trim();
+    if (item.split(/\s+/).length > 5 || NOT_A_PRODUCT.test(item) || /^(?:it|this|that|they|we)$/i.test(item) || COUNTRIES.some((c) => countryRe(c).test(item))) continue;
+    push(/^[A-Z][a-z]+(?:\s+[a-z]|$)/.test(item) ? item.charAt(0).toLowerCase() + item.slice(1) : item);
+    if (m[2]) push(`${/^[AEIOU]/.test(m[2]) ? 'an' : 'a'} ${m[2]}`);
   }
   // "We do not pay interest on balances": paying interest is a product, though "interest" alone is a charge.
   for (const m of line.matchAll(/\b(?:do(?:es)?\s+not|do(?:es)?n['’]t|never)\s+(?:pay|offer|give|earn)\s+(?:any\s+)?(interest\s+on\s+[a-z][a-z\s]{2,30}?)(?=\s*(?:[.;,!?]|$|\s+(?:and|or|but)\b))/gi)) push(m[1]!.trim());
@@ -1130,7 +1157,11 @@ export function extractFacts(text: string): Extracted {
       // "The old US monthly price of $14.99 has been retired": an old value, of the row its words name.
       const oldLead = OLD_LEAD.exec(sentLead);
       const oldAfter = OLD_AFTER.test(line.slice(at + a[0].length));
-      if (PREVIOUS.test(line.slice(Math.max(0, at - 30), at).replace(/[([]\s*$/, '')) || untilDate || pastSentence || ((oldLead || oldAfter) && out.figures.length > 0)) {
+      // "It launched in January 2026 at $2.99 but the price rose in September": a launch price the sentence says has
+      // since changed is an old value.
+      const sentRest = line.slice(at + a[0].length).split(/[.!?](?:\s|$)/)[0] ?? '';
+      const launchOld = LAUNCH_AT.test(sentLead) && LATER_CHANGE.test(sentRest) && out.figures.length > 0;
+      if (PREVIOUS.test(line.slice(Math.max(0, at - 30), at).replace(/[([]\s*$/, '')) || untilDate || pastSentence || launchOld || ((oldLead || oldAfter) && out.figures.length > 0)) {
         const was = a[0].trim();
         // "US monthly": every word must be in the row's name, and a place must be the row's place.
         const quals = (oldLead?.[1] ?? '').trim().split(/\s+/).filter((w) => w.length >= 2 && !/^(?:the|a|an|our|its|their|your|plan)$/i.test(w));
@@ -1158,7 +1189,9 @@ export function extractFacts(text: string): Extracted {
           .slice(-4)
           .filter((f) => !f.was && (f.value.split(' ')[0]!.replace(/[\d.,]/g, '') === was.replace(/[\d.,]/g, '')) && (!/per\s+\w+/i.test(unitOf(was).split('|')[1]!) || f.value.toLowerCase().includes(unitOf(was).split('|')[1]!)))
           .sort((x, y) => Math.abs(Math.log(num(x.value) / wasNum)) - Math.abs(Math.log(num(y.value) / wasNum)))[0];
-        const row = qualRow ?? named ?? (byFirst.length === 1 ? byFirst[0] : undefined) ?? near ?? last;
+        // A launch price goes with the price said just before it in the same passage ("Plus costs $4.99. It launched at $2.99").
+        const launchRow = launchOld ? [...out.figures].reverse().find((f) => !f.was && line.slice(0, at).includes(f.value.split(' ')[0]!)) : undefined;
+        const row = qualRow ?? named ?? launchRow ?? (byFirst.length === 1 ? byFirst[0] : undefined) ?? near ?? last;
         if (row && was !== row.value.split(' ')[0] && !row.was.split(/,\s*/).includes(was)) row.was = row.was ? `${row.was}, ${was}` : was;
         from = at + a[0].length;
         continue;
@@ -1615,6 +1648,12 @@ export function extractFacts(text: string): Extracted {
     if (noBullet && /\b(?:don['’]?t|do\s+not|not)\s+(?:offer|provide|do|sell|support|include)|\bnot\s+offered\b/i.test(section) && !NOT_A_PRODUCT.test(noBullet[1]!) && !COUNTRIES.some((c) => countryRe(c).test(noBullet[1]!))) {
       const item = noBullet[1]!.trim();
       if (!out.products.some((p) => bareName(p.name) === bareName(item))) out.products.push({ name: item, words: alsoCalled(item), yes: false, note: '' });
+    }
+    // "Checking your rate uses a soft credit pull; if you accept we run a hard credit pull": the brand does credit checks,
+    // so an answer that says there is no credit check at all is wrong.
+    const pull = /\b(?:(soft|hard)\s+)?credit\s+(?:pull|check|search|inquiry|enquiry)s?\b/i.exec(line);
+    if (pull && !/\b(?:no|never|without|don['’]?t|do\s+not|doesn['’]?t|does\s+not|won['’]?t|will\s+not)\b[^.;]{0,25}credit\s+(?:pull|check|search|inquiry|enquiry)/i.test(line) && !out.products.some((p) => p.name === 'a credit check')) {
+      out.products.push({ name: 'a credit check', words: 'credit check, credit checks, credit pull, credit search, credit inquiry, credit enquiry', yes: true, note: line.split(/(?<=[.!?])\s+/).filter((x) => /credit\s+(?:pull|check|search|inquiry|enquiry)/i.test(x)).join(' ') });
     }
     // "We do not offer an on-premise version", "we don't pay interest on balances", "there is no mobile app".
     for (const item of denied(line)) {

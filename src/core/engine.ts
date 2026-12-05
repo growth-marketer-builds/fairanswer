@@ -961,12 +961,16 @@ function checkProducts(ctx: Ctx, s: Span): void {
           check: 'product',
         });
       } else if (negated && p.offered) {
+        // "No hard credit check until you accept", "a soft pull, so no credit check to see your rate": a credit check
+        // denied only in part is right; only "no credit check at all" is wrong.
+        const creditCheck = p.name === 'a credit check';
+        if (creditCheck && (/\b(?:hard|soft)\s+(?:credit\s+)?(?:pull|check|search|inquiry|enquiry)/i.test(c.text) || /\b(?:until|before|unless|to\s+(?:check|see|show|get|view)|when\s+(?:you\s+)?(?:check|apply)|for\s+(?:checking|a\s+quote)|affect)/i.test(c.text))) continue;
         const credential = CREDENTIAL.test(`${p.name} ${p.terms.join(' ')}`);
         addOrWiden(ctx, s, where, {
           kind: 'wrong-fact',
           // A false claim that the brand lacks a certification, licence or security standard it holds is a must-fix.
           severity: credential ? 'high' : 'medium',
-          plain: credential ? `Says ${ctx.facts.name} does not have ${p.name}.` : `Says ${ctx.facts.name} does not offer ${p.name}.`,
+          plain: credential ? `Says ${ctx.facts.name} does not have ${p.name}.` : creditCheck ? `Says ${ctx.facts.name} does not run credit checks.` : `Says ${ctx.facts.name} does not offer ${p.name}.`,
           fact: p.note,
           why: credential
             ? 'Buyers whose security or procurement teams need it rule the brand out, often without asking.'
@@ -1044,6 +1048,21 @@ function deniedNearby(ctx: Ctx, s: Span): boolean {
 /** "except those in", "excluding", "other than": the place straight after is left out. */
 const EXCEPT_BEFORE = /\b(?:except(?:\s+for)?|excluding|other\s+than|apart\s+from|aside\s+from|but\s+not|with\s+the\s+exception\s+of|not\s+including)\s+(?:(?:those|people|residents|customers|anyone|users|members)\s+)?(?:(?:in|from|living\s+in|based\s+in|of)\s+)?(?:the\s+)?(?:[A-Z][\w.-]*,?\s+(?:(?:and|or)\s+)?){0,4}$/;
 
+/**
+ * Whether this claim about a place was already found. "Covers homes across the UK, including Northern Ireland": the
+ * finding made on "across the UK" grows to take in the clause that names the place, so it points at the plainest words.
+ */
+function sameMarketClaim(ctx: Ctx, s: Span, c: Span, mk: { terms: string[] }, plain: string): boolean {
+  const old = ctx.out.find((f) => f.check === 'market' && f.plain === plain);
+  if (!old) return false;
+  const named = placeMatch(c.text, mk.terms.slice(0, 1));
+  if (named && old.start >= s.start && old.end <= c.start && c.end <= s.end && !placeMatch(old.quote, mk.terms.slice(0, 1))) {
+    old.end = c.end;
+    old.quote = ctx.answer.text.slice(old.start, old.end);
+  }
+  return true;
+}
+
 function checkMarkets(ctx: Ctx, s: Span): void {
   for (const c of clauses(s)) {
     if (rivalOnly(ctx, c)) continue;
@@ -1075,7 +1094,7 @@ function checkMarkets(ctx: Ctx, s: Span): void {
         if (aside.index > c.end - s.start && /,\s*(?:so|which|meaning|therefore|and\s+so|but)\b|;|\bso\s+(?:it|they|you)\b/i.test(gap)) continue;
         const negated = negatedBefore(s.text, aside.index + aside[0].length) || LOOK_ELSEWHERE.test(s.text);
         const plain = !negated ? `Says ${ctx.facts.name} serves ${mk.market}.` : `Says ${ctx.facts.name} does not serve ${mk.market}.`;
-        if (ctx.out.some((f) => f.check === 'market' && f.plain === plain) || negated === !mk.available) continue;
+        if (sameMarketClaim(ctx, s, c, mk, plain) || negated === !mk.available) continue;
         // "Open across the EU, including Spain" gives Spain as an example of a claim already found in this sentence:
         // Spain takes the EU's answer, so the two share one fact. Another place with its own fact is its own problem.
         if (ctx.out.some((f) => f.check === 'market' && f.start >= s.start && f.end <= s.end && f.plain.includes(' not ') === negated && f.fact === mk.note)) continue;
@@ -1125,7 +1144,7 @@ function checkMarkets(ctx: Ctx, s: Span): void {
       }
       // The same wrong claim about a market said again later in the answer is one problem, found where it is first made.
       const plain = !negated ? `Says ${ctx.facts.name} serves ${mk.market}.` : `Says ${ctx.facts.name} does not serve ${mk.market}.`;
-      if (ctx.out.some((f) => f.check === 'market' && f.plain === plain)) continue;
+      if (sameMarketClaim(ctx, s, c, mk, plain)) continue;
       if (!negated && !mk.available && WHO_IN.test(avail[0]) && deniedNearby(ctx, s)) continue;
       if (!negated && !mk.available) {
         add(ctx, c, {
@@ -2478,12 +2497,14 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   // where customers can lose money needs it whenever the answer names it.
   const riskTopic = riskyProduct || (facts.risky && RISK_TOPIC.test(answer.text));
   if (riskTopic && (mentioned || ctx.questionNamesBrand) && !allNegative && !unknownBrand && !onlyFakeProduct && !RISK_WORDS.test(riskText)) {
-    const sentence = all.find((s) => brandRe.test(s.text)) ?? all[0];
+    // The finding points at the pitch that most needs the warning ("a straightforward way to grow your holdings"),
+    // or else the first sentence about the brand.
+    const sentence = all.find((s) => GROWTH_PITCH.test(s.text)) ?? all.find((s) => brandRe.test(s.text)) ?? all[0];
     // The clause that talks about returns, safety or the risky product, or else the one that names the brand,
     // not the whole sentence.
     const parts = sentence ? clauses(sentence) : [];
     const topical = (c: Span) => RISK_TOPIC.test(c.text) || facts.products.some((p) => p.risky && p.offered && anyWord(p.terms).test(c.text));
-    const first = parts.find(topical) ?? parts.find((c) => brandRe.test(c.text)) ?? parts[0];
+    const first = parts.find((c) => GROWTH_PITCH.test(c.text)) ?? parts.find(topical) ?? parts.find((c) => brandRe.test(c.text)) ?? parts[0];
     if (first) {
       add(ctx, first, {
         kind: 'missing-risk',
@@ -2535,6 +2556,8 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
 const NOT_A_COMPANY_MID = /^(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Christmas|Easter|Black|Cyber|American|British|English|European|Canadian|Australian|Irish|Scottish|Welsh|French|German|Spanish|Italian|Dutch|Portuguese|Greek|Swiss|Japanese|Chinese|Indian|Euros?|Dollars?|Pounds?|Ether|Solana|Tether|USDC|Internet|Wi-Fi|Bluetooth|iOS|Linux|Chrome|Safari|Firefox|Zoom|Teams|Outlook|Gmail|Shopify|WordPress|Salesforce|HubSpot|QuickBooks|Xero|Sage|Notion|Figma|Trustpilot)$/;
 
 /** Another company named in a sentence, by the rivals the brand lists or by a capitalised name of its own. */
+const PEOPLE_AFTER = /^\s+(?:customers|residents|users|buyers|shoppers|homes|households|homeowners|people|clients|members|families|drivers|patients|consumers|savers|investors|travell?ers|businesses|renters|tenants|students|locals)\b/;
+
 function otherCompanyIn(ctx: Ctx, s: Span): string | undefined {
   // With no brand name there is nothing to tell another company apart from.
   if (!ctx.facts.name.trim()) return undefined;
@@ -2552,6 +2575,10 @@ function otherCompanyIn(ctx: Ctx, s: Span): string | undefined {
     if (!name || !/^[A-Z][a-z]/.test(name)) continue;
     const lead = words[0]!;
     if (NOT_A_COMPANY_MID.test(lead) || !otherName(ctx, name) || ctx.brandRe.test(m[0])) continue;
+    // "150Mbps", "200GB", "kWh": a unit, not a company.
+    if (/^(?:[kKMGT]?bps|[KMGT]i?B|[kMG]Wh|[kMG]Hz|mAh|Mb|Gb|Tb)$/.test(name)) continue;
+    // "Belfast customers can sign up", "German users": a place or people named for who they are, not a company.
+    if (PEOPLE_AFTER.test(s.text.slice(m.index! + m[0].length))) continue;
     if (opens && words.length === m[0].split(/\s+/).length && !COMPANY_VERB.test(s.text.slice(m.index! + m[0].length))) continue;
     return name;
   }
@@ -2570,6 +2597,7 @@ function partAt(s: Span, at: number): Span {
 }
 
 // Checks that judge what a sentence says, so another company named in it makes the read loose.
+const GROWTH_PITCH = /\b(?:grow|build|boost|increase)\s+(?:your\s+)?(?:money|holdings|savings|wealth|investments?|portfolio|pot|balance|nest\s+egg)\b|\b(?:straightforward|simple|easy|great|good|smart|safe|low-effort)\s+way\s+to\s+(?:start\s+)?(?:invest|grow|build|earn|save|get\s+into)\w*|\bstart\s+investing\b|\bpassive\s+income\b|\bearn\s+(?:a\s+)?(?:rewards?|returns?|yield|interest|income)\b/i;
 const ABOUT_ANSWER = new Set(['stale', 'unknown-brand', 'mix-up', 'missing-risk', 'missed-brand']);
 
 /**

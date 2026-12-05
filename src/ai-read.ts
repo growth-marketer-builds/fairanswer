@@ -259,8 +259,24 @@ export function withAiRead(
     for (const it of items.filter((x) => x.answer === i + 1)) {
       const missingRisk = it.kind === 'missing-risk';
       if (missingRisk && (riskSaid || extra.some((f) => f.kind === 'missing-risk'))) continue;
-      const at = locate(r.answer.text, it.quote);
+      let at = locate(r.answer.text, it.quote);
       if (!at) continue;
+      // "You are always approved and there is no credit check at all": when the checks already flagged part of the
+      // quote, the AI's finding keeps the part they did not, if that part says something on its own.
+      if (!missingRisk) {
+        const covering = [...r.findings, ...extra].filter((f) => f.start < at!.end && at!.start < f.end);
+        if (covering.length && !covering.some((f) => f.start <= at!.start && f.end >= at!.end)) {
+          const head = covering.every((f) => f.start > at!.start) ? { start: at.start, end: Math.min(...covering.map((f) => f.start)) } : undefined;
+          const tail = covering.every((f) => f.end < at!.end) ? { start: Math.max(...covering.map((f) => f.end)), end: at.end } : undefined;
+          const part = [head, tail].filter((x): x is { start: number; end: number } => !!x).map((x) => {
+            const raw = r.answer.text.slice(x.start, x.end);
+            const lead = raw.length - raw.replace(/^[\s,;:]+(?:(?:and|but|so|or|as|while)\s+)?/i, '').length;
+            const trail = raw.length - raw.replace(/[\s,;:]+(?:(?:and|but|so|or|as|while)\s*)?$/i, '').length;
+            return { start: x.start + lead, end: x.end - trail };
+          }).filter((x) => r.answer.text.slice(x.start, x.end).trim().split(/\s+/).length >= 3).sort((a, b) => (b.end - b.start) - (a.end - a.start))[0];
+          if (part) at = part;
+        }
+      }
       // A sentence can be wrong and leave out the risk too, so a missing warning may sit on another problem.
       const overlaps = [...r.findings, ...extra].some((f) => f.start < at.end && at.start < f.end && (!missingRisk || f.kind === 'missing-risk'));
       if (overlaps) continue;
