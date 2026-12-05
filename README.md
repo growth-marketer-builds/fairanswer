@@ -10,7 +10,7 @@ See what AI assistants tell your customers about you, and fix what they get wron
 
 1. **The answer.** A customer asks an assistant "Kestrova or Moorvane?" and is told "Kestrova charges 1% per trade". Kestrova's own facts say 0.5%.
 2. **The source.** FairAnswer reads every sentence of Kestrova's own help page with the same checks it uses on the answer, and finds an old help line that still says "Each trade costs 1%".
-3. **The fix, tested.** It drafts the line to put in its place, "Kestrova charges 0.5% on each buy or sell, as of December 2026.", then reads the page before and after. Before, a sentence says 1%. After, no sentence says otherwise and 0.5% is stated, so the fix passes. A fact the page already stated well is counted as made clearer, never as fixed.
+3. **The fix, tested.** It drafts the line to put in its place, "Kestrova charges 0.5% on each buy or sell, as of December 2026.", then reads the page before and after. Before, a sentence says 1%. After, no sentence says otherwise and 0.5% is stated, so the fix passes. A fact the page already stated well is counted as made easier to find, never as fixed.
 
 ![Fix the source for the made-up crypto exchange: the old help line "Each trade costs 1%" on its own page, flagged because it says something different from the brand's facts, the drafted line to put in its place, and the re-test result after checking the fixed page](docs/images/fix-source.png)
 
@@ -109,9 +109,10 @@ meaning. Every run, and every answer key correction, is in [the results](docs/re
 
 Fresh reviewers who write their own answers still find gaps. The latest one's first pass left 24 of 176 false
 answers with no finding on the claim, and flagged 5 of 116 correct ones. Across all of that review's lines it
-was 55 of 257 false answers missed and 20 of 172 correct ones flagged. The flagged correct lines are fixed and
-kept as tests; some of the missed false ones (free and fee-free claims, plan gates, fee periods) are still open.
-New wording will keep getting past the quick check, which is what the full check is for.
+was 55 of 257 false answers missed and 20 of 172 correct ones flagged. Every line in that review's list of open
+cases is now right and kept as a test, fixed by the kind of mistake rather than the phrase (a fee said to be
+nothing, a yearly fee given for another period, a feature said to be Pro only, a limit given per couple). New
+wording will keep getting past the quick check, which is what the full check is for.
 
 ```sh
 npm test                 # unit tests

@@ -172,14 +172,21 @@ const FREE_LIMIT_ROOM = new RegExp(
   'i',
 );
 function checkFreeLimitWords(ctx: Ctx, s: Span): void {
-  const m = FREE_LIMIT_WORDS.exec(s.text) ?? FREE_LIMIT_ROOM.exec(s.text);
+  const m =
+    FREE_LIMIT_WORDS.exec(s.text) ??
+    FREE_LIMIT_ROOM.exec(s.text) ??
+    FREE_LIMIT_CAP.exec(s.text) ??
+    FREE_LIMIT_MOST.exec(s.text);
   if (!m || negatedBefore(s.text, m.index)) return;
   const n = /^\d/.test(m[1]!) ? Number(m[1]) : numberFromWords(m[1]!);
   const fig = ctx.facts.figures.find((f) => /\blimit\b/i.test(f.label) && f.terms.some((t) => /^free\b/i.test(t)));
   const want = fig ? amounts(fig.value).find((a) => a.unit === 'number') : undefined;
   if (!fig || !want || n === undefined || n === want.value) return;
-  const at = m.index + m[0].length - m[1]!.length;
+  const at = m.index + m[0].lastIndexOf(m[1]!);
   if (ctx.out.some((f) => f.start <= s.start + at && s.start + at < f.end)) return;
+  // "Quillmoor's free plan stops at 3": a rival's free plan.
+  if (ctx.competitorRe && new RegExp(ctx.competitorRe.source, 'i').test(s.text.slice(Math.max(0, m.index - 30), at)))
+    return;
   add(ctx, sub(s, at, at + m[1]!.length), {
     kind: 'wrong-fact',
     severity: 'medium',
@@ -285,12 +292,24 @@ const NO_LIMIT = new RegExp(
     // share the free plan".
     String.raw`|\bfree\s+(?:plan|tier|version)\s+(?:has|have|comes\s+with|puts|sets)\s+no\s+(?:cap|limit|ceiling|maximum)\s+(?:on|to)\s+(?:the\s+)?(?:number\s+of\s+)?(?:users|people|members|seats)\b` +
     String.raw`|\bfree\s+(?:plan|tier|version)\s+(?:allows|takes|supports|lets\s+in|has\s+room\s+for)\s+(?:unlimited|any\s+number\s+of|as\s+many)\s+(?:users|people|members|seats)\b` +
-    String.raw`|\b(?:unlimited|any\s+number\s+of)\s+(?:users|people|members|seats)\s+(?:can\s+)?(?:share|use|join|sit\s+on)\s+(?:[A-Z][\w'’]*\s+)?(?:the\s+|its\s+)?free\s+(?:plan|tier|version)\b`,
+    String.raw`|\b(?:unlimited|any\s+number\s+of)\s+(?:users|people|members|seats)\s+(?:can\s+)?(?:share|use|join|sit\s+on)\s+(?:[A-Z][\w'’]*\s+)?(?:the\s+|its\s+)?free\s+(?:plan|tier|version)\b` +
+    // Added after the fourteenth review: "the free plan has no cap on team size", "the free plan is unlimited".
+    String.raw`|\bfree\s+(?:plan|tier|version)\s+(?:has|have|comes\s+with|puts|sets)\s+no\s+(?:cap|limit|ceiling|maximum)\s+(?:on|to)\s+(?:the\s+)?(?:team\s+size|size\s+of\s+(?:the|your)\s+team|how\s+many\s+(?:users|people|members)|seats|teammates)\b` +
+    String.raw`|\bfree\s+(?:plan|tier|version)\s+(?:is|are)\s+(?:completely\s+|totally\s+|fully\s+)?unlimited\s*(?:[.;!]|$|\s+(?:for|on)\s+(?:team\s+size|users|people|members|seats))`,
   'i',
 );
 /** The free plan's limit in words, which the figure reader does not read alone: "teams of up to fifteen". */
 const FREE_LIMIT_WORDS = new RegExp(
   String.raw`\bfree\s+(?:plan|tier|version)\b[^.;!?]{0,50}?\b(?:up\s+to|as\s+many\s+as|at\s+most|no\s+more\s+than|a\s+maximum\s+of)\s+(${NUMBER_WORDS_RE})\b(?!\s*(?:%|per\s?cent|percent|people|persons?|users?|seats?|members?))`,
+  'i',
+);
+/** "The free plan has a cap of 15 members", "a team of eight is the most the free plan allows". Added after the fourteenth review. */
+const FREE_LIMIT_CAP = new RegExp(
+  String.raw`\bfree\s+(?:plan|tier|version)\b[^.;!?]{0,40}?\b(?:(?:a|its|the)\s+)?(?:(?:cap|limit|ceiling|maximum)\s+(?:of|is|sits\s+at)|capped\s+at|limited\s+to|tops\s+out\s+at|stops\s+at)\s+(${NUMBER_WORDS_RE}|\d+)\b(?!\s*(?:%|per\s?cent|percent|GB|MB|TB|projects?|boards?|files?|days?|months?))`,
+  'i',
+);
+const FREE_LIMIT_MOST = new RegExp(
+  String.raw`\b(?:a\s+team\s+of\s+|teams\s+of\s+|groups?\s+of\s+)?(${NUMBER_WORDS_RE}|\d+)\s+(?:(?:users|people|members|seats|teammates)\s+)?(?:is|are)\s+(?:the\s+)?(?:most|maximum|max|limit|cap)\b[^.;!?]{0,40}?\bfree\s+(?:plan|tier|version)\b`,
   'i',
 );
 export function checkNoLimit(ctx: Ctx, s: Span): void {
@@ -793,11 +812,16 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // "£80,000 above the FSCS limit": an amount past the limit, not the limit itself.
       if (
         /\b(?:limit|protection|cover|compensation|cap)\b/i.test(fig.label) &&
-        found.some((a) =>
+        // "If you hold 130,000 pounds in one deposit, 10,000 sits above the limit": the clause before the comma holds
+        // only the sum held. Changed after the fourteenth review.
+        (found.some((a) =>
           /^\s*(?:is\s+|would\s+be\s+|sits?\s+)?(?:above|over|beyond|past|in\s+excess\s+of|outside)\s+(?:the|its|this|that)\b/i.test(
             c.text.slice(a.index + a.raw.length),
           ),
-        ) &&
+        ) ||
+          /\b(?:above|over|beyond|past|in\s+excess\s+of|outside)\s+(?:the|its|this|that)\s+(?:[\w£$€,.]+\s+){0,3}?(?:limit|cap)\b/i.test(
+            s.text,
+          )) &&
         found.every(
           (a) =>
             /^\s*(?:is\s+|would\s+be\s+|sits?\s+)?(?:above|over|beyond|past|in\s+excess\s+of|outside)\s+(?:the|its|this|that)\b/i.test(

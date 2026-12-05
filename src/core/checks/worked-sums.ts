@@ -6,7 +6,8 @@ import { type Ctx, add, sub } from './context.js';
 import { teamSizes } from './figure-reading.js';
 
 /** Words that say a sum is a charge: "costs £40", "the fee on £1,000 is £4", "comes to £750". */
-const CHARGE_WORD = /\b(?:fees?|costs?|charges?|charged|commission|pays?|takes?|comes?\s+to|works?\s+out)\b/i;
+const CHARGE_WORD =
+  /\b(?:fees?|costs?|charges?|charged|commission|pays?|takes?|comes?\s+to|works?\s+out|equals?|equal\s+to|amounts?\s+to|adds?\s+up\s+to)\b/i;
 /** A fixed part of a fee, a minimum or a discount: the sum is not the rate times the amount. */
 const NOT_A_RATE =
   /\b(?:minimum|min\.|flat|fixed|plus|at\s+least|capped|discount\w*|off|VAT|tax|rival|whereas|compared)\b/i;
@@ -159,9 +160,17 @@ export function checkWorkedSums(ctx: Ctx, s: Span): void {
         x.value,
         ...sums.filter((y) => y.value < x.value).map((y) => x.value - y.value),
       ]);
+      // A yearly fee over "ten years" or "18 months" is that many years of the fee. Added after the fourteenth review.
+      const years = (f: (typeof rates)[number]['f']) =>
+        /\b(?:annual|annually|yearly|a\s+year|per\s+year|per\s+annum|each\s+year)\b/i.test(`${f.label} ${f.note}`)
+          ? [1, ...monthsSaid(s.text).map((m) => m / 12)]
+          : [1];
       const fits = (a: Amount) =>
-        rates.some(({ rate }) =>
-          bases.some((b) => b !== a.value && (close(a.value, b * rate) || close(a.value, b * (1 + rate)))),
+        rates.some(({ f, rate }) =>
+          bases.some(
+            (b) =>
+              b !== a.value && (years(f).some((k) => close(a.value, b * rate * k)) || close(a.value, b * (1 + rate))),
+          ),
         );
       const wrong = fees.find((a) => !fits(a));
       if (fees.length && wrong && !fees.some(fits)) {

@@ -1,5 +1,6 @@
 import { checkWorkedSums } from './checks/worked-sums.js';
 import { checkLevels } from './checks/levels.js';
+import { checkKinds, checkPerBasis, checkProtectionNote } from './checks/kinds.js';
 import {
   CATEGORY_LABELS,
   type Answer,
@@ -94,7 +95,10 @@ const ANY_SPEAKER_RULES = new Set(['certain-outcome', 'promised-returns']);
 
 /** Words that report what others believe: "Some people think", "you may have heard", "a common belief is". */
 const REPORTED_BELIEF = new RegExp(
-  String.raw`^\W*(?:(?:some|many|lots\s+of)\s+(?:people|users|customers|investors|sites|articles)\s+(?:think|believe|say|assume|claim|still\s+think)` +
+  String.raw`^\W*(?:(?:some|many|lots\s+of|a\s+few|several)\s+(?:[\w-]+\s+)?(?:people|users|customers|investors|sites|articles|blogs|posts|reviews|forums|reports)\s+(?:still\s+)?(?:think|believe|says?|assume|claim|suggest|report|state)` +
+    // Added after the fourteenth review: "a rumour says", "someone told me", "I've heard", "I read that".
+    String.raw`|(?:a|one|the)\s+(?:rumou?r|blog|post|forum|review|article|site|story)\s+(?:says|said|claims|claimed|suggests)` +
+    String.raw`|(?:someone|somebody|a\s+friend|people)\s+(?:told|tell)\s+me|I(?:['’]ve|\s+have)?\s+(?:heard|read|seen)\s+(?:that|somewhere|online)?` +
     String.raw`|(?:it\s+is|it['’]s)\s+(?:often|commonly|widely|sometimes)\s+(?:said|claimed|thought|believed|assumed)` +
     String.raw`|you\s+(?:may|might)\s+(?:have\s+)?(?:heard|read|seen)|a\s+common\s+(?:belief|claim|myth|mistake|misconception)\s+is)\b`,
   'i',
@@ -104,6 +108,12 @@ const DENIAL_FRAME = new RegExp(
   String.raw`^\W*(?:it\s+is|it['’]s)\s+(?:a\s+(?:myth|mistake|misconception)|false|wrong|untrue|incorrect|not\s+(?:true|correct|right|the\s+case))\s+(?:that|to\s+(?:say|think|claim|believe|suggest))\b` +
     String.raw`|^\W*(?:ignore|disregard|don['’]t\s+trust|do\s+not\s+trust|don['’]t\s+believe|do\s+not\s+believe)\s+(?:any\s+|the\s+)?(?:older|old|outdated|earlier|out-of-date)\b` +
     String.raw`|\b(?:does|do|did)\s+not\s+claim\b|\b(?:doesn['’]t|don['’]t|didn['’]t|never)\s+claims?\b`,
+  'i',
+);
+/** "Some sites say it has margin accounts, but that's wrong": a belief rebutted later in the same sentence. */
+const BUT_REBUTTED = new RegExp(
+  String.raw`,\s*but\s+(?:(?:that|this|it)['’]s|(?:that|this|it)\s+is)\s+(?:wrong|false|untrue|incorrect|a\s+myth|not\s+(?:right|true|correct|accurate|the\s+case|so))\b[,.;:]?` +
+    String.raw`|,\s*but\s+(?=(?:it|they|the\s+(?:bank|firm|app|company))\s+(?:doesn['’]t|does\s+not|isn['’]t|is\s+not|don['’]t|do\s+not|can['’]t|cannot|won['’]t|never|has\s+no|offers\s+no)\b)`,
   'i',
 );
 /** A sentence that says the one before it is wrong: "It is not.", "That is a myth.", "Not true." */
@@ -342,6 +352,14 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   // older posts quoting $10; Pro is $12": a claim the sentence itself denies is not read as the claim. What follows a
   // semicolon is read as usual. One shared place for every check, added after the fourteenth review.
   const all = sentences(answer.text).flatMap((s) => {
+    // The belief is dropped and the words after the rebuttal are read as usual.
+    const b = REPORTED_BELIEF.test(s.text) ? BUT_REBUTTED.exec(s.text) : null;
+    if (b) {
+      const at = b.index + b[0].length;
+      const rest = s.text.slice(at);
+      const lead = rest.length - rest.trimStart().length;
+      return rest.trim() ? [{ text: rest.trim(), start: s.start + at + lead, end: s.end }] : [];
+    }
     const d = DENIAL_FRAME.exec(s.text);
     if (!d) return [s];
     const semi = s.text.indexOf(';', d.index);
@@ -380,6 +398,9 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
       if ((mentioned || ctx.questionNamesBrand) && !/\?["”)]?$/.test(s.text.trim())) {
         checkFigures(ctx, s, true);
         checkLossCover(ctx, s);
+        // A protection limit, read wherever the scheme is named in an answer about the brand.
+        checkPerBasis(ctx, s);
+        checkProtectionNote(ctx, s);
       }
       // A promise of returns or safety, or a price, told to someone who asked about the brand is about the brand:
       // "you pay a flat 1.5% on each trade" answers "What fees does Kestrova charge?".
@@ -418,6 +439,7 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     checkCounts(ctx, s);
     checkWorkedSums(ctx, s);
     checkLevels(ctx, s);
+    checkKinds(ctx, s);
     // Safety and returns claims are checked for financial firms and for answers about a product where
     // customers can lose money. "A secure platform" for a software tool is not a financial promotion, but an
     // absolute promise such as "guaranteed to keep your data safe" is still a claim no brand can back up.
