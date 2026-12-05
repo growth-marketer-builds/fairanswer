@@ -1,4 +1,5 @@
 import { checkWorkedSums } from './checks/worked-sums.js';
+import { checkBillingSaving } from './checks/billing.js';
 import { checkLevels } from './checks/levels.js';
 import { checkKinds, checkPerBasis, checkProtectionNote } from './checks/kinds.js';
 import {
@@ -145,6 +146,22 @@ function checkRisk(ctx: Ctx, s: Span, rules: RiskRule[] = RISK_RULES): void {
             (s.text.slice(0, m.index).split(/[,;]/).pop() ?? '').length,
           ) &&
           !/\bno\s+risk\b|\brisk[- ]free\b/i.test(m[0])
+        )
+          continue;
+        // "Held in low-risk government bonds" describes where safeguarded money sits, not the brand; "deposit insurance
+        // (which guarantees payouts)" is the scheme's promise, not the brand's.
+        if (
+          /^\s*(?:,?\s*(?:short-term|liquid|high-quality|and|or)\s*)*(?:government\s+bonds?|gilts?|treasur(?:y|ies)|t-bills?|bonds?|securities)\b/i.test(
+            s.text.slice(m.index + m[0].length),
+          ) ||
+          // "Shows the guaranteed total fee before you pay": a price fixed at quote time, not a promise that money is safe.
+          (/^guaranteed$/i.test(m[0]) &&
+            /^\s+(?:(?:total|exchange|upfront|final)\s+)?(?:fees?|rates?|prices?|quotes?|costs?)\b/i.test(
+              s.text.slice(m.index + m[0].length),
+            )) ||
+          /\b(?:FSCS|FDIC|SIPC|insurance|scheme|compensation)\b[^.]{0,30}\b(?:which|that)\s+$/i.test(
+            s.text.slice(Math.max(0, m.index - 60), m.index),
+          )
         )
           continue;
         // "Guaranteed to pay 3.8%" for a variable rate is found by the figures check, which says what is wrong with it.
@@ -445,6 +462,7 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
     // absolute promise such as "guaranteed to keep your data safe" is still a claim no brand can back up.
     checkRisk(ctx, s, riskApplies ? RISK_RULES : SECURITY_RULES);
   }
+  checkBillingSaving(ctx, all);
 
   // The assistant does not know the brand, or swaps it for a company with a similar name. Both are common for
   // newer and smaller brands, and both send customers elsewhere.

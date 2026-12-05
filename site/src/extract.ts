@@ -137,6 +137,7 @@ export interface Extracted {
 export function extractFacts(text: string): Extracted {
   text = plainText(text);
   const out: Extracted = { figures: [], products: [], markets: [], regulation: [], protection: [] };
+  const tradingRows = new Set<string>();
   // Numbers in words are read as figures: "free up to a thousand pounds" is "free up to £1,000".
   // A row copied from a table keeps its cells apart: tabs become pipes before spaces are tidied.
   const rawLines = text
@@ -795,7 +796,9 @@ export function extractFacts(text: string): Extracted {
         const near = after.slice(0, 50).split(/[,.;(]/)[0]!;
         // The words right by the amount say what kind of money it is; the rest of the sentence only says invest or deposit.
         const kindOf = (...texts: string[]) => {
-          for (const [i, t] of texts.entries()) {
+          for (const [i, t0] of texts.entries()) {
+            // "Uninvested cash held within your Invest account" is cash: "Invest" there is the account's name.
+            const t = t0.replace(/\buninvested\s+cash\b|\bInvest\s+(?:account|ISA)s?\b/g, 'cash');
             if (/\bjoint\s+accounts?\b/i.test(t)) return 'joint account ';
             if (/\binvest/i.test(t)) return 'investment ';
             if (/\b(?:deposit|saving)/i.test(t)) return 'deposit ';
@@ -1377,8 +1380,14 @@ export function extractFacts(text: string): Extracted {
 
     // Regulators, by short or full name ("the Financial Conduct Authority"), with the status the page states.
     for (const { reg: r, index } of regulatorsIn(line)) {
-      if (!REGULATORS.includes(r) || out.regulation.some((x) => x.regulator === r)) continue;
       const near = line.slice(Math.max(0, index - 90), index);
+      // "Varnholt Holdings Ltd (trading as Varnholt) is registered with the FCA" names the firm customers deal with, so its status
+      // wins over a sister company's line earlier on the page.
+      const trading = /\btrading\s+as\b/i.test(near);
+      const had = out.regulation.findIndex((x) => x.regulator === r);
+      if (!REGULATORS.includes(r) || (had >= 0 && !(trading && !tradingRows.has(r)))) continue;
+      if (had >= 0) out.regulation.splice(had, 1);
+      if (trading) tradingRows.add(r);
       const status: RegRow['status'] = /\bnot\s+(?:authorised|authorized|regulated)\b/i.test(near)
         ? 'none'
         : /\bregistered\b/i.test(near) && !/\bauthori[sz]ed\b/i.test(near)

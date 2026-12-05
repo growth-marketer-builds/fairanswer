@@ -132,6 +132,13 @@ export function checkWorkedSums(ctx: Ctx, s: Span): void {
   checkBasisPoints(ctx, s);
   const sums = all.filter((a) => a.unit === 'money');
   if (!sums.length) return;
+  // "Total known fees | £1 | £5": a table row whose label names a fee holds one fee per column, so none of its sums
+  // is the amount the others were worked from.
+  const cells = s.text.split('|').map((x) => x.trim());
+  const feeRow =
+    cells.length >= 3 &&
+    /\b(?:fees?|costs?|charges?|commissions?|spread)\b/i.test(cells[0]!) &&
+    !amounts(cells[0]!).some((a) => a.unit === 'money');
 
   // 1. A fee in money from a percentage fee.
   const pctFees = ctx.facts.figures.filter((f) => {
@@ -140,7 +147,7 @@ export function checkWorkedSums(ctx: Ctx, s: Span): void {
       v.length === 1 && v[0]!.unit === 'percent' && /\b(?:fee|charge|commission)\b/i.test(f.label) && !f.needs?.length
     );
   });
-  if (pctFees.length && sums.length >= 2 && CHARGE_WORD.test(s.text) && !NOT_A_RATE.test(s.text)) {
+  if (pctFees.length && sums.length >= 2 && !feeRow && CHARGE_WORD.test(s.text) && !NOT_A_RATE.test(s.text)) {
     // A rate said in the sentence is read by the figure check; a sum worked from another rate is not this one.
     // "0.4%, so £1,000 costs £40": a rate said in the sentence is worked through only when it is the brand's own, so
     // the sum is checked against the rate the answer gave. Another rate is the figure check's to read.
