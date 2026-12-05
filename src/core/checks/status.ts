@@ -1037,10 +1037,11 @@ export function checkProtection(ctx: Ctx, s: Span): void {
       const heading = /^\s*:/.test(ctx.answer.text.slice(c.end, c.end + 3)) && c.text.trim().split(/\s+/).length <= 4;
       const negated =
         hasNegation(
-          (heading ? s.text : c.text).replace(
-            /\b(?:not|isn['’]t|aren['’]t)\s+(?:unlimited|limitless|infinite)\b/gi,
-            'limited',
-          ),
+          (heading ? s.text : c.text)
+            .replace(/\b(?:not|isn['’]t|aren['’]t)\s+(?:unlimited|limitless|infinite)\b/gi, 'limited')
+            // "Protected under the partner bank's own licence rather than the brand's" says who covers it, not that
+            // nothing does.
+            .replace(/\b(?:rather\s+than|instead\s+of)\b.*$/i, ''),
         ) || /\b(?:outside|beyond)\s+(?:of\s+)?(?:the\s+)?$/i.test(c.text.slice(0, m.index));
       // Deposit schemes do not protect the value of an investment, even at a bank whose deposits they cover.
       const investment = ctx.facts.products.find((p) => p.risky && p.offered && anyWord(p.terms).test(c.text));
