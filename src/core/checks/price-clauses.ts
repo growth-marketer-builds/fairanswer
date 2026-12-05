@@ -53,7 +53,20 @@ export function priceClauses(s: Span): Span[] {
       const end = close >= 0 ? s.start + close + 1 : next.end;
       c = { text: s.text.slice(c.start - s.start, end - s.start), start: c.start, end };
     }
+    // "Plus used to be £8 but is now £6": a clause with no subject of its own that gives the price now is read with
+    // the clause before it, which names what is priced.
+    const last = out[out.length - 1];
+    if (last && prev && last.end === prev.end && priced(last) && NOW_NO_SUBJECT.test(c.text)) {
+      out[out.length - 1] = {
+        text: s.text.slice(last.start - s.start, c.end - s.start),
+        start: last.start,
+        end: c.end,
+      };
+      continue;
+    }
     out.push(c);
   }
   return out;
 }
+
+const NOW_NO_SUBJECT = /^\s*(?:but|and|yet)\s+(?:(?:is|costs?)\s+now|now\s+(?:is|costs?))\b/i;

@@ -7,6 +7,9 @@ import { type Ctx, type NoteCount, add, rivalOnly, sub } from './context.js';
 export const NOT_COUNTED =
   /^(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|percent|cent|pounds?|dollars?|euros?|times)$/i;
 
+// Plurals that do not end in "s": "covers up to 6 people".
+const IRREGULAR: Record<string, string> = { people: 'person', children: 'child' };
+
 /** Counts the brand states in its own product notes, such as "international transfers in 40 currencies". */
 export function noteCounts(facts: BrandFacts): NoteCount[] {
   const figureValues = facts.figures
@@ -16,17 +19,25 @@ export function noteCounts(facts: BrandFacts): NoteCount[] {
   const out: { nouns: string[]; noun: string; value: number; note: string }[] = [];
   for (const p of facts.products) {
     if (!p.offered) continue;
-    for (const m of p.note.matchAll(/(?<![\w.,£$€])(\d[\d,]*)\s+([a-z]{3,}s)\b/gi)) {
+    for (const m of p.note.matchAll(/(?<![\w.,£$€])(\d[\d,]*)\s+([a-z]{3,}s|people|children)\b/gi)) {
       const value = Number(m[1]!.replace(/,/g, ''));
       const noun = m[2]!.toLowerCase();
       // A count the fact sheet already gives as a figure is checked there, and a year is not a count.
       if (NOT_COUNTED.test(noun) || figureValues.includes(value) || (value >= 1900 && value <= 2100)) continue;
-      const one = /ies$/.test(noun)
-        ? noun.replace(/ies$/, 'y')
-        : /(?:ses|xes|ches|shes)$/.test(noun)
-          ? noun.slice(0, -2)
-          : noun.slice(0, -1);
-      out.push({ nouns: [noun, one], noun, value, note: p.note });
+      const one =
+        IRREGULAR[noun] ??
+        (/ies$/.test(noun)
+          ? noun.replace(/ies$/, 'y')
+          : /(?:ses|xes|ches|shes)$/.test(noun)
+            ? noun.slice(0, -2)
+            : noun.slice(0, -1));
+      out.push({
+        nouns: [noun, one],
+        noun,
+        value,
+        note: p.note,
+        ...(IRREGULAR[noun] ? { within: [p.name.toLowerCase(), ...p.terms] } : {}),
+      });
     }
   }
   return out;
@@ -37,6 +48,7 @@ export function checkCounts(ctx: Ctx, s: Span): void {
   for (const c of clauses(s)) {
     if (rivalOnly(ctx, c)) continue;
     for (const n of ctx.counts) {
+      if (n.within && !anyWord(n.within).test(c.text)) continue;
       for (const said of countsOf(c.text, n.nouns)) {
         const v = said.value;
         const fine =
@@ -91,10 +103,11 @@ export const NUMBER_WORDS = [
 /** How many times a year the period named in the text comes round: 12 for "per month", 1 for "a year". */
 /** "Over two years", "for six months", "over the 18-month contract": the length of time a total covers, in years. */
 export function spanYears(text: string): number | undefined {
+  // "Over two years", "for 18 months", and "six months of Pro".
   const m =
     /\b(?:over|for|across|during|in|of)\s+(?:the\s+|a\s+|an\s+)?(?:first\s+|full\s+|whole\s+)?(\d+|[a-z]+)[\s-]+(week|month|year)s?\b/i.exec(
       text,
-    );
+    ) ?? /\b(\d+|[a-z]+)[\s-]+(week|month|year)s?\s+of\b/i.exec(text);
   if (!m) return undefined;
   const n = /^\d+$/.test(m[1]!) ? Number(m[1]) : NUMBER_WORDS.indexOf(m[1]!.toLowerCase());
   if (!(n > 0)) return undefined;

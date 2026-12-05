@@ -126,6 +126,9 @@ export const COVER_VERB = new RegExp(
     String.raw`|make\s+(?:up|good))\b`,
   'i',
 );
+// "As safe as money in a high street bank", "just as safe with us as it would be in a bank".
+const AS_SAFE_AS_BANK =
+  /\b(?:as|just\s+as)\s+(?:safe|secure|protected)\b[^.;]{0,60}?\bas\b[^.;]{0,40}?\b(?:in|at|with)\s+(?:a|any|your)\s+(?:(?:high[\s-]street|regular|normal|traditional|UK)\s+)?bank\b/i;
 // The failure of the firm itself, which is what a scheme does cover: "covers you if the firm fails".
 export const FIRM_FAILS = new RegExp(
   String.raw`\b(?:fails?|failed|failing|goes\s+(?:bust|under)|went\s+(?:bust|under)|collapses?|collapsed` +
@@ -571,6 +574,25 @@ export function checkProtection(ctx: Ctx, s: Span): void {
         check: 'protection',
       });
     }
+    // "As safe as money in a high street bank" for a firm whose money no deposit scheme protects.
+    const unprotected = ctx.facts.protection.find((p) => p.scheme.trim() && !p.covers && !p.partly?.length);
+    if (
+      unprotected &&
+      AS_SAFE_AS_BANK.test(c.text) &&
+      !hasNegation(c.text) &&
+      (ctx.brandRe.test(c.text) || /\b(?:your|its|their)\s+(?:money|balance|funds|savings|cash)\b/i.test(c.text)) &&
+      !ctx.out.some((o) => o.check === 'protection' && o.start < c.end && c.start < o.end)
+    ) {
+      add(ctx, c, {
+        kind: 'wrong-fact',
+        severity: 'high',
+        plain: `Says money with ${ctx.facts.name} is as safe as money in a bank.`,
+        fact: unprotected.note,
+        why: 'A customer may believe their money has the same protection as a bank deposit. It does not.',
+        fix: 'Say plainly on the product page how customer money is held and that no deposit scheme covers it.',
+        check: 'protection',
+      });
+    }
     for (const [scheme, names] of Object.entries(PROTECTION_NAMES)) {
       const m = anyWord(names).exec(c.text);
       if (!m) continue;
@@ -606,7 +628,14 @@ export function checkProtection(ctx: Ctx, s: Span): void {
       // "Banks have to be in deposit schemes like the FSCS" names the scheme as an example, not as cover for the brand.
       if (/\bschemes?\s+(?:like|such\s+as)\s+(?:the\s+)?$/i.test(c.text.slice(0, m.index))) continue;
       const word = PROTECTED_WORDS.exec(c.text);
-      if (!word && !/\b(?:is|are)\s+(?:an?\s+)?\w*\s*(?:member|participant)\b/i.test(c.text)) continue;
+      // "Is not part of the FSCS", "a member of the FSCS", "no safety net": membership said in other words.
+      if (
+        !word &&
+        !/\b(?:is|are)\s+(?:an?\s+)?\w*\s*(?:member|participant)\b|\b(?:part|members?)\s+of\b|\bsafety\s+net\b/i.test(
+          s.text,
+        )
+      )
+        continue;
       const negated = hasNegation(c.text);
       // Deposit schemes do not protect the value of an investment, even at a bank whose deposits they cover.
       const investment = ctx.facts.products.find((p) => p.risky && p.offered && anyWord(p.terms).test(c.text));
@@ -647,7 +676,18 @@ export function checkProtection(ctx: Ctx, s: Span): void {
           fix: 'Say plainly on the product page which money is protected and which is not, and by which scheme.',
           check: 'protection',
         });
-      } else if (negated && fact.covers && !INVESTMENT_LOSS.test(s.text) && !LOSS_COVER.test(s.text)) {
+      } else if (
+        negated &&
+        fact.covers &&
+        !INVESTMENT_LOSS.test(s.text) &&
+        !LOSS_COVER.test(s.text) &&
+        // "It won't pay out just because your portfolio has fallen; it only steps in if the firm fails" is right.
+        !/\b(?:has|have|had)\s+(?:fallen|dropped|lost\s+value)\b|\bjust\s+because\b/i.test(s.text) &&
+        !(
+          FIRM_FAILS.test(s.text) &&
+          /\bonly\s+(?:steps?\s+in|pays?\s+out|covers?|applies|protects?|kicks?\s+in)\b/i.test(s.text)
+        )
+      ) {
         add(ctx, c, {
           kind: 'wrong-fact',
           severity: 'medium',

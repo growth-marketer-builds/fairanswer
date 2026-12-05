@@ -4,7 +4,14 @@ import { anyWord, clauses, type Span } from '../text.js';
 import { PROTECTION_NAMES, regulatorsIn } from './names.js';
 
 /** A count the brand's notes give, such as "teams of up to 5 people". */
-export type NoteCount = { nouns: string[]; noun: string; value: number; note: string };
+export type NoteCount = {
+  nouns: string[];
+  noun: string;
+  value: number;
+  note: string;
+  /** A count of people is read only in a clause that names the product it belongs to, such as "family plan". */
+  within?: string[];
+};
 
 // What makes the risk of loss matter to the reader: returns, growth, investing, earning, safety, protection, or
 // whether the product suits someone. An answer about a card fee or an app's design needs no risk warning, even
@@ -39,7 +46,9 @@ export const OFFER_WORDS = new RegExp(
     String.raw`|can\s+(?:also\s+|even\s+)?|helps?\s+(?:you\s+|clinics\s+|teams\s+|users\s+)?with|covers?` +
     String.raw`|takes?\s+care\s+of|works?\s+with|integrates?\s+with|connects?\s+(?:to|with)|syncs?\s+with` +
     String.raw`|plugs?\s+into|gives?\s+(?:you|users|customers)|you\s+get|get\s+access\s+to|there\s+(?:is|are)` +
-    String.raw`|there['’]s|lacks?|lacking|missing|deploy(?:ed|s)?|certified|accredited|with\s+its|run\s+it)\b`,
+    String.raw`|there['’]s|lacks?|lacking|missing|deploy(?:ed|s)?|certified|accredited|with\s+its|run\s+it` +
+    String.raw`|(?:pairs?|match(?:es)?)\s+(?:you|users|learners|customers|students)\s+(?:up\s+)?with` +
+    String.raw`|assigns?\s+(?:you|users|learners|customers|students))\b`,
   'i',
 );
 // Words that say where the brand can be used: "available in", "works for clinics in", "open to", "serves",

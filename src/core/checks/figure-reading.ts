@@ -427,6 +427,8 @@ export function sameKind(a: Amount, want: Amount, all: Amount[]): boolean {
 
 /** Two amounts are the same after lengths of time are put in days: "two weeks" is "14 days", not "30 days". */
 export function same(a: Amount, b: Amount): boolean {
+  // A sum of money is never the same as a count or a share with the same digits: "$5" is not "5 people".
+  if (a.unit !== b.unit && (a.unit === 'money' || b.unit === 'money')) return false;
   const v = (x: Amount) => (x.time && a.time && b.time ? inDays(x.value, x.time) : x.value);
   return Math.abs(v(a) - v(b)) < 1e-9;
 }

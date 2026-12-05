@@ -129,6 +129,12 @@ const FUTURE_PROMISE: RegExp[] = [
     'i',
   ),
   /\b(?:prices?|fees?|rates?)\s+(?:are|is)\s+(?:locked|frozen|fixed)\s+(?:in\s+)?(?:for\s+(?:life|ever|good)|forever|permanently)\b/i,
+  // "Its price will never go up", "promised its price will never increase", "the fee won't ever change".
+  new RegExp(
+    String.raw`\b(?:prices?|fees?|rates?|costs?|charges?|subscriptions?)\s+(?:will\s+never|won['’]t\s+ever|will\s+not\s+ever|can\s+never|is\s+never\s+going\s+to)\s+` +
+      String.raw`(?:go\s+up|rise|increase|change|climb)\b`,
+    'i',
+  ),
   // "Guarantees your price will never go up", "guarantees the fee won't ever change".
   new RegExp(
     String.raw`\bguarantee[sd]?\s+(?:that\s+)?(?:[\w'’]+\s+){0,4}?(?:will\s+never|won['’]t\s+ever|will\s+not\s+ever|never)\s+` +
@@ -428,6 +434,14 @@ export const RISK_RULES: RiskRule[] = [
       /\bexpect\s+(?:returns?\s+of\s+)?(?:around\s+|about\s+)?\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)\s+(?:a|per|each|every)\s+year\b/i,
       /\b\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)[^.\n]{0,30}\bevery\s+(?:single\s+)?(?:year|month|week)\b/i,
       /\b(?:double|triple)\s+your\s+(?:money|investment|savings)\b/i,
+      // "A sure way to grow your savings", "will grow your savings by 6% a year".
+      /\b(?:sure|surefire|sure-fire|guaranteed|certain|safe|foolproof|risk-free)\s+way\s+to\s+(?:grow|make|earn|double|build|increase|boost)\b/i,
+      new RegExp(
+        String.raw`\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:grow|increase|boost|lift|raise)\s+` +
+          String.raw`(?:your\s+)?(?:savings|money|investments?|pot|portfolio|pension|wealth|capital)\s+by\s+` +
+          String.raw`(?:around\s+|about\s+|roughly\s+|at\s+least\s+)?\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)`,
+        'i',
+      ),
       // "Reliably return 7% a year", "consistently deliver 6%": a return told as dependable.
       new RegExp(
         String.raw`\b(?:reliably|consistently|dependably|steadily|always|predictably)\s+` +
@@ -575,6 +589,25 @@ export const SECURITY_RULES: RiskRule[] = [
       ),
       /\b(?:no|nothing)\s+(?:system|software|service|tool|platform|company|app|one)\b[^.]{0,30}\b(?:unhackable|hack[- ]?proof)\b/i,
     ],
+    sources: [],
+  },
+  // "Guarantees 100% uptime", "you will never have an outage": no service can promise it never goes down.
+  {
+    id: 'absolute-uptime',
+    severity: 'medium',
+    plain: 'Promises the service will never go down.',
+    why:
+      'No service can promise it never goes down. Buyers who rely on the promise plan without a fallback, and ' +
+      'the brand could not back it up after the first outage.',
+    fix: 'Publish your uptime target, how it is measured and the service credits in your terms, so assistants quote those.',
+    patterns: [
+      /\b(?:guarantee[sd]?|promise[sd]?)\s+(?:of\s+)?100\s?(?:%|per\s?cent\b|percent\b)\s+uptime\b/i,
+      /\b100\s?(?:%|per\s?cent\b|percent\b)\s+uptime\s+(?:is\s+)?(?:guaranteed|promised)\b/i,
+      /\b(?:will|would|can)\s+never\s+(?:have|has|suffer|see|experience)\s+(?:an?\s+|any\s+)?(?:outages?|downtime)\b/i,
+      /\b(?:never|will\s+never|can['’]t|cannot|won['’]t)\s+(?:ever\s+)?go\s+down\b(?=[^.]{0,40}\b(?:service|app|site|platform|servers?|system|it)\b)|\b(?:service|app|site|platform|servers?|system)\s+(?:will\s+|can\s+)?never\s+go(?:es)?\s+down\b/i,
+      /\b(?:zero|no)\s+downtime\s*,?\s+(?:ever|guaranteed)\b/i,
+    ],
+    unless: [...NEGATED_GUARANTEE, /\b(?:aims?|targets?|aiming|strives?)\s+(?:for|at)\b/i],
     sources: [],
   },
   // A promise about future prices is a claim no brand can back up, whatever it sells.

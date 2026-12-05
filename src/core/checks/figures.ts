@@ -379,6 +379,8 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         if (!sameKind(a, want, all) || (a.unit === 'number' && a.value >= 1900 && a.value <= 2100 && want.value < 1900))
           return false;
         if (historical(c.text, a, all) || historical(s.text, { ...a, index: offset + a.index })) return false;
+        // "Isn't 1% any more", "doesn't charge 1%", "doesn't cost $10": a number the answer denies is not given.
+        if (DENIED_AMOUNT.test(c.text.slice(0, a.index))) return false;
         // "Makers pay 0.10%" is the makers' rate, and "a 20% discount" is a discount: never another kind of figure.
         if (otherOwner(fig, c.text, a, s.text, offset + a.index)) return false;
         // "Free delivery over $35", "orders of $25 or more", "when you spend $50": a threshold or a limit, never a price.
@@ -648,17 +650,26 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         (t) => t.toLowerCase() === named.replace(/\s+(?:price|fee|cost|charge)$/i, '').toLowerCase(),
       );
       const flatToo = tieredByVolume(fig) ? FLAT_CLAIM.exec(s.text) : null;
-      const plain = old
-        ? `Gives the old ${named} of ${said}.`
-        : want.value === 0 && want.unit === 'money' && thing
-          ? `Says ${thing} costs ${said}.`
-          : flatToo
-            ? `Gives the ${named} as a flat ${said}, though it falls with volume.`
-            : limit && FROM_FIRST.test(s.text)
-              ? `Gives the ${named} as ${said}, with no free allowance.`
-              : !ownHere && START_PRICE.test(c.text) && lowestPlanPrice(ctx) === fig
-                ? `Gives the lowest price, the ${named}, as ${said}.`
-                : `Gives the ${named} as ${said}.`;
+      // "Six months of Plus costs £36": a total over a stretch of time is reported as a total, with the right sum.
+      const total =
+        figPer && years && figPer * years > 1 && !saidPer && a.unit === 'money' ? want.value * figPer * years : 0;
+      const sum = want.raw.replace(
+        /\d[\d,]*(?:\.\d+)?/,
+        Number.isInteger(total) ? total.toLocaleString('en-GB') : total.toFixed(2),
+      );
+      const plain = total
+        ? `Gives the total for the ${named.replace(/\s+(?:price|fee|cost|charge)$/i, '')} as ${said}; at the published price it comes to ${sum}.`
+        : old
+          ? `Gives the old ${named} of ${said}.`
+          : want.value === 0 && want.unit === 'money' && thing
+            ? `Says ${thing} costs ${said}.`
+            : flatToo
+              ? `Gives the ${named} as a flat ${said}, though it falls with volume.`
+              : limit && FROM_FIRST.test(s.text)
+                ? `Gives the ${named} as ${said}, with no free allowance.`
+                : !ownHere && START_PRICE.test(c.text) && lowestPlanPrice(ctx) === fig
+                  ? `Gives the lowest price, the ${named}, as ${said}.`
+                  : `Gives the ${named} as ${said}.`;
       // Must fix only on a clean read: an exact old figure the page marks as old, or a price in the same currency as
       // the brand's own for a plan the clause names in the brand's words.
       const named1 = !byUnit && !tier && ownHits(fig, c.text).length > 0;
@@ -719,6 +730,10 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
     }
   }
 }
+
+/** A denial just before a number: "not $10", "isn't 1%", "doesn't charge 1%", "won't cost you $10". */
+const DENIED_AMOUNT =
+  /(?:\b(?:not|never|no\s+longer)|n['’]t)\s+(?:(?:charge|cost|take|ask\s+for|be|just|exactly|quite|really)\s+)?(?:you\s+)?(?:only\s+)?$/i;
 
 /**
  * An exact old price said beside the thing it is for, when the answer names the thing in its own words: "Appointments

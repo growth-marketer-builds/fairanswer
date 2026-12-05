@@ -2,7 +2,7 @@ import type { Product } from '../types.js';
 import { RISK_WORDS } from '../rules.js';
 import { namedPlaces, placesIn, productRe } from '../variants.js';
 import { anyWord, clauses, escapeRe, hasNegation, negatedBefore, type Span } from '../text.js';
-import { type Ctx, FINANCIAL_KINDS, OFFER_WORDS, add, claimSpan, rivalOnly, sub } from './context.js';
+import { type Ctx, FINANCIAL_KINDS, OFFER_WORDS, add, claimSpan, rivalOnly, sub, aboutBrand } from './context.js';
 import { PAID_ONLY, addOrWiden } from './status.js';
 
 /** "Dropped its free plan", "scrapped the SIPP": the product said to be gone, with no "not" in sight. */
@@ -232,7 +232,34 @@ export function offeredSibling(ctx: Ctx, p: Product): Product | undefined {
   return ctx.facts.products.find((q) => q !== p && q.offered && productWords(q.name)[0] === first);
 }
 
+/** A free plan denied in other words: "every plan is paid", "no way to use it without paying", "nothing is free". */
+const NO_FREE =
+  /\b(?:every|all|each)\s+(?:of\s+)?(?:(?:the|its|their)\s+)?(?:[\w'’-]+\s+)?plans?\s+(?:is|are)\s+paid\b|\bno\s+way\s+to\s+use\b[^.;]{0,40}\bwithout\s+paying\b|\b(?:there\s+is|there['’]s)\s+nothing\s+free\b|\bcan(?:not|['’]t)\s+(?:be\s+)?use[d]?\b[^.;]{0,30}\bfor\s+free\b/i;
+
+/** A product denied after it is named: "Gantt charts are not available in Tallowpine", "aren't part of it". */
+const DENIED_AFTER =
+  /^\s*(?:[\w-]+\s+)?(?:(?:is|are)\s+(?:not|never)|isn['’]t|aren['’]t)\s+(?:(?:yet|currently|actually)\s+)?(?:available|offered|included|supported|on\s+offer|part\s+of|provided|possible)\b/i;
+/** How a certificate is held: "has completed", "hasn't passed", "never obtained". */
+const CREDENTIAL_VERB =
+  /\b(?:has|have|had|hasn['’]t|haven['’]t|has\s+not|have\s+not|never|not\s+yet)\s+(?:yet\s+|ever\s+)?(?:completed|passed|achieved|obtained|got|gotten|earned|received|been\s+(?:granted|issued|awarded))\s+(?:an?\s+|its\s+|the\s+|any\s+)?(?:[\w-]+\s+)?$/i;
+
 export function checkProducts(ctx: Ctx, s: Span): void {
+  // "Every plan is paid", "there's no way to use it without paying": a free plan denied without naming it.
+  const free = ctx.facts.products.find(
+    (p) => p.offered && p.terms.some((t) => /^free\s+(?:plan|tier|version)$/i.test(t)),
+  );
+  const noFree = free && (ctx.brandRe.test(s.text) || aboutBrand(ctx, s)) ? NO_FREE.exec(s.text) : null;
+  if (free && noFree && !ctx.out.some((o) => o.check === 'product' && o.start < s.end && s.start < o.end)) {
+    addOrWiden(ctx, s, sub(s, noFree.index, noFree.index + noFree[0].length), {
+      kind: 'wrong-fact',
+      severity: free.severity ?? 'medium',
+      plain: `Says ${ctx.facts.name} does not offer ${free.name}.`,
+      fact: free.note,
+      why: 'Buyers who want it go to a rival instead.',
+      fix: `Publish a clear page about ${free.name} that assistants can cite.`,
+      check: 'product',
+    });
+  }
   for (const c of clauses(s)) {
     if (!rivalOnly(ctx, c)) checkDataPlace(ctx, s, c);
     if (rivalOnly(ctx, c)) continue;
@@ -313,13 +340,20 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         (/\b(?:does|do|did)(?:\s+not|n['’]t)\s+(?:even\s+)?do\s+(?:[\w-]+\s+){0,2}$/i.test(c.text.slice(0, m.index))
           ? /./.exec(c.text)
           : null) ??
+        // "Only sells individual plans, with no family plan": "with no" after the brand's offer denies the product.
+        (/^\W*(?:but\s+|and\s+)?with\s+no\s+(?:[\w-]+\s+){0,2}$/i.test(c.text.slice(0, m.index)) &&
+        OFFER_WORDS.test(priorOf(s, c))
+          ? /./.exec(c.text)
+          : null) ??
+        // "Gantt charts aren't part of Tallowpine": the denial comes after the product.
+        (DENIED_AFTER.test(c.text.slice(m.index + m[0].length)) ? /./.exec(c.text) : null) ??
+        // "Hasn't completed a SOC 2 audit": a certificate is held, passed or completed.
+        (CREDENTIAL.test(`${p.name} ${p.terms.join(' ')}`) && CREDENTIAL_VERB.test(c.text.slice(0, m.index))
+          ? /./.exec(c.text)
+          : null) ??
         (ctx.listIntro && OFFER_WORDS.test(ctx.listIntro) ? OFFER_WORDS.exec(ctx.listIntro) && /./.exec(c.text) : null);
       // "There is no landline, TV or mobile product": the items after the first comma share its "no".
-      const priorPart =
-        s.text
-          .slice(0, Math.max(0, c.start - s.start))
-          .split(/[.;:!?]/)
-          .pop() ?? '';
+      const priorPart = priorOf(s, c);
       const listNo =
         !OFFER_WORDS.test(c.text.slice(0, m.index)) &&
         /,\s*$/.test(priorPart) &&
@@ -328,6 +362,9 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         );
       const negated =
         listNo ||
+        DENIED_AFTER.test(c.text.slice(m.index + m[0].length)) ||
+        (CREDENTIAL.test(`${p.name} ${p.terms.join(' ')}`) &&
+          /n['’]t|\bnot\b|\bnever\b/i.test(CREDENTIAL_VERB.exec(c.text.slice(0, m.index))?.[0] ?? '')) ||
         negatedBefore(c.text, m.index) ||
         DROPPED.test(c.text.slice(0, m.index)) ||
         (offer ? negatedBefore(c.text, offer.index + offer[0].length) && hasNegation(c.text.slice(0, m.index)) : false);
@@ -538,4 +575,14 @@ export function checkProducts(ctx: Ctx, s: Span): void {
       }
     }
   }
+}
+
+/** The rest of the sentence before this clause, back to the last full stop or semicolon. */
+function priorOf(s: Span, c: Span): string {
+  return (
+    s.text
+      .slice(0, Math.max(0, c.start - s.start))
+      .split(/[.;:!?]/)
+      .pop() ?? ''
+  );
 }

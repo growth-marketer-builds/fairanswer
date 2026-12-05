@@ -42,7 +42,9 @@ export const NOT_A_MARKET_BEFORE = new RegExp(
   String.raw`\bBank\s+of\s+$|\b(?:headquartered|incorporated|registered\s+as\s+a\s+company|founded)\s+in\s+` +
     String.raw`(?:the\s+)?$|\b(?:company|firm|startup|team|headquarters|HQ|Inc\.?|Ltd\.?|is|are` +
     String.raw`|was)\s*,?\s+based\s+in\s+(?:the\s+)?$` +
-    String.raw`|\b(?:regulated|licen[sc]ed|authori[sz]ed|supervised|registered)\s+(?:by|with)\s+(?:the\s+)?$`,
+    String.raw`|\b(?:regulated|licen[sc]ed|authori[sz]ed|supervised|registered)\s+(?:by|with)\s+(?:the\s+)?$` +
+    // "Not regulated by anyone in the UK" says who regulates it there, not whether it serves the UK.
+    String.raw`|\b(?:regulated|licen[sc]ed|authori[sz]ed|supervised|registered)\s+(?:by|with)\s+(?:anyone|anybody|any\s+(?:regulator|authority|body)|a\s+regulator|any\s+one)\s+(?:in|from)\s+(?:the\s+)?$`,
   'i',
 );
 
