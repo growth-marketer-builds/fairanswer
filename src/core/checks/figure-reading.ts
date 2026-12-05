@@ -12,6 +12,7 @@ import {
   type Span,
 } from '../text.js';
 import { type Ctx } from './context.js';
+import { figurePeriod, periodStem } from './figure-places.js';
 
 // Words that only say what kind of number a figure is, or that open a sentence, so a label made of them names no
 // particular figure: "Price", "Monthly price", "Discount", "Otherwise price".
@@ -359,13 +360,13 @@ export function ownRe(fig: Figure): RegExp {
 
 /** The names a scoped figure belongs to: a one-word plan name keeps its capital, a longer name is matched in any case. */
 export function scopeSource(scope: string[]): string {
-  const one = scope.filter((w) => /^[A-Z][a-z]+$/.test(w.trim()));
+  const one = scope.filter((w) => /^[A-Z][a-z]+\+?$/.test(w.trim()));
   const many = scope.filter((w) => w.trim() && !one.includes(w));
   return [...(one.length ? [planSource(one)] : []), ...(many.length ? [anyWord(many).source] : [])].join('|');
 }
 /** The plan names a figure belongs to, which keep their capital mid-sentence: "the Team user limit". */
 export function planWords(fig: Figure): string[] {
-  return [...(fig.plans ?? []), ...(fig.scope ?? [])].filter((w) => /^[A-Z][a-z][\w-]*$/.test(w.trim()));
+  return [...(fig.plans ?? []), ...(fig.scope ?? [])].filter((w) => /^[A-Z][a-z][\w-]*\+?$/.test(w.trim()));
 }
 
 // "On every plan", "all tiers": a claim for every plan is a claim for each one, the scoped plan included.
@@ -378,7 +379,7 @@ export const EVERY_PLAN = new RegExp(
 export function scopeRe(fig: Figure): RegExp {
   const src = scopeSource(fig.scope ?? []);
   return new RegExp(
-    fig.plans?.length || (fig.scope ?? []).some((w) => /^[A-Z][a-z]+$/.test(w.trim()))
+    fig.plans?.length || (fig.scope ?? []).some((w) => /^[A-Z][a-z]+\+?$/.test(w.trim()))
       ? `${src}|${EVERY_PLAN.source}`
       : src,
   );
@@ -397,8 +398,16 @@ export function inScope(ctx: Ctx, fig: Figure, sentence: string, at: number): bo
       .join('|'),
     'g',
   );
-  const hits = [...sentence.matchAll(any)];
-  if (!hits.length && EVERY_PLAN.test(sentence) && fig.scope.some((w) => /^[A-Z][a-z]+$/.test(w.trim()))) return true;
+  // "It includes everything in Standard plus ... the lowest FX fee at 0.39%": a plan named as the starting point of
+  // another is not the one the number belongs to.
+  const hits = [...sentence.matchAll(any)].filter(
+    (m) =>
+      !/\b(?:everything|all|anything)\s+(?:in|on|from|of)\s+(?:the\s+)?$|\b(?:than|versus|vs\.?|compared\s+(?:with|to))\s+(?:the\s+)?$/i.test(
+        sentence.slice(0, m.index!),
+      ),
+  );
+  if (!hits.length && EVERY_PLAN.test(sentence) && fig.scope.some((w) => /^[A-Z][a-z]+\+?$/.test(w.trim())))
+    return true;
   const near = hits.filter((m) => m.index! < at).pop() ?? hits.find((m) => m.index! >= at);
   return !!near && fig.scope.some((w) => w.toLowerCase() === near[0].toLowerCase());
 }
@@ -408,7 +417,7 @@ export function planSource(plans: string[]): string {
   // "Plus, there is a fee" and "Plus: see below" are not the Plus price, but "**Clinic:** $45" is.
   // "For Group, it is $150" names the plan before its comma.
   const names = plans.map(escapeRe).join('|');
-  return `(?<=\\b(?:[Ff]or|[Oo]n|[Ww]ith|[Uu]nder|[Ii]n)\\s+(?:the\\s+)?)(?:${names})(?![A-Za-z0-9])|(?<![A-Za-z0-9])(?:${names})(?![A-Za-z0-9])(?!\\s*,)(?!\\s*:(?!\\**\\s*[£$€\\d]))`;
+  return `(?<=\\b(?:[Ff]or|[Oo]n|[Ww]ith|[Uu]nder|[Ii]n)\\s+(?:the\\s+)?)(?:${names})(?![A-Za-z0-9+])|(?<![A-Za-z0-9])(?:${names})(?![A-Za-z0-9+])(?!\\s*,)(?!\\s*:(?!\\**\\s*[£$€\\d]))`;
 }
 
 /** The earliest match of any of the patterns. */
@@ -773,6 +782,15 @@ export function boundTo(ctx: Ctx, text: string, at: number): Figure | undefined 
 export const GENERIC_FEE =
   /^(?:(?:trading|transaction|trade|platform|account|service|standard)\s+)?(?:fees?|charges?|commissions?|costs?)$/i;
 
+// "Billed annually", "when paying monthly", "annual billing": how often the customer pays, said once in a sentence.
+const BILLED = new RegExp(
+  String.raw`\b(?:billed|paid|paying|pay|charged)\s+(annually|yearly|monthly)\b|\b(annual|yearly|monthly)\s+(?:billing|commitments?)\b`,
+  'gi',
+);
+export function billingSaid(text: string): 'month' | 'year' | undefined {
+  const said = new Set([...text.matchAll(BILLED)].map((m) => (/month/i.test(m[1] ?? m[2]!) ? 'month' : 'year')));
+  return said.size === 1 ? [...said][0] : undefined;
+}
 export function nearest<T extends { index: number; raw: string }>(
   ctx: Ctx,
   fig: Figure,
@@ -802,8 +820,21 @@ export function nearest<T extends { index: number; raw: string }>(
     return [at.length ? tier : 2, Math.min(Infinity, ...at.map((x) => gapTo(a, x)))];
   };
   const le = (x: [number, number], y: [number, number]) => x[0] < y[0] || (x[0] === y[0] && x[1] <= y[1]);
+  // "Business+ billed annually is £12": the price billed the other way is not a rival for the number.
+  const billed = billingSaid(text);
   const others = ctx.facts.figures.filter(
-    (g) => g !== fig && !g.needs?.length && g.value && amounts(g.value)[0]?.unit === amounts(fig.value)[0]?.unit,
+    (g) =>
+      g !== fig &&
+      !g.needs?.length &&
+      g.value &&
+      amounts(g.value)[0]?.unit === amounts(fig.value)[0]?.unit &&
+      !(
+        billed &&
+        figurePeriod(fig) === billed &&
+        figurePeriod(g) &&
+        figurePeriod(g) !== billed &&
+        periodStem(g) === periodStem(fig)
+      ),
   );
   return found.filter((a) => others.every((g) => le(score(fig, a), score(g, a))));
 }

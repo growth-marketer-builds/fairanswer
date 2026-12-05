@@ -243,7 +243,7 @@ export function add(ctx: Ctx, span: Span, given: NewFinding): void {
   const made: Finding = {
     id: nextId(),
     answerId: ctx.answer.id,
-    quote: span.text,
+    quote: span.quote ?? span.text,
     start: span.start,
     end: span.end,
     ...f,
@@ -429,6 +429,8 @@ export function otherSubject(ctx: Ctx, c: Span): boolean {
 
 /** The words that carry the claim, trimmed to the clause where they sit. */
 export function sub(span: Span, from: number, to: number): Span {
+  // A table cell keeps its place in the answer and its row as the quote.
+  if (span.quote !== undefined) return { ...span, text: span.text.slice(from, to) };
   return { text: span.text.slice(from, to), start: span.start + from, end: span.start + to };
 }
 

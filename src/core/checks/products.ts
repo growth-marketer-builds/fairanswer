@@ -470,6 +470,31 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         })
       )
         continue;
+      // "Stocks & Shares ISA | Not included" in the Basic column, for a product on every plan.
+      if (p.offered && p.everyPlan && negated) {
+        const named = [
+          ...new Set(
+            ctx.facts.figures.flatMap((f) => [
+              ...(f.plans ?? []),
+              ...(f.scope ?? []).filter((w) => /^[A-Z][a-z]+\+?$/.test(w)),
+            ]),
+          ),
+        ]
+          .map((x) => new RegExp(`(?<![A-Za-z0-9])${escapeRe(x)}(?![A-Za-z0-9+])`).exec(c.text))
+          .find((x) => x && x.index < m.index + m[0].length + 40);
+        if (named) {
+          addOrWiden(ctx, s, c, {
+            kind: 'wrong-fact',
+            severity: p.severity ?? 'medium',
+            plain: `Says ${p.name} ${/s$/i.test(p.name) ? 'are' : 'is'} not on the ${named[0]} plan. It comes with every plan.`,
+            fact: p.note,
+            why: 'Buyers on a budget rule the brand out, or pick a rival, for a feature they would have had on every plan.',
+            fix: `Show on the pricing page that ${p.name} ${/s$/i.test(p.name) ? 'come' : 'comes'} with every plan, the free one included.`,
+            check: 'product',
+          });
+          continue;
+        }
+      }
       const paidOnly =
         p.offered &&
         p.everyPlan &&

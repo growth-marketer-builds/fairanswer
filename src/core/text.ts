@@ -3,6 +3,92 @@ export interface Span {
   text: string;
   start: number;
   end: number;
+  /** For a table cell read as a sentence: the row as written, shown as the quote, and positions kept as they are. */
+  quote?: string;
+  /** For a table cell: its row and column names, which say what the cell is. */
+  col?: string;
+}
+
+/** A line of a table, as an assistant writes one: cells split by tabs or pipes. */
+const ROW = /\t|(?:^|\s)\|(?:\s|$)/;
+const RULE = /^\s*\|?\s*:?-{2,}/;
+
+interface Cell {
+  text: string;
+  start: number;
+  end: number;
+}
+
+function cells(line: string, at: number): Cell[] {
+  const out: Cell[] = [];
+  const re = /\t|\|/g;
+  let from = 0;
+  const push = (to: number) => {
+    const raw = line.slice(from, to);
+    const lead = raw.length - raw.trimStart().length;
+    const t = raw.trim();
+    out.push({ text: t, start: at + from + lead, end: at + from + lead + t.length });
+  };
+  for (let m = re.exec(line); m; m = re.exec(line)) {
+    push(m.index);
+    from = m.index + 1;
+  }
+  push(line.length);
+  // "| a | b |": the empty cells outside the first and last pipe are not cells.
+  if (out.length && !out[0]!.text && /^\s*\|/.test(line)) out.shift();
+  if (out.length && !out[out.length - 1]!.text && /\|\s*$/.test(line)) out.pop();
+  return out;
+}
+
+/**
+ * "Interest on cash | 1% | 2.5% | 3.5%" under "Feature | Basic | Standard | Plus": each cell is read with its row and
+ * column names, as "Standard Interest on cash is 2.5%", because a row read whole gives one plan's number to another.
+ */
+function tableSpans(text: string): Map<number, { end: number; spans: Span[] }> {
+  const lines: { text: string; start: number }[] = [];
+  let at = 0;
+  for (const l of text.split('\n')) {
+    lines.push({ text: l, start: at });
+    at += l.length + 1;
+  }
+  const out = new Map<number, { end: number; spans: Span[] }>();
+  for (let i = 0; i < lines.length; ) {
+    if (!ROW.test(lines[i]!.text) || RULE.test(lines[i]!.text)) {
+      i++;
+      continue;
+    }
+    let j = i;
+    const block: { text: string; start: number }[] = [];
+    while (j < lines.length && (ROW.test(lines[j]!.text) || RULE.test(lines[j]!.text))) {
+      if (!RULE.test(lines[j]!.text)) block.push(lines[j]!);
+      j++;
+    }
+    if (block.length >= 2) {
+      const head = cells(block[0]!.text, block[0]!.start).map((c) => c.text);
+      out.set(block[0]!.start, { end: block[0]!.start + block[0]!.text.length, spans: [] });
+      for (const row of block.slice(1)) {
+        const cs = cells(row.text, row.start);
+        // "1.5% | £15" or "5 users | £28.75" names its row by a number: a worked example, read as written.
+        if (/^[£$€]?\s?\d/.test(cs[0]?.text ?? '')) continue;
+        const spans: Span[] = [];
+        const name = (cs[0]?.text ?? '').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+        for (const [k, c] of cs.entries()) {
+          if (k === 0 || !/[A-Za-z0-9]/.test(c.text)) continue;
+          const col = (head[k] ?? '').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+          spans.push({
+            text: `${[col, name].filter(Boolean).join(' ')} is ${c.text}`,
+            start: c.start,
+            end: c.end,
+            quote: row.text.trim(),
+            col: [col, name].filter(Boolean).join(' '),
+          });
+        }
+        out.set(row.start, { end: row.start + row.text.length, spans });
+      }
+    }
+    i = j;
+  }
+  return out;
 }
 
 /**
@@ -11,6 +97,7 @@ export interface Span {
  */
 export function sentences(text: string): Span[] {
   const out: Span[] = [];
+  const table = tableSpans(text);
   let start = 0;
   const push = (end: number) => {
     const raw = text.slice(start, end);
@@ -20,6 +107,13 @@ export function sentences(text: string): Span[] {
     start = end;
   };
   for (let i = 0; i < text.length; i++) {
+    const row = (i === 0 || text[i - 1] === '\n') && table.get(i);
+    if (row) {
+      out.push(...row.spans);
+      i = row.end;
+      start = row.end + 1;
+      continue;
+    }
     const c = text[i]!;
     if (c === '\n') {
       push(i);
@@ -46,6 +140,9 @@ export function sentences(text: string): Span[] {
  * the UK, but not in the US" is read as two separate claims.
  */
 export function clauses(s: Span): Span[] {
+  // A table cell's words were put together here, so its parts keep the cell's own positions and quote.
+  if (s.quote !== undefined)
+    return clauses({ text: s.text, start: 0, end: s.text.length }).map((c) => ({ ...s, text: c.text }));
   const out: Span[] = [];
   let from = 0;
   const t = s.text;

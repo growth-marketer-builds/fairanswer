@@ -79,6 +79,9 @@ a colour (Must fix, Should fix, To check), the exact words, your fact beside the
 - **Nothing unread passes as fine.** A line about you with a figure or a status none of your facts covers
   is listed under "Not checked" on the card and in the command line output, so you can check it, add the
   fact, or run the full check.
+- **Tables are read cell by cell.** Assistants often answer with a plan table. Each cell is read with
+  its row and column names, so a rate in the Standard column is checked against the Standard rate, and
+  the finding quotes the row as written.
 - **Three levels, and each says why.** Must fix is a serious problem on a sure read: a different price
   for the plan the answer names in your words, a product your facts say you do not offer, an overstated
   regulator status. Should fix is the same kind of problem where the answer words it differently from

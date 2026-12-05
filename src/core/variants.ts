@@ -885,6 +885,37 @@ export function planNames(label: string, names: string[] = []): string[] {
   return [m[1]!];
 }
 
+/**
+ * "Basic FX fee", "Standard FX fee", "Plus FX fee": rows that differ only in a capitalised first word are one number
+ * for each plan, so each is read only where its plan is named, and "Lower 0.59% FX fee" under no plan name is left alone.
+ */
+export function siblingPlans(labels: string[]): Map<string, string> {
+  const groups = new Map<string, { label: string; plan: string }[]>();
+  for (const label of labels) {
+    // "Maker fee" and "Taker fee" are two kinds of fee, not two plans: the shared name has to be two words or more.
+    const m = /^([A-Z][a-z]+\+?)\s+(\S+\s+\S.*)$/.exec(label.trim());
+    if (
+      !m ||
+      /^(?:Free|Monthly|Annual|Yearly|Minimum|Maximum|Total|Average|Base|Starting|Entry|Fee|Price|The)$/.test(m[1]!)
+    )
+      continue;
+    const key = m[2]!.toLowerCase();
+    groups.set(key, [...(groups.get(key) ?? []), { label, plan: m[1]! }]);
+  }
+  // "Buildings maximum payout" and "Contents maximum payout" are two things, not two plans. A row is a plan's only when
+  // some name in its group is a plan the facts price: "Standard price billed monthly", "Plus plan price".
+  const priced = new Set(
+    labels.flatMap(
+      (l) => /^([A-Z][a-z]+\+?)\s+(?:plan\s+|tier\s+)?(?:price|pricing|subscription)\b/.exec(l.trim())?.[1] ?? [],
+    ),
+  );
+  const out = new Map<string, string>();
+  for (const g of groups.values())
+    if (new Set(g.map((x) => x.plan)).size >= 2 && g.some((x) => priced.has(x.plan)))
+      for (const x of g) out.set(x.label, x.plan);
+  return out;
+}
+
 // A market row for every other place: "everywhere else", "all other countries", "the rest of the world".
 export const REST_OF_WORLD =
   /^(?:everywhere|anywhere)\s+else$|^(?:all\s+)?other\s+(?:countries|places|markets|regions)$|^the\s+rest\s+of\s+the\s+world$/i;
@@ -1001,6 +1032,7 @@ export function withVariants(facts: BrandFacts): BrandFacts {
             ],
       )
     : [];
+  const sibling = siblingPlans(facts.figures.map((f) => f.label));
   return {
     ...facts,
     products: facts.products.map((p) => ({ ...p, terms: [...new Set(p.terms.flatMap(productVariants))] })),
@@ -1039,7 +1071,13 @@ export function withVariants(facts: BrandFacts): BrandFacts {
         );
       }
       const plans = planNames(f.label, names);
-      return { ...f, terms: [...figureVariants(f.terms, names), ...extra], ...(plans.length ? { plans } : {}) };
+      const own = !f.scope?.length && !plans.length ? sibling.get(f.label) : undefined;
+      return {
+        ...f,
+        terms: [...figureVariants(f.terms, names), ...extra],
+        ...(plans.length ? { plans } : {}),
+        ...(own ? { scope: [own] } : {}),
+      };
     }),
   };
 }

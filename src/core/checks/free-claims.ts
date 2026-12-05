@@ -2,7 +2,7 @@
 import { amounts, escapeRe, hasNegation, labelMidSentence, type Span } from '../text.js';
 import { type Ctx, add, claimSpan, pieces, rivalOnly } from './context.js';
 import { priceClauses } from './price-clauses.js';
-import { figureShaky, ownRe, planWords, scopeRe, LIMIT_LABEL, tieredLimit } from './figure-reading.js';
+import { figureShaky, ownHits, ownRe, planWords, scopeRe, LIMIT_LABEL, tieredLimit } from './figure-reading.js';
 
 // "Text reminders are free", "cost nothing", "come at no extra cost", "are included free of charge", "won't cost
 // you a penny": something said to be free. Read after the thing's own words.
@@ -84,6 +84,14 @@ export function checkFreeClaims(ctx: Ctx, s: Span): void {
           ? `|\\b${escapeRe(thingKey!)}(?:e|es|s|ing)?\\b${THING_SAID[thingKey!] ? `|\\b(?:${THING_SAID[thingKey!]})\\b` : ''}`
           : '';
       for (const m of c.text.matchAll(new RegExp(`${ownRe(fig).source}${thingSrc}`, 'gi'))) {
+        // "Withdrawals | £0 | No fee charged": a table row names what its "no fee" is about, so a bare "fee" there is
+        // this fee only when the row or column names it.
+        if (
+          s.col &&
+          /^(?:fees?|charges?|commissions?)$/i.test(m[0]) &&
+          !ownHits(fig, s.col).some((x) => !/^(?:fees?|charges?|commissions?)$/i.test(x[0]))
+        )
+          continue;
         const [from, to] = pieces(c).find(([a, b]) => m.index! >= a && m.index! < b) ?? [0, c.text.length];
         const piece = c.text.slice(from, to);
         // A number in the same part of the clause is read by the figures check.
@@ -209,6 +217,8 @@ export function checkBrandFree(ctx: Ctx, s: Span): void {
   });
   if (fees.length !== 1) return;
   const fig = fees[0]!;
+  // "Withdrawals | No fee charged by the brand": a table row says what costs nothing, and it is not this fee.
+  if (s.col && !ownHits(fig, s.col).length) return;
   const bothSides = /\b(?:each|every)\s+buy\s+(?:or|and)\s+sell\b|\bbuys?\s+and\s+sells?\b/i.test(fig.note);
   let hit: RegExpExecArray | null = null;
   for (const b of s.text.matchAll(new RegExp(ctx.brandRe.source, 'gi'))) {

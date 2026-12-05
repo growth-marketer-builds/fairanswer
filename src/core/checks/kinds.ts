@@ -6,7 +6,7 @@
 import { amounts, anyWord, escapeRe, hasNegation, labelMidSentence, type Amount, type Span } from '../text.js';
 import { type Ctx, add, sub } from './context.js';
 import { CORRECTED, FREE_LIMITED } from './free-claims.js';
-import { LIMIT_LABEL, planWords } from './figure-reading.js';
+import { LIMIT_LABEL, ownHits, planWords } from './figure-reading.js';
 import type { Figure } from '../types.js';
 
 const YEAR_WORDS =
@@ -106,6 +106,8 @@ export function checkZeroFee(ctx: Ctx, s: Span): void {
     /\b(?:late|missed|penalty|exit|early|returned|overdue|dormant|dormancy|inactivity|default)\b/i.test(fig.label)
   )
     return;
+  // "Withdrawals | No fee charged": a table row says what costs nothing, and only a row naming this fee is about it.
+  if (s.col && !ownHits(fig, s.col).length) return;
   // "Commission-free" says there is no commission on trades. An FX fee or a card fee is another charge.
   if (/\bcommissions?\b/i.test(m[0]) && !/\b(?:commission|trad(?:e|ing))/i.test(`${fig.label} ${fig.terms.join(' ')}`))
     return;

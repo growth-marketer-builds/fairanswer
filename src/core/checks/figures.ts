@@ -61,6 +61,7 @@ import {
   countUnit,
   historical,
   ANNUAL_WORDS,
+  billingSaid,
   annualOnly,
   teamSizes,
   FROM_FIRST,
@@ -211,6 +212,20 @@ const UNDER_LIMIT =
 const RATE_PERIOD_AFTER =
   /^\s*(?:of\s+(?:your|the|its|their|a|each)\s+(?:[\w'’-]+\s+){0,2}?[\w'’-]+\s+)?(?:(?:a|per|each|every)\s+(?<unit>month|quarter|week|day)\b|(?<adj>monthly|quarterly|weekly|daily)\b)/i;
 /** The same period said first: "Each quarter Brindlemark charges 0.75%", "every month, 0.25% comes off". */
+/** The kinds of number a name speaks of, in order: a price, a fee, a rate or a limit. */
+function cellKinds(text: string): string[] {
+  const kinds: Record<string, RegExp> = {
+    price: /^(?:prices?|pricing|costs?|subscriptions?)$/i,
+    fee: /^(?:fees?|charges?|commissions?|spreads?)$/i,
+    rate: /^(?:interest|rates?|aer|apy|apr|yields?)$/i,
+    limit: /^(?:limits?|caps?|maximum|minimum|allowances?)$/i,
+  };
+  return text.split(/[^A-Za-z]+/).flatMap((w) =>
+    Object.entries(kinds)
+      .filter(([, re]) => re.test(w))
+      .map(([k]) => k),
+  );
+}
 const RATE_PERIOD_BEFORE = /\b(?:each|every|per)\s+(?<unit>month|quarter|week|day)\b[^.;%]{0,40}$/i;
 /** A stretch said for a total, not a billing period: "for a year", "over one month", "across the whole year". */
 const STRETCH =
@@ -375,7 +390,7 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       if (fig.scope?.length && !scopeRe(fig).test(s.text)) continue;
       // "CFD Trading (Separate Account) | ... a 0.5% FX fee": a row or clause about another kind of account prices
       // that account, not the one the brand's figure is for.
-      const kindHere = PRODUCT_KIND.exec(s.text.includes('|') ? s.text.split('|')[0]! : c.text)?.[0];
+      const kindHere = PRODUCT_KIND.exec(s.col ?? (s.text.includes('|') ? s.text.split('|')[0]! : c.text))?.[0];
       if (
         kindHere &&
         !new RegExp(`\\b${kindHere.slice(0, 4)}`, 'i').test(`${fig.label} ${fig.note} ${fig.terms.join(' ')}`)
@@ -474,7 +489,7 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         // a buy or trading fee.
         const move =
           /\b(withdraw(?:al)?s?|deposits?|transfers?|payouts?|top[- ]?ups?|overdraft|atm|conversions?|staking|lending|borrowing|custody|inactivity)\b/i
-            .exec(`${s.text.includes('|') ? s.text.split('|')[0] : ''} ${c.text}`)?.[1]
+            .exec(`${s.col ?? (s.text.includes('|') ? s.text.split('|')[0] : '')} ${c.text}`)?.[1]
             ?.toLowerCase()
             .replace(/(?:als?|s)$/, '');
         if (move && !fig.label.toLowerCase().includes(move) && !fig.terms.some((t) => t.toLowerCase().includes(move)))
@@ -649,7 +664,57 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
           )
         )
           return false;
+        // "Business+ | £11.80" under "Billed annually", "£12 when paying annually": the billing period named in the
+        // sentence picks the price billed that way, when the brand gives both.
+        const billed = billingSaid(s.text);
+        if (
+          billed &&
+          own &&
+          billed !== own &&
+          ctx.facts.figures.some((g) => g !== fig && figurePeriod(g) === billed && periodStem(g) === periodStem(fig))
+        )
+          return false;
         if (!inScope(ctx, fig, s.text, offset + a.index)) return false;
+        // A table cell under "FX fee", or in a "Monthly price" row, is that thing, never a limit or a price of another
+        // kind, whatever plan names its column. Plan names say whose it is, not what it is, so they are set aside.
+        if (s.col) {
+          // "Cost for 12/month", "Total for 10 users": a column of sums worked for a team, not a published price.
+          if (
+            /\b(?:for|of)\s+\d+\b|\b\d+\s+(?:users?|seats?|people|persons|members|employees)\b|\btotals?\b/i.test(s.col)
+          )
+            return false;
+          const what = ctx.facts.figures
+            .flatMap((g) => g.scope ?? [])
+            .reduce((t, w) => t.replace(new RegExp(`(?<![A-Za-z0-9])${escapeRe(w)}(?![A-Za-z0-9+])`, 'g'), ' '), s.col);
+          if (!ownHits(fig, what).length && ctx.facts.figures.some((g) => g !== fig && ownHits(g, what).length))
+            return false;
+          // "Monthly price" is a price and "Interest on cash" a rate: a cell is never read as a figure of another kind.
+          const kinds = cellKinds(what);
+          const own = cellKinds(fig.label).pop();
+          if (kinds.length && own && !kinds.includes(own)) return false;
+        }
+        // "1 Year | 4.70%" is not the 3 year rate: a term said in the sentence picks the figure for that term.
+        const terms = (t: string) =>
+          [...t.matchAll(/\b(\d+|one|two|three|four|five)[\s-]+(year|yr|month)s?\b/gi)].map(
+            (x) =>
+              `${{ one: '1', two: '2', three: '3', four: '4', five: '5' }[x[1]!.toLowerCase()] ?? x[1]} ${x[2]!.toLowerCase().replace('yr', 'year')}`,
+          );
+        const saidTerms = terms(s.text.slice(0, offset + a.index));
+        const figTerms = terms(fig.label);
+        if (saidTerms.length && figTerms.length && !saidTerms.some((x) => figTerms.includes(x))) return false;
+        // "0.25% Maker / 0.40% Taker": a rate named by the side of the trade right after it is that side's rate.
+        if (
+          /^\s*(?:makers?|takers?)\b/i.test(c.text.slice(a.index + a.raw.length)) &&
+          !/\b(?:makers?|takers?)\b/i.test(`${fig.label} ${fig.terms.join(' ')}`)
+        )
+          return false;
+        // "Plus saves £6 compared with Basic": a saving is a difference between two numbers, never a price.
+        if (
+          /\bsav(?:e|es|ed|ing)\s+(?:you\s+)?(?:of\s+)?(?:up\s+to\s+|about\s+|around\s+|roughly\s+)?$/i.test(
+            c.text.slice(0, a.index),
+          )
+        )
+          return false;
         // "You pay per seat at $10 per user" is already flagged as a way of charging the brand does not use; the
         // amount inside it is not blamed again on a plan price.
         const pos = s.start + offset + a.index;
