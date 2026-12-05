@@ -887,6 +887,17 @@ function regionalPrices(line: string, heading: string): { label: string; value: 
   return out;
 }
 
+// The line under a plan's name on a stacked plan card: its price, or a word that stands for one.
+const CARD_PRICE = /^\s*(?:(?:CA|C|AU|A|US)?[£$€]\s?\d|\d+(?:[.,]\d+)?\s?(?:GBP|USD|EUR)\b|Free\b|Contact\s+(?:sales|us)\b|Custom(?:\s+pricing)?\b|Talk\s+to\s+(?:sales|us)\b|Let's\s+talk\b|Get\s+a\s+quote\b|Request\s+a\s+quote\b)/i;
+// An FAQ question about whether the brand has something: "Do you offer a self-hosted version?", "Is there a mobile app?".
+const FAQ_THING = /^(?:(?:do|does)\s+(?:you|we|it|[A-Z][\w-]*)\s+(?:offer|have|provide|support|sell|include)|(?:is|are)\s+there|can\s+I\s+(?:get|use|buy))\s+((?:a|an|any|some)\s+)?([a-z][\w\s-]{2,40}?)\?$/i;
+
+// "No. Fernwick is cloud only." keeps the sentence after the Yes or No, so a note reads on its own.
+const faqNote = (answer: string) => {
+  const rest = answer.replace(/^(?:yes|no)\b[.,!:;]?\s*/i, '');
+  return (rest.split(/\s+/).length >= 4 ? rest : answer).replace(/^\w/, (c) => c.toUpperCase());
+};
+
 export function extractFacts(text: string): Extracted {
   text = plainText(text);
   const out: Extracted = { figures: [], products: [], markets: [], regulation: [], protection: [] };
@@ -1060,9 +1071,49 @@ export function extractFacts(text: string): Extracted {
   // The period of the last plan price, for a sibling plan that leaves it out: "Classic ... a week for £38. Family
   // ... for £62" is £62 a week.
   let planPeriod = '';
+  // The plan card a line sits on: "Enterprise" over "Contact sales", "SSO and SCIM", "99.9% uptime SLA". A card
+  // ends at the next blank line or the next card.
+  let card = '';
+  // What a plan card lists: "Slack and Jira integrations", "SSO and SCIM", "Priority email support".
+  const cardFeature = (line: string, plan: string) => {
+    const l = line.trim().replace(/^[-*\u2022]\s*/, '');
+    if (words(l) > 6 || /[.!?]$/.test(l) || /\d/.test(l)) return;
+    const add = (name: string, also = '') => {
+      if (!out.products.some((p) => bareName(p.name) === bareName(name))) out.products.push({ name, words: also, yes: true, note: `Listed on the ${plan} plan.`, scope: planScope(plan) });
+    };
+    const tools = /^((?:[A-Z][\w.]*)(?:(?:\s*,\s*|\s+and\s+|\s*,\s*and\s+)[A-Z][\w.]*)*)\s+integrations?$/.exec(l);
+    if (tools) {
+      for (const t of tools[1]!.split(/\s*,\s*(?:and\s+)?|\s+and\s+/).filter(Boolean)) add(`${t} integration`, `integrates with ${t}, connects to ${t}, ${t} integration`);
+      return;
+    }
+    const kit = l.split(/\s*,\s*(?:and\s+)?|\s+and\s+/);
+    const known: Record<string, string> = { SSO: 'single sign-on, SAML', SCIM: 'user provisioning', SAML: 'single sign-on, SSO', 'audit logs': 'audit log', 'API access': 'API', 'single sign-on': 'SSO' };
+    if (kit.every((k) => Object.keys(known).some((n) => n.toLowerCase() === k.toLowerCase()))) {
+      for (const k of kit) add(k, known[Object.keys(known).find((n) => n.toLowerCase() === k.toLowerCase())!]!);
+      return;
+    }
+    if (/^(?:(?:priority|dedicated|24\/7|phone|email|chat|live\s+chat|community|premium)\s+)+(?:[a-z]+\s+)?(?:support|success\s+manager|account\s+manager)$/i.test(l)) add(l.charAt(0).toLowerCase() + l.slice(1));
+  };
   for (let li = 0; li < lines.length; li++) {
     const line = lines[li]!;
-    if (!line) continue;
+    if (!line.trim()) {
+      card = '';
+      continue;
+    }
+    const cardName = /^\s*([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*)?)\s*$/.exec(line)?.[1];
+    if (cardName && !HEADING_PHRASE.test(cardName) && !/^(?:Free|Pricing|Plans?|Features?|Monthly|Annual|Yearly)$/i.test(cardName) && CARD_PRICE.test(lines[li + 1] ?? '')) {
+      card = cardName;
+      plans.add(cardName);
+    }
+    else if (card) cardFeature(line, card);
+    // "Is there a mobile app?" answered "Yes, ..." or "No. ..." on the next line: the page says whether it offers it.
+    const asked = FAQ_THING.exec(line.trim());
+    const answer = (lines[li + 1] ?? '').trim();
+    const yesNo = /^(yes|no)\b/i.exec(answer);
+    if (asked && yesNo && !/\b(?:discounts?|prices?|pricing|costs?|fees?|refunds?|trials?|charges?|free)\b/i.test(asked[2]!) && words(asked[2]!) <= 5) {
+      const name = `${asked[1] && /^an?\s/i.test(asked[1]) ? asked[1].toLowerCase() : ''}${asked[2]!.trim()}`;
+      if (!out.products.some((p) => bareName(p.name) === bareName(name))) out.products.push({ name, words: alsoCalled(name), yes: /^yes$/i.test(yesNo[1]!), note: faqNote(answer) });
+    }
     // A table is read by its column headers, row by row, and its lines are not read again as text.
     const table = readTable(lines, li);
     const placeRows = !!table && placeTable(table) && !(placeColumns(table) && !table.rows.every((r) => placeWord(r.name, false)));
@@ -1302,9 +1353,11 @@ export function extractFacts(text: string): Extracted {
       let guessed = isPct && pctKind === 'fee' && !/\b(?:fees?|charges?|commissions?|rates?|costs?|prices?|interest|APR|AER|APY|markup|spread|cut)\b/i.test(`${before} ${heading}`);
       let scope = '';
       // "Startups ... get 50% off Growth", "Non-profits get 30% off": a discount is named by who gets it.
-      const getter = pctKind === 'discount' ? /^\s*(?:[-*\u2022]\s*)?([A-Z][\w-]*(?:\s+[a-z][\w-]*)?)\b[^.;:]*?\b(?:get|gets|receive|receives|save|saves|enjoy|enjoys|can\s+get|qualify\s+for)\s+(?:an?\s+)?$/.exec(lead) : null;
+      // An FAQ answer opens "Yes, registered nonprofits get 30% off": the yes and the "registered" name nobody.
+      const getterLead = lead.replace(/^(\s*(?:[-*\u2022]\s*)?)(?:(?:yes|no|yep|sure|absolutely|of\s+course|definitely)\b[,.!]?\s*)?(?:(?:registered|eligible|verified|qualifying|qualified|accredited|approved|all)\s+)?/i, '$1');
+      const getter = pctKind === 'discount' ? /^\s*(?:[-*\u2022]\s*)?([A-Za-z][\w-]*(?:\s+[a-z][\w-]*)?)\b[^.;:]*?\b(?:get|gets|receive|receives|save|saves|enjoy|enjoys|can\s+get|qualify\s+for)\s+(?:an?\s+)?$/.exec(getterLead) : null;
       let discountWords = '';
-      if (getter && !/^(?:You|We|They|It|Everyone|Anyone|Customers?|Users?)$/.test(getter[1]!.split(' ')[0]!)) {
+      if (getter && !/^(?:You|We|They|It|Everyone|Anyone|Customers?|Users?|This|That|These|Those|There)$/i.test(getter[1]!.split(' ')[0]!)) {
         const [lead1, second] = getter[1]!.split(/\s+/);
         // "New users get a 25% discount" is the new user discount; "Startups on Growth get 50% off" the startup one.
         const who = second && /^(?:users?|customers?|members?|students?|subscribers?|traders?|clients?|accounts?|businesses|savers?|investors?)$/i.test(second) ? `${lead1} ${singular(second)}` : lead1!;
@@ -1322,6 +1375,11 @@ export function extractFacts(text: string): Extracted {
       if (lab && onPlan && plans.has(onPlan[1]!) && !lab.toLowerCase().includes(onPlan[1]!.toLowerCase())) {
         lab = `${onPlan[1]} ${lab.charAt(0).toLowerCase()}${lab.slice(1)}`;
         scope = planScope(onPlan[1]!);
+      }
+      // "99.9% uptime SLA" stacked under the "Enterprise" card is that plan's promise, not every plan's.
+      if (lab && /\buptime\b/i.test(lab) && card && !scope && !lab.toLowerCase().includes(card.toLowerCase())) {
+        lab = `${card} ${lab.charAt(0).toLowerCase()}${lab.slice(1)}`;
+        scope = planScope(card);
       }
       // "Minimum deposit £1" under "Easy Saver": a limit for the product the heading names.
       // A protection scheme's limit belongs to the scheme, never to the heading above it.
@@ -1526,7 +1584,8 @@ export function extractFacts(text: string): Extracted {
       out.products.push({ name: 'per-seat pricing', words: 'per seat, per user, per-user pricing, per member, per team member, each seat, each user', yes: false, note: `${unlimited[0].replace(/^\w/, (c) => c.toUpperCase())}.` });
     }
     // "Free for up to 5 users" under "Starter": how many users a plan allows.
-    const upTo = /\b(?:(free)\s+)?for\s+up\s+to\s+(\d[\d,]*)\s+(users|seats|members|people|editors|agents|projects)\b/i.exec(line);
+    // A plan card stacks its limits one to a line under the plan's name: "Starter / $0 / Up to 3 users".
+    const upTo = /(?:\b(?:(free)\s+)?for\s+|^\s*(?:[-*\u2022]\s*)?)up\s+to\s+(\d[\d,]*)\s+(users|seats|members|people|editors|agents|projects)\b/i.exec(line);
     if (upTo && heading && productHeading(heading)) {
       const noun = singular(upTo[3]!.toLowerCase()).replace(/^people$/, 'person');
       addFigure(`${heading} ${noun} limit`, `${upTo[2]} ${upTo[3]!.toLowerCase()}`, '', '', [heading, ...(upTo[1] ? ['free plan', 'free tier', 'free version'] : [])].join(', '));
@@ -1746,7 +1805,9 @@ export function extractFacts(text: string): Extracted {
   // "Ledgerloom is invoicing software for freelancers and small agencies." says what the brand is, in its words.
   if (name) {
     const said = new RegExp(`(?:^|[.!?]\\s+|\\n)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+is\\s+((?:a|an|the)?\\s*[a-z][^.!?\\n]{8,100}?)[.!?\\n]`).exec(`\n${text}`);
-    if (said && !/\b(?:not|regulated|authori[sz]ed|registered|licensed|licenced|covered|protected|available|free|certified|compliant|SOC|ISO)\b/i.test(said[1]!)) out.about = said[1]!.trim();
+    // Only a phrase that names a kind of thing: "Fernwick is cloud only and hosted on AWS" says how, not what.
+    const kindPhrase = said && (/^(?:a|an|the)\s/i.test(said[1]!) || /\b(?:software|app|apps|application|platform|tool|tools|service|services|bank|exchange|marketplace|provider|lender|broker|insurer|company|business|firm|network|wallet|card|account|system|suite|api|crm|engine|studio|agency|retailer|store|shop|brand)\b/i.test(said[1]!.split(/\s+(?:for|that|which|with|who)\b/i)[0]!));
+    if (said && kindPhrase && !/\b(?:not|regulated|authori[sz]ed|registered|licensed|licenced|covered|protected|available|free|certified|compliant|SOC|ISO)\b/i.test(said[1]!)) out.about = said[1]!.trim();
   }
   // "No payroll (coming soon)", "no ISA, on our roadmap": the hedge is not part of the product's name, and left in it
   // would stop an answer that says "offers payroll" from matching.
@@ -1963,7 +2024,11 @@ export function mergeFacts(form: FactForm, x: Extracted): { form: FactForm; adde
  */
 export function unusedLines(text: string, x: Extracted, max = 3): string[] {
   const nums = (t: string) => (t.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/[,.]+$/, ''));
-  const usedNums = new Set(x.figures.flatMap((f) => nums(`${f.value} ${f.label}`)));
+  const usedNums = new Set(x.figures.flatMap((f) => nums(`${f.value} ${f.label} ${f.was}`)));
+  // An FAQ answer read as a yes or a no ("No. Fernwick is cloud only ...") has been used, all of it: its sentence is
+  // a product's whole note.
+  const bare = (t: string) => t.toLowerCase().replace(/[.!?]+$/, '').trim();
+  const notes = new Set(x.products.map((p) => bare(p.note)));
   const names = [...x.products.map((p) => p.name.replace(/\s+integration$/, '')), ...x.markets.map((m) => m.name), ...x.regulation.map((r) => r.regulator), ...x.protection.map((p) => p.scheme)]
     .map((n) => n.toLowerCase().replace(/^(?:a|an|the)\s+/, ''))
     .filter((n) => n.length > 2);
@@ -1971,8 +2036,11 @@ export function unusedLines(text: string, x: Extracted, max = 3): string[] {
   const out: string[] = [];
   for (const raw of plainText(text).split(/(?<=[.!?])\s+|\n+/)) {
     const s = raw.trim();
-    if (s.length < 12 || s.length > 200 || !concrete.test(s)) continue;
-    const ns = nums(s);
+    if (s.length < 12 || s.length > 200 || !concrete.test(s) || /^(?:©|\(c\)|copyright)/i.test(s)) continue;
+    if (notes.has(bare(s))) continue;
+    // A year says when, not what: "until March 2026" is used once its price is.
+    const all = nums(s);
+    const ns = all.some((n) => !/^(?:19|20)\d\d$/.test(n)) ? all.filter((n) => !/^(?:19|20)\d\d$/.test(n)) : all;
     const usedNum = ns.length > 0 && ns.every((n) => usedNums.has(n));
     const usedName = names.some((n) => s.toLowerCase().includes(n));
     if (usedNum || usedName) continue;

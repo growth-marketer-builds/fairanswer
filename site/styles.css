@@ -1382,7 +1382,8 @@ section.panel[aria-labelledby='log-h'] {
   .hero {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
-    grid-template-areas: 'title' 'lede' 'cta' 'covers' 'show' 'proof' 'for';
+    /* The example comes straight after the buttons, so the first scroll shows the tool working. */
+    grid-template-areas: 'title' 'lede' 'cta' 'show' 'covers' 'proof' 'for';
     padding-bottom: 36px;
   }
   .hero .showcase {

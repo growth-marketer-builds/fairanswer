@@ -21,9 +21,25 @@ const SETS: Record<string, () => Promise<Case[]>> = {
     return data.answers.map((a) => ({ ...a, brand: (brands as unknown as Record<string, Case['brand']>)[a.brand]! }));
   },
 };
-const SET = process.argv[2] ?? 'dev';
+const SET = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'dev';
 if (!SETS[SET]) throw new Error(`Unknown set: ${SET}. Use dev, holdout, blind or blind2.`);
-const CASES = await SETS[SET]();
+// --mutate re-words every planted case the way assistants vary their wording, as a check that a catch is not tied
+// to one phrasing: price verbs swapped, small numbers written as words, "percent" for "%". Clean answers are re-worded
+// too, to count false alarms. Only the answers a re-wording changes are run.
+const MUTATE = process.argv.includes('--mutate');
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const MUTATIONS: [string, (t: string) => string][] = [
+  ['verbs', (t) => t.replace(/\bcharges\b/g, 'takes').replace(/\bcosts\b/g, 'will set you back').replace(/\bpays\b/g, 'gives')],
+  // Not in a name such as "SOC 2" or "Type 2", and not a list number at the start of a line.
+  ['number words', (t) => t.replace(/(?<![\d.,£$€])(?<![A-Z]{2,}\s)(?<!Type\s)(?<!^)(?<!\n)\b(10|[0-9])\b(?![.,]\d)(?!\.\s)(?!\s?%)/g, (_, n: string) => WORDS[Number(n)]!)],
+  ['percent', (t) => t.replace(/(\d+(?:\.\d+)?)\s?%/g, '$1 percent')],
+];
+const base = await SETS[SET]();
+const CASES: Case[] = MUTATE
+  ? base.flatMap((c) =>
+      MUTATIONS.map(([, f]) => ({ ...c, text: f(c.text), planted: c.planted.map((p) => ({ ...p, words: f(p.words) })) })).filter((m) => m.text !== c.text && m.planted.every((p) => m.text.includes(p.words))),
+    )
+  : base;
 
 // Checks that name the same problem in other words. A finding from a listed check on the planted words is the
 // same problem found another way: it counts as catching the planted problem, and it is never a false alarm.
@@ -107,7 +123,7 @@ CASES.forEach((c, i) => {
 
 const table = [...rows.values()].sort((a, b) => a.check.localeCompare(b.check));
 const pct = (n: number, d: number) => (d ? `${((100 * n) / d).toFixed(1)}%` : 'n/a');
-console.log(`Set: ${SET}`);
+console.log(`Set: ${SET}${MUTATE ? ' (re-worded)' : ''}`);
 console.log(`Answers: ${CASES.length} (${cleanAnswers} with nothing planted)`);
 console.log(`Planted problems caught: ${caught} of ${planted} (${pct(caught, planted)})`);
 console.log(`False alarms: ${falseAlarms}. Clean answers with any finding: ${cleanWithAlarm} of ${cleanAnswers}`);
@@ -116,7 +132,7 @@ for (const r of table) console.log(`| ${r.check} | ${r.planted} | ${r.caught} | 
 if (misses.length) console.log(`\nMissed:\n  ${misses.join('\n  ')}`);
 if (alarms.length) console.log(`\nFalse alarms:\n  ${alarms.join('\n  ')}`);
 
-writeFileSync(
+if (!MUTATE) writeFileSync(
   new URL(`../bench/results-${SET}.json`, import.meta.url),
   `${JSON.stringify({ answers: CASES.length, clean: cleanAnswers, planted, caught, falseAlarms, cleanWithAlarm, byCheck: table }, null, 2)}\n`,
 );

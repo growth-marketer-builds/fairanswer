@@ -2,7 +2,7 @@
 // page import reading more of a plain pricing page.
 import { describe, expect, it } from 'vitest';
 import { check, checkAnswer } from '../src/core/engine.js';
-import { fixedChallenges } from '../src/core/room.js';
+import { fixedChallenges, verifyChallenge } from '../src/core/room.js';
 import { TALLOWPINE } from '../src/samples/brands.js';
 import { DEMOS } from '../site/src/demo.js';
 import { extractFacts, mergeFacts, unusedLines } from '../site/src/extract.js';
@@ -48,6 +48,14 @@ describe('levels and readers', () => {
     const all = DEMOS.flatMap((d) => check(d.facts, d.answers).results.flatMap((r) => r.findings));
     expect(all.some((f) => f.tierNote)).toBe(true);
     for (const f of all) if (f.tierNote) expect(f.severity).toBe('medium');
+  });
+
+  it('keeps its own "several facts to fix" line when the check reads it', () => {
+    const texts = ['Tallowpine Pro costs $10 per user per month.', 'You can install Tallowpine on your own servers.', 'Tallowpine has no free plan.', 'Tallowpine Pro costs $20 per user per month.', 'Tallowpine has a 60-day free trial.'];
+    const r = check(TALLOWPINE, texts.map((text, n) => ({ id: `b${n}`, assistant: 'Test', question: 'Tell me about Tallowpine', text })));
+    const sc = fixedChallenges(r).find((c) => c.persona === 'sceptic')!;
+    expect(sc.says).not.toMatch(/\bone pattern\b/);
+    expect(verifyChallenge(sc, r).status).not.toBe('dropped');
   });
 
   it('only calls it a pattern when the same mistake comes up again', () => {

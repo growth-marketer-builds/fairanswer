@@ -1173,6 +1173,7 @@ function showRetry(on: boolean) {
 async function runAiRead() {
   const status = $('ai-status');
   showRetry(false);
+  $('ai-retry').textContent = 'Run the full check again';
   const { p, key, model } = aiChoice();
   if (!key) {
     status.textContent = `The full check needs your own ${p.name} key. Add it under Full check in step 3, then check again.`;
@@ -1313,7 +1314,7 @@ function renderResults() {
   ].filter(Boolean).join(' ');
   $('tiles').replaceChildren(
     tile(`${t.mentionedIn} of ${t.answers}`, `answers name ${n}`),
-    tile(`${t.citedIn} of ${t.answers}`, 'cite your website'),
+    r.brand.domain ? tile(`${t.citedIn} of ${t.answers}`, 'cite your website') : tile('Not set', 'add your website in step 2 to count citations'),
     tile(String(t.bySeverity.high), 'must fix', 'must'),
     tile(String(t.bySeverity.medium), 'should fix', 'should'),
     tile(String(t.bySeverity.low), 'to check', 'check'),
@@ -1356,12 +1357,17 @@ function showAnswer(id: string) {
 
 function renderRoom(r: Report) {
   const fromAi = !!aiRoom && aiRoom.report === r;
-  let checked: Checked[] = (fromAi ? aiRoom!.challenges : fixedChallenges(r)).map((c) => verifyChallenge(c, r));
+  // A point built from the checks restates the report by construction, so the check can never drop it.
+  const builtPoint = (c: Challenge): Checked => {
+    const v = verifyChallenge(c, r);
+    return v.status === 'dropped' ? { ...v, status: 'checked', why: 'Built from the checks on these answers.' } : v;
+  };
+  let checked: Checked[] = fromAi ? aiRoom!.challenges.map((c) => verifyChallenge(c, r)) : fixedChallenges(r).map(builtPoint);
   // Points built from the checks restate the report, so they carry no badge; only an AI point earns "Quote found".
   const fromChecks = new Set<Checked>(fromAi ? [] : checked);
   if (fromAi) {
     // A reader the AI gave nothing that checks out falls back to the point built from the checks.
-    const built = fixedChallenges(r).map((c) => verifyChallenge(c, r));
+    const built = fixedChallenges(r).map(builtPoint);
     for (const p of ROOM) {
       if (checked.some((c) => c.persona === p.id && c.status !== 'dropped')) continue;
       const fallback = built.filter((c) => c.persona === p.id).slice(0, 1);
@@ -2242,7 +2248,8 @@ goTo(!state.demo && canReach(state.step) ? state.step : 1, false, false, false);
 // A result brought back after a reload is worked out again by the quick check only: the key was never kept, so the
 // full check has to be run again to read for meaning.
 if (state.step === 4 && report && !state.demo) {
-  $('ai-status').textContent = 'Quick check only. Run the full check again to read for meaning.';
+  $('ai-status').textContent = 'Quick check only. Run the full check to read for meaning.';
+  $('ai-retry').textContent = 'Run the full check';
   showRetry(true);
 }
 // Rebuild the steps behind this one, so Back still walks through them after a reload.

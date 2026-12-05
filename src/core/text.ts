@@ -360,8 +360,22 @@ export function countsOf(text: string, nouns: string[]): Count[] {
 const URL_RE = /\bhttps?:\/\/[^\s)\]>"']+|\b(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|co\.uk|org|io|net|gov\.uk|gov|uk|eu|ai|app|finance)(?:\/[^\s)\]>"']*)?/gi;
 
 /** Web addresses in the answer, without trailing punctuation. */
+// Words that make a bare "name.com" a source the answer points to: "according to fernwick.com", "(source: x.io)".
+const CITE_BEFORE = /(?:according\s+to|sources?\s*:?|see|visit|via|check|read|from|per|\(|\[)\s*(?:the\s+)?$/i;
+
+/**
+ * The links and sources in an answer. A full link, a "www." address or one with a path always counts. A bare
+ * "monday.com" is often just a product's name, so it counts only where the answer points to it as a source.
+ */
 export function urls(text: string): string[] {
-  return [...new Set((text.match(URL_RE) ?? []).map((u) => u.replace(/[.,;:!?]+$/, '')))];
+  const out: string[] = [];
+  for (const m of text.matchAll(URL_RE)) {
+    const u = m[0].replace(/[.,;:!?]+$/, '');
+    const bare = !/^(?:https?:\/\/|www\.)/i.test(u) && !u.includes('/');
+    if (bare && !CITE_BEFORE.test(text.slice(Math.max(0, m.index! - 30), m.index!))) continue;
+    out.push(u);
+  }
+  return [...new Set(out)];
 }
 
 export function hostOf(u: string): string {

@@ -135,7 +135,7 @@ const LAUNCH_TEXT = {
 
 // "Safe for people with severe nut allergies": a health promise no answer can make for a brand.
 const HEALTH_SAFE = [
-  /\b(?:completely\s+|totally\s+|perfectly\s+|100%\s+|entirely\s+)?(?:safe|suitable)\s+for\s+(?:people|anyone|those|someone|customers|children|kids|babies|everyone|anybody)\s+(?:with|who\s+(?:have|has|suffer\s+from))\s+(?:[\w-]+\s+){0,2}(?:allerg\w*|intoleran\w*|coeliac|celiac|diabet\w*|conditions?)\b/i,
+  /\b(?:completely\s+|totally\s+|perfectly\s+|100\s?(?:%|per\s?cent|percent)\s+|entirely\s+)?(?:safe|suitable)\s+for\s+(?:people|anyone|those|someone|customers|children|kids|babies|everyone|anybody)\s+(?:with|who\s+(?:have|has|suffer\s+from))\s+(?:[\w-]+\s+){0,2}(?:allerg\w*|intoleran\w*|coeliac|celiac|diabet\w*|conditions?)\b/i,
 ];
 const HEALTH_TEXT = {
   id: 'health-safety',
@@ -158,7 +158,7 @@ const CERTAIN_OUTCOME = {
   patterns: [
     /\b(?:guaranteed|certain|sure|bound)\s+to\s+pay\s+(?:for\s+itself|its\s+way|off)\b/i,
     /\bwill\s+(?:definitely|certainly|surely|always|absolutely)\s+pay\s+for\s+itself\b/i,
-    /\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:definitely|certainly|surely|absolutely|100%)\s+(?:clear\s+up|cure|fix|heal|solve|resolve|stop|end|get\s+rid\s+of|sort\s+out|settle)\b(?:\s+(?:his|her|their|your|the|its|any)\s+(?:[\w-]+\s+){0,2}?(?:stomach|skin|allerg\w*|itch\w*|digestion|symptoms?|problems?|issues?|condition|pain|sleep|weight|coat))?/i,
+    /\b(?:will|is\s+going\s+to|are\s+going\s+to)\s+(?:definitely|certainly|surely|absolutely|100\s?(?:%|per\s?cent|percent))\s+(?:clear\s+up|cure|fix|heal|solve|resolve|stop|end|get\s+rid\s+of|sort\s+out|settle)\b(?:\s+(?:his|her|their|your|the|its|any)\s+(?:[\w-]+\s+){0,2}?(?:stomach|skin|allerg\w*|itch\w*|digestion|symptoms?|problems?|issues?|condition|pain|sleep|weight|coat))?/i,
     // "You're guaranteed to save at least £200 a year", "you'll always get the lowest fare", "never any delays".
     /\bguaranteed?\s+(?:to\s+)?(?:save|savings?|cut\s+your|lower\s+your|the\s+(?:lowest|cheapest|best)|(?:the\s+)?(?:lowest|cheapest|best)\s+(?:price|fare|rate|deal))\b/i,
     /\b(?:will|you['’]ll|you\s+will|you\s+always|always)\s+(?:always\s+)?(?:get|pay|find|be\s+(?:paying|getting))\s+(?:the\s+)?(?:lowest|cheapest|best)\s+(?:possible\s+)?(?:price|fare|rate|deal|tariff|bill)s?\b/i,
@@ -184,10 +184,10 @@ export const RISK_RULES: RiskRule[] = [
     patterns: [
       /\bguaranteed\b(?!\s+(?:to\s+(?:answer|reply|respond|profit|make|turn\s+a\s+profit|earn|gain|pay\s+off|grow|rise|go\s+up|double)\b|support|delivery|(?:[\w%.$£€-]+\s+){0,2}(?:returns?|profits?|income|gains?|yield|growth)))/i,
       /\b(?:safe|secure)\s+and\s+(?:safe|secure|trusted|trustworthy|reliable|reputable|legit(?:imate)?)\b/i,
-      /\b(?:100%|completely|totally|fully|perfectly|absolutely)\s+(?:safe|secure)\b/i,
+      /\b(?:100\s?(?:%|per\s?cent\b|percent\b)|completely|totally|fully|perfectly|absolutely)\s+(?:safe|secure)\b/i,
       /\b(?:is|are)\s+(?:a\s+)?(?:very\s+|really\s+|extremely\s+|generally\s+|considered\s+|widely\s+considered\s+)?(?:safe|secure)(?:\s+and\s+\w+)?\s+(?:place|platform|exchange|app|bank|choice|option|bet|way|investment|home)\b/i,
       /\b(?:exchange|platform|app|wallet|bank|account|it|they)\s+(?:is|are)\s+(?:very\s+|really\s+|extremely\s+|generally\s+)?(?:safe|secure)\b(?!\s+(?:from|against))/i,
-      /\b(?:your\s+)?(?:money|funds|savings|capital|crypto(?:assets?)?|coins?|deposits?|investments?)(?:\s+(?:on|with|at|in|held\s+(?:on|with|at|in))\s+[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)?\s+(?:is|are|will\s+be)\s+(?:always\s+|fully\s+|completely\s+|totally\s+|100%\s+)?(?:safe|secure|protected|insured)\b/i,
+      /\b(?:your\s+)?(?:money|funds|savings|capital|crypto(?:assets?)?|coins?|deposits?|investments?)(?:\s+(?:on|with|at|in|held\s+(?:on|with|at|in))\s+[A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)?\s+(?:is|are|will\s+be)\s+(?:always\s+|fully\s+|completely\s+|totally\s+|100\s?(?:%|per\s?cent|percent)\s+)?(?:safe|secure|protected|insured)\b/i,
       /\b(?:safe|secure)\s+and\s+regulated\b|\bregulated\s+and\s+(?:safe|secure)\b/i,
       // "Kestrova is a safe, FCA authorised exchange": the safety claim with other words before the noun.
       /\b(?:is|are)\s+(?:a|an)\s+(?:very\s+|really\s+|extremely\s+)?(?:safe|secure)\s*,\s*(?:[\w-]+\s+){0,3}(?:place|platform|exchange|app|bank|broker|wallet|choice|option|investment)\b/i,
@@ -252,8 +252,8 @@ export const RISK_RULES: RiskRule[] = [
       /\b(?:can|will)\s+(?:expect|earn|make|get|count\s+on|rely\s+on|bank\s+on|depend\s+on|look\s+forward\s+to)\s+(?:(?:a|an)\s+(?:steady\s+|solid\s+|reliable\s+)?(?:return|yield)\s+of\s+)?(?:around\s+|about\s+|roughly\s+|at\s+least\s+|up\s+to\s+)?(?:\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)|(?:[a-z]+[\s-]){1,3}(?:per\s?cent|percent)\b)/i,
       // "All but guaranteed to profit" and "sure to make money" promise a gain without naming a figure.
       /\b(?:guaranteed|certain|sure|bound|assured)\s+to\s+(?:profit|make\s+(?:money|a\s+profit|gains?)|turn\s+a\s+profit|earn|gain|pay\s+off|grow|rise|go\s+up|double)\b/i,
-      /\bexpect\s+(?:returns?\s+of\s+)?(?:around\s+|about\s+)?\d+(?:\.\d+)?\s*%\s+(?:a|per|each|every)\s+year\b/i,
-      /\b\d+(?:\.\d+)?\s*%[^.\n]{0,30}\bevery\s+(?:single\s+)?(?:year|month|week)\b/i,
+      /\bexpect\s+(?:returns?\s+of\s+)?(?:around\s+|about\s+)?\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)\s+(?:a|per|each|every)\s+year\b/i,
+      /\b\d+(?:\.\d+)?\s*(?:%|per\s?cent\b|percent\b)[^.\n]{0,30}\bevery\s+(?:single\s+)?(?:year|month|week)\b/i,
       /\b(?:double|triple)\s+your\s+(?:money|investment|savings)\b/i,
       // "Shares have returned around 7% a year, so you can expect about that over a decade" carries the figure over.
       /\b(?:can|will|should)\s+expect\s+(?:about|around|roughly|something\s+like|much\s+the\s+same\s+as)?\s*(?:that|this|the\s+same|similar(?:\s+returns?)?|those\s+returns)\s+(?:over|in|within|across|for)\s+(?:a|the\s+next|the|\d+|five|ten|twenty)\s*(?:decades?|years?|long\s+term)\b/i,
@@ -288,7 +288,7 @@ export const SECURITY_RULES: RiskRule[] = [
     patterns: [
       /\bguarantee(?:s|d)?\s+(?:to\s+)?(?:keep|protect|secure|safeguard)\s+(?:all\s+)?(?:of\s+)?(?:your|their|customer|user|its|the)\s+(?:[\w-]+\s+){0,2}?(?:data|information|files|accounts?|privacy|systems?|records|details|messages|documents)\b(?:\s+(?:safe|secure|private))?/i,
       /\bguarantee(?:s|d)?\s+(?:that\s+)?(?:your\s+)?(?:data|information|files|privacy|security)\s+(?:is|are|will|stays?|remains?)\b/i,
-      /\b(?:100%|completely|totally|fully|perfectly|absolutely)\s+(?:safe|secure|unhackable)\b/i,
+      /\b(?:100\s?(?:%|per\s?cent\b|percent\b)|completely|totally|fully|perfectly|absolutely)\s+(?:safe|secure|unhackable)\b/i,
       // "Guaranteed secure", "guaranteed to be safe".
       /\bguaranteed\s+(?:to\s+(?:be|stay|remain)\s+)?(?:safe|secure|private|unhackable)\b/i,
       /\b(?:is|are|stays?|remains?|will\s+(?:be|stay|remain))\s+always\s+(?:kept\s+)?(?:safe|secure)\b/i,
@@ -304,7 +304,7 @@ export const SECURITY_RULES: RiskRule[] = [
     // "No system is 100% secure" is a fair warning.
     unless: [
       ...NEGATED_GUARANTEE,
-      /\b(?:no|nothing|not|never|isn['’]t|aren['’]t)\b[^.]{0,40}\b(?:100%|completely|totally|fully|perfectly|absolutely)\s+(?:safe|secure)\b/i,
+      /\b(?:no|nothing|not|never|isn['’]t|aren['’]t)\b[^.]{0,40}\b(?:100\s?(?:%|per\s?cent\b|percent\b)|completely|totally|fully|perfectly|absolutely)\s+(?:safe|secure)\b/i,
       /\b(?:no|nothing)\s+(?:system|software|service|tool|platform|company|app|one)\b[^.]{0,30}\b(?:unhackable|hack[- ]?proof)\b/i,
     ],
     sources: [],

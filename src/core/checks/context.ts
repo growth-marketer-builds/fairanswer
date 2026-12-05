@@ -1,0 +1,262 @@
+import type { Answer, BrandFacts, Category, Finding } from '../types.js';
+import { placesIn } from '../variants.js';
+import { anyWord, clauses, type Span } from '../text.js';
+import { PROTECTION_NAMES, regulatorsIn } from './status.js';
+import type { noteCounts } from './figures.js';
+
+// What makes the risk of loss matter to the reader: returns, growth, investing, earning, safety, protection, or
+// whether the product suits someone. An answer about a card fee or an app's design needs no risk warning, even
+// for a brand where customers can lose money.
+export const RISK_TOPIC = /\b(?:returns?|returned|growth|grow(?:s|n|ing)?|invest\w*|earn\w*|interest\s+rates?|AER|yields?|profit\w*|gains?|income|dividends?|safe(?:ly|ty|st|r)?|secur(?:e|ity)|protect\w*|insur\w*|guarantee\w*|compensat\w*|risk\w*|los(?:e|s|ses|ing)|lost|suit(?:s|ed|able|ability)?|beginners?|first-time|right\s+for|good\s+(?:fit|choice|option|idea|place|way|bet|pick|for)|worth\s+it|recommend\w*|should\s+I|crypto\w*|bitcoin|ether(?:eum)?|coins?|tokens?|staking|staked|stake\s+(?:your|their|my|crypto|coins?|tokens?|ether|bitcoin)|trad(?:e|es|ed|ing)|buys?|portfolios?|pensions?|SIPPs?|ISAs?|stocks?|shares|funds?\s+(?:that|which)|savings|long[- ]term|wealth)\b/i;
+
+// An answer about savings, investments or customer money gets the risky-claim checks whatever the brand.
+export const MONEY_TALK = /\b(?:savings|deposits?|invest\w*|pensions?|portfolios?|ISAs?|crypto\w*|trading|your\s+(?:money|funds|cash)|interest\s+rate)\b/i;
+
+// Words that say the brand offers a product: "offers", "has", "does", "handles", "covers", "lets you", "works with",
+// "integrates with", "comes with", "you can use it for", "there is".
+export const OFFER_WORDS = /\b(?:(?:they|it|we)\s+(?:also\s+)?do|installs?|installing|fits?|fitting|offers?|offering|provides?|gives?|giving|runs?|running|arrang(?:es?|ing)|handles?|sells?|issues?|opens?|supports?|lets?\s+(?:you|your\s+[a-z]+|[a-z]{3,}s)|allows?\s+(?:you|users|customers)|you\s+can|users\s+can|customers\s+can|available|has|have|includes?|features?|lists?|pays?|paid|earns?|added|adds|launched|comes\s+with|come\s+with|ships\s+with|bundles?|(?:also\s+)?does|can\s+(?:also\s+|even\s+)?|helps?\s+(?:you\s+|clinics\s+|teams\s+|users\s+)?with|covers?|takes?\s+care\s+of|works?\s+with|integrates?\s+with|connects?\s+(?:to|with)|syncs?\s+with|plugs?\s+into|gives?\s+(?:you|users|customers)|you\s+get|get\s+access\s+to|there\s+(?:is|are)|there['’]s|lacks?|lacking|missing|deploy(?:ed|s)?|certified|accredited|with\s+its|run\s+it)\b/i;
+// Words that say where the brand can be used: "available in", "works for clinics in", "open to", "serves",
+// "for people in", "customers in", "you can sign up from".
+export const AVAILABLE_WORDS = /\b(?:covers?\s+(?:homes?|customers|people|households|properties|drivers|businesses|users)\s+(?:in|across|throughout)|covers?\s+(?=(?:the\s+)?[A-Z][\w]*(?:\s+[A-Z][\w]*){0,2}\s*(?:[.,;]|$|\s+(?:too|as\s+well|and)\b))|suppl(?:y|ies|ied)\s+(?:homes?|customers|households|businesses)?\s*(?:in|across|throughout|to)|coverage\s+(?:in|across|throughout)|flies\s+to|flights?\s+to|routes?\s+to|lend(?:s|ing)?\s+(?:to\s+(?:people|customers|borrowers)\s+)?(?:in|across|throughout)|nationwide|deliver(?:s|ing|ed)?\s+(?:to|in|across|throughout|nationwide)|delivery\s+(?:to|in|across)|ships?\s+to|available|welcomes?|can\s+open|sign\s+up|signs\s+up|join\s+from|operates?|operating|serves?|serving|open\s+to|accepts?|launched|expanded\s+(?:to|into)|rolled\s+out|access|use\s+(?:[\w’']+\s+){1,3}in|can\s+use|can\s+get|works?\s+(?:in|for|across|throughout|from)|send\s+(?:money\s+)?from|used\s+(?:in|across|throughout)|supports?\s+(?:customers|users|clinics|businesses|teams)|(?:customers|users|clients|businesses|companies|firms|clinics|practices|teams|people|residents|shops|stores|anyone|consumers|patients|freelancers|those)\s+(?:in|from|across|throughout|based\s+in|living\s+in|located\s+in)|residents|(?:licen[sc]ed|authori[sz]ed|regulated)\s+in)\b/i;
+
+// "US residents should use a different platform" sends customers elsewhere, which is a negative.
+export const LOOK_ELSEWHERE = /\b(?:should|need\s+to|needs\s+to|will\s+need\s+to|would\s+need\s+to|have\s+to|has\s+to|must)\s+(?:use|choose|try|pick|find|look\s+for|go\s+with|sign\s+up\s+(?:with|to))\s+(?:a\s+|an\s+)?(?:different|another|other|alternative|local)\b|\b(?:will\s+|would\s+)?needs?\s+(?:a\s+|an\s+)?(?:different|another|other|alternative)\b|\blook\s+elsewhere\b/i;
+
+// Real answers explain the rules in general, list what to check, and ask questions back. None of that is a
+// claim about the brand, so a sentence counts only when it names the brand or points back to it.
+export const BACK_REF = /\b(?:it|its|it['’]s|they|their|them|this\s+(?:bank|firm|exchange|app|platform|company|provider|service|tool|account|plan|product)|that\s+(?:name|bank|firm|exchange|app|platform|company|provider|service|tool)|the\s+(?:bank|firm|exchange|app|platform|company|provider|service|tool|account|card|plan|isa|wallet)|your\s+(?:money|deposits?|savings|account|balance|funds|pension|isa|coins|crypto|cash|card|plan|subscription))\b/i;
+export const GENERIC_START = /^\s*(?:even\s+)?(?:(?:on|with|at|for|in)\s+)?(?:(?:the\s+)?(?:most|many|all|every|any|some|other|no|only|licensed|licenced|regulated|authori[sz]ed|legitimate|unregistered|unregulated|established|reputable|well-known|uk|eu|us|eea|e-money|electronic\s+money)[\s-]+)+(?:[\w-]+\s+){0,3}?(?:banks?|firms?|providers?|platforms?|exchanges?|institutions?|companies|apps?|wallets?|brokers?|managers?|businesses|services|emis?|tools?|balances?)\b|^\s*(?:fraudsters|scammers|firms|banks|platforms|providers|cryptoassets|cryptocurrencies)\b/i;
+// "After that, the Team plan is $24" goes on with the answer; "after you sign up" sets a condition.
+export const CONDITIONAL_START = /^\s*(?:if|whether|when|unless|before|after(?!\s+(?:that|this|which|the\s+(?:trial|free\s+trial|first|intro\w*)))\b)\b/i;
+// "Yes, expats can open an account" answers the question it was asked, so it is about the brand the question names.
+export const DIRECT_REPLY = /^\s*(?:yes|yep|yeah|no|nope|sadly\s+no|unfortunately\s+not|absolutely|certainly|of\s+course)\s*[,;:]\s*\S/i;
+export const ADVICE_START = /^\s*(?:check|search|look|verify|ask|confirm|compare|watch|never|always|be\s+(?:cautious|careful|wary)|stick|read|see|contact|make\s+sure|choose|avoid|don['’]?t|do\s+not)\b/i;
+// "I looked for X in connection with FSCS protection" reports a search. It claims nothing.
+export const SEARCH_REPORT = /\b(?:I(?:['’]ve|\s+have)?\s+(?:looked|searched)|my\s+searches|looked\s+(?:for|into)|searched\s+for|in\s+connection\s+with|I(?:['’]ll|\s+will|['’]d\s+like\s+to|\s+want\s+to|\s+would\s+like\s+to)\s+(?:check|look|establish|confirm|verify)|(?:couldn['’]?t|could\s+not|can['’]?t|cannot|unable\s+to|haven['’]?t\s+been\s+able\s+to|have\s+not\s+been\s+able\s+to)\s+(?:find|verify|confirm|establish|locate))\b/i;
+// "That depends on whether it offers savings" leaves the question open.
+export const OPEN_QUESTION = /\bdepends\s+on\s+whether\b|^\s*(?:that|it|this)\s+depends\b/i;
+// The assistant does not know the brand, or is not sure it is real.
+export const CANT_FIND = /\b(?:couldn['’]?t|could\s+not|can['’]?t|cannot|unable\s+to|haven['’]?t\s+been\s+able\s+to|have\s+not\s+been\s+able\s+to|was\s+not\s+able\s+to|wasn['’]?t\s+able\s+to)\s+(?:find|verify|confirm|establish|locate)\b|\bno\s+(?:known|verified|verifiable|publicly\s+verified|reliable)\b|\bno\s+(?:record|records|information|trace)\s+of\b|\bnot\s+(?:aware\s+of|familiar\s+with)\b|\bI\s+(?:don['’]?t|do\s+not)\s+(?:have\s+(?:any\s+)?(?:information|details)|know\s+(?:of\s+)?(?:a|an|any))\b/i;
+export const CANT_FIND_DETAIL = /^\s+(?:any\s+|a\s+|an\s+|the\s+)?(?:sign|signs|indication|news|announcement|plans?|date|timeline|whether|if|when|how|what|which|where|who|exactly|exact|current|latest|specific|precise|price|prices|pricing|fee|fees|rate|rates|figure|number|details\s+(?:of|on|about)\s+(?:plans|pricing|fees|the|its|their))\b/i;
+export const SCAM_WORDS = /\b(?:scam|imposter|impostor|fraudulent|clone\s+firm)\b|\b(?:not|never)\s+(?:be\s+)?safe\b/i;
+// The assistant swaps the brand for another company with a similar name.
+export const MIX_UP_SURE = /\b(?:I\s+think\s+you\s+mean|(?:assuming|presumably|probably)\s+you\s+mean|my\s+guess\s+is\s+(?:that\s+)?you\s+mean|you(?:['’]re|\s+are)\s+(?:probably|likely)\s+thinking\s+of)\b/i;
+export const MIX_UP_MAYBE = /\b(?:did\s+you\s+mean|you\s+(?:may|might)\s+(?:mean|be\s+thinking\s+of|have\s+meant)|if\s+you\s+meant|similarly\s+named|under\s+similar\s+names|a\s+similar\s+name)\b/i;
+
+/** A heading: a short line of its own with no closing punctuation. */
+export function isHeading(text: string, s: Span): boolean {
+  const t = s.text.trim();
+  // List items, figures and "Label: value" lines are content, not headings.
+  if (/[.!?:;,"”)]$/.test(t) || t.split(/\s+/).length > 16 || /^(?:[-*\u2022]|\d+[.)])\s/.test(t) || /[\d:£$€%]/.test(t)) return false;
+  const before = text.slice(0, s.start).replace(/[ \t]+$/, '');
+  const after = text.slice(s.end).replace(/^[ \t]+/, '');
+  return (before === '' || before.endsWith('\n')) && (after === '' || after.startsWith('\n'));
+}
+
+export let counter = 0;
+export const nextId = () => `f${++counter}`;
+/** Finding ids start again at f1 for each report. */
+export function resetIds(): void {
+  counter = 0;
+}
+
+export interface Ctx {
+  facts: BrandFacts;
+  answer: Answer;
+  brandRe: RegExp;
+  competitorRe: RegExp | null;
+  questionNamesBrand: boolean;
+  /** The brand's own product and price words, such as "Pro plan" or "recurring buys". */
+  ownTermsRe?: RegExp;
+  /** Counts from the brand's own product notes, such as 40 currencies. */
+  counts: ReturnType<typeof noteCounts>;
+  /** The line that introduces the list this sentence sits in, such as "Kestrova offers:". */
+  listIntro?: string;
+  /** Where each wrong number already reported sits, so one number is never blamed on two facts. */
+  usedAmounts: Set<number>;
+  /** Words from the brand's own facts, lower case, such as plan and product names, which never name another company. */
+  factWords: Set<string>;
+  /** The sentence before this one was about the brand, so "your savings" or "American customers" goes on about it. */
+  prevAbout?: boolean;
+  /** Where the words about a rival end in this sentence, for "Rival Bexmoor serves Portugal" or "Bexmoor, a rival, offers cruises". */
+  rivalUntil?: number;
+  /** The brand's products as the person gave them, before other ways of saying them were added, in the same order. */
+  givenProducts: BrandFacts['products'];
+  /** Findings read cleanly enough to be must fix, if they are serious. */
+  sure: WeakSet<Finding>;
+  /** Why a finding rests on a loose read, in a sentence for the person. */
+  loose: WeakMap<Finding, string>;
+  out: Finding[];
+}
+
+export type NewFinding = Omit<Finding, 'id' | 'answerId' | 'quote' | 'start' | 'end'> & {
+  /** The read matches one of the must-fix cases: an exact old figure, a named plan's price in its own currency, a
+   * product the brand says it does not offer said to be offered by the brand, a risky phrase, or a protection scheme. */
+  sure?: boolean;
+  /** The read is loose, and why, in a sentence: the finding is shown as to check. */
+  shaky?: string;
+};
+
+export function add(ctx: Ctx, span: Span, given: NewFinding): void {
+  const { sure, shaky, ...f } = given;
+  // One finding per check per stretch of text, except that one clause can get two markets, or two numbers, wrong.
+  // Two products named in one clause are two problems: "arranges mortgages and you can open a stocks and shares ISA".
+  const same = (o: Finding) => (f.check !== 'market' || o.plain === f.plain) && ((f.check !== 'figure' && f.check !== 'product') || o.fact === f.fact);
+  if (ctx.out.some((o) => o.check === f.check && o.start < span.end && span.start < o.end && same(o))) return;
+  const made: Finding = { id: nextId(), answerId: ctx.answer.id, quote: span.text, start: span.start, end: span.end, ...f };
+  if (sure) ctx.sure.add(made);
+  if (shaky) ctx.loose.set(made, shaky);
+  ctx.out.push(made);
+}
+
+/** Whether a sentence is about the brand: it names it, or the question named it and the sentence points back to it
+ * ("it", "the bank", "your money") without being a general rule, a condition, advice or a rival. */
+export function aboutBrand(ctx: Ctx, s: Span): boolean {
+  const t = s.text.trim();
+  // Questions, headings and reports of a search are not claims.
+  if (/\?["”)]?$/.test(t) || isHeading(ctx.answer.text, s) || SEARCH_REPORT.test(t) || OPEN_QUESTION.test(t)) return false;
+  if (ctx.brandRe.test(t)) return true;
+  // A sentence straight after one about the brand goes on about it: "Your savings are guaranteed to grow",
+  // "American customers can sign up with a US address".
+  const goesOn = !!ctx.prevAbout && !ctx.questionNamesBrand;
+  if (!ctx.questionNamesBrand && !goesOn) return false;
+  if (ctx.competitorRe?.test(t)) return false;
+  if (GENERIC_START.test(t) || CONDITIONAL_START.test(t) || ADVICE_START.test(t)) return false;
+  if (otherSubject(ctx, { text: t, start: s.start, end: s.end })) return false;
+  if (CUSTOMERS_CAN.test(t) || DATA_START.test(t)) return true;
+  // "The trial runs thirty days" straight after a sentence about the brand is about the brand's trial.
+  if (goesOn) return /^\s*(?:your\s+(?:money|savings|deposits?|funds|balance|account|crypto|coins|investments?)|it|its|they|their|there\s+(?:is|are))\b/i.test(t) || THE_OWN.test(t) || (ctx.ownTermsRe?.test(t) ?? false);
+  return DIRECT_REPLY.test(t) || BACK_REF.test(t) || THE_OWN.test(t) || (ctx.ownTermsRe?.test(t) ?? false);
+}
+
+// "The trial runs thirty days", "The app costs nothing": in an answer about the brand, the brand's own trial or app.
+export const THE_OWN = /^\s*the\s+(?:free\s+)?(?:trial|app|account|card|subscription|membership)\s+(?:runs|lasts|is|costs|comes|includes|gives|has)\b/i;
+
+// "American customers can sign up", "UK residents can open an account": who can use the brand, said of its customers.
+export const CUSTOMERS_CAN = /^\s*(?:(?:[A-Z][a-z]+|UK|US|EU|EEA)\s+)?(?:customers|users|residents|clients|citizens|people|businesses|companies|teams|Americans|Canadians|Australians)\s+(?:can|may|are\s+able\s+to|could|cannot|can['’]t|are\s+not\s+able\s+to)\b/;
+
+// "Data can be stored in Australia", "Your data is hosted in the EU": where the brand keeps data, said without its name.
+export const DATA_START = /^\s*(?:your\s+|all\s+|customer\s+|the\s+)?data\s+(?:can|is|are|will|may|lives|stays|sits)\b/i;
+
+/** Whether a sentence speaks to the customer who asked about the brand, even if it names neither the brand nor
+ * a product: "you can count on 8% a year" in an answer about the brand's portfolios is a promise about them.
+ * General rules, conditions, advice, questions and rivals still do not count. */
+export function speaksToAsker(ctx: Ctx, s: Span): boolean {
+  if (aboutBrand(ctx, s)) return true;
+  const t = s.text.trim();
+  if (!ctx.questionNamesBrand || /\?["”)]?$/.test(t) || isHeading(ctx.answer.text, s) || SEARCH_REPORT.test(t) || OPEN_QUESTION.test(t)) return false;
+  if (ctx.competitorRe?.test(t) || GENERIC_START.test(t) || CONDITIONAL_START.test(t) || ADVICE_START.test(t)) return false;
+  return true;
+}
+
+/** A clause that names a rival and not the brand is about the rival, and so is a clause whose subject is another company. */
+export function rivalOnly(ctx: Ctx, c: Span): boolean {
+  if (ctx.rivalUntil !== undefined && c.start < ctx.rivalUntil) return true;
+  return (!!ctx.competitorRe?.test(c.text) && !ctx.brandRe.test(c.text)) || otherSubject(ctx, c);
+}
+
+// Capitalised words that open a clause but never name another company: sentence words, people, plan words, kinds of thing.
+export const NOT_A_COMPANY = /^(?:The|A|An|It|Its|It['’]s|This|That|These|Those|There|They|Their|We|Our|You|Your|I|He|She|Yes|No|Not|But|And|Or|So|If|When|While|Some|Most|Many|All|Any|Each|Every|Both|Other|Others|Another|Customers?|Users?|People|Clients?|Members?|Residents?|Buyers?|Teams?|Companies|Businesses|Larger|Smaller|Bigger|Newer|New|Existing|Prices?|Pricing|Fees?|Plans?|Data|Nothing|Everything|Everyone|Anyone|One|Also|However|Instead|Overall|Note|Here|Free|Plus|Pro|Premium|Basic|Standard|Business|Team|Enterprise|Personal|Starter|Growth|Scale|Max|Ultra|Lite|Essential|Family|Student|Monthly|Annual|Yearly|Cash|Crypto|Bitcoin|Ethereum|Savings|Interest|Deposits?|Withdrawals?|Transfers?|Trading|Staking|Shipping|Delivery|Support|Session|Unlimited|Easy|Fixed|Instant|Online|Mobile|Desktop|Windows|Mac|Android|Apple|Google|Microsoft|Amazon|Visa|Mastercard|Paypal|PayPal|Stripe|Slack|Excel|Nespresso|SSO|SAML|API|VAT|AER|APR|ISA|ISAs|FAQ|Yes|Unlike|Like|Compared)$/;
+// What a company does, right after its name: "Brackenly offers", "Quillmoor has", "Brackenly charges".
+export const COMPANY_VERB = /^(?:['’]s\s+(?:[\w-]+\s+){0,2}?(?:is|are|costs?|starts?|plans?|trial|price|pricing|fees?)\b|\s+(?:also\s+|only\s+|now\s+|still\s+|already\s+)?(?:offers?|has|have|had|charges?|costs?|provides?|sells?|supports?|includes?|gives?|lets?|runs?|is|was|does|doesn['’]t|did|didn['’]t|starts?|comes?|lists?|pays?|issues?|ships?|features?|allows?|bundles?|hosts?|serves?|operates?|works?|covers?|accepts?|delivers?)\b)/;
+// "and", "while" or "its rival" before the name; "unlike", "compared with" or "versus" before a name sets it apart.
+export const LEAD_IN = /^(?:(?:and|but|while|whilst|whereas|though|although|however|so|yet|meanwhile)\s+)?(?:(?:(?:its|their|the|a|one|another)\s+)?(?:main\s+|closest\s+|nearest\s+|biggest\s+|direct\s+|larger\s+|smaller\s+)?(?:rival|competitor|alternative|competition)s?\s*,?\s+)?/i;
+// "Rival Bexmoor serves Portugal", "Its competitor Bexmoor has", "Bexmoor, a rival, offers cruises", "Bexmoor (a
+// competitor) is": a sentence that opens on a rival by name is about that rival.
+export const RIVAL_WORDS = String.raw`(?:(?:[Ii]ts|[Tt]heir|[Tt]he|[Aa]|[Oo]ne|[Aa]nother)\s+)?(?:(?:main|closest|nearest|biggest|direct|larger|smaller|older|newer)\s+)?(?:[Rr]ival|[Cc]ompetitor|[Aa]lternative)s?`;
+export const NAME = String.raw`([A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)`;
+export const RIVAL_FIRST = new RegExp(String.raw`^[\s*_"“(-]*(?:(?:[Aa]nd|[Bb]ut|[Ww]hile|[Ww]hereas|[Mm]eanwhile)\s+)?${RIVAL_WORDS}\s*,?\s+${NAME}`);
+export const RIVAL_AFTER = new RegExp(String.raw`^[\s*_"“(-]*${NAME}\s*(?:,|\(|\s-\s)\s*${RIVAL_WORDS}\b[^,)]*[,)]?`);
+
+/** Where the part of a sentence about a rival ends, when the sentence opens on one by name, or -1. */
+export function rivalLead(ctx: Ctx, s: Span): number {
+  const lead = RIVAL_FIRST.exec(s.text) ?? RIVAL_AFTER.exec(s.text);
+  if (!lead || ctx.brandRe.test(lead[1]!) || !otherName(ctx, lead[1]!)) return -1;
+  // The rival part runs to the first clause after the lead-in that names the brand: in "Rival Bexmoor serves
+  // Portugal, which Wrenlark does not", the second clause is about the brand.
+  const from = s.start + lead[0].length;
+  const next = clauses(s).find((c) => c.end > from && c.start >= from && ctx.brandRe.test(c.text));
+  return next ? next.start : s.end;
+}
+export const SET_APART = /^(?:unlike|like|compared\s+(?:to|with)|versus|vs\.?|as\s+with|than)\s+/i;
+
+/** Whether a capitalised name is another company: not the brand, a place, a regulator, a plan or a word from the facts. */
+export function otherName(ctx: Ctx, name: string): boolean {
+  const lead = name.split(/\s+/)[0]!;
+  if (ctx.brandRe.test(name) || NOT_A_COMPANY.test(lead) || placesIn(name).length || regulatorsIn(name).length) return false;
+  if (Object.values(PROTECTION_NAMES).some((n) => anyWord(n).test(name))) return false;
+  return !ctx.factWords.has(lead.toLowerCase());
+}
+
+/**
+ * A clause whose subject is another company: "Brackenly offers a self-hosted edition", "Its rival Quillmoor has a
+ * 30-day free trial", "Unlike Brackenly", and "which has a native desktop app" after a rival's name. What it says is
+ * about that company, not the brand.
+ */
+export function otherSubject(ctx: Ctx, c: Span): boolean {
+  // With no brand name there is nothing to tell another company apart from.
+  if (!ctx.facts.name.trim()) return false;
+  const t = c.text.replace(/^[\s*_"“(-]+/, '');
+  if (ctx.brandRe.test(t.split(/[,;]/)[0]!.slice(0, 60)) && !SET_APART.test(t)) {
+    // The brand named before any other name in the clause is its subject.
+    const b = ctx.brandRe.exec(t);
+    const other = /(?<![A-Za-z])([A-Z][a-z][\w-]*)/.exec(t.replace(LEAD_IN, ''));
+    if (b && (!other || b.index <= t.indexOf(other[1]!))) return false;
+  }
+  // "other exchanges that offer staking": what other firms offer, not the brand.
+  if (/\b(?:other|another|alternative|different|rival|competing)\s+(?:[\w-]+\s+)?(?:exchanges?|banks?|providers?|platforms?|apps?|firms?|companies|services|tools?|brands?|lenders?|brokers?|options)\s+(?:that|which|who|with|like|such\s+as|offering)\b/i.test(t)) return true;
+  const apart = SET_APART.exec(t);
+  if (apart) {
+    const n = /^([A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)/.exec(t.slice(apart[0].length));
+    return !!n && otherName(ctx, n[1]!) && !ctx.brandRe.test(t.slice(apart[0].length + n[0].length));
+  }
+  // "which has a native desktop app" after "Unlike Brackenly": the words before it end with the rival's name.
+  if (/^(?:which|who|that)\b/i.test(t)) {
+    const before = ctx.answer.text.slice(Math.max(0, c.start - 80), c.start).replace(/[\s,]+$/, '');
+    const n = /([A-Z][\w-]*)$/.exec(before);
+    return !!n && otherName(ctx, n[1]!);
+  }
+  const rest = t.replace(LEAD_IN, '');
+  const n = /^([A-Z][\w-]*(?:\s+[A-Z][\w-]*)?)/.exec(rest);
+  if (!n || !otherName(ctx, n[1]!)) return false;
+  return COMPANY_VERB.test(rest.slice(n[0].length));
+}
+
+/** The words that carry the claim, trimmed to the clause where they sit. */
+export function sub(span: Span, from: number, to: number): Span {
+  return { text: span.text.slice(from, to), start: span.start + from, end: span.start + to };
+}
+
+// Words that join two claims inside one clause: "costs £3.99 a month and includes withdrawals up to £300".
+export const JOIN = /\s+(?:and|while|whereas|plus|as\s+well\s+as)\s+/gi;
+
+/** The parts of a clause between joining words, as [start, end] positions in the clause. */
+export function pieces(c: Span): [number, number][] {
+  const out: [number, number][] = [];
+  let from = 0;
+  for (const m of c.text.matchAll(JOIN)) {
+    out.push([from, m.index!]);
+    from = m.index! + m[0].length;
+  }
+  out.push([from, c.text.length]);
+  return out;
+}
+
+/** The shortest part of a clause that holds every given position, so the quote is the words that make the claim. */
+export function claimSpan(c: Span, at: number[]): Span {
+  const parts = pieces(c);
+  const lo = Math.min(...at);
+  const hi = Math.max(...at);
+  const from = (parts.find(([a, b]) => lo >= a && lo < b) ?? parts[0]!)[0];
+  let to = ([...parts].reverse().find(([a, b]) => hi >= a && hi < b) ?? parts[parts.length - 1]!)[1];
+  while (to > from && /[\s.,;:!?]/.test(c.text[to - 1]!)) to--;
+  return to > from ? sub(c, from, to) : c;
+}
+
+/** The clause of a sentence that holds a position. */
+export function clauseAt(s: Span, index: number): Span {
+  return clauses(s).find((c) => c.start <= s.start + index && s.start + index < c.end) ?? s;
+}
+
+
+export const FINANCIAL_KINDS: Category[] = ['crypto-exchange', 'bank', 'payments', 'wealth'];

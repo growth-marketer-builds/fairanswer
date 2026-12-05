@@ -187,7 +187,7 @@ export function fixedChallenges(r: Report): Challenge[] {
             const most = Math.max(0, ...seen.values());
             return most > 1
               ? { persona: 'sceptic' as const, says: `${top.n} of ${all} answers have ${HAVE[top.k]}, and the same one comes up in ${most} of them. That is a pattern, not a slip.`, ask: 'Fix the page the assistants read, then ask the same questions again next week.', evidence: { kind: 'pattern' as const, problem: top.k, count: top.n } }
-              : { persona: 'sceptic' as const, says: `${top.n} of ${all} answers have ${HAVE[top.k]}, but each is a different one. That is several facts to fix, not one pattern.`, ask: 'Take them one at a time, starting with the must-fix ones.', evidence: { kind: 'pattern' as const, problem: top.k, count: top.n } };
+              : { persona: 'sceptic' as const, says: `${top.n} of ${all} answers have ${HAVE[top.k]}, but each is a different one. That is several facts to fix, not a pattern.`, ask: 'Take them one at a time, starting with the must-fix ones.', evidence: { kind: 'pattern' as const, problem: top.k, count: top.n } };
           })());
   }
   return out;

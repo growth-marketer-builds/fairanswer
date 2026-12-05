@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "bench": "tsx scripts/bench.ts",
+    "bench:reworded": "tsx scripts/bench.ts --mutate",
     "scan": "bash scripts/scan.sh",
     "lint": "tsc --noEmit && node scripts/lint-copy.mjs",
     "check:demo": "npm run build:site && node scripts/check-demo.mjs",
@@ -28,6 +29,7 @@
     "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",
     "jszip": "^3.10.2",
+    "playwright": "1.63.0",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"

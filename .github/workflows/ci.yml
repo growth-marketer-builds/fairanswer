@@ -30,6 +30,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm i --no-save playwright@1.63.0
       - run: npx playwright install --with-deps chromium
       - run: npm run check:demo

@@ -4,7 +4,8 @@ How FairAnswer is tested, what each test set found, and what changed because of 
 regression sets: the rules were built and tuned against each of them, so they show that a
 change has not lost anything, not how accurate the rules are on answers they have never seen. `npm run bench`
 runs the practice set, `npx tsx scripts/bench.ts holdout`, `blind` and `blind2` run the others, and
-each writes its summary results to `bench/results-<set>.json`.
+each writes its summary results to `bench/results-<set>.json`. `npm run bench:reworded -- <set>` runs the
+same set re-worded and writes nothing.
 
 ## How the score works
 
@@ -115,6 +116,24 @@ were edited. After every change the other three sets still passed with no false 
 The checks were improved using these answers, so this set is a regression check, not a blind test.
 It is kept as a permanent test.
 
+### The same sets, re-worded (5 December 2026)
+
+A rule that matches only one phrasing passes its own set and fails the next buyer. The re-worded run
+makes three new versions of every answer, planted or clean: price verbs swapped ("costs" becomes "will set
+you back", "charges" becomes "takes"), small numbers written as words ("three" for "3", leaving names such
+as "SOC 2" alone) and "%" written as "percent". A version the re-wording leaves unchanged is skipped. The
+answer key moves with the words.
+
+| Set | Re-worded versions | Clean | Planted caught | False alarms |
+| --- | ---: | ---: | ---: | ---: |
+| Practice | 21 | 6 | 24 of 24 | 0 |
+| Held back | 11 | 2 | 12 of 12 | 0 |
+| Reviewer set 1 | 21 | 11 | 18 of 18 | 0 |
+| Reviewer set 2 | 24 | 10 | 22 of 22 | 0 |
+
+The first re-worded run missed "9 percent every year": the rules read "%" and "per cent" but not
+"percent". They read all three now.
+
 ## Real answers from three real assistants
 
 The sets above use made-up brands, so in December 2026 the checks were run on real answers. Six
@@ -205,7 +224,7 @@ alarms, and the 29 real answers give no new false alarms.
 
 A reviewer pasted six made-up pricing, fees and legal pages into the page, ticked what the page
 offered, and checked answers with planted mistakes and fair lines about rivals. What it found was fixed
-as general rules, and every case is now a test in `tests/fable-fa.test.ts`:
+as general rules, and every case is now a test in `tests/general-reading.test.ts`:
 
 1. **Rivals.** "Brackenly offers a self-hosted edition; Lumbrook does not", "Unlike Brackenly, which has
    a native desktop app" and "Its rival Quillmoor has a 30-day free trial" are about the rival. A clause
@@ -229,7 +248,7 @@ which is what the full check, with your own key, is for.
 
 A final review pasted five more made-up pages (an accounting tool, a payments app, an investing app, a
 broadband provider and a crypto exchange) and ran the full check with stubbed provider replies, good and
-failing. What it found was fixed as general rules, and every case is a test in `tests/final-review.test.ts`:
+failing. What it found was fixed as general rules, and every case is a test in `tests/prices-pages-schemes.test.ts`:
 
 1. **Brand names.** Regulators, schemes and other official bodies ("Financial Conduct Authority",
    anything ending in Authority, Commission, Scheme, Ombudsman or Regulator) are never read as the brand,

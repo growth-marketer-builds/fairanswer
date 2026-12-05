@@ -90,15 +90,25 @@ a colour (Must fix, Should fix, To check), the exact words, your fact beside the
 
 Four regression sets with problems planted by hand, plus clean answers so false alarms count: 160 answers
 in all. The rules were built and tuned against all four, so they show a change has not lost anything,
-not accuracy on answers the rules have never seen. `npm run bench` runs the practice set and
-`npx tsx scripts/bench.ts holdout`, `blind` and `blind2` run the others. The quick check catches a mistake
-in the words your facts use and the common ways of saying it; the full check reads for meaning. Every
-run, and every answer key correction, is in [the results](docs/results.md).
+not accuracy on answers the rules have never seen.
+
+| Set | Answers | Clean answers | Who wrote it | Command |
+| --- | ---: | ---: | --- | --- |
+| Practice | 56 | 21 | The maintainer, while building the checks | `npm run bench` |
+| Held back | 24 | 9 | The maintainer, after the checks were built | `npm run bench -- holdout` |
+| Reviewer set 1 | 30 | 12 | A fresh Claude session that saw only the brand facts | `npm run bench -- blind` |
+| Reviewer set 2 | 50 | 18 | A second fresh session, same rule, 4 December 2026 | `npm run bench -- blind2` |
+
+Every set also runs re-worded (`npm run bench:reworded -- <set>`): verbs swapped, numbers written as
+words and "%" written as "percent", so a rule that only matches one phrasing shows up. The quick check
+catches a mistake in the words your facts use and the common ways of saying it; the full check reads for
+meaning. Every run, and every answer key correction, is in [the results](docs/results.md).
 
 ```sh
-npm test            # unit tests
-npm run bench       # the practice regression set
-npm run check:demo  # the demo in a real browser at phone, laptop and desktop sizes, with axe
+npm test                 # unit tests
+npm run bench            # the practice regression set
+npm run bench:reworded   # the same set, re-worded
+npm run check:demo       # the demo in a real browser at phone, laptop and desktop sizes, with axe
 ```
 
 ## More
@@ -107,7 +117,8 @@ npm run check:demo  # the demo in a real browser at phone, laptop and desktop si
   answers every week or month, who it is for and the roadmap.
 - [`examples`](examples): fact sheets, questions and answers for a made-up crypto exchange and a made-up
   project management app, plus the weekly workflow.
-- [`src/core`](src/core) holds the checks, [`src/export`](src/export) the Word report, spreadsheet and FAQ
+- [`src/core`](src/core) holds the checks (the engine, with each family of check in
+  [`src/core/checks`](src/core/checks)), [`src/export`](src/export) the Word report, spreadsheet and FAQ
   page, [`src/cli`](src/cli) the command line tool and [`site`](site) the demo page.
 
 ## Licence

@@ -205,7 +205,23 @@ function productFix(lines: string[], p: Product, brand: string): Omit<SourceFix,
   let index = lines.findIndex((t) => re.test(t) && (p.offered ? !NEGATION.test(t) : NEGATION.test(t)));
   // "Bitcoin fund (coming soon)" in a list of what the brand offers: not a denial, and easy to read as a yes.
   if (index < 0 && !p.offered) index = lines.findIndex((t) => re.test(t) && HEDGE.test(t));
+  // An FAQ answer ("No. We are cloud only.") states the fact without the product's name, under a question that names it.
   if (index < 0) {
+    const flat = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const note = flat(plain);
+    const answer = lines.findIndex((t, i) => {
+      if (!/^\s*(?:yes|no)\b/i.test(t)) return false;
+      const prev = lines.slice(Math.max(0, i - 2), i).find((x) => x.trim());
+      return (note.length > 10 && flat(t).includes(note)) || (!!prev && /\?\s*$/.test(prev) && re.test(prev));
+    });
+    if (answer >= 0) {
+      return {
+        status: 'unclear',
+        line: { index: answer, text: lines[answer]! },
+        why: 'The page answers this only under an FAQ question, and the answer line never names it. A full sentence that names the brand and the thing stands on its own.',
+        draft: `${ask} ${p.offered ? 'Yes' : 'No'}. ${plain}`,
+      };
+    }
     return { status: 'missing', why: `Your page never says this in words, so assistants guess.`, draft: plain };
   }
   const text = lines[index]!;
@@ -325,7 +341,9 @@ export function retest(page: string, facts: BrandFacts, fixes: SourceFix[]): { p
   const badAfter = pageFlags(fixed, facts);
   const checked = fixes.map((f): SourceFix => {
     const fact = factFor(facts, f.fact);
-    const was = confirms(before, fact) && !badBefore.some((x) => x.note === f.fact);
+    // A fact the page was found to leave out, state wrongly or state with an old figure was never "already stated",
+    // whatever the importer read from the rest of the page, so fixing it always counts as a fix.
+    const was = (f.status === 'stated' || f.status === 'unclear' || f.status === 'table-only') && confirms(before, fact) && !badBefore.some((x) => x.note === f.fact);
     const still = badAfter.find((x) => x.note === f.fact);
     const now = confirms(after, fact) && !still;
     const result: RetestResult = !now ? 'failed' : was ? 'clearer' : 'fixed';
