@@ -376,6 +376,8 @@ function otherCompanyIn(ctx: Ctx, s: Span): string | undefined {
     if (!name || !/^[A-Z][a-z]/.test(name)) continue;
     const lead = words[0]!;
     if (NOT_A_COMPANY_MID.test(lead) || !otherName(ctx, name) || ctx.brandRe.test(m[0])) continue;
+    // "Pro-only", "Enterprise-only", "Team-tier": a plan word joined to a limit, not a company.
+    if (/-(?:only|tier|level|plan|exclusive|grade)$/i.test(name)) continue;
     // "150Mbps", "200GB", "kWh": a unit, not a company.
     if (/^(?:[kKMGT]?bps|[KMGT]i?B|[kMG]Wh|[kMG]Hz|mAh|Mb|Gb|Tb)$/.test(name)) continue;
     // "Belfast customers can sign up", "German users": a place or people named for who they are, not a company.

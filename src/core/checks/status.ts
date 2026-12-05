@@ -36,7 +36,7 @@ export function regulatorsIn(text: string): { reg: string; index: number; text: 
 }
 
 // Every form of the verb, so "the FCA doesn't regulate it" and "isn't overseen by the FCA" are read as well as "regulated by".
-export const AUTHORISED = /\b(?:regulat(?:ed|es?)|authori[sz](?:ed|es?)|licen[sc](?:ed|es)|approved|supervis(?:ed|es?)|overseen|oversees?|holds?\s+(?:a|an|full)\s+(?:\w+\s+)?licen[sc]e)\b/i;
+export const AUTHORISED = /\b(?:regulat(?:ed|es?)|authori[sz](?:ed|es?)|licen[sc](?:ed|es)|approved|supervis(?:ed|es?)|overseen|oversees?|holds?\s+(?:a|an|full)\s+(?:\w+\s+)?licen[sc]e|(?:holds?|has|have|with|enjoys?)\s+(?:a\s+|an\s+)?(?:full|complete|proper)\s+(?:\w+\s+)?(?:authori[sz]ation|licen[sc]e|approval))\b/i;
 // The nouns, read only when denied: "lacks FCA authorisation", "has no FCA licence". "Has FCA authorisation for
 // investment services" is often about one part of the business, so a noun alone never claims full authorisation.
 export const AUTH_NOUN = /\b(?:authori[sz]ation|licen[cs]e|regulation)\b/i;
@@ -46,7 +46,9 @@ export const NOT_REGULATED = /(?:\bnot|n['’]t|\bnever)\s+(?:(?:appear|seem)\s+
 /** "regulate", "regulates" or "regulated" as it reads after "is": "regulated". */
 export function participle(verb: string): string {
   const v = verb.toLowerCase();
-  if (/^holds?|^licen[cs]e$/.test(v)) return 'licensed';
+  if (/^(?:holds?|has|have|with|enjoys?)\b.*authori[sz]ation/.test(v)) return 'authorised';
+  if (/^(?:holds?|has|have|with|enjoys?)\b.*approval/.test(v)) return 'approved';
+  if (/^holds?|^has\b|^have\b|^with\b|^enjoys?\b|^licen[cs]e$/.test(v)) return 'licensed';
   if (/ation$/.test(v)) return v.replace(/ation$/, 'ed');
   if (/^overse/.test(v)) return 'overseen';
   if (/ed$/.test(v) || v === 'approved') return v;
@@ -168,8 +170,8 @@ export const PAID_ONLY = [
   /\bonly\s+(?:(?:be\s+)?(?:available|included|offered|comes?)\s+)?(?:on|in|with|for|to)\s+(?:[\w'’]+\s+){0,3}?(?:paid|premium|pro|business|enterprise|higher|upper|top|more\s+expensive)\b(?:[\s-]+(?:tier|level))?\s*(?:plans?|tiers?|subscriptions?|versions?|accounts?|customers|users|subscribers)\b/i,
   /\b(?:requires?|needs?|need)\s+(?:a\s+|an\s+)?(?:paid|premium|pro|business|enterprise|upgraded)\s+(?:plan|tier|subscription|account|version)\b/i,
   /\bnot\s+(?:available|included|offered)\s+(?:on|in|with)\s+(?:the\s+)?free\s+(?:plan|tier|version)\b/i,
-  /\b(?:upgrade|pay)\s+(?:to\s+(?:a\s+)?(?:paid|premium|pro|business)\s+plan\s+)?to\s+(?:get|use|un-?lock|access)\b/i,
-  /\b(?:paid|premium)[- ]only\b/i,
+  /\b(?:upgrade|pay)\s+(?:to\s+(?:a\s+|an\s+|the\s+)?(?:paid|premium|pro|business|enterprise|plus|team|higher)(?:\s+(?:plan|tier|subscription|version))?\s+)?to\s+(?:get|use|un-?lock|access|enable)\b/i,
+  /\b(?:paid|premium|pro|business|enterprise|team|plus)[- ](?:plan[- ]|tier[- ])?only\b/i,
   /\b(?:is|are)\s+(?:a\s+|an\s+)?(?:Pro|paid|premium|business|enterprise)[- ](?:plan\s+|tier\s+)?(?:only\s+)?features?\b/i,
   /\b(?:have|has|need|needs)\s+to\s+be\s+on\s+(?:a\s+|the\s+)?(?:Pro|paid|premium|business|enterprise|higher)\b/i,
   // "Locked behind the Pro tier", "reserved for paid plans", "behind a paywall".
@@ -231,7 +233,7 @@ export function checkRegulation(ctx: Ctx, s: Span): void {
       // regulated by the FCA", the FCA is only said to regulate.
       const verbs = [...c.text.slice(0, m.index).matchAll(new RegExp(AUTHORISED.source, 'gi'))];
       const verb = verbs.length ? verbs[verbs.length - 1]![0] : auth?.[0] ?? '';
-      const saysAuthorised = /^(?:authori[sz]|licen[sc]|approved|holds?)/i.test(verb);
+      const saysAuthorised = /^(?:authori[sz]|licen[sc]|approved|holds?|has|have|with|enjoys?)/i.test(verb);
       const mixUp = status === 'regulated' && claim === 'authorised' && saysAuthorised;
       const wrong =
         (claim === 'authorised' && status !== 'authorised' && (status !== 'regulated' || saysAuthorised)) ||

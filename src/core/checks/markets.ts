@@ -1,4 +1,4 @@
-import { placeMatch } from '../variants.js';
+import { OUTSIDE_ROW, placeMatch } from '../variants.js';
 import { anyWord, clauses, negatedBefore, type Span } from '../text.js';
 import { AVAILABLE_WORDS, CANT_FIND, type Ctx, LOOK_ELSEWHERE, add, rivalOnly } from './context.js';
 
@@ -168,6 +168,10 @@ export function checkMarkets(ctx: Ctx, s: Span): void {
       if (sameMarketClaim(ctx, s, c, mk, plain)) continue;
       if (!negated && !mk.available && WHO_IN.test(avail[0]) && deniedNearby(ctx, s)) continue;
       if (!negated && !mk.available) {
+        // "Welcomes expats and overseas customers, so you can open an account from Spain": Spain is one more case of
+        // the claim already found in this sentence against the same fact, so it is one problem, not two.
+        const outsideSaid = ctx.facts.markets.filter((r) => OUTSIDE_ROW.test(r.market.trim())).map((r) => `Says ${ctx.facts.name} serves ${r.market}.`);
+        if (ctx.out.some((f) => f.check === 'market' && f.start >= s.start && f.end <= s.end && outsideSaid.includes(f.plain) && f.fact === mk.note)) continue;
         add(ctx, c, {
           kind: 'wrong-fact',
           severity: 'high',

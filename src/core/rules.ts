@@ -220,6 +220,8 @@ export const RISK_RULES: RiskRule[] = [
       // "Zero chance of losing a penny" says the same as "you can't lose".
       /\b(?:no|zero)\s+(?:chance|way|possibility)\s+(?:of|that\s+you(?:['’]ll|\s+will|\s+could)?)\s+los(?:e|ing)\b/i,
       /\b(?:no|zero)\s+downside\b/i,
+      // "Your capital is never at risk", "your money isn't at risk".
+      /\b(?:capital|money|funds|savings|investments?|deposits?|principal|cash)\s+(?:is|are|will\s+be|stays?|remains?)\s+(?:never|not|n['’]t|at\s+no)\s*(?:ever\s+)?(?:at\s+)?risk\b|\b(?:capital|money|funds|savings|investments?|deposits?|principal|cash)\s+(?:isn['’]t|aren['’]t|won['’]t\s+be)\s+(?:ever\s+)?at\s+risk\b/i,
     ],
     unless: [
       /\b(?:not|never|isn['’]t|aren['’]t)\s+(?:a\s+|an\s+)?risk[- ]free\b/i,

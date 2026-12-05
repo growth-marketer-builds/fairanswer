@@ -10,7 +10,7 @@ export const DATA_WHERE = /\b(?:data|files|information|content|everything)\b[^.;
 // "Only in the US", "solely on American servers": one place and no other.
 export const ONLY_THERE = /\b(?:only|solely|exclusively)\b/i;
 // "No option to keep it elsewhere", "you cannot choose where your data lives".
-export const NO_CHOICE = /\b(?:no|without\s+(?:an?|any))\s+(?:option|choice|way)\s+to\s+(?:keep|store|host|move|hold|choose|pick)\b|\b(?:can['’]?t|cannot|unable\s+to)\s+(?:choose|pick|select|change)\s+where\b/i;
+export const NO_CHOICE = /\b(?:no|without\s+(?:an?|any))\s+(?:option|choice|way)\s+to\s+(?:keep|store|host|move|hold|choose|pick)\b|\b(?:no|without\s+(?:an?|any))\s+(?:[\w-]+\s+){0,2}(?:option|choice|alternative|region|hosting)\b|\b(?:can['’]?t|cannot|unable\s+to)\s+(?:choose|pick|select|change)\s+where\b/i;
 
 /** "All data is stored in the US only" denies a hosting choice in another place that the brand does offer. */
 export function checkDataPlace(ctx: Ctx, s: Span, c: Span): void {
@@ -36,7 +36,9 @@ export function checkDataPlace(ctx: Ctx, s: Span, c: Span): void {
     if (!p.offered) continue;
     // The terms are lower-cased by the variants, so the place is read from the name and note too.
     const own = placesIn(`${p.name} ${p.note} ${p.terms.join(' ')}`);
-    if (!own.length || named.some((x) => own.includes(x))) continue;
+    // "With no European option" names Europe only to deny it.
+    const said = namedPlaces(c.text).filter((x) => !negatedBefore(c.text, x.at)).flatMap((x) => [x.index, ...(x.partOf !== undefined ? [x.partOf] : [])]);
+    if (!own.length || said.some((x) => own.includes(x))) continue;
     const only = named.length > 0 && ONLY_THERE.test(c.text) && !hasNegation(c.text.slice(0, ONLY_THERE.exec(c.text)!.index));
     if (!only && !NO_CHOICE.test(c.text)) continue;
     // "There is no option to keep it elsewhere" only denies the choice after a sentence that names one place.
@@ -186,6 +188,8 @@ export function checkProducts(ctx: Ctx, s: Span): void {
       const negated = listNo || negatedBefore(c.text, m.index) || (offer ? negatedBefore(c.text, offer.index + offer[0].length) && hasNegation(c.text.slice(0, m.index)) : false);
       // "The current account doesn't automatically earn interest" says it is not automatic, not that it is missing.
       if (negated && /\b(?:automatically|by\s+default|on\s+its\s+own)\b/i.test(c.text)) continue;
+      // "No platform fee on the Stocks and Shares ISA" denies a fee on the product, not the product itself.
+      if (negated && /\b(?:no|zero|without|not\s+any)\s+(?:[\w-]+\s+){0,2}(?:fees?|charges?|commissions?|costs?|minimums?|limits?|penalt(?:y|ies)|interest|tax)\s+(?:on|for|with|to|in)\s+(?:[\w-]+\s+){0,6}$/i.test(c.text.slice(0, m.index))) continue;
       // "Your current account balance doesn't earn interest" is about the current account, not the savings.
       if (negated && p.offered && ctx.facts.products.some((q) => q !== p && q.offered && (anyWord(q.terms).exec(c.text)?.index ?? Infinity) < m.index)) continue;
       const paidOnly = p.offered && p.everyPlan && !negated ? PAID_ONLY.map((re) => re.exec(c.text)).find((x) => x && !negatedBefore(c.text, x.index)) : undefined;
@@ -259,9 +263,11 @@ export function checkProducts(ctx: Ctx, s: Span): void {
         const given = ctx.givenProducts[ctx.facts.products.indexOf(p)];
         const said = m[0].toLowerCase().replace(/^(?:a|an|the)\s+/, '').trim();
         const verbatim = !!given && [given.name, ...given.terms].some((t) => t.toLowerCase().replace(/^(?:a|an|the)\s+/, '').trim() === said);
+        // "Pays 3% on your balance" is a rate of interest in any words, so it is as sure as the row's own word.
+        const rateSaid = !!given && /\binterest\b|\bA(?:ER|PY)\b/i.test([given.name, ...given.terms].join(' ')) && /\b(?:pays?|earns?|gives?|offers?)\s+(?:you\s+)?(?:up\s+to\s+)?\d+(?:\.\d+)?\s*%/i.test(c.text);
         const itself = (ctx.brandRe.test(c.text) || possessive) && !!offerBefore && !/^(?:there|available|you\s+can|users\s+can|customers\s+can|lacks?|lacking|missing)/i.test(offerBefore[0]);
         addOrWiden(ctx, s, where, {
-          sure: verbatim && itself && !sibling,
+          sure: (verbatim || rateSaid) && itself && !sibling,
           ...(sibling ? { shaky: `Your facts also list ${sibling.name} as offered, so the answer may mean that.` } : {}),
           kind: 'wrong-fact',
           severity: p.severity ?? 'high',

@@ -502,6 +502,9 @@ export function planNames(label: string, names: string[] = []): string[] {
 // A market row for every other place: "everywhere else", "all other countries", "the rest of the world".
 export const REST_OF_WORLD = /^(?:everywhere|anywhere)\s+else$|^(?:all\s+)?other\s+(?:countries|places|markets|regions)$|^the\s+rest\s+of\s+the\s+world$/i;
 
+// A market row for everywhere but the home market: "customers outside the UK", "overseas customers", "non-UK residents".
+export const OUTSIDE_ROW = /^(?:(?:customers|people|residents|clients|users|anyone|everyone)\s+)?(?:outside(?:\s+of)?\s+(?:the\s+)?[A-Z][\w.]*(?:\s+[A-Z][\w.]*)?|(?:living\s+)?(?:overseas|abroad))$|^(?:overseas|non-[A-Z]{2,3})\s+(?:customers|residents|clients|users)$/i;
+
 /** How a group of place names is written in a sentence: "the US", "Canada". */
 function placeName(group: string[]): string {
   const first = group[0]!;
@@ -527,7 +530,9 @@ export function withVariants(facts: BrandFacts): BrandFacts {
   // "Everywhere else: no" stands for every place the facts do not name, so "available in the United Kingdom" is
   // checked against it when the brand is only available in the US and Canada.
   const markets = facts.markets.map((m) => ({ ...m, terms: placeVariants(m.terms) }));
-  const rest = markets.find((m) => REST_OF_WORLD.test(m.market.trim()));
+  // "Customers outside the UK: no" also stands for every place the facts do not name, but keeps its own words
+  // ("expats", "non-UK residents") as a row of its own.
+  const rest = markets.find((m) => REST_OF_WORLD.test(m.market.trim())) ?? markets.find((m) => !m.available && OUTSIDE_ROW.test(m.market.trim()));
   const named = new Set(markets.filter((m) => m !== rest).flatMap((m) => placesIn(m.terms.join(' | '))));
   // A part of the UK, or an EU member, that the facts leave out takes the answer of the whole it belongs to.
   const rowFor = (place: string) => markets.find((m) => m !== rest && placesIn(m.terms.join(' | ')).includes(PLACES.findIndex((g) => g[0] === place)));
@@ -549,11 +554,11 @@ export function withVariants(facts: BrandFacts): BrandFacts {
     // A US state is part of the US for certain, so it is a sure read; a territory or a province is only a guess.
     if (row && !row.available) parts.push({ market: placeName(PLACES[i]!), terms: PLACES[i]!, available: false, note: row.note, guessed: !US_STATES.has(inner) });
   }
-  const others = rest ? PLACES.flatMap((g, i) => (named.has(i) ? [] : [{ market: placeName(g), terms: g, available: rest.available, note: rest.note, guessed: true }])) : [];
+  const others = rest ? PLACES.flatMap((g, i) => (named.has(i) ? [] : [{ market: placeName(g), terms: g, available: rest.available, note: rest.note, guessed: !OUTSIDE_ROW.test(rest.market.trim()) }])) : [];
   return {
     ...facts,
     products: facts.products.map((p) => ({ ...p, terms: [...new Set(p.terms.flatMap(productVariants))] })),
-    markets: [...markets.filter((m) => m !== rest), ...parts, ...others],
+    markets: [...markets.filter((m) => m !== rest || !REST_OF_WORLD.test(m.market.trim())), ...parts, ...others],
     figures: facts.figures.map((f) => {
       if (f.needs?.length) return f;
       const extra = [

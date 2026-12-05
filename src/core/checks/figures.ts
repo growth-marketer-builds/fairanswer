@@ -58,7 +58,7 @@ export function priceClauses(s: Span): Span[] {
 
 // "Text reminders are free", "cost nothing", "come at no extra cost", "are included free of charge", "won't cost
 // you a penny": something said to be free. Read after the thing's own words.
-export const FREE_AFTER = /^\s*(?:(?:on|in|with|for)\s+(?:every|all|each|any|the|your)\s+(?:\w+\s+)?(?:plans?|tiers?|accounts?)\s+|(?:with|at|through|via|from|on)\s+[A-Z][\w-]*(?:['’]s)?(?:\s+[A-Z][\w-]*)?\s+|(?:also|always|still|now|currently|generally|usually|actually|themselves|itself)\s+)?(?:(?:is|are|comes?|come|it['’]s|they['’]re|remains?|stays?)\s+(?:completely\s+|totally\s+|entirely\s+|always\s+|also\s+|still\s+|100%\s+|actually\s+)?(?:free(?!\s+to\s+(?:download|install|sign|join|try|start|set\s+up))(?:\s+of\s+charge)?|at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)|on\s+the\s+house|complimentary|included\s+(?:at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)|for\s+free|free(?:\s+of\s+charge)?))|costs?\s+(?:you\s+)?(?:nothing|zero|\$0|£0|€0)|(?:won['’]t|doesn['’]t|don['’]t|do\s+not|does\s+not|will\s+not|shouldn['’]t)\s+cost\s+(?:you\s+)?(?:anything|a\s+(?:penny|cent|thing|dime)|extra)|(?:for\s+free|free\s+of\s+charge|at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)))(?![\w-])/i;
+export const FREE_AFTER = /^\s*(?:(?:on|in|with|for)\s+(?:every|all|each|any|the|your)\s+(?:\w+\s+)?(?:plans?|tiers?|accounts?)\s+|(?:with|at|through|via|from|on)\s+[A-Z][\w-]*(?:['’]s)?(?:\s+[A-Z][\w-]*)?\s+|(?:also|always|still|now|currently|generally|usually|actually|themselves|itself)\s+)?(?:(?:is|are|comes?|come|it['’]s|they['’]re|remains?|stays?)\s+(?:completely\s+|totally\s+|entirely\s+|always\s+|also\s+|still\s+|100%\s+|actually\s+)?(?:(?:commission|fee|charge|cost)[- ]free\b|free(?!\s+to\s+(?:download|install|sign|join|try|start|set\s+up))(?:\s+of\s+charge)?|at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)|on\s+the\s+house|complimentary|included\s+(?:at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)|for\s+free|free(?:\s+of\s+charge)?))|costs?\s+(?:you\s+)?(?:nothing|zero|\$0|£0|€0)|(?:won['’]t|doesn['’]t|don['’]t|do\s+not|does\s+not|will\s+not|shouldn['’]t)\s+cost\s+(?:you\s+)?(?:anything|a\s+(?:penny|cent|thing|dime)|extra)|(?:for\s+free|free\s+of\s+charge|at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)))(?![\w-])/i;
 // "Free text reminders", "no charge for text reminders", "you don't pay anything for text reminders": the same
 // said before the thing's own words.
 export const FREE_BEFORE = /(?:\b(?:free|unlimited\s+free|complimentary)|\bno\s+(?:extra\s+)?(?:charge|fee|cost)\s+(?:for|on)|\b(?:don['’]t|do\s+not|won['’]t|never)\s+pay\s+(?:anything\s+|extra\s+)?(?:for|on)|\bwithout\s+paying\s+(?:anything\s+|extra\s+)?for)\s+(?:(?:the|your|its|any|all|their)\s+)?$/i;
@@ -77,7 +77,10 @@ export function checkFreeClaims(ctx: Ctx, s: Span): void {
       if (!/\b(?:price|pricing|cost|fee|charge|commission|subscription)\b/i.test(fig.label)) continue;
       // "Trading on Kestrova is free", "trades are free", "transfers are free": a fee is named by what it is charged on, too.
       const feeThing = /^(.+?)\s+(?:fee|commission|charge)$/i.exec(fig.label)?.[1];
-      const thingSrc = feeThing && !/^(?:monthly|annual|yearly|account|service|platform|setup|set-up|late|exit|entry)$/i.test(feeThing) ? `|\\b${escapeRe(feeThing.toLowerCase().replace(/ing$/, ''))}(?:e|es|s|ing)?\\b` : '';
+      // Other ways to name what the fee is charged on: "sending money abroad" is a transfer, "buying and selling" is trading.
+      const THING_SAID: Record<string, string> = { transfer: 'sending\\s+money(?:\\s+(?:abroad|overseas|internationally))?|money\\s+transfers?', trad: 'buying\\s+(?:and|or)\\s+selling' };
+      const thingKey = feeThing?.toLowerCase().replace(/ing$/, '');
+      const thingSrc = feeThing && !/^(?:monthly|annual|yearly|account|service|platform|setup|set-up|late|exit|entry)$/i.test(feeThing) ? `|\\b${escapeRe(thingKey!)}(?:e|es|s|ing)?\\b${THING_SAID[thingKey!] ? `|\\b(?:${THING_SAID[thingKey!]})\\b` : ''}` : '';
       for (const m of c.text.matchAll(new RegExp(`${ownRe(fig).source}${thingSrc}`, 'gi'))) {
         const [from, to] = pieces(c).find(([a, b]) => m.index! >= a && m.index! < b) ?? [0, c.text.length];
         const piece = c.text.slice(from, to);
@@ -91,8 +94,11 @@ export function checkFreeClaims(ctx: Ctx, s: Span): void {
         // "no fees on deposits" are about other charges.
         const ownWords = fig.label.toLowerCase().split(/\s+/).filter((w) => !/^(?:fee|fees|charge|charges|commission)$/.test(w)).map(escapeRe);
         const zero = new RegExp(`\\b(?:zero|no)\\s+(?:(?:${[...ownWords, 'any'].join('|')})\\s+)?$`, 'i').exec(c.text.slice(from, m.index!));
-        const elsewhere = /^\s+(?:on|for|when|to)\s+([a-z]+)/i.exec(c.text.slice(endAt, to));
-        const before = FREE_BEFORE.exec(c.text.slice(from, m.index!)) ?? (zero && /^(?:fees?|charges?|commissions?)$/i.test(m[0]) && !(elsewhere && !ownWords.some((w) => elsewhere[1]!.toLowerCase().startsWith(w.slice(0, 5)))) ? zero : null);
+        // "No fees on deposits" is about another charge; "no platform fee on the Hollowmere ISA" names the brand or what
+        // the fee is for, so it is this fee.
+        const elsewhere = /^\s+(?:on|for|when|to)\s+(?:the\s+|your\s+|a\s+|an\s+|its\s+)?([a-z]+)/i.exec(c.text.slice(endAt, to));
+        const aboutThis = (w: string) => ownWords.some((o) => w.toLowerCase().startsWith(o.slice(0, 5))) || new RegExp(ctx.brandRe.source, 'i').test(w) || (fig.scope ?? []).some((x) => x.toLowerCase().startsWith(w.toLowerCase()));
+        const before = FREE_BEFORE.exec(c.text.slice(from, m.index!)) ?? (zero && /^(?:[\w-]+\s+)?(?:fees?|charges?|commissions?)$/i.test(m[0]) && !(elsewhere && !aboutThis(elsewhere[1]!)) ? zero : null);
         if (!after && !before) continue;
         // "One free out-of-network withdrawal a month" or "the first two transfers free" is an allowance, not a claim
         // that the thing is always free.
