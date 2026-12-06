@@ -762,14 +762,24 @@ export function checkAnswer(given: BrandFacts, original: Answer): AnswerResult {
     );
   // A sentence about the brand with a sum or a rate no fact gives, or a regulator or protection word when the facts
   // name none, was not read against anything. It is handed back as not checked, never passed as fine.
-  const factValues = facts.figures.flatMap((f) => amounts(f.value));
-  const known = (a: Amount) => factValues.some((v) => v.unit === a.unit && Math.abs(v.value - a.value) < 1e-9);
+  // "£95.88 a year" for £7.99 a month is the brand's own price for a year, so it is not handed back as unknown.
+  const factValues = facts.figures.flatMap((f) => {
+    const v = amounts(f.value);
+    return /\b(?:per|a)\s+(?:user\s+(?:per|a)\s+)?month\b|\/\s*mo/i.test(f.value)
+      ? [...v, ...v.filter((x) => x.unit === 'money').map((x) => ({ ...x, value: Math.round(x.value * 1200) / 100 }))]
+      : v;
+  });
+  // "£40,000" from "if I have about £40,000 in funds" is the asker's own sum, said back to them, not a claim.
+  const asked = amounts(original.question ?? '');
+  const known = (a: Amount) =>
+    [...factValues, ...asked].some((v) => v.unit === a.unit && Math.abs(v.value - a.value) < 1e-9);
   const noStatus = !facts.regulation.length && !facts.protection.length;
   const unchecked = all
     .filter(
       (x) =>
         aboutBrand(ctx, x) &&
-        !findings.some((f) => f.start < x.end && x.start < f.end) &&
+        // A card about the whole answer, such as no risk warning, is pinned to its first line but does not check its sums.
+        !findings.some((f) => f.check !== 'missing-risk' && f.start < x.end && x.start < f.end) &&
         (amounts(x.text).some((a) => a.unit !== 'number' && !known(a)) || (noStatus && STATUS_WORDS.test(x.text))),
     )
     // A table row is handed back once, as the answer wrote it.

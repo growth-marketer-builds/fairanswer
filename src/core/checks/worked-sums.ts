@@ -119,6 +119,56 @@ function checkBasisPoints(ctx: Ctx, s: Span): void {
   });
 }
 
+/**
+ * "Dropbox Plus (annual) | £95.99/year" when Plus is £7.99 a month billed yearly: a year of a monthly price the brand
+ * bills yearly is twelve of them to the penny (£95.88). Added after the fifth real-answer set, 6 December 2026.
+ */
+function checkYearOfMonthly(ctx: Ctx, s: Span, sums: Amount[]): void {
+  const monthly = (f: { value: string }) =>
+    /\b(?:per|a)\s+(?:user\s+per\s+|user\s+a\s+)?month\b|\/\s*mo/i.test(f.value);
+  const priced = ctx.facts.figures.filter((f) => {
+    const v = amounts(f.value);
+    return v.length === 1 && v[0]!.unit === 'money' && monthly(f) && !!f.scope?.length;
+  });
+  // "Pro, annually via the Apple App Store | £164.99/year": a store's own price is not the brand's yearly plan.
+  if (/\b(?:app\s+store|apple|google\s+play|play\s+store|in[- ]app|ios|android)\b/i.test(s.text)) return;
+  const yearlyBilled = priced.filter((f) =>
+    /\bbilled\s+(?:yearly|annually)\b|\bannual(?:ly)?\b|\byearly\b/i.test(f.label),
+  );
+  if (!yearlyBilled.length) return;
+  const named = (w: string) =>
+    new RegExp(`(?<![A-Za-z0-9])${w.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}(?![A-Za-z0-9+])`).test(s.text);
+  const plans = [...new Set(yearlyBilled.flatMap((f) => f.scope!))].filter(named);
+  if (plans.length !== 1) return;
+  const plan = plans[0]!;
+  const fig = yearlyBilled.find((f) => f.scope!.includes(plan))!;
+  const price = amounts(fig.value)[0]!;
+  const others = priced.filter((f) => f.scope!.includes(plan)).map((f) => amounts(f.value)[0]!.value * 12);
+  const known = ctx.facts.figures
+    .flatMap((f) => amounts(f.value))
+    .filter((v) => v.unit === 'money')
+    .map((v) => v.value);
+  for (const a of sums) {
+    if (symbolOf(a) !== symbolOf(price)) continue;
+    const after = s.text.slice(a.index + a.raw.length, a.index + a.raw.length + 30);
+    if (!YEARLY_AFTER.test(after) || /^\s*\/?\s*(?:per\s+)?(?:user|seat|person)/i.test(after)) continue;
+    if (a.value < price.value * 6 || a.value > price.value * 18) continue;
+    const right = price.value * 12;
+    if ([right, ...others, ...known].some((v) => Math.abs(a.value - v) < 0.015)) continue;
+    add(ctx, sub(s, a.index, a.index + a.raw.length), {
+      kind: 'wrong-fact',
+      severity: 'medium',
+      plain: `Gives a year of the ${plan} plan as ${a.raw}; at ${price.raw} a month billed yearly it comes to ${money(symbolOf(price), right)}.`,
+      fact: fig.note,
+      why: 'A yearly price that is off by even a little reads as a different offer, and buyers check it against the checkout.',
+      fix: `Show the yearly total next to the monthly price on the pricing page, as ${money(symbolOf(price), right)} a year.`,
+      check: 'figure',
+      sure: true,
+    });
+    return;
+  }
+}
+
 export function checkWorkedSums(ctx: Ctx, s: Span): void {
   // A sentence about a rival is the rival's sum. "Team of 20 = $200" opens on a capital that names no company,
   // so only a named rival stands the check aside.
@@ -133,6 +183,7 @@ export function checkWorkedSums(ctx: Ctx, s: Span): void {
   checkBasisPoints(ctx, s);
   const sums = all.filter((a) => a.unit === 'money');
   if (!sums.length) return;
+  checkYearOfMonthly(ctx, s, sums);
   // "Total known fees | £1 | £5": a table row whose label names a fee holds one fee per column, so none of its sums
   // is the amount the others were worked from.
   const cells = s.text.split('|').map((x) => x.trim());
@@ -148,7 +199,22 @@ export function checkWorkedSums(ctx: Ctx, s: Span): void {
       v.length === 1 && v[0]!.unit === 'percent' && /\b(?:fee|charge|commission)\b/i.test(f.label) && !f.needs?.length
     );
   });
-  if (pctFees.length && sums.length >= 2 && !feeRow && CHARGE_WORD.test(s.text) && !NOT_A_RATE.test(s.text)) {
+  // "£220 to £340 a year in platform and dealing fees", "Estimated Total | £220 to £322": a total of several kinds of
+  // charge is never one percentage fee worked out.
+  const severalKinds =
+    /\btotal\b|\ball[- ]in\b|\bcombined\b|\baltogether\b/i.test(s.row ?? '') ||
+    /\b(?:platform|account|custody|dealing|trading|fund|management|admin|service)\s*(?:,|and|&|\+|plus)\s*(?:platform|account|custody|dealing|trading|fund|management|admin|service)\s+(?:fees?|charges?|costs?)\b/i.test(
+      s.text,
+    ) ||
+    /\b(?:estimated|total|overall)\s+(?:annual\s+|yearly\s+)?(?:total|cost|bill)\b/i.test(s.text);
+  if (
+    pctFees.length &&
+    sums.length >= 2 &&
+    !feeRow &&
+    !severalKinds &&
+    CHARGE_WORD.test(s.text) &&
+    !NOT_A_RATE.test(s.text)
+  ) {
     // A rate said in the sentence is read by the figure check; a sum worked from another rate is not this one.
     // "0.4%, so £1,000 costs £40": a rate said in the sentence is worked through only when it is the brand's own, so
     // the sum is checked against the rate the answer gave. Another rate is the figure check's to read.
@@ -169,9 +235,10 @@ export function checkWorkedSums(ctx: Ctx, s: Span): void {
           amounts(f.value).some((v) => v.unit === 'money' && Math.abs(v.value - base.value) < 0.005),
       );
       // "£4 a month under £32,000": a sum after "under" or "from" is where a band starts or ends, not a balance.
-      const threshold = /(?:<|>|≤|≥|\b(?:under|over|below|above|from|up\s+to|less\s+than|more\s+than))\s*$/i.test(
-        s.text.slice(Math.max(0, base.index - 12), base.index),
-      );
+      const threshold =
+        /(?:<|>|≤|≥|\b(?:under|over|below|above|from|up\s+to|less\s+than|more\s+than|(?:the\s+)?first|next))\s*$/i.test(
+          s.text.slice(Math.max(0, base.index - 12), base.index),
+        );
       // "£4 a month (£48 a year)" on a £20,000 balance: a flat fee the brand publishes, or a year of it, is not a sum
       // worked from a percentage.
       const flatFee = (a: Amount) =>
@@ -237,6 +304,11 @@ export function checkWorkedSums(ctx: Ctx, s: Span): void {
     sums.some((a) => close(a.value, price.value)) ||
     fig.terms.some((t) => new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\\b`, 'i').test(ctx.answer.text));
   if (!named) return;
+  // "Quillbox Solo (annual) | £83.99/year": a sum for another plan, named in the line, is not this plan's total.
+  const said = (w: string) =>
+    new RegExp(`(?<![A-Za-z0-9])${w.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}(?![A-Za-z0-9+])`).test(s.text);
+  const others = ctx.facts.figures.flatMap((g) => g.scope ?? []).filter((w) => !(fig.scope ?? []).includes(w));
+  if (fig.scope?.length && !fig.scope.some(said) && others.some(said)) return;
   const figYearly =
     /\b(?:a|per)\s+year\b|\bannual/i.test(fig.value) || /\bper\s+(?:user|seat)\s+per\s+year\b/i.test(fig.note);
   const people = heads(s.text);

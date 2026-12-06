@@ -8,6 +8,7 @@ Changes on the main branch since v0.2.0, from 4 December to 6 December. Nothing 
 
 - Reads answers by structure: tables cell by cell, plan sections, periods and units, plan cards and FAQ answers.
 - Reads more kinds of claim: fees and team totals worked out in money, plan gates, denials, protection limits, places left out, regional prices, promises about the future.
+- Reads comparison tables of two plans or styles by the column each figure sits in, total rows only against a published total, and a yearly sum against twelve months of the yearly price. Balances, taxes, add-ons, the next band's rate and app store prices are no longer read as the brand's charge.
 - Lines no fact covers are handed back as "Not checked" on the page and in the command line output.
 - Fix the source: finds the line on your own page that says something different, drafts a line to put there and re-tests the page before and after.
 - Five readers who push back on the report.

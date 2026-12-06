@@ -930,6 +930,40 @@ export function siblingPlans(labels: string[]): Map<string, string> {
   const known = new Set([...out.values()]);
   for (const g of groups.values())
     for (const x of g) if (known.has(x.plan) && x.plan !== 'Free' && !out.has(x.label)) out.set(x.label, x.plan);
+  // "Fully managed management fee", "Fully managed fund costs" beside "Fixed allocation management fee" and "Fixed
+  // allocation fund costs": a name of up to three words that heads rows of two or more kinds, each kind given for two or
+  // more such names, is a plan or a style, though it is not one capitalised word. "Share dealing charge" beside "Fund
+  // dealing charge" is one kind only, so "Share" and "Fund" stay kinds of deal.
+  const bySuffix = new Map<string, Set<string>>();
+  const split = (label: string, k: number) => {
+    const w = label.trim().split(/\s+/);
+    return w.length > k && /^[A-Z]/.test(w[0]!)
+      ? { head: w.slice(0, k).join(' '), rest: w.slice(k).join(' ').toLowerCase() }
+      : undefined;
+  };
+  for (const label of labels)
+    for (let k = 1; k <= 3; k++) {
+      const p = split(label, k);
+      if (p) bySuffix.set(p.rest, (bySuffix.get(p.rest) ?? new Set()).add(p.head));
+    }
+  const kinds = new Map<string, number>();
+  for (const heads of bySuffix.values())
+    if (heads.size >= 2) for (const h of heads) kinds.set(h, (kinds.get(h) ?? 0) + 1);
+  for (const label of labels) {
+    if (out.has(label)) continue;
+    for (let k = 3; k >= 1; k--) {
+      const p = split(label, k);
+      if (
+        p &&
+        (kinds.get(p.head) ?? 0) >= 2 &&
+        (bySuffix.get(p.rest)?.size ?? 0) >= 2 &&
+        !/^(?:Monthly|Annual|Yearly|Minimum|Maximum|Total|Average|Base|Starting|Entry|Fee|Price|The|Free)$/.test(p.head)
+      ) {
+        out.set(label, p.head);
+        break;
+      }
+    }
+  }
   return out;
 }
 
@@ -1089,9 +1123,22 @@ export function withVariants(facts: BrandFacts): BrandFacts {
       }
       const plans = planNames(f.label, names);
       const own = !f.scope?.length && !plans.length ? sibling.get(f.label) : undefined;
+      // "Fully managed" typed as a word of "Fully managed fund costs" says whose cost it is, not what it is: a plan's
+      // name read as the figure's own word would make every number in that plan's column this one.
+      const whose = [...(f.scope ?? []), ...(own ? [own] : []), ...plans].map((w) => w.toLowerCase());
+      // "Shipping price" has no kind past its name, so there the name is the thing and stays a word of it.
+      const kindLeft = whose.some((w) =>
+        /\w/.test(
+          f.label
+            .toLowerCase()
+            .replace(w, '')
+            .replace(/\b(?:price|fee|cost|costs|charge)\b/g, ''),
+        ),
+      );
+      const kindTerms = kindLeft ? f.terms.filter((t, i) => i === 0 || !whose.includes(t.toLowerCase())) : f.terms;
       return {
         ...f,
-        terms: [...figureVariants(f.terms, names), ...extra],
+        terms: [...figureVariants(kindTerms, names), ...extra],
         ...(plans.length ? { plans } : {}),
         ...(own ? { scope: [own] } : {}),
       };

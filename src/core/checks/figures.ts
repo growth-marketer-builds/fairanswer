@@ -392,6 +392,35 @@ function withCorrection(s: Span, c: Span): Span {
   return { text: c.text + more, start: c.start, end: c.end + more.length };
 }
 
+const KIND_FILLER = new Set(
+  'annual yearly monthly total cost costs fee fees charge charges price prices pricing estimated approx approximately average underlying first year month rate rates amount typical about each account'.split(
+    ' ',
+  ),
+);
+const kindStem = (w: string) => w.replace(/(?:ment|ing|ed|es|s)$/, '');
+function kindWords(text: string, plans: string[]): string[] {
+  let t = text.toLowerCase();
+  for (const p of plans) t = t.split(p.toLowerCase()).join(' ');
+  return t
+    .split(/[^a-z]+/)
+    .filter((w) => w.length >= 4 && !KIND_FILLER.has(w))
+    .map(kindStem);
+}
+/** Whether a table cell's row or column names a kind of charge that this figure is not. */
+function cellNamesOtherKind(ctx: Ctx, fig: Figure, s: Span): boolean {
+  const plans = [...new Set(ctx.facts.figures.flatMap((g) => [...(g.scope ?? []), ...(g.plans ?? [])]))];
+  // A total ("Fully managed total cost") has no kind of its own, so a row that names one kind is never the total.
+  // The words the brand gave for the figure count as its own: "platform fee" for an "account charge".
+  const own = new Set(kindWords(`${fig.label} ${fig.terms.join(' ')}`, plans));
+  const row = s.row ?? '';
+  const col = s.col!.slice(0, Math.max(0, s.col!.length - row.length)).trim();
+  return [row, col].some((part) => {
+    if (!/\b(?:fees?|costs?|charges?)\b/i.test(part)) return false;
+    const words = kindWords(part, plans);
+    return words.length > 0 && !words.some((w) => own.has(w));
+  });
+}
+
 export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
   // "Lloyds | £36" in a comparison table is another company's figure.
   if (otherFirmRow(ctx, s.row)) return;
@@ -498,6 +527,10 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         const lowest = lowestPlanPrice(ctx);
         if (lowest && lowest !== fig) continue;
       }
+      // "Annual management cost | £150 | £90" under "Fully Managed | Fixed Allocation": the row names the kind of charge
+      // and the column only whose it is, so the cell is not the plan's fund costs. A row or column name that names a kind
+      // of charge sharing no word with this figure's own name (plan names aside) prices something else.
+      if (s.col && cellNamesOtherKind(ctx, fig, s)) continue;
       // "A 0.20% management fee" or "fund costs averaging 0.17%" is another charge, not the one on the fact sheet.
       if (!byUnit && !tier && !ownHits(fig, c.text).length) {
         const kind = /([a-z-]+)\s+(?:fees?|costs?|charges?)\b/i.exec(c.text)?.[1]?.toLowerCase();
@@ -661,6 +694,69 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
           !/^\s*(?:a|an|per|each)\b/i.test(c.text.slice(a.index + a.raw.length))
         )
           return false;
+        // "Bought in the iOS app, Solo costs £99.99 a year": the app stores set their own prices, so a price paid there
+        // is not the brand's published price, and the line is handed back.
+        if (a.unit === 'money' && /\b(?:app\s+store|apple|google\s+play|in-app|ios|android)\b/i.test(s.text))
+          return false;
+        // "UK shares attract 0.5% Stamp Duty Reserve Tax": a tax or levy the government takes is not the brand's charge.
+        if (
+          /\b(?:stamp\s+duty|SDRT|taxe?s?|levy|levies|VAT)\b/i.test(c.text) &&
+          !/\b(?:stamp\s+duty|SDRT|tax|levy|VAT)\b/i.test(`${fig.label} ${fig.terms.join(' ')}`) &&
+          /^\s*(?:\(\w+\)\s*)?(?:stamp\s+duty|SDRT|(?:[\w-]+\s+){0,3}taxe?s?\b|levy)/i.test(
+            c.text.slice(a.index + a.raw.length),
+          )
+        )
+          return false;
+        // "2 TB of storage": a size is compared only with a number given in the same size unit, so "for one person" is
+        // never the storage, and "adds 1 TB per extra user" is an add-on, not the allowance.
+        const sizeWant = /\d\s*(KB|MB|GB|TB|PB)\b/i.exec(fig.value)?.[1]?.toUpperCase();
+        if (sizeWant && a.unit === 'number') {
+          const after = c.text.slice(a.index + a.raw.length);
+          const unit = /^\s*(KB|MB|GB|TB|PB)\b/i.exec(after)?.[1]?.toUpperCase();
+          if (unit !== sizeWant) return false;
+          if (
+            /^\s*[KMGTP]B\s+(?:of\s+\w+\s+)?(?:per|for\s+each|for\s+every)\s+(?:additional|extra|added|more|each|new)\b/i.test(
+              after,
+            ) ||
+            /\b(?:adds?|plus|extra|additional|another)\s*$/i.test(c.text.slice(Math.max(0, a.index - 12), a.index))
+          )
+            return false;
+        }
+        // "Drops to 0.35% on the portion above £100k", against "0.75% on the first £100k": a rate for the part of a balance
+        // past the band this figure is for belongs to the next band.
+        if (
+          a.unit === 'percent' &&
+          /\b(?:first|up\s+to|under|below)\s+[£$€]?\s?\d/i.test(`${fig.label} ${fig.value}`) &&
+          // The band is often named once for two rates: "drops to 0.35% on the portion above £100k (or 0.25% for ...)".
+          /\b(?:portion|part|amount|balance|money|sums?|assets?)\s+(?:above|over|beyond|past|exceeding)\s+[£$€]?\s?\d/i.test(
+            s.text,
+          )
+        )
+          return false;
+        // "0.30% a year, so on £30,000 this costs £90": a sum that is a published rate of a balance said in the line or
+        // the question is a worked result, which the worked sums check reads, not a fee of its own.
+        if (a.unit === 'money') {
+          const bases = amounts(`${s.text} ${ctx.answer.question ?? ''}`).filter(
+            (b) => b.unit === 'money' && b.value > a.value * 5,
+          );
+          // Only a bare published rate: "£36 (0.18%)" is itself a worked example, and an answer giving it for another
+          // plan is the mistake to catch.
+          const rates = ctx.facts.figures.flatMap((g) =>
+            /[£$€]\s?\d[\d,.]*\s*\(\s*\d[\d.]*\s*%\s*\)/.test(g.value)
+              ? []
+              : amounts(g.value).filter((r) => r.unit === 'percent'),
+          );
+          if (bases.some((b) => rates.some((r) => Math.abs(b.value * (r.value / 100) - a.value) <= a.value * 0.01)))
+            return false;
+        }
+        // "Each fund deal costs £7", against the share dealing charge: a deal of another kind of holding is another fee.
+        const DEAL_OF =
+          /\b(shares?|funds?|etfs?|bonds?|gilts?|options?|crypto|trusts?)\s+(?:deal|trade|dealing|purchase)/i;
+        const ownDeal = DEAL_OF.exec(fig.label)?.[1]?.toLowerCase().replace(/s$/, '');
+        const saidDeal = DEAL_OF.exec(c.text.slice(Math.max(0, a.index - 40), a.index))?.[1]
+          ?.toLowerCase()
+          .replace(/s$/, '');
+        if (ownDeal && saidDeal && ownDeal !== saidDeal) return false;
         // "At £40,000 the account fee is 0.15%", against a fee for balances under £32,000: a sum on the scale of the band
         // the figure's name gives is a balance, not the fee.
         const edge =
@@ -929,8 +1025,10 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         // kind, whatever plan names its column. Plan names say whose it is, not what it is, so they are set aside.
         if (s.col) {
           // "Cost for 12/month", "Total for 10 users": a column of sums worked for a team, not a published price.
+          // A total the brand itself publishes ("Fully managed total cost") is read in a "Total per year" row.
           if (
-            /\b(?:for|of)\s+\d+\b|\b\d+\s+(?:users?|seats?|people|persons|members|employees)\b|\btotals?\b/i.test(s.col)
+            /\b(?:for|of)\s+\d+\b|\b\d+\s+(?:users?|seats?|people|persons|members|employees)\b/i.test(s.col) ||
+            (/\btotals?\b/i.test(s.col) && !(/\btotal\b/i.test(fig.label) && fig.scope?.length))
           )
             return false;
           const what = ctx.facts.figures
