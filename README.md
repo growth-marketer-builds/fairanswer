@@ -16,8 +16,6 @@ See what AI assistants tell your customers about you, and fix what they get wron
 
 **[Try the live demo](https://growth-marketer-builds.github.io/fairanswer/)**. No sign-up, and nothing you type leaves your browser unless you choose to use your own AI key. The Ask in buttons open that assistant's own site with your question in it, so the question goes to that assistant.
 
-**Why it is different.** The paid tools that check what AI says about a brand, about ten of them from roughly $25 to $499 a month in December 2026, mostly need an account and stop at a score or a list of wrong answers. FairAnswer goes back to the source: it finds the line on your own page that says the same wrong thing, drafts the fix and re-tests the page before and after. It reads numbers inside tables, including comparison tables where a rival's row sits next to yours, and hands back by name every line it did not check. Free, no sign-up, in your browser.
-
 ![The front page stepping through five made-up brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts. Beside it, the list of assistants it checks answers from](docs/images/showcase.gif)
 
 **Paste answers from:** ChatGPT · Claude · Perplexity · Gemini · Copilot · Google AI Overviews · Meta AI ·
