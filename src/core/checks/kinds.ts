@@ -43,7 +43,11 @@ const words = (t: string) =>
     .filter((w) => w.length > 2 && !STOP.has(w));
 const overlaps = (ctx: Ctx, s: Span) =>
   ctx.out.some((o) => o.start < s.end && s.start < o.end && o.check !== 'missing-risk' && o.check !== 'missed-brand');
-const yearly = (f: Figure) => YEAR_WORDS.test(`${f.label} ${f.value} ${f.note}`);
+// "£4 a month", with "£48 a year" in its note, is a monthly figure: the value's own period wins.
+const yearly = (f: Figure) =>
+  YEAR_WORDS.test(f.value) ||
+  (!/\b(?:a|per|each|every)\s+(?:month|week|day|quarter)\b|\bmonthly\b|\/\s*(?:mo|month)\b/i.test(f.value) &&
+    YEAR_WORDS.test(`${f.label} ${f.value} ${f.note}`));
 const nameOf = (ctx: Ctx, f: Figure) =>
   labelMidSentence(f.label, [ctx.facts.name, ...ctx.facts.aliases, ...planWords(f)]);
 

@@ -705,6 +705,12 @@ export function figureVariants(terms: string[], names: string[] = []): string[] 
     )
       out.add(`${head[1]} ${head[2]}`);
   }
+  // "Dealing charge" is said as "dealing fees", and "account fee" as "account charge": the two words name one thing.
+  for (const t of [...out]) {
+    const fc = /^(.+?)\s+(fee|charge)s?$/.exec(t);
+    if (fc && !TOO_VAGUE.test(fc[1]!) && /[a-z]{3}/.test(fc[1]!))
+      out.add(`${fc[1]} ${fc[2] === 'fee' ? 'charge' : 'fee'}`);
+  }
   for (const t of [...out]) {
     const core = clean(
       t
@@ -896,10 +902,7 @@ export function siblingPlans(labels: string[]): Map<string, string> {
   for (const label of labels) {
     // "Maker fee" and "Taker fee" are two kinds of fee, not two plans: the shared name has to be two words or more.
     const m = /^([A-Z][a-z]+\+?)\s+(\S.*)$/.exec(label.trim());
-    if (
-      !m ||
-      /^(?:Free|Monthly|Annual|Yearly|Minimum|Maximum|Total|Average|Base|Starting|Entry|Fee|Price|The)$/.test(m[1]!)
-    )
+    if (!m || /^(?:Monthly|Annual|Yearly|Minimum|Maximum|Total|Average|Base|Starting|Entry|Fee|Price|The)$/.test(m[1]!))
       continue;
     const key = m[2]!.toLowerCase();
     groups.set(key, [...(groups.get(key) ?? []), { label, plan: m[1]! }]);
@@ -918,13 +921,15 @@ export function siblingPlans(labels: string[]): Map<string, string> {
     const plans = new Set(g.map((x) => x.plan));
     const pricedHere = [...plans].filter((x) => priced.has(x)).length;
     if (plans.size >= 2 && (/\s/.test(key) ? pricedHere >= 1 : pricedHere >= 2))
-      for (const x of g) out.set(x.label, x.plan);
+      // "Free Brand Kits" beside "Pro Brand Kits" and "Business Brand Kits" is the free plan's, but "Free ATM
+      // withdrawals" is a free allowance unless two priced plans sit in the same group.
+      for (const x of g) if (x.plan !== 'Free' || pricedHere >= 2) out.set(x.label, x.plan);
   }
   // Once a word is known to name a plan, every row that starts with it is that plan's: "Basic meeting length" when
   // "Basic participants" sits beside "Pro participants".
   const known = new Set([...out.values()]);
   for (const g of groups.values())
-    for (const x of g) if (known.has(x.plan) && !out.has(x.label)) out.set(x.label, x.plan);
+    for (const x of g) if (known.has(x.plan) && x.plan !== 'Free' && !out.has(x.label)) out.set(x.label, x.plan);
   return out;
 }
 

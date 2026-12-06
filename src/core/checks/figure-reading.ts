@@ -450,9 +450,17 @@ function sectionPlan(text: string, from: number, plans: RegExp): string | undefi
     const line = lines[i]!.replace(/^[\s#*>-]+|\*+/g, '').trim();
     if (!line) continue;
     const short = line.split(/\s+/).length <= 8;
-    const m = new RegExp(plans.source).exec(line);
-    if (short && m && m.index === 0) return m[0];
-    if (short && (/^\d+[.)]\s/.test(line) || /[?:]$/.test(line))) return undefined;
+    // "1. Pallowe Pro \u2013 £13/month": a numbered heading may put the brand's name before the plan.
+    const bare = line.replace(/^\d+[.)]\s+/, '');
+    const m = new RegExp(plans.source).exec(bare);
+    if (short && m && (m.index === 0 || (bare !== line && /^[A-Z][\w-]*\s+$/.test(bare.slice(0, m.index)))))
+      return m[0];
+    // "Includes everything in Pro, plus:" opens a list inside the plan's section; it is not a new heading.
+    if (
+      short &&
+      (/^\d+[.)]\s/.test(line) || (/[?:]$/.test(line) && !/^(?:includes?|everything|all\s+of)\b/i.test(line)))
+    )
+      return undefined;
   }
   return undefined;
 }

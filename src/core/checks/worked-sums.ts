@@ -2,7 +2,7 @@
 // costs £40" when the fee is 0.4%), and a total from a price per user ("a five-person team pays $50 a month" when
 // the price is $12 per user per month). Added after the eleventh review on 5 December 2026.
 import { amounts, numberFromWords, NUMBER_WORDS_RE, type Amount, type Span } from '../text.js';
-import { type Ctx, add, sub } from './context.js';
+import { type Ctx, add, otherFirmRow, sub } from './context.js';
 import { teamSizes } from './figure-reading.js';
 
 /** Words that say a sum is a charge: "costs £40", "the fee on £1,000 is £4", "comes to £750". */
@@ -124,7 +124,8 @@ export function checkWorkedSums(ctx: Ctx, s: Span): void {
   // so only a named rival stands the check aside.
   if (
     (ctx.rivalUntil !== undefined && s.start < ctx.rivalUntil) ||
-    (ctx.competitorRe?.test(s.text) && !ctx.brandRe.test(s.text))
+    (ctx.competitorRe?.test(s.text) && !ctx.brandRe.test(s.text)) ||
+    otherFirmRow(ctx, s.row)
   )
     return;
   const all = amounts(s.text);
@@ -160,7 +161,31 @@ export function checkWorkedSums(ctx: Ctx, s: Span): void {
       sums.every((a) => symbolOf(a) === sym)
     ) {
       const base = sums.reduce((x, y) => (y.value > x.value ? y : x));
-      const fees = sums.filter((a) => a !== base && a.value < base.value);
+      // "£0, and quote-and-deal costs £7.50": the larger sum is one of the brand's own prices, not a sum a fee is
+      // worked out on.
+      const basePrice = ctx.facts.figures.some(
+        (f) =>
+          /\b(?:price|fee|charge|cost|deal|trade|service|subscription)s?\b/i.test(f.label) &&
+          amounts(f.value).some((v) => v.unit === 'money' && Math.abs(v.value - base.value) < 0.005),
+      );
+      // "£4 a month under £32,000": a sum after "under" or "from" is where a band starts or ends, not a balance.
+      const threshold = /(?:<|>|≤|≥|\b(?:under|over|below|above|from|up\s+to|less\s+than|more\s+than))\s*$/i.test(
+        s.text.slice(Math.max(0, base.index - 12), base.index),
+      );
+      // "£4 a month (£48 a year)" on a £20,000 balance: a flat fee the brand publishes, or a year of it, is not a sum
+      // worked from a percentage.
+      const flatFee = (a: Amount) =>
+        ctx.facts.figures.some(
+          (f) =>
+            /\b(?:price|fee|charge|cost|subscription)s?\b/i.test(f.label) &&
+            amounts(f.value).some(
+              (v) =>
+                v.unit === 'money' &&
+                (Math.abs(v.value - a.value) < 0.005 ||
+                  (/\b(?:a|per)\s+month\b|\bmonthly\b/i.test(f.value) && Math.abs(v.value * 12 - a.value) < 0.005)),
+            ),
+        );
+      const fees = basePrice || threshold ? [] : sums.filter((a) => a !== base && a.value < base.value && !flatFee(a));
       const rates = (saidRates.length ? own : pctFees).map((f) => ({ f, rate: amounts(f.value)[0]!.value / 100 }));
       // Any sum in the sentence, or the part past a free allowance ("£3 on the £200 over the limit"), can be the base.
       const bases = sums.flatMap((x) => [

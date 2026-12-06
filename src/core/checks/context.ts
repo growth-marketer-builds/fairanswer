@@ -386,6 +386,33 @@ export function otherName(ctx: Ctx, name: string): boolean {
 }
 
 /**
+ * A table row named for another company, as in a comparison table: "Lloyds | £36", "Barclays Smart Investor | £0".
+ * The name is in title case, is not the brand, and names nothing the brand's facts know, so the row is that company's.
+ */
+export function otherFirmRow(ctx: Ctx, row: string | undefined): boolean {
+  const name = (row ?? '').replace(/\s*\(.*$/, '').trim();
+  if (!name || ctx.brandRe.test(name)) return false;
+  if (ctx.competitorRe?.test(name)) return true;
+  const words = name.split(/\s+/).filter((w) => /[A-Za-z]/.test(w));
+  if (!words.length || words.length > 4) return false;
+  // Every word starts with a capital, or is a short joining word: a name, not a row label such as "Account fee".
+  if (!words.every((w) => /^[A-Z]/.test(w) || /^(?:of|and|&|the|de|for)$/.test(w))) return false;
+  // Kinds of thing, not names: "Monthly Price", "Cloud Storage", "Brand Kits".
+  if (
+    /\b(?:prices?|pricing|fees?|costs?|charges?|rates?|plans?|totals?|limits?|accounts?|funds?|management|platforms?|annual|monthly|yearly|storage|tiers?|features?|kits?|support|seats?|users?|data|min|max|minimum|maximum)\b/i.test(
+      name,
+    )
+  )
+    return false;
+  if (words.every((w) => ctx.factWords.has(w.toLowerCase().replace(/\+$/, '')))) return false;
+  // "Scale+ | £11.80" names one of the brand's own plans, which its figures' labels carry.
+  const low = name.toLowerCase();
+  if (ctx.facts.figures.some((f) => `${f.label} ${(f.scope ?? []).join(' ')}`.toLowerCase().includes(low)))
+    return false;
+  return otherName(ctx, name);
+}
+
+/**
  * A clause whose subject is another company: "Brackenly offers a self-hosted edition", "Its rival Quillmoor has a
  * 30-day free trial", "Unlike Brackenly", and "which has a native desktop app" after a rival's name. What it says is
  * about that company, not the brand.

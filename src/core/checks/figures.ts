@@ -14,7 +14,7 @@ import {
   type Amount,
   type Span,
 } from '../text.js';
-import { type Ctx, aboutBrand, add, claimSpan, rivalOnly, sub } from './context.js';
+import { type Ctx, aboutBrand, add, claimSpan, otherFirmRow, rivalOnly, sub } from './context.js';
 import { nextSentenceEnd } from './status.js';
 import { CORRECTED, checkBrandFree, checkFreeClaims } from './free-claims.js';
 import {
@@ -272,7 +272,7 @@ const PRODUCT_KIND =
   /\b(?:CFDs?|spread\s+bet(?:ting)?|futures|options\s+trading|margin\s+(?:trading|accounts?)|mortgages?|business\s+accounts?)\b/i;
 
 export function checkPriceUnit(ctx: Ctx, s: Span): void {
-  if (!aboutBrand(ctx, s)) return;
+  if (!aboutBrand(ctx, s) || otherFirmRow(ctx, s.row)) return;
   const all = amounts(s.text);
   for (const fig of ctx.facts.figures) {
     if (fig.needs?.length || placed(fig) || (fig.scope?.length && !scopeRe(fig).test(s.text))) continue;
@@ -284,7 +284,7 @@ export function checkPriceUnit(ctx: Ctx, s: Span): void {
     const named = labelMidSentence(fig.label, [ctx.facts.name, ...ctx.facts.aliases, ...planWords(fig)]);
     const taken = (a: Amount) => ctx.out.some((f) => f.start <= s.start + a.index && s.start + a.index < f.end);
     const right = all.some((a) => a.unit === 'money' && currencyOf(a.raw) === cur && same(a, want));
-    const figPer = perYear(fig.note) ?? perYear(fig.value);
+    const figPer = perYear(fig.value) ?? perYear(fig.note);
     const perHead = /\bper\s+(?:user|seat|person|member)\b/i.test(`${fig.note} ${fig.value}`);
     for (const a of all) {
       if (a.unit !== 'money' || taken(a) || negatedBefore(s.text, a.index)) continue;
@@ -393,6 +393,8 @@ function withCorrection(s: Span, c: Span): Span {
 }
 
 export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
+  // "Lloyds | £36" in a comparison table is another company's figure.
+  if (otherFirmRow(ctx, s.row)) return;
   if (!schemeOnly) checkFreeClaims(ctx, s);
   if (!schemeOnly) checkBrandFree(ctx, s);
   // A scheme-wide figure such as the FSCS limit often sits in a "which protects ... up to" clause after the
@@ -468,6 +470,9 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         }
       }
       m ??= word;
+      // "Dealing Fees | ... / £11.95": in a table cell split into short clauses, the column names the figure.
+      if (!m && s.col && ownHits(fig, s.col).length)
+        m = Object.assign([''], { index: 0, input: c.text, groups: undefined }) as RegExpExecArray;
       if (!m) continue;
       // "Guaranteed to pay 3.8%" for a rate the brand says is variable.
       if (/\bvariable\b/i.test(`${fig.value} ${fig.note}`) && ownHits(fig, c.text).length) {
@@ -591,7 +596,9 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         !currencyOf(a.raw) || !currencyOf(v.raw) || currencyOf(a.raw) === currencyOf(v.raw);
       // A clause that names this figure only by a common word such as "fee" or "costs" is about this figure only
       // when no other figure is named nearer the number, in this clause or earlier in the sentence.
-      const ownHere = !!byUnit || !!tier || ownHits(fig, c.text).length > 0;
+      // In a table cell, the column and row names say what the cell is, as the words before a number do in a sentence.
+      const ownHere =
+        !!byUnit || !!tier || ownHits(fig, c.text).length > 0 || (!!s.col && ownHits(fig, s.col).length > 0);
       const all = amounts(c.text);
       // "A flat fee of £3" when the brand charges a percentage: a different way of charging, so a wrong fee.
       if (
@@ -627,6 +634,75 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       // "Solo was $9 until August" or "down from 4.4% before September" gives an old value as old, which is right.
       const inClause = all.filter((a) => {
         if (!sameKind(a, want, all) || (a.unit === 'number' && a.value >= 1900 && a.value <= 2100 && want.value < 1900))
+          return false;
+        // In a table cell, only the cell's own numbers are read: "(£20k)" in the column's name is not a value.
+        // A cell's clauses all keep the cell's start, so the clause is found in the cell's text to place the number.
+        if (s.col && Math.max(0, s.text.indexOf(c.text)) + a.index < s.col.length) return false;
+        // "(for < $10k monthly volume)", "under £500": a threshold says who a price applies to, it is not the price.
+        if (
+          s.col &&
+          /(?:<|>|≤|≥|\b(?:under|over|below|above|less than|more than|up to))\s*$/i.test(
+            c.text.slice(Math.max(0, a.index - 12), a.index),
+          )
+        )
+          return false;
+        // "1:1 & group", "16:9": a ratio is not a count or a length.
+        // The clause may be cut at the colon, so the ratio is read in the whole sentence.
+        const at = s.text.indexOf(c.text);
+        const pre = at >= 0 ? s.text.slice(0, at + a.index) : c.text.slice(0, a.index);
+        const post = at >= 0 ? s.text.slice(at + a.index + a.raw.length) : c.text.slice(a.index + a.raw.length);
+        if (/\d\s*:\s*$/.test(pre) || /^\s*:\s*\d/.test(post)) return false;
+        // "Fees on a £20,000 ISA", "£30k pot": a sum followed by what it is held in is a balance, not a price.
+        if (
+          a.unit === 'money' &&
+          /^\s*(?:[\w-]+\s+){0,2}?(?:ISAs?|pots?|portfolios?|balances?|SIPPs?|pensions?|investments?|deposits?)\b/i.test(
+            c.text.slice(a.index + a.raw.length),
+          ) &&
+          !/^\s*(?:a|an|per|each)\b/i.test(c.text.slice(a.index + a.raw.length))
+        )
+          return false;
+        // "At £40,000 the account fee is 0.15%", against a fee for balances under £32,000: a sum on the scale of the band
+        // the figure's name gives is a balance, not the fee.
+        const edge =
+          /\b(?:under|up\s+to|below|less\s+than|from|over|above|more\s+than)\s+([£$€]\s?\d[\d,]*(?:\.\d+)?\s*(?:k|m|mn|million|bn)?)/i.exec(
+            fig.label,
+          );
+        const edgeValue = edge ? amounts(edge[1]!)[0]?.value : undefined;
+        if (a.unit === 'money' && edgeValue && a.value >= edgeValue / 10 && a.value > want.value * 20) return false;
+        // "£11.95 (shares/ETFs)": a tag in brackets after the number says which charge it is. When the tag names another
+        // of the brand's figures and not this one, the number is that figure's to read.
+        const tagAt = s.text.indexOf(c.text);
+        const tag = /^\s*\(([^()]{2,30})\)/.exec(
+          tagAt >= 0 ? s.text.slice(tagAt + a.index + a.raw.length) : c.text.slice(a.index + a.raw.length),
+        )?.[1];
+        if (tag) {
+          const stems = tag
+            .toLowerCase()
+            .split(/[\s/,&+]+/)
+            .map((w) => w.replace(/(?:es|s)$/, ''))
+            .filter((w) => w.length >= 3);
+          const names = (g: Figure) => stems.some((w) => new RegExp(`\\b${w}`, 'i').test(g.label));
+          if (
+            stems.length &&
+            !names(fig) &&
+            ctx.facts.figures.some((g) => g !== fig && names(g) && amounts(g.value)[0]?.unit === want.unit)
+          )
+            return false;
+        }
+        // "At £40,000 the fee is 0.15%", "With £40,000 invested,": a sum that sets the scene for a fee is a balance.
+        if (
+          a.unit === 'money' &&
+          /(?:^|[.;:(|]\s*)(?:at|on|with|for)\s+(?:a|an|your)?\s*$/i.test(c.text.slice(0, a.index)) &&
+          /^\s*(?:,|the\b|you\b|your\b|invested\b|in\s+(?:an?\s+)?(?:ISA|SIPP|pension|account)|of\s+(?:investments?|savings|assets))/i.test(
+            c.text.slice(a.index + a.raw.length),
+          )
+        )
+          return false;
+        // "Account fee on £20,000: £4 a month": the sum a fee is charged on is a balance, not the fee.
+        if (
+          a.unit === 'money' &&
+          /\b(?:fees?|charges?|costs?)\s+on\s+(?:a|an|your|the)?\s*$/i.test(c.text.slice(0, a.index))
+        )
           return false;
         if (historical(c.text, a, all) || historical(s.text, { ...a, index: offset + a.index })) return false;
         // "$200/month ($2,400/year) on the Business plan": a sum followed by another plan's name, before any other
@@ -679,6 +755,64 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
               return false;
           }
         }
+        // "3 or more people" is a number of people, never a count of something else the brand gives.
+        if (
+          a.unit === 'number' &&
+          (/^\s*(?:or\s+(?:more|fewer)\s+)?(?:people|persons|users|members|seats|employees|teammates)\b/i.test(
+            c.text.slice(a.index + a.raw.length),
+          ) ||
+            /\b(?:people|persons|users|members|seats|employees|teammates)$/i.test(a.raw)) &&
+          !/\b(?:people|persons?|users?|members?|seats?|employees|participants|attendees|teammates|teams?|editors?|collaborators?|size|guests?|accounts?|free)\b/i.test(
+            `${fig.label} ${fig.value} ${fig.terms.join(' ')} ${fig.note}`,
+          )
+        )
+          return false;
+        // "Estimated total annual cost: £88 to £94", "all-in": a total of several charges, never one of them.
+        if (
+          a.unit === 'money' &&
+          /\btotal\s+(?:[\w-]+\s+)?(?:cost|costs|fees|charges|price|bill|spend)\b|\ball-in\b|\baltogether\b|\bin\s+all\b|\bcombined\b/i.test(
+            c.text.slice(0, a.index),
+          ) &&
+          !/\btotal\b/i.test(fig.label)
+        )
+          return false;
+        // "£115 to £145 a year in platform and dealing fees": two kinds of charge added together.
+        if (
+          a.unit === 'money' &&
+          /^[^.;]{0,40}?\b(?:in|on|for)\s+(?:[\w-]+\s+)?[\w-]+\s+and\s+[\w-]+\s+(?:fees|charges|costs)\b/i.test(
+            c.text.slice(a.index + a.raw.length),
+          )
+        )
+          return false;
+        // "£100 / year (~£8.33/mo)": the same price spread over the months, or added up over the year.
+        if (
+          a.unit === 'money' &&
+          amounts(s.text).some(
+            (b) =>
+              b.unit === 'money' &&
+              Math.abs(b.value - a.value) > 0.005 &&
+              (Math.abs(a.value - b.value / 12) <= 0.01 || Math.abs(a.value - b.value * 12) <= 0.01 * a.value),
+          )
+        )
+          return false;
+        // "£13 / month (£12.99)": a near restatement in brackets beside the right price is handed back, not flagged.
+        if (
+          a.unit === 'money' &&
+          /\(\s*~?$/.test(s.text.slice(0, Math.max(0, s.text.indexOf(c.text)) + a.index)) &&
+          amounts(s.text).some(
+            (b) => b.index < Math.max(0, s.text.indexOf(c.text)) + a.index && values.some((v) => same(b, v)),
+          ) &&
+          values.some((v) => Math.abs(a.value - v.value) <= 0.02 * v.value)
+        )
+          return false;
+        // "0.15% [£30]", "(0.20%) | £40": a sum worked from the rate beside it, which is read on its own.
+        if (
+          a.unit === 'money' &&
+          (/\d%(?:\s+[\w-]+){0,3}\s*\)?\s*[[(|]\s*~?$/.test(c.text.slice(0, a.index)) ||
+            /^\s*[[(]\s*\d+(?:\.\d+)?%/.test(c.text.slice(a.index + a.raw.length)) ||
+            (s.col && /\d(?:\.\d+)?%/.test(s.col)))
+        )
+          return false;
         // "Needed if you want 500 participants" is what a customer might want, not what the plan gives.
         if (
           /\b(?:if|when|should)\s+you\s+(?:want|need|expect|plan|require)\b(?![^,;]*\b(?:is|are|costs?|gives?|includes?)\b)/i.test(
@@ -736,7 +870,46 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
                 c.text.slice(a.index + a.raw.length),
               )
             : null;
-        const sumFor = per ? (/^mo/i.test(per[1] ?? per[2] ?? '') ? 'month' : 'year') : undefined;
+        // In a table, "Annual cost" or "Monthly fee" over the column says what every sum under it is for.
+        const colFor =
+          s.col && a.unit === 'money'
+            ? /\b(?:billed|paid|charged|billing)\s+(?:annually|yearly|monthly)\b/i.test(s.col)
+              ? undefined
+              : /\b(?:annual|annually|yearly|per\s+year|a\s+year|\/\s*yr)\b/i.test(s.col)
+                ? 'year'
+                : /\b(?:monthly|per\s+month|a\s+month|\/\s*mo)\b/i.test(s.col)
+                  ? 'month'
+                  : undefined
+            : undefined;
+        const sumFor = per ? (/^mo/i.test(per[1] ?? per[2] ?? '') ? 'month' : 'year') : colFor;
+        // "Account fee: £48 a year" when the fee named here is £4 a month: another figure named in the clause gives
+        // this sum once its period is turned into the one said. With no period said, twelve times a monthly figure
+        // ("the £48 account fee") is read the same way.
+        if (
+          a.unit === 'money' &&
+          ctx.facts.figures.some(
+            (g) =>
+              g !== fig &&
+              ownHits(g, c.text).length > 0 &&
+              periodIn(g.value) &&
+              (sumFor ? periodIn(g.value) !== sumFor : periodIn(g.value) === 'month') &&
+              amounts(g.value).some(
+                (v) =>
+                  v.unit === 'money' &&
+                  sameCurrency(a, v) &&
+                  Math.abs(a.value - (sumFor === 'month' ? v.value / 12 : v.value * 12)) <= 0.01 * Math.max(1, a.value),
+              ),
+          )
+        )
+          return false;
+        // "The £48 account fee" for a fee of £4 a month: twelve months of it with no period said, handed back unread.
+        if (
+          a.unit === 'money' &&
+          !sumFor &&
+          rateOf &&
+          Math.abs(a.value - (rateOf === 'month' ? want.value * 12 : want.value / 12)) <= 0.01 * Math.max(1, a.value)
+        )
+          return false;
         if (sumFor && rateOf && sumFor !== rateOf) {
           const monthly = sumFor === 'year' ? want.value * 12 : want.value / 12;
           if (sumFor === 'year' ? a.value <= monthly * 1.01 : a.value >= monthly * 0.99) return false;
@@ -975,12 +1148,22 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
         continue;
       // "$12 per user per month" written as "$144 per user per year", or "$1,440 a year for ten users", is the
       // published price in another period or for a team, not a different price.
-      const figPer = perYear(fig.note) ?? perYear(fig.value);
+      const figPer = perYear(fig.value) ?? perYear(fig.note);
       // "A year of Pro costs $100" names a stretch, not a rate, so the stretch is left out when reading the period.
       const saidPer = perYear(c.text.replace(/\b(?:a|one)\s+(?:full\s+|whole\s+)?(?:year|month)\s+of\b/gi, ' '));
       // "A team of 10 on the Team plan would pay $120 a month in total": the price times the number of people.
       // "Pro is $10 per user, and the free plan covers up to 5 people": a limit in another clause is not a team.
-      const team = teamSizes(s.text).filter(
+      // "Two people cost £36/month and three cost £54/month": a later count that goes straight to "cost" is a team too.
+      const moreTeams = teamSizes(s.text).length
+        ? [
+            ...s.text.matchAll(
+              /\b(\d+|two|three|four|five|six|seven|eight|nine|ten)\s+(?:cost|costs|pay|would\s+cost)\b/gi,
+            ),
+          ]
+            .map((x) => (/^\d/.test(x[1]!) ? Number(x[1]) : numberFromWords(x[1]!)))
+            .filter((n): n is number => !!n && n > 1)
+        : [];
+      const team = [...teamSizes(s.text), ...moreTeams].filter(
         (n) =>
           !new RegExp(String.raw`\bup\s+to\s+(?:${n}|[a-z]+)\s+(?:people|users|members|seats|editors)\b`, 'i').test(
             s.text.replace(c.text, ' '),
@@ -1134,6 +1317,19 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       if (
         end &&
         [a, end].some((x) => ctx.facts.figures.some((g) => g !== fig && amounts(g.value).some((v) => same(x, v))))
+      )
+        continue;
+      // "Roughly £160 to £200 a year" around a published £180 a year: a loose range that holds a right value is not
+      // wrong, so it is handed back unread.
+      if (
+        end &&
+        a.unit === 'money' &&
+        ctx.facts.figures.some((g) =>
+          amounts(g.value).some(
+            (v) =>
+              v.unit === 'money' && Math.min(a.value, end.value) <= v.value && v.value <= Math.max(a.value, end.value),
+          ),
+        )
       )
         continue;
       // "Anything over £85,000" names the amount past a limit: the limit is shown without "over".

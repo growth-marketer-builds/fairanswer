@@ -90,7 +90,7 @@ a colour (Must fix, Should fix, To check), the exact words, your fact beside the
 - **Never "correct".** It says "nothing flagged against your facts", because it only knows the facts you
   give it. A person still reads every answer before acting on it.
 - **Private by default.** Nothing leaves the browser unless you use your own key, and then only to the
-  provider you chose. The 53 real assistant answers used in testing name real companies, so they stay
+  provider you chose. The 59 real assistant answers used in testing name real companies, so they stay
   private and are not claimed as a public result.
 - **Fix the cause, not only the answer.** Assistants repeat what pages say, so the fix starts with your
   own page and is re-tested before and after.

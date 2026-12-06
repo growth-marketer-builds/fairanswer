@@ -228,10 +228,10 @@ reporting what they searched for, saying they could not find a brand, warning it
 swapping in a company with a similar name. Each now has a check or is read as no claim, with tests.
 After every change the other sets still passed with no false alarms.
 
-## Three more sets of real answers, 5 December 2026
+## Four more sets of real answers, 5 and 6 December 2026
 
-Three fresh sets of real answers came next: 24 answers from ChatGPT (temporary chat) and Gemini, about
-12 real banks, exchanges, brokers and software firms, each checked against facts taken from that firm's
+Four fresh sets of real answers came next: 30 answers from ChatGPT (temporary chat) and Gemini, about
+15 real banks, exchanges, brokers, investment platforms and software firms, each checked against facts taken from that firm's
 own pages. Each set was run once before any change, and each first run found kinds of wording the
 checks did not read yet:
 
@@ -241,6 +241,9 @@ checks did not read yet:
 - hours against minutes, gigabytes against plain counts, and ranges
 - app store and bundle prices next to the plan's own price
 - "No" or "None" in a table cell, which says a plan does not include something
+- tables comparing several platforms, where most rows are about rivals
+- a balance ("on £20,000") or the edge of a fee band read as the fee itself
+- a tag after a number, such as "£11.95 (shares)", that says which charge it is
 
 Each kind is now read and kept as a test with made-up brands. A yearly sum for a monthly price is handed
 back as "Not checked" rather than guessed at. The answers stay private because they name real firms, and
@@ -319,7 +322,7 @@ failing. What it found was fixed as general rules, and every case is a test in `
 
 ## What these numbers do not show
 
-- **Real answers.** Apart from the 53 real answers (the 29 above and the three sets below), every test
+- **Real answers.** Apart from the 59 real answers (the 29 and the four sets above), every test
   answer was written for the test, about made-up brands. Real assistants phrase things in ways no test
   set covers.
 - **Your facts.** The checks are only as good as the fact sheet. A fact that is missing or out of date

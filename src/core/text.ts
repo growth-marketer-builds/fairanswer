@@ -7,6 +7,8 @@ export interface Span {
   quote?: string;
   /** For a table cell: its row and column names, which say what the cell is. */
   col?: string;
+  /** For a table cell: the name in the row's first cell. */
+  row?: string;
 }
 
 /** A line of a table, as an assistant writes one: cells split by tabs or pipes. */
@@ -90,6 +92,7 @@ function tableSpans(text: string): Map<number, { end: number; spans: Span[] }> {
             end: c.end,
             quote: row.text.trim(),
             col: [col, name].filter(Boolean).join(' '),
+            row: name,
           });
         }
         out.set(row.start, { end: row.start + row.text.length, spans });
