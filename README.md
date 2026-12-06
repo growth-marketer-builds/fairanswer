@@ -2,7 +2,9 @@
 
 [![Tests](https://github.com/growth-marketer-builds/fairanswer/actions/workflows/ci.yml/badge.svg)](https://github.com/growth-marketer-builds/fairanswer/actions/workflows/ci.yml) [![Licence: PolyForm Shield 1.0.0](https://img.shields.io/badge/licence-PolyForm%20Shield%201.0.0-1f3a8a)](LICENSE)
 
-See what AI assistants tell your customers about you, and fix what they get wrong.
+Find out what ChatGPT gets wrong about you, then fix it on your own site: FairAnswer checks every line of an
+assistant's answer against your facts, finds the sentence on your site that likely taught it the error, and
+drafts and re-tests the fix.
 
 | | |
 | --- | --- |
