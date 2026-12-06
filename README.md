@@ -10,13 +10,13 @@ drafts and re-tests the fix.
 | --- | --- |
 | **Who it is for** | Marketing, SEO and brand teams who want to know what ChatGPT, Gemini, Claude and Perplexity tell customers about them. |
 | **The job** | Check an assistant's answer against your own facts, flag what is wrong or risky, find the line on your own page that says the same thing, and draft the fix. |
-| **The proof** | 160 test answers with known mistakes run on every change, and 65 real assistant answers about real companies (kept private) were run through it ([how it was tested](docs/results.md)). |
+| **The proof** | 160 test answers with known mistakes run on every change, and 65 real ChatGPT, Claude and Gemini answers about real companies, each checked by hand. The companies are not named, to be fair to them ([how it was tested](docs/results.md)). |
 | **What it does not do** | It cannot change what an assistant says or know why it said it. It shows what to fix on your own pages. A line it has no fact for is handed back as "not checked", never passed as fine. |
 
 **On this page:** [What is different](#what-is-different) · [Why it matters](#why-it-matters) · [Try it](#try-it) · [What it checks](#what-it-checks) · [What I decided, and why](#what-i-decided-and-why) · [Tested on every change](#tested-on-every-change) · [Limits](#limits) · [Words used](#words-used) · [More](#more)
 
-_The brands in the examples are invented, so no real company is shown with wrong facts. Testing used real
-companies and real assistant answers, kept private ([how it was tested](docs/results.md))._
+_The brands in the examples are invented, so no real company is shown with wrong facts. Testing also used real
+assistant answers about real companies, which are not named for the same reason ([how it was tested](docs/results.md))._
 
 **In 30 seconds, with an example crypto exchange:**
 
@@ -118,7 +118,7 @@ a colour (Must fix, Should fix, To check), the exact words, your fact beside the
   give it. A person still reads every answer before acting on it.
 - **Private by default.** Nothing leaves the browser unless you use your own key, and then only to the
   provider you chose. The 65 real assistant answers used in testing (29 in the first round, 36 in the second) name
-  real companies, so they stay private and are not claimed as a public result. What you type is kept in this
+  real companies, so those companies are not named and the answers are not quoted as a public score. What you type is kept in this
   browser until you clear it; the page has a Clear all data button.
 - **Fix the cause, not only the answer.** Assistants repeat what pages say, so the fix starts with your
   own page and is re-tested before and after.
@@ -145,9 +145,9 @@ not lost anything. It does not show accuracy on answers the rules have never see
 | Test set | Reviewer set 1 | 30 | 12 | A fresh Claude session that saw only the brand facts | `npm run bench -- reviewer1` |
 | Test set | Reviewer set 2 | 50 | 18 | A second fresh session, same rule, 4 December 2026 | `npm run bench -- reviewer2` |
 | | Test sets in all | 160 | 60 | Invented brands | |
-| Real answers | Round 1 | 29 | | ChatGPT, Claude and Gemini, about five real firms | Kept private |
-| Real answers | Round 2 | 36 | | ChatGPT and Gemini, about 18 real firms | Kept private |
-| | Real answers in all | 65 | | 29 + 36. They name real companies | Kept private |
+| Real answers | Round 1 | 29 | | ChatGPT, Claude and Gemini, about five real firms | Firms not named |
+| Real answers | Round 2 | 36 | | ChatGPT and Gemini, about 18 real firms | Firms not named |
+| | Real answers in all | 65 | | 29 + 36. They name real companies | Firms not named |
 
 The re-worded run (`npm run bench:reworded -- <set>`) swaps verbs, writes numbers as words and writes "%" as
 "percent", so a rule that only matches one phrasing shows up. It makes a re-worded version only where a change

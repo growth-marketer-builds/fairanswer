@@ -251,8 +251,8 @@ checks did not read yet:
 
 Each kind is now read and kept as a test with invented brands. A yearly sum for a monthly price is checked
 against twelve months of the published price when the answer names the plan, and handed back as "Not
-checked" when it does not. The answers stay private because they name real firms, and
-the first-run counts are not published, because each set was then used to fix the checks. Every new set
+checked" when it does not. The answers are not reprinted because they name real firms, and
+each set was then used to fix the checks, so it is now a regression test rather than an accuracy score. Every new set
 has found something new, so the next proof is a set the checks have never seen.
 
 ## Five buyers tried it on their own brands
