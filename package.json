@@ -2,7 +2,7 @@
   "name": "fairanswer",
   "version": "0.2.0",
   "description": "See what AI assistants tell your customers about your brand, and fix what they get wrong.",
-  "license": "LicenseRef-PolyForm-Shield-1.0.0",
+  "license": "PolyForm-Shield-1.0.0",
   "private": true,
   "type": "module",
   "bin": {
