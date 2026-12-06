@@ -488,7 +488,7 @@ export function setupFacts() {
     renderBrandBar();
     showFacts();
     $('starter-status').textContent =
-      `${d ? `Filled in the facts for ${d.facts.name}, a made-up sample. Change the brand name to your own and it is saved as your brand.` : 'Started a blank form.'}${kept ? ` ${kept} is kept in Your brands.` : ''}`;
+      `${d ? `Filled in the facts for ${d.facts.name}, an example brand invented for the demo. Change the brand name to your own and it is saved as your brand.` : 'Started a blank form.'}${kept ? ` ${kept} is kept in Your brands.` : ''}`;
     starter.value = '';
   });
 }

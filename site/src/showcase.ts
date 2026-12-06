@@ -54,7 +54,7 @@ function renderShow(i: number, focusTab = false) {
     ),
   );
   $('show-rules').textContent =
-    `${d.facts.name}, a made-up ${CATEGORY_LABELS[d.facts.category].toLowerCase()}. Sample answer written for this demo.`;
+    `${d.facts.name}, an example ${CATEGORY_LABELS[d.facts.category].toLowerCase()} invented for the demo, with a sample answer.`;
   $('show-open').replaceChildren(`See all of ${d.facts.name}'s results`, icon(CHEVRON, 'icon chevron'));
   const panel = $('show-panel');
   panel.classList.remove('swap');

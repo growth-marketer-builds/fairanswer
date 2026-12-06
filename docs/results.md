@@ -231,8 +231,8 @@ After every change the other sets still passed with no false alarms.
 
 ## Real answers, round 2, 5 and 6 December 2026
 
-A second round of real answers came next, in four fresh sets: 30 answers from ChatGPT (temporary chat) and Gemini, about
-15 real banks, exchanges, brokers, investment platforms and software firms, each checked against facts taken from that firm's
+A second round of real answers came next, in five fresh sets: 36 answers from ChatGPT (temporary chat) and Gemini, about
+18 real banks, exchanges, brokers, investment platforms and software firms, each checked against facts taken from that firm's
 own pages. Each set was run once before any change, and each first run found kinds of wording the
 checks did not read yet:
 
@@ -245,9 +245,13 @@ checks did not read yet:
 - tables comparing several platforms, where most rows are about rivals
 - a balance ("on £20,000") or the edge of a fee band read as the fee itself
 - a tag after a number, such as "£11.95 (shares)", that says which charge it is
+- two investment styles side by side in one table, each named in more than one word
+- a "Total" row that leaves out a cost the firm counts, and a sum of several charges read as one fee
+- a tax such as stamp duty, or storage added per extra user, read as the brand's own figure
 
-Each kind is now read and kept as a test with made-up brands. A yearly sum for a monthly price is handed
-back as "Not checked" rather than guessed at. The answers stay private because they name real firms, and
+Each kind is now read and kept as a test with invented brands. A yearly sum for a monthly price is checked
+against twelve months of the published price when the answer names the plan, and handed back as "Not
+checked" when it does not. The answers stay private because they name real firms, and
 the first-run counts are not published, because each set was then used to fix the checks. Every new set
 has found something new, so the next proof is a set the checks have never seen.
 
@@ -323,7 +327,7 @@ failing. What it found was fixed as general rules, and every case is a test in `
 
 ## What these numbers do not show
 
-- **Real answers.** Apart from the 59 real answers (round 1 had 29 and round 2 had 30), every test
+- **Real answers.** Apart from the 65 real answers (round 1 had 29 and round 2 had 36), every test
   answer was written for the test, about made-up brands. Real assistants phrase things in ways no test
   set covers.
 - **Your facts.** The checks are only as good as the fact sheet. A fact that is missing or out of date

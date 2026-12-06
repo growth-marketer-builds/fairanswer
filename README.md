@@ -8,22 +8,25 @@ See what AI assistants tell your customers about you, and fix what they get wron
 | --- | --- |
 | **Who it is for** | Marketing, SEO and brand teams who want to know what ChatGPT, Gemini, Claude and Perplexity tell customers about them. |
 | **The job** | Check an assistant's answer against your own facts, flag what is wrong or risky, find the line on your own page that says the same thing, and draft the fix. |
-| **The proof** | 160 test answers with known mistakes run on every change, and 59 real assistant answers about real companies (kept private) were run through it ([how it was tested](docs/results.md)). |
+| **The proof** | 160 test answers with known mistakes run on every change, and 65 real assistant answers about real companies (kept private) were run through it ([how it was tested](docs/results.md)). |
 | **What it does not do** | It cannot change what an assistant says or know why it said it. It shows what to fix on your own pages. A line it has no fact for is handed back as "not checked", never passed as fine. |
 
-**On this page:** [Why it matters](#why-it-matters) · [Try it](#try-it) · [What it checks](#what-it-checks) · [What I decided, and why](#what-i-decided-and-why) · [Tested on every change](#tested-on-every-change) · [Limits](#limits) · [Words used](#words-used) · [More](#more)
+**On this page:** [What is different](#what-is-different) · [Why it matters](#why-it-matters) · [Try it](#try-it) · [What it checks](#what-it-checks) · [What I decided, and why](#what-i-decided-and-why) · [Tested on every change](#tested-on-every-change) · [Limits](#limits) · [Words used](#words-used) · [More](#more)
 
-**In 30 seconds, with a made-up crypto exchange:**
+_The brands in the examples are invented, so no real company is shown with wrong facts. Testing used real
+companies and real assistant answers, kept private ([how it was tested](docs/results.md))._
+
+**In 30 seconds, with an example crypto exchange:**
 
 1. **The answer.** A customer asks an assistant "Kestrova or Moorvane?" and is told "Kestrova charges 1% per trade". Kestrova's own facts say 0.5%.
 2. **The source.** FairAnswer reads every sentence of Kestrova's own help page with the same checks it uses on the answer, and finds an old help line that still says "Each trade costs 1%".
 3. **The fix, tested.** It drafts the line to put in its place, "Kestrova charges 0.5% on each buy or sell, as of December 2026.", then reads the page before and after. Before, a sentence says 1%. After, no sentence says otherwise and 0.5% is stated, so the fix passes. A fact the page already stated well is counted as made easier to find, never as fixed.
 
-![Fix the source for the made-up crypto exchange: the old help line "Each trade costs 1%" on its own page, flagged because it says something different from the brand's facts, the drafted line to put in its place, and the re-test result after checking the fixed page](docs/images/fix-source.png)
+![Fix the source for the example crypto exchange: the old help line "Each trade costs 1%" on its own page, flagged because it says something different from the brand's facts, the drafted line to put in its place, and the re-test result after checking the fixed page](docs/images/fix-source.png)
 
 **[Try the live demo](https://growth-marketer-builds.github.io/fairanswer/)**. No sign-up, and nothing you type leaves your browser unless you choose to use your own AI key. The Ask in buttons open that assistant's own site with your question in it, so the question goes to that assistant.
 
-![The front page stepping through five made-up brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts. Beside it, the list of assistants it checks answers from](docs/images/showcase.gif)
+![The front page stepping through five example brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts. Beside it, the list of assistants it checks answers from](docs/images/showcase.gif)
 
 **Paste answers from:** ChatGPT · Claude · Perplexity · Gemini · Copilot · Google AI Overviews · Meta AI ·
 Grok · any other assistant.
@@ -32,6 +35,22 @@ Grok · any other assistant.
 - **Works for any brand with answers in English:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings). That layer knows the UK best, and also reads the main US and Canadian schemes such as the FDIC, SIPC and CDIC.
 - **Writes the fix:** the line on your own page to change, tested before and after, plus plain questions and answers for your FAQ, a Word report and a spreadsheet for the team.
 - **Tracks it:** with your own AI keys, a command line tool and a GitHub Actions workflow ask the same questions every week or month and fail the run on a must-fix answer. The example workflow builds the latest published release of FairAnswer.
+
+## What is different
+
+Most tools that watch what AI assistants say about a brand are paid dashboards behind a login. FairAnswer
+is free, and it goes after the cause:
+
+- **It finds the line on your own page.** It reads your own help or pricing page with the same checks it
+  uses on the answer, points to the exact sentence that says something different, drafts the line to put
+  in its place, and re-tests the page before and after.
+- **It never passes what it cannot check.** A line about you that none of your facts covers is handed back
+  as "not checked", so a clean report means checked, not skipped.
+- **It reads tables the way assistants write them.** Plan comparisons are read cell by cell, each number
+  tied to the plan in its column, so a wrong price in the second column is caught and a rival's row is
+  not read as yours.
+- **Free, with no sign-up.** It runs in your browser, so your facts and the answers stay on your machine.
+  The checks are source-available, and 160 test answers run on every change.
 
 ## Why it matters
 
@@ -45,7 +64,7 @@ Most marketing teams never see these answers.
 
 ## Try it
 
-Open the [live demo](https://growth-marketer-builds.github.io/fairanswer/) and pick one of five made-up
+Open the [live demo](https://growth-marketer-builds.github.io/fairanswer/) and pick one of five example
 brands, or check your own with nothing to install:
 
 1. **Add your facts.** Paste your pricing or about page and FairAnswer fills in your prices, plans,
@@ -76,7 +95,7 @@ On the page these are grouped into five kinds: wrong facts, risky claims, no ris
 figures and your brand left out. Each problem is marked in the answer itself, with a shape as well as
 a colour (Must fix, Should fix, To check), the exact words, your fact beside them, why it matters and what to do.
 
-![Results for a made-up project management app: 3 problems and 1 thing to check across 3 answers: 2 must fix, 1 should fix and 1 to check. The first answer has a product the brand does not offer, a dated-answer hedge and an old price marked in place, each with the brand's own fact, why it matters and what to do. Beside it, a table of which assistant named the brand and which rivals were named instead](docs/images/results.png)
+![Results for an example project management app: 3 problems and 1 thing to check across 3 answers: 2 must fix, 1 should fix and 1 to check. The first answer has a product the brand does not offer, a dated-answer hedge and an old price marked in place, each with the brand's own fact, why it matters and what to do. Beside it, a table of which assistant named the brand and which rivals were named instead](docs/images/results.png)
 
 ## What I decided, and why
 
@@ -97,7 +116,7 @@ a colour (Must fix, Should fix, To check), the exact words, your fact beside the
 - **Never "correct".** It says "nothing flagged against your facts", because it only knows the facts you
   give it. A person still reads every answer before acting on it.
 - **Private by default.** Nothing leaves the browser unless you use your own key, and then only to the
-  provider you chose. The 59 real assistant answers used in testing (29 in the first round, 30 in the second) name
+  provider you chose. The 65 real assistant answers used in testing (29 in the first round, 36 in the second) name
   real companies, so they stay private and are not claimed as a public result. What you type is kept in this
   browser until you clear it; the page has a Clear all data button.
 - **Fix the cause, not only the answer.** Assistants repeat what pages say, so the fix starts with your
@@ -124,10 +143,10 @@ not lost anything. It does not show accuracy on answers the rules have never see
 | Test set | Held back | 24 | 9 | The maintainer, after the checks were built | `npm run bench -- holdout` |
 | Test set | Reviewer set 1 | 30 | 12 | A fresh Claude session that saw only the brand facts | `npm run bench -- reviewer1` |
 | Test set | Reviewer set 2 | 50 | 18 | A second fresh session, same rule, 4 December 2026 | `npm run bench -- reviewer2` |
-| | Test sets in all | 160 | 60 | Made-up brands | |
+| | Test sets in all | 160 | 60 | Invented brands | |
 | Real answers | Round 1 | 29 | | ChatGPT, Claude and Gemini, about five real firms | Kept private |
-| Real answers | Round 2 | 30 | | ChatGPT and Gemini, about 15 real firms | Kept private |
-| | Real answers in all | 59 | | 29 + 30. They name real companies | Kept private |
+| Real answers | Round 2 | 36 | | ChatGPT and Gemini, about 18 real firms | Kept private |
+| | Real answers in all | 65 | | 29 + 36. They name real companies | Kept private |
 
 The re-worded run (`npm run bench:reworded -- <set>`) swaps verbs, writes numbers as words and writes "%" as
 "percent", so a rule that only matches one phrasing shows up. It makes a re-worded version only where a change
@@ -167,7 +186,7 @@ npm run check:demo       # the demo in a real browser at phone, laptop and deskt
 
 - [The guide](docs/guide.md): fix the source, readers who push back, the two kinds of check, tracking
   answers every week or month, who it is for and the roadmap.
-- [`examples`](examples): fact sheets, questions and answers for a made-up crypto exchange and a made-up
+- [`examples`](examples): fact sheets, questions and answers for an example crypto exchange and an example
   project management app, plus the weekly workflow.
 - [`src/core`](src/core) holds the checks (the engine, with each family of check in
   [`src/core/checks`](src/core/checks)), [`src/export`](src/export) the Word report, spreadsheet and FAQ
@@ -179,7 +198,7 @@ npm run check:demo       # the demo in a real browser at phone, laptop and deskt
 not use it to build a product that competes with it. It is not open source. See [NOTICE](NOTICE).
 
 Designed, written and built with Claude Code by a growth marketing and go-to-market leader building AI
-products. Every brand, answer and figure in the samples is made up.
+products. Every brand, answer and figure in the samples is invented for the demo, so no real company is shown.
 
 FairAnswer is not affiliated with or endorsed by OpenAI, Google, Anthropic or Perplexity. Product names are used only to
 describe which assistants' answers the tool reads.

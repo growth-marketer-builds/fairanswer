@@ -49,7 +49,7 @@ function setupStatic() {
             'span',
             { class: 'example-text' },
             h('strong', {}, d.facts.name),
-            h('span', {}, `Made-up ${CATEGORY_LABELS[d.facts.category].toLowerCase()}`),
+            h('span', {}, `Example ${CATEGORY_LABELS[d.facts.category].toLowerCase()}`),
           ),
           icon(CHEVRON, 'icon chevron'),
         ),
