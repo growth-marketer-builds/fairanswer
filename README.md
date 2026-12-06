@@ -3,7 +3,7 @@
 [![Tests](https://github.com/growth-marketer-builds/fairanswer/actions/workflows/ci.yml/badge.svg)](https://github.com/growth-marketer-builds/fairanswer/actions/workflows/ci.yml) [![Licence: PolyForm Shield 1.0.0](https://img.shields.io/badge/licence-PolyForm%20Shield%201.0.0-1f3a8a)](LICENSE)
 
 Find out what ChatGPT gets wrong about you, then fix it on your own site: FairAnswer checks every line of an
-assistant's answer against your facts, finds the sentence on your site that likely taught it the error, and
+assistant's answer against your facts, finds the line on your own site that disagrees with them, and
 drafts and re-tests the fix.
 
 | | |
@@ -28,7 +28,7 @@ companies and real assistant answers, kept private ([how it was tested](docs/res
 
 **[Try the live demo](https://growth-marketer-builds.github.io/fairanswer/)**. No sign-up, and nothing you type leaves your browser unless you choose to use your own AI key. The Ask in buttons open that assistant's own site with your question in it, so the question goes to that assistant.
 
-![The front page stepping through five example brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts. Beside it, the list of assistants it checks answers from](docs/images/showcase.gif)
+![FairAnswer stepping through five example brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts.](docs/images/showcase.gif)
 
 **Paste answers from:** ChatGPT · Claude · Perplexity · Gemini · Copilot · Google AI Overviews · Meta AI ·
 Grok · any other assistant.
