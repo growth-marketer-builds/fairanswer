@@ -232,6 +232,11 @@ export type NewFinding = Omit<Finding, 'id' | 'answerId' | 'quote' | 'start' | '
   shaky?: string;
 };
 
+/** A quote never opens with the "> " of a quoted line or the end of a tag that was cut off. */
+export function cleanQuote(q: string): string {
+  return q.replace(/^\s*(?:>\s*)+/, '');
+}
+
 export function add(ctx: Ctx, span: Span, given: NewFinding): void {
   const { sure, shaky, ...f } = given;
   // One finding per check per stretch of text, except that one clause can get two markets, or two numbers, wrong.
@@ -243,7 +248,7 @@ export function add(ctx: Ctx, span: Span, given: NewFinding): void {
   const made: Finding = {
     id: nextId(),
     answerId: ctx.answer.id,
-    quote: span.quote ?? span.text,
+    quote: cleanQuote(span.quote ?? span.text),
     start: span.start,
     end: span.end,
     ...f,

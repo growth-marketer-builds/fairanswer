@@ -6,9 +6,9 @@
 // "ask" reads API keys from ANTHROPIC_API_KEY, OPENAI_API_KEY and GEMINI_API_KEY, and asks every
 // question with every key it finds. "check" prints a summary and, with --out, writes the Word report,
 // a spreadsheet, the FAQ page and the full results as JSON.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { check } from '../core/engine.js';
+import { check, plainText } from '../core/engine.js';
 import { DISCLAIMER, SEVERITY_LABELS } from '../core/types.js';
 import type { Answer, BrandFacts, Severity } from '../core/types.js';
 import { ask, PROVIDERS } from '../ask.js';
@@ -47,15 +47,28 @@ function need(opts: Record<string, string>, key: string): string {
   return v;
 }
 
+/** The biggest file and the longest single answer the command line will read. Bigger input can take minutes. */
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_ANSWER_CHARS = 200_000;
+
 /** Reads a file, or stops with a plain message instead of a stack trace. */
 function readText(path: string): string {
   try {
+    if (statSync(path).size > MAX_FILE_BYTES) {
+      console.error(`${path} is larger than 5 MB. Split it into smaller files and check them one at a time.`);
+      process.exit(2);
+    }
     return readFileSync(path, 'utf8');
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
     console.error(code === 'ENOENT' ? `Cannot find ${path}.` : `Cannot read ${path}: ${(e as Error).message}`);
     process.exit(2);
   }
+}
+
+function badAnswers(msg: string): never {
+  console.error(`The answers file has a problem: ${msg}`);
+  process.exit(2);
 }
 
 function readJson<T>(path: string): T {
@@ -110,15 +123,31 @@ async function runCheck(opts: Record<string, string>) {
     console.error(`No answers to check in ${opts.answers}. Nothing was checked, so this is not a pass.`);
     process.exit(2);
   }
-  const answers: Answer[] = raw.map((a, i) => ({
-    id: a.id ?? `a${i + 1}`,
-    assistant: a.assistant ?? `Assistant ${i + 1}`,
-    question: a.question ?? '',
-    text: a.text ?? '',
-  }));
+  const answers: Answer[] = raw.map((a, i) => {
+    const n = i + 1;
+    if (!a || typeof a !== 'object' || Array.isArray(a))
+      badAnswers(`entry ${n} is not an answer. Each entry needs "assistant", "question" and "text".`);
+    for (const key of ['id', 'assistant', 'question', 'text'] as const)
+      if (a[key] !== undefined && typeof a[key] !== 'string') badAnswers(`entry ${n} has a "${key}" that is not text.`);
+    if ((a.text ?? '').length > MAX_ANSWER_CHARS)
+      badAnswers(`entry ${n} is longer than 200,000 characters. Shorten the answer and try again.`);
+    return {
+      id: a.id ?? `a${n}`,
+      assistant: a.assistant ?? `Assistant ${n}`,
+      question: a.question ?? '',
+      text: a.text ?? '',
+    };
+  });
+  const blank = answers.filter((a) => !plainText(a.text).trim()).length;
+  if (blank === answers.length) {
+    console.error(`Every answer in ${opts.answers} is empty. Nothing was checked, so this is not a pass.`);
+    process.exit(2);
+  }
   const r = check(facts, answers);
   const t = r.totals;
-  console.log(`${facts.name}: ${t.answers} answers checked, named in ${t.mentionedIn}, website cited in ${t.citedIn}.`);
+  console.log(
+    `${facts.name}: ${t.answers - blank} ${t.answers - blank === 1 ? 'answer' : 'answers'} checked${blank ? `, ${blank} empty and not checked` : ''}, named in ${t.mentionedIn}, website cited in ${t.citedIn}.`,
+  );
   console.log(`${t.bySeverity.high} must fix, ${t.bySeverity.medium} should fix, ${t.bySeverity.low} to check.\n`);
   // Most serious first, the same order as the Word report.
   const rank = { high: 0, medium: 1, low: 2 } as const;
@@ -132,7 +161,12 @@ async function runCheck(opts: Record<string, string>) {
   // Lines no fact covers are named, never passed as fine.
   for (const res of r.results)
     for (const t of res.unchecked ?? [])
-      console.log(`[Not checked] ${res.answer.assistant} | ${res.answer.question}\n  No fact covers this line: ${t}\n`);
+      if (t === '(empty answer)')
+        console.log(`[Not checked] ${res.answer.assistant} | ${res.answer.question}\n  The answer is empty.\n`);
+      else
+        console.log(
+          `[Not checked] ${res.answer.assistant} | ${res.answer.question}\n  No fact covers this line: ${t}\n`,
+        );
   if (opts.out) {
     const dir = opts.out;
     mkdirSync(dir, { recursive: true });

@@ -48,6 +48,7 @@ import {
   SEARCH_REPORT,
   aboutBrand,
   add,
+  cleanQuote,
   clauseAt,
   otherName,
   resetIds,
@@ -772,7 +773,7 @@ export function checkAnswer(given: BrandFacts, original: Answer): AnswerResult {
         (amounts(x.text).some((a) => a.unit !== 'number' && !known(a)) || (noStatus && STATUS_WORDS.test(x.text))),
     )
     // A table row is handed back once, as the answer wrote it.
-    .map((x) => (x.quote ?? x.text).trim())
+    .map((x) => cleanQuote((x.quote ?? x.text).trim()))
     .filter((t, i, a) => a.indexOf(t) === i);
   return {
     answer,

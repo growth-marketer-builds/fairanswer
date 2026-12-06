@@ -231,7 +231,19 @@ function renderResults() {
   $('faq').replaceChildren(
     ...(r.faq.length
       ? r.faq.map((e) => h('li', {}, h('h3', {}, e.question), h('p', {}, e.answer)))
-      : [h('li', { class: 'empty' }, h('p', {}, 'Nothing to fix, so nothing to add yet.'))]),
+      : [
+          h(
+            'li',
+            { class: 'empty' },
+            h(
+              'p',
+              {},
+              r.totals.bySeverity.high + r.totals.bySeverity.medium + r.totals.bySeverity.low
+                ? 'The download and copy buttons are off because none of the problems found can be written as a FAQ answer from your facts yet. Add the matching facts in step 2, then check again.'
+                : 'Nothing to fix, so nothing to add yet.',
+            ),
+          ),
+        ]),
   );
   $<HTMLButtonElement>('copy-faq').disabled = !r.faq.length;
   $<HTMLButtonElement>('download-faq').disabled = !r.faq.length;

@@ -1,5 +1,5 @@
 // Saved brands and their checks over time.
-import { longDate } from '../../src/core/dates.js';
+import { longDate, sensibleDate } from '../../src/core/dates.js';
 import { emptyForm, type FactForm } from './facts.js';
 import {
   addRun,
@@ -177,6 +177,11 @@ async function openBrandFile(file: File, status: HTMLElement) {
       (r): r is SavedRun =>
         typeof r?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && Array.isArray(r.answers),
     );
+    const badDate = runs.find((r) => !sensibleDate(r.date));
+    if (badDate) {
+      status.textContent = `That file has a check dated ${badDate.date}, which cannot be right. Dates must be real days from 2000 to next year, so nothing was opened.`;
+      return;
+    }
     const drafts = (Array.isArray(got.drafts) ? got.drafts : [])
       .filter((d) => typeof d?.question === 'string')
       .map((d) => newDraft(d.question, String(d.assistant ?? ''), String(d.text ?? '')));
