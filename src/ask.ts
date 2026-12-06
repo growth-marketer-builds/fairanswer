@@ -11,7 +11,13 @@ export interface Provider {
 }
 
 export const PROVIDERS: Provider[] = [
-  { id: 'openai', name: 'OpenAI', label: 'OpenAI (ChatGPT models)', model: 'gpt-5-mini', keyHint: 'Starts with sk-' },
+  {
+    id: 'openai',
+    name: 'OpenAI',
+    label: 'OpenAI (ChatGPT models)',
+    model: 'gpt-6.1-terra',
+    keyHint: 'Starts with sk-',
+  },
   {
     id: 'anthropic',
     name: 'Anthropic',
@@ -23,7 +29,7 @@ export const PROVIDERS: Provider[] = [
     id: 'google',
     name: 'Google',
     label: 'Google (Gemini models)',
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3.8-flash',
     keyHint: 'From Google AI Studio',
   },
 ];
