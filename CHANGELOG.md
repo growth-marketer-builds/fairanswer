@@ -16,7 +16,7 @@ Changes on the main branch since v0.2.0, from 4 December to 6 December. Nothing 
 - Command line: `--fail-on` accepts only high, medium or low, other bad options stop the run with exit code 2, and checking zero answers exits 2 instead of passing.
 - The page has a Clear all data button, a short list of words used, and a "Not read into your facts" list after filling facts from a pasted page.
 - README and results: the numbering of test sets and real-answer rounds is one scheme, and the number of re-worded versions is stated as it is.
-- Licence field in package.json is now an SPDX LicenseRef for PolyForm Shield. Contributions now use a Developer Certificate of Origin sign-off.
+- Licence field in package.json is now the SPDX id for PolyForm Shield. Contributions now use a Developer Certificate of Origin sign-off.
 - Added SECURITY.md, CODE_OF_CONDUCT.md and this file.
 - A denied fee ("never charged 1%"), a restated question and a quoted claim that the answer rebuts are no longer read as claims.
 - A misspelled brand name, a misspelled "percent", hidden characters and full-width digits no longer hide a wrong fee.
