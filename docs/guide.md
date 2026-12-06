@@ -72,8 +72,7 @@ You download the fixed page as text and decide what goes live.
 
 ## Readers push back
 
-Under the results, up to five readers push on the report: your head of comms, your compliance lead, a
-customer who asked, your head of growth and a sceptical board member. A reader speaks only when the
+Under the results, up to five readers push on the report: your CMO, your Chief Compliance Officer, a customer who asked, your CEO and a sceptical board member. A reader speaks only when the
 report gives them something to push on, and the heading says how many did. With no key, each point
 restates a finding, a rival named where you were not, or a count of answers, in that reader's words,
 and is marked "From the checks". With your own key an AI writes the points and you can answer back, and

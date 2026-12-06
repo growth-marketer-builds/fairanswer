@@ -9,11 +9,11 @@ import type { AnswerResult, Finding, Kind, Report } from './types.js';
 export type RoomPersona = 'comms' | 'compliance' | 'customer' | 'growth' | 'sceptic';
 
 export const ROOM: { id: RoomPersona; name: string; short: string; cares: string }[] = [
-  { id: 'comms', name: 'Your head of comms', short: 'CM', cares: 'what people now believe about the brand' },
+  { id: 'comms', name: 'Your CMO', short: 'CM', cares: 'what people now believe about the brand' },
   {
     id: 'compliance',
-    name: 'Your compliance lead',
-    short: 'CR',
+    name: 'Your Chief Compliance Officer',
+    short: 'CC',
     cares: 'what the answers say about regulation, protection and risk',
   },
   {
@@ -22,7 +22,7 @@ export const ROOM: { id: RoomPersona; name: string; short: string; cares: string
     short: 'CU',
     cares: 'what they will expect after reading the answer',
   },
-  { id: 'growth', name: 'Your head of growth', short: 'GR', cares: 'whether the brand gets recommended at all' },
+  { id: 'growth', name: 'Your CEO', short: 'CE', cares: 'whether the brand gets recommended at all' },
   { id: 'sceptic', name: 'A sceptical board member', short: 'SB', cares: 'whether this is a pattern or a one-off' },
 ];
 

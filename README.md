@@ -181,7 +181,7 @@ npm run check:demo       # the demo in a real browser at phone, laptop and deskt
 - **FAQPage markup:** hidden labels in a web page that tell search engines the page is a list of questions and answers.
 - **Quick check:** the free rules that run in your browser and read exact wording.
 - **Full check:** an optional extra read for meaning, using your own AI key. It sends your facts and the answers to that AI company.
-- **Readers push back:** a part of the results where up to five readers (your head of comms, your compliance lead, a customer and others) push on the report, so you can answer them first.
+- **Readers push back:** a part of the results where up to five readers (your CMO, your Chief Compliance Officer, a customer and others) push on the report, so you can answer them first.
 
 ## More
 
