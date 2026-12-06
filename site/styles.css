@@ -272,6 +272,21 @@ a:hover {
   color: var(--shell-soft);
 }
 
+.privacy-row {
+  margin-block: 0;
+  padding-block: 0 8px;
+  font-size: 0.875rem;
+  color: var(--shell-soft);
+}
+
+.privacy-row .button.link {
+  display: inline;
+  min-height: 24px;
+  padding-block: 4px;
+  color: var(--shell-ink);
+  font-size: inherit;
+}
+
 .comfort {
   display: inline-flex;
   align-items: center;
@@ -4115,5 +4130,19 @@ section.step.dropping {
   margin: 0 0 24px;
 }
 .by-hand-row .hint {
+  margin: 0;
+}
+
+.glossary {
+  margin: 0 0 20px;
+  font-size: 0.875rem;
+}
+
+.glossary dt {
+  font-weight: 700;
+  margin-top: 6px;
+}
+
+.glossary dd {
   margin: 0;
 }

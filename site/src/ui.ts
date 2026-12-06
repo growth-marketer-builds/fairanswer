@@ -106,6 +106,19 @@ export function save(key: string, value: unknown) {
   }
 }
 
+const KEY_PREFIXES = ['fairanswer:', 'answerproof:'];
+
+/** Removes only the keys this tool saved (under its own names, old and new), never anything else in the browser. Returns how many. */
+export function clearAllData(storage: Storage = localStorage): number {
+  const mine: string[] = [];
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k && KEY_PREFIXES.some((p) => k.startsWith(p))) mine.push(k);
+  }
+  for (const k of mine) storage.removeItem(k);
+  return mine.length;
+}
+
 export function download(name: string, data: BlobPart, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const a = h('a', { href: url, download: name });

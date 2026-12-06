@@ -4,7 +4,7 @@
 
 See what AI assistants tell your customers about you, and fix what they get wrong.
 
-**On this page:** [Why it matters](#why-it-matters) · [Try it](#try-it) · [What it checks](#what-it-checks) · [What I decided, and why](#what-i-decided-and-why) · [Tested on every change](#tested-on-every-change) · [More](#more)
+**On this page:** [Why it matters](#why-it-matters) · [Try it](#try-it) · [What it checks](#what-it-checks) · [What I decided, and why](#what-i-decided-and-why) · [Tested on every change](#tested-on-every-change) · [Limits](#limits) · [Words used](#words-used) · [More](#more)
 
 **In 30 seconds, with a made-up crypto exchange:**
 
@@ -24,7 +24,7 @@ Grok · any other assistant.
 - **Checks every answer against your own facts:** wrong facts, risky claims such as "safe" or "guaranteed", missing risk warnings, out-of-date prices and fees, and answers that recommend a rival without naming you.
 - **Works for any brand with answers in English:** software, consumer and B2B, with an extra layer for banks, payments firms, crypto exchanges and wealth managers (regulators, deposit protection, risk warnings). That layer knows the UK best, and also reads the main US and Canadian schemes such as the FDIC, SIPC and CDIC.
 - **Writes the fix:** the line on your own page to change, tested before and after, plus plain questions and answers for your FAQ, a Word report and a spreadsheet for the team.
-- **Tracks it:** with your own AI keys, a command line tool and a GitHub Actions workflow ask the same questions every week or month and fail the run on a must-fix answer.
+- **Tracks it:** with your own AI keys, a command line tool and a GitHub Actions workflow ask the same questions every week or month and fail the run on a must-fix answer. The example workflow builds the latest published release of FairAnswer.
 
 ## Why it matters
 
@@ -90,35 +90,43 @@ a colour (Must fix, Should fix, To check), the exact words, your fact beside the
 - **Never "correct".** It says "nothing flagged against your facts", because it only knows the facts you
   give it. A person still reads every answer before acting on it.
 - **Private by default.** Nothing leaves the browser unless you use your own key, and then only to the
-  provider you chose. The 59 real assistant answers used in testing name real companies, so they stay
-  private and are not claimed as a public result.
+  provider you chose. The 59 real assistant answers used in testing (29 in the first round, 30 in the second) name
+  real companies, so they stay private and are not claimed as a public result. What you type is kept in this
+  browser until you clear it; the page has a Clear all data button.
 - **Fix the cause, not only the answer.** Assistants repeat what pages say, so the fix starts with your
   own page and is re-tested before and after.
 
 ## Tested on every change
 
-Four test sets with mistakes planted by hand, plus correct answers so false alarms count: 160 answers
-in all. The rules were built and tuned against all four, so they show a change has not lost anything,
-not accuracy on answers the rules have never seen.
+**Start with the honest part: new wording still gets past the quick check.** Reviewer round 14 was a fresh
+reviewer who typed lines by hand before seeing any output. On the first pass, 24 of 176 false lines got no
+finding on the claim, and 5 of 116 correct lines were flagged. Across all of that round's lines it was 55 of
+257 false lines missed and 20 of 172 correct ones flagged; after fixes, 18 of those 20 correct ones are quiet.
+Every line in that round's appendix of open cases (97 false, 44 correct) is now right and kept as a test, fixed
+by the kind of mistake rather than the phrase (a fee said to be nothing, a yearly fee given for another period,
+a feature said to be Pro only, a limit given per couple). New wording will keep getting past the quick check,
+which is what the full check is for.
 
-| Set | Answers | Clean answers | Who wrote it | Command |
-| --- | ---: | ---: | --- | --- |
-| Practice | 56 | 21 | The maintainer, while building the checks | `npm run bench` |
-| Held back | 24 | 9 | The maintainer, after the checks were built | `npm run bench -- holdout` |
-| Reviewer set 1 | 30 | 12 | A fresh Claude session that saw only the brand facts | `npm run bench -- reviewer1` |
-| Reviewer set 2 | 50 | 18 | A second fresh session, same rule, 4 December 2026 | `npm run bench -- reviewer2` |
+The four test sets below are **sets the rules were tuned on**. Every planted problem is found and there are no
+false alarms on all four, which is expected, because the rules were built against them. That shows a change has
+not lost anything. It does not show accuracy on answers the rules have never seen.
 
-Every set also runs re-worded (`npm run bench:reworded -- <set>`): verbs swapped, numbers written as
-words and "%" written as "percent", so a rule that only matches one phrasing shows up. The quick check
-catches a mistake in the words your facts use and the common ways of saying it; the full check reads for
+| Kind | Set | Answers | Clean answers | Who wrote it | Command |
+| --- | --- | ---: | ---: | --- | --- |
+| Test set | Practice | 56 | 21 | The maintainer, while building the checks | `npm run bench` |
+| Test set | Held back | 24 | 9 | The maintainer, after the checks were built | `npm run bench -- holdout` |
+| Test set | Reviewer set 1 | 30 | 12 | A fresh Claude session that saw only the brand facts | `npm run bench -- reviewer1` |
+| Test set | Reviewer set 2 | 50 | 18 | A second fresh session, same rule, 4 December 2026 | `npm run bench -- reviewer2` |
+| | Test sets in all | 160 | 60 | Made-up brands | |
+| Real answers | Round 1 | 29 | | ChatGPT, Claude and Gemini, about five real firms | Kept private |
+| Real answers | Round 2 | 30 | | ChatGPT and Gemini, about 15 real firms | Kept private |
+| | Real answers in all | 59 | | 29 + 30. They name real companies | Kept private |
+
+The re-worded run (`npm run bench:reworded -- <set>`) swaps verbs, writes numbers as words and writes "%" as
+"percent", so a rule that only matches one phrasing shows up. It makes a re-worded version only where a change
+is possible: 77 versions in all (21, 11, 21 and 24 across the four test sets), not every answer. The quick
+check catches a mistake in the words your facts use and the common ways of saying it; the full check reads for
 meaning. Every run, and every answer key correction, is in [the results](docs/results.md).
-
-Fresh reviewers who write their own answers still find gaps. The latest one's first pass left 24 of 176 false
-answers with no finding on the claim, and flagged 5 of 116 correct ones. Across all of that review's lines it
-was 55 of 257 false answers missed and 20 of 172 correct ones flagged; after fixes, 18 of those 20 correct ones are
-quiet. Every line in that review's appendix of open cases (97 false, 44 correct) is now right and kept as a test, fixed by the kind of mistake rather than the phrase (a fee said to be
-nothing, a yearly fee given for another period, a feature said to be Pro only, a limit given per couple). New
-wording will keep getting past the quick check, which is what the full check is for.
 
 ```sh
 npm test                 # unit tests
@@ -126,6 +134,27 @@ npm run bench            # the practice set
 npm run bench:reworded   # the same set, re-worded
 npm run check:demo       # the demo in a real browser at phone, laptop and desktop sizes, with axe
 ```
+
+## Limits
+
+- It reads English only. Text in another language is not checked.
+- A sentence that compares two brands in one sentence, such as "Quillmoor Pro costs $10, while Tallowpine Pro
+  costs $12", is listed as not checked. A table row for a rival on its own is read correctly.
+- It reads wording, not meaning. An answer that implies something wrong without saying it will pass.
+- It only knows the facts you give it. A missing or out of date fact cannot be checked.
+- It is not legal, financial or regulatory advice. A clean result is never a promise that an answer is correct.
+
+## Words used
+
+- **FCA:** the Financial Conduct Authority, the UK regulator for most financial firms.
+- **FSCS:** the Financial Services Compensation Scheme, UK cover for money held with authorised firms, up to a limit.
+- **FDIC:** the US government insurer of bank deposits, up to a limit.
+- **SIPC:** the US scheme that protects customers if a broker fails. It does not cover investment losses.
+- **CDIC:** the Canadian deposit insurer.
+- **FAQPage markup:** hidden labels in a web page that tell search engines the page is a list of questions and answers.
+- **Quick check:** the free rules that run in your browser and read exact wording.
+- **Full check:** an optional extra read for meaning, using your own AI key. It sends your facts and the answers to that AI company.
+- **Readers push back:** a part of the results where up to five readers (your head of comms, your compliance lead, a customer and others) push on the report, so you can answer them first.
 
 ## More
 
@@ -139,11 +168,14 @@ npm run check:demo       # the demo in a real browser at phone, laptop and deskt
 
 ## Licence
 
-[PolyForm Shield 1.0.0](LICENSE). Free to use, change and share, including at work, as long as you do
-not use it to build a product that competes with it. See [NOTICE](NOTICE).
+[PolyForm Shield 1.0.0](LICENSE). The code is source-available: free to use, change and share, including at work, as long as you do
+not use it to build a product that competes with it. It is not open source. See [NOTICE](NOTICE).
 
 Designed, written and built with Claude Code by a growth marketing and go-to-market leader building AI
 products. Every brand, answer and figure in the samples is made up.
+
+FairAnswer is not affiliated with or endorsed by OpenAI, Google, Anthropic or Perplexity. Product names are used only to
+describe which assistants' answers the tool reads.
 
 This is not legal, financial or regulatory advice, and a clean result does not mean an answer is
 correct or that your marketing meets any rule.

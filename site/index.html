@@ -59,6 +59,11 @@
           </details>
         </div>
       </div>
+      <p class="wrap privacy-row">
+        Your facts, pasted pages and answers stay in this browser until you clear them. Your AI key is never saved.
+        <button id="clear-data" type="button" class="button link small">Clear all data</button>
+        <span id="clear-status" class="status" role="status" aria-live="polite"></span>
+      </p>
     </header>
 
     <nav class="steps" aria-label="Steps" hidden>
@@ -129,7 +134,7 @@
             <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z" /><path d="M14 4v5h5M8.5 13.5l2 2 4-4.5" /></svg><span><b>Five kinds of problem</b>: wrong facts, risky claims, no risk warning, old figures and your brand left out</span></li>
             <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19h16M7 16V9M12 16V5M17 16v-4" /></svg><span><b>Who gets recommended</b>: where you rank, which rivals are named, and whether your site is cited</span></li>
             <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z" /><path d="M14 7l3 3" /></svg><span><b>Fix the source</b>: the line on your own page that could be read the same wrong way, a line to put there instead, and an FAQ ready to publish</span></li>
-            <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4" /><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /></svg><span><b>Tested on every change</b>: four public test sets the rules were built and tuned against, plus 59 real assistant answers kept private because they name real companies</span></li>
+            <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4" /><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /></svg><span><b>Tested on every change</b>: four public test sets the rules were tuned on, so they show nothing was lost, not accuracy on new answers. Fresh reviewers still find gaps, and the results page lists them. Also 59 real assistant answers (29 in round 1, 30 in round 2), kept private because they name real companies</span></li>
             <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg><span><b>Private and free</b>: your facts and answers stay in your browser unless you add your own AI key. An Ask in button opens that assistant with your question</span></li>
           </ul>
           <p class="made-for"><b>Made for</b> marketing, growth, go-to-market and communications teams at software companies, consumer brands, banks, fintechs, payments apps, crypto exchanges and wealth managers, and the agencies who work with them.</p>
@@ -333,6 +338,7 @@
                 <button id="copy-faq" type="button" class="button secondary small">Copy FAQ markup</button>
                 <button id="download-faq" type="button" class="button ghost small">Download FAQ page</button>
               </div>
+              <p class="hint">FAQ markup is the page's code, including FAQPage markup: hidden labels that tell search engines the page is a list of questions and answers.</p>
               <p id="faq-status" class="status" role="status" aria-live="polite"></p>
             </section>
           </aside>
@@ -392,6 +398,17 @@
             <p class="foot-links"><a class="button secondary foot-link" href="https://github.com/growth-marketer-builds/fairanswer">How it's built and tested</a> <a class="button link foot-link" href="https://github.com/growth-marketer-builds">More builds</a></p>
           </div>
           <div class="foot-legal">
+            <h2 class="foot-h">Words used</h2>
+            <dl class="glossary">
+              <dt>FCA</dt><dd>Financial Conduct Authority, the UK regulator for most financial firms.</dd>
+              <dt>FSCS</dt><dd>Financial Services Compensation Scheme, UK cover for money held with authorised firms, up to a limit.</dd>
+              <dt>FDIC</dt><dd>The US government insurer of bank deposits, up to a limit.</dd>
+              <dt>SIPC</dt><dd>The US scheme that protects customers if a broker fails. It does not cover investment losses.</dd>
+              <dt>CDIC</dt><dd>The Canadian deposit insurer.</dd>
+              <dt>FAQPage markup</dt><dd>Hidden labels in a web page that tell search engines it is a list of questions and answers.</dd>
+              <dt>Full check</dt><dd>An optional extra read for meaning, with your own AI key. It sends your facts and the answers to that AI company.</dd>
+              <dt>Readers push back</dt><dd>A part of the results where up to five readers, such as your compliance lead, push on the report so you can answer them first.</dd>
+            </dl>
             <h2 class="foot-h">Before you rely on it</h2>
             <p id="disclaimer" class="disclaimer"></p>
           </div>

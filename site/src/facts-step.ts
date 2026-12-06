@@ -118,7 +118,13 @@ const ROWS: RowSet[] = [
     add: 'Add a regulator',
     title: (r) => `Regulator: ${String(r.regulator)}`,
     fields: [
-      { key: 'regulator', label: 'Regulator', kind: 'select', options: REGULATORS.map((x) => [x, x]) },
+      {
+        key: 'regulator',
+        label: 'Regulator',
+        kind: 'select',
+        options: REGULATORS.map((x) => [x, x]),
+        hint: 'FCA is the UK Financial Conduct Authority, the regulator for most UK financial firms.',
+      },
       {
         key: 'status',
         label: 'Your status',
@@ -148,7 +154,13 @@ const ROWS: RowSet[] = [
     add: 'Add a protection scheme',
     title: (r) => `Protection: ${String(r.scheme)}`,
     fields: [
-      { key: 'scheme', label: 'Scheme', kind: 'select', options: SCHEMES.map((x) => [x, x]) },
+      {
+        key: 'scheme',
+        label: 'Scheme',
+        kind: 'select',
+        options: SCHEMES.map((x) => [x, x]),
+        hint: 'FSCS is UK cover for money with authorised firms, FDIC is US bank deposit insurance, SIPC protects US broker customers if the broker fails, CDIC is Canadian deposit insurance.',
+      },
       { key: 'covers', label: 'Does it cover your customers?', kind: 'yesno', yes: 'Yes', no: 'No' },
       {
         key: 'partly',
@@ -447,7 +459,7 @@ export function setupFacts() {
         : '';
     const left = unusedLines(text, x);
     const leftOut = left.length
-      ? ` These lines were not turned into rows, so add them by hand if they matter: ${left.map((l) => `"${l.replace(/[.!]$/, '')}"`).join('; ')}.`
+      ? ` Not read into your facts, so add them by hand if they matter: ${left.map((l) => `"${l.replace(/[.!]$/, '')}"`).join('; ')}.`
       : '';
     status.textContent = `Filled in ${found.length ? found.join(', ') : 'your website'}. Check each one below, and add anything people often get wrong.${guess}${risk}${noName}${leftOut}${foreign}`;
   });

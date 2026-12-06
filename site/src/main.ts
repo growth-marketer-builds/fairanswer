@@ -5,7 +5,7 @@
 import { CATEGORY_LABELS, DISCLAIMER } from '../../src/core/types.js';
 import { DEMOS } from './demo.js';
 import { emptyForm } from './facts.js';
-import { h, $, icon, CHEVRON, CATEGORY_ICON, store, save } from './ui.js';
+import { h, $, icon, CHEVRON, CATEGORY_ICON, store, save, clearAllData } from './ui.js';
 import { state, report, fullChosen, persist } from './state.js';
 import { fitShow, setupShow } from './showcase.js';
 import { syncForm, setupFacts } from './facts-step.js';
@@ -118,6 +118,15 @@ function setupStatic() {
   });
 }
 
+$('clear-data').addEventListener('click', () => {
+  try {
+    clearAllData();
+    $('clear-status').textContent = 'Cleared. Starting again.';
+    setTimeout(() => location.reload(), 400);
+  } catch {
+    $('clear-status').textContent = 'Your browser blocked this. Clear the site data in its settings.';
+  }
+});
 setupStatic();
 setupFacts();
 setupAnswers();

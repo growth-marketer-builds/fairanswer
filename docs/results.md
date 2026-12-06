@@ -119,10 +119,10 @@ It is kept as a permanent test.
 ### The same sets, re-worded (5 December 2026)
 
 A rule that matches only one phrasing passes its own set and fails the next buyer. The re-worded run
-makes three new versions of every answer, planted or clean: price verbs swapped ("costs" becomes "will set
+makes up to three new versions of an answer, planted or clean: price verbs swapped ("costs" becomes "will set
 you back", "charges" becomes "takes"), small numbers written as words ("three" for "3", leaving names such
-as "SOC 2" alone) and "%" written as "percent". A version the re-wording leaves unchanged is skipped. The
-answer key moves with the words.
+as "SOC 2" alone) and "%" written as "percent". A version the re-wording leaves unchanged is skipped, so a re-worded version exists only where a change
+is possible: 77 versions in all across the four sets, not one for every answer. The answer key moves with the words.
 
 | Set | Re-worded versions | Clean | Planted caught | False alarms |
 | --- | ---: | ---: | ---: | ---: |
@@ -130,6 +130,7 @@ answer key moves with the words.
 | Held back | 11 | 2 | 12 of 12 | 0 |
 | Reviewer set 1 | 21 | 11 | 18 of 18 | 0 |
 | Reviewer set 2 | 24 | 10 | 22 of 22 | 0 |
+| All four sets | 77 | 29 | 76 of 76 | 0 |
 
 The first re-worded run missed "9 percent every year": the rules read "%" and "per cent" but not
 "percent". They read all three now.
@@ -147,16 +148,16 @@ line, each with a close answer that must stay quiet, is now a test in
 `tests/reviewer-round5.test.ts`, `tests/reviewer-round6.test.ts`, `tests/reviewer-round7.test.ts`,
 `tests/reviewer-round8.test.ts`, `tests/reviewer-round9.test.ts`, `tests/reviewer-round10.test.ts`,
 `tests/reviewer-round11.test.ts`, `tests/reviewer-round12.test.ts` and `tests/reviewer-round13.test.ts`.
-The tenth added a paid feature offered in a list of plan features, a price quoted in another currency
+Round 10 added a paid feature offered in a list of plan features, a price quoted in another currency
 or for another period, "no limit" on a capped figure, a myth the answer then rebuts, and one card for
-one claim said twice in a sentence. The eleventh added a fee or team total worked out wrong in money
+one claim said twice in a sentence. Round 11 added a fee or team total worked out wrong in money
 ("sending £1,000 costs £40" at 0.4%), a rate said as a fraction in words, a fee said to differ between
 buying and selling, a lower SOC 2 report, protection said to have no limit, return and safety promises
-in new words, and two cards from one rule in one sentence that now quote their own words. The twelfth
+in new words, and two cards from one rule in one sentence that now quote their own words. Round 12
 added team and period totals worked out for everyone named ("six months for three users"), a team too big
 for the free plan read as a team, not a limit, an old scheme limit said as old, a yearly rate said "a month",
 plan gates and regulator denials in new words, a scheme limit said per account or once for a joint account,
-and facts that sat only in a note: a scheme limit, safeguarding and the EU market. The thirteenth added team
+and facts that sat only in a note: a scheme limit, safeguarding and the EU market. Round 13 added team
 totals with counts in words ("a dozen seats") or over a quarter, an amount held under a limit that is not the
 limit, a figure denied or dated that is not a denial of cover ("no longer £85,000; it is £120,000"), a fee with
 its period that is not a promise of returns, a sum worked from the rate in the same sentence ("0.4%, so £1,000
@@ -166,7 +167,7 @@ price. These were small, informal
 samples, so no rate is given for them. They tune the quick check to the wording found and close
 variants; fresh wording can still slip past, which is what the optional AI read is for.
 
-## Real answers from three real assistants
+## Real answers, round 1, from three real assistants
 
 The sets above use made-up brands, so in December 2026 the checks were run on real answers. Six
 customer questions about five well-known UK firms (a digital bank, a crypto exchange, a payments app,
@@ -228,9 +229,9 @@ reporting what they searched for, saying they could not find a brand, warning it
 swapping in a company with a similar name. Each now has a check or is read as no claim, with tests.
 After every change the other sets still passed with no false alarms.
 
-## Four more sets of real answers, 5 and 6 December 2026
+## Real answers, round 2, 5 and 6 December 2026
 
-Four fresh sets of real answers came next: 30 answers from ChatGPT (temporary chat) and Gemini, about
+A second round of real answers came next, in four fresh sets: 30 answers from ChatGPT (temporary chat) and Gemini, about
 15 real banks, exchanges, brokers, investment platforms and software firms, each checked against facts taken from that firm's
 own pages. Each set was run once before any change, and each first run found kinds of wording the
 checks did not read yet:
@@ -322,7 +323,7 @@ failing. What it found was fixed as general rules, and every case is a test in `
 
 ## What these numbers do not show
 
-- **Real answers.** Apart from the 59 real answers (the 29 and the four sets above), every test
+- **Real answers.** Apart from the 59 real answers (round 1 had 29 and round 2 had 30), every test
   answer was written for the test, about made-up brands. Real assistants phrase things in ways no test
   set covers.
 - **Your facts.** The checks are only as good as the fact sheet. A fact that is missing or out of date
@@ -331,11 +332,11 @@ failing. What it found was fixed as general rules, and every case is a test in `
   new, so a table laid out in an unusual way may still be missed.
 - **Meaning.** The checks read wording, not meaning. An answer that implies something wrong without
   saying it will pass.
-- **Size.** 160 answers in total is small. Treat the results as a direction, not a guarantee.
-- **New wording.** Each fresh reviewer still finds false answers the quick check misses. The fourteenth
-  reviewer's first pass, written before seeing any output, left 24 of 176 false lines with no finding on the
+- **Size.** 160 test answers in total is small. Treat the results as a direction, not a guarantee.
+- **New wording.** Each fresh reviewer still finds false answers the quick check misses. Reviewer round 14's
+  first pass, written before seeing any output, left 24 of 176 false lines with no finding on the
   claim itself and flagged 5 of 116 correct lines. Across that review's follow-up lines too, it was 55 of 257
-  false lines and 20 of 172 correct ones. After the fourteenth round of fixes, 18 of those 20 correct lines
+  false lines and 20 of 172 correct ones. After the round 14 fixes, 18 of those 20 correct lines
   are quiet: a claim the sentence denies ("it is false that", "does not claim", "ignore older posts") is not
   read as the claim, licences and "a 9-strong team" count as seats, "half a year" is six months, a team under
   the free limit is not the limit, and money past a protection limit is not cover denied. A second batch of
@@ -344,6 +345,6 @@ failing. What it found was fixed as general rules, and every case is a test in `
   given for a shorter period, a percentage fee given as a flat sum, a per-person limit given per couple, a
   free plan denied or given the wrong cap, a feature said to be Pro only, a place the brand serves left out,
   a certificate said to be in progress, and steady returns. They are kept as tests. Wording nobody has tried
-  yet will still get past it, so treat the quick check as a first pass. The thirteenth reviewer's figures were 26 of 176 and
+  yet will still get past it, so treat the quick check as a first pass. Reviewer round 13's figures were 26 of 176 and
   4 of 116 on the first pass, 63 of 260 and 12 of 158 in all. The full check is the answer to wording the
   rules have not seen.

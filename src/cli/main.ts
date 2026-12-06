@@ -12,6 +12,7 @@ import { check } from '../core/engine.js';
 import { DISCLAIMER, SEVERITY_LABELS } from '../core/types.js';
 import type { Answer, BrandFacts, Severity } from '../core/types.js';
 import { ask, PROVIDERS } from '../ask.js';
+import { optionError } from './options.js';
 
 const HELP = `FairAnswer: see what AI assistants tell your customers about you.
 
@@ -25,6 +26,7 @@ answers.json    A list of { "assistant", "question", "text" }.
 
 ask uses whichever of ANTHROPIC_API_KEY, OPENAI_API_KEY and GEMINI_API_KEY are set.
 --fail-on       Exit with code 1 when a problem this serious or worse is found, for CI.
+Exit codes: 0 fine, 1 a problem at the --fail-on level or worse, 2 bad options, a missing or unreadable file, or no answers to check.
 `;
 
 function args(argv: string[]) {
@@ -103,6 +105,11 @@ async function runAsk(opts: Record<string, string>) {
 async function runCheck(opts: Record<string, string>) {
   const facts = readJson<BrandFacts>(need(opts, 'facts'));
   const raw = readJson<Partial<Answer>[]>(need(opts, 'answers'));
+  if (!Array.isArray(raw) || raw.length === 0) {
+    // Nothing to check must never look like a pass, or a weekly run goes green when asking failed.
+    console.error(`No answers to check in ${opts.answers}. Nothing was checked, so this is not a pass.`);
+    process.exit(2);
+  }
   const answers: Answer[] = raw.map((a, i) => ({
     id: a.id ?? `a${i + 1}`,
     assistant: a.assistant ?? `Assistant ${i + 1}`,
@@ -140,7 +147,7 @@ async function runCheck(opts: Record<string, string>) {
   console.log(`\n${DISCLAIMER}`);
   const order: Severity[] = ['low', 'medium', 'high'];
   const fail = opts['fail-on'] as Severity | undefined;
-  if (fail && order.includes(fail)) {
+  if (fail) {
     const worst = r.results.flatMap((x) => x.findings).some((f) => order.indexOf(f.severity) >= order.indexOf(fail));
     if (worst) process.exit(1);
   }
@@ -148,6 +155,11 @@ async function runCheck(opts: Record<string, string>) {
 
 const [cmd, ...rest] = process.argv.slice(2);
 const opts = args(rest);
+const bad = optionError(cmd ?? '', opts);
+if (bad) {
+  console.error(`${bad}\n\n${HELP}`);
+  process.exit(2);
+}
 if (cmd === 'ask') await runAsk(opts);
 else if (cmd === 'check') await runCheck(opts);
 else {

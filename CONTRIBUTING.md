@@ -38,6 +38,12 @@ Sample answers are labelled Assistant A, B and C and never attributed to a real 
 
 ## Licence of contributions
 
-FairAnswer is released under the PolyForm Shield License 1.0.0. By contributing, you agree that your
-contribution is licensed under the Apache License 2.0, so the maintainer can move the whole project to
-an open source licence later without asking each contributor again.
+FairAnswer is released under the PolyForm Shield License 1.0.0. Your contribution is under the same licence.
+Sign off every commit to say you wrote it or have the right to submit it, under the
+[Developer Certificate of Origin](https://developercertificate.org/). Add a line to the commit message:
+
+```
+Signed-off-by: Your Name <you@example.com>
+```
+
+`git commit -s` adds it for you.

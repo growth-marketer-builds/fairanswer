@@ -1832,7 +1832,7 @@ export function unusedLines(text: string, x: Extracted, max = 3): string[] {
     .map((n) => n.toLowerCase().replace(/^(?:a|an|the)\s+/, ''))
     .filter((n) => n.length > 2);
   const concrete =
-    /\d|\b(?:hosted|stored|data\s+(?:is|are|lives|stays)|certified|integrates?|available\s+in|supports?|only\s+(?:on|in|for))\b/i;
+    /\d|\b(?:hosted|stored|data\s+(?:is|are|lives|stays)|certified|integrates?|available\s+in|supports?|only\s+(?:on|in|for)|billed|billing|cancel(?:led|lation)?|refunds?)\b/i;
   const out: string[] = [];
   for (const raw of plainText(text).split(/(?<=[.!?])\s+|\n+/)) {
     const s = raw.trim();

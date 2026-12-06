@@ -167,3 +167,12 @@ Ledgerloom does not offer payroll.`;
     expect(r.results[0]!.findings.map((f) => f.check)).toContain('figure');
   });
 });
+
+describe('lines a pasted page left out', () => {
+  it('names billing and card lines it did not read into facts', () => {
+    const page = 'Fernwick Pro costs $12 per user per month. Billed monthly or yearly. Cancel any time.';
+    const left = unusedLines(page, extractFacts(page));
+    expect(left).toContain('Billed monthly or yearly.');
+    expect(left).toContain('Cancel any time.');
+  });
+});

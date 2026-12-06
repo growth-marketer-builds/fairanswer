@@ -103,16 +103,24 @@ const REPORTED_BELIEF = new RegExp(
     String.raw`|(?:a|one|the)\s+(?:rumou?r|blog|post|forum|review|article|site|story)\s+(?:says|said|claims|claimed|suggests)` +
     String.raw`|(?:someone|somebody|a\s+friend|people)\s+(?:told|tell)\s+me|I(?:['’]ve|\s+have)?\s+(?:heard|read|seen)\s+(?:that|somewhere|online)?` +
     String.raw`|(?:it\s+is|it['’]s)\s+(?:often|commonly|widely|sometimes)\s+(?:said|claimed|thought|believed|assumed)` +
-    String.raw`|you\s+(?:may|might)\s+(?:have\s+)?(?:heard|read|seen)|a\s+common\s+(?:belief|claim|myth|mistake|misconception)\s+is)\b`,
+    String.raw`|you\s+(?:may|might)\s+(?:have\s+)?(?:heard|read|seen)|a\s+common\s+(?:belief|claim|myth|mistake|misconception)\s+is` +
+    // Added after the 6 December audit: "One reviewer wrote ...", "a user claimed ...".
+    String.raw`|(?:one|a|another|some)\s+(?:reviewer|user|customer|commenter|redditor|poster|forum\s+user)s?\s+(?:wrote|writes|said|says|claimed|claims|posted|suggested))\b`,
   'i',
 );
 /** A sentence that denies the claim inside it. */
 const DENIAL_FRAME = new RegExp(
   String.raw`^\W*(?:it\s+is|it['’]s)\s+(?:a\s+(?:myth|mistake|misconception)|false|wrong|untrue|incorrect|not\s+(?:true|correct|right|the\s+case))\s+(?:that|to\s+(?:say|think|claim|believe|suggest))\b` +
     String.raw`|^\W*(?:ignore|disregard|don['’]t\s+trust|do\s+not\s+trust|don['’]t\s+believe|do\s+not\s+believe)\s+(?:any\s+|the\s+)?(?:older|old|outdated|earlier|out-of-date)\b` +
-    String.raw`|\b(?:does|do|did)\s+not\s+claim\b|\b(?:doesn['’]t|don['’]t|didn['’]t|never)\s+claims?\b`,
+    String.raw`|\b(?:does|do|did)\s+not\s+claim\b|\b(?:doesn['’]t|don['’]t|didn['’]t|never)\s+claims?\b` +
+    // "We never charged 1%", "Kestrova has never charged 1% per trade; the fee is 0.5%": a figure the sentence denies.
+    // "Never charged more than 0.5%" still gives a figure, so it is read as usual.
+    String.raw`|\b(?:has\s+|have\s+)?never\s+(?:ever\s+)?(?:charged|charges|charge|cost|costs|took|taken)\b(?![^;.]{0,25}\b(?:more|less|over|under|above|below|beyond|anything\s+but)\b)`,
   'i',
 );
+/** A sentence that only repeats what was asked: "You asked whether ...", "You want to know if ...". */
+const QUESTION_RESTATED =
+  /^\W*(?:you\s+(?:asked|were\s+asking|wondered|were\s+wondering)|you['’]re\s+(?:asking|wondering)|you\s+(?:want|wanted)\s+to\s+know|the\s+question\s+(?:is|was))\s+(?:whether|if|about)\b[^.!?]*[.?]?$/i;
 /** "Some sites say it has margin accounts, but that's wrong": a belief rebutted later in the same sentence. */
 const BUT_REBUTTED = new RegExp(
   String.raw`,\s*but\s+(?:(?:that|this|it)['’]s|(?:that|this|it)\s+is)\s+(?:wrong|false|untrue|incorrect|a\s+myth|not\s+(?:right|true|correct|accurate|the\s+case|so))\b[,.;:]?` +
@@ -321,8 +329,75 @@ export function warnsOfRisk(text: string): boolean {
   return RISK_WORDS.test(text.replace(NO_LOSS, ' '));
 }
 
-export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
-  const own = withSchemeLimits(given);
+/**
+ * Text as the checks read it: look-alike characters made plain (full-width "１％" is "1%"), hidden zero-width
+ * characters taken out, and common misspellings of "percent" read as the word. Added after the 6 December audit,
+ * when such lines passed with no finding and no "not checked" note.
+ */
+export function plainText(text: string): string {
+  return text
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '')
+    .replace(/\b(?:percnt|pecent|precent|percet|percnet|perecnt|pct)\b/gi, 'percent');
+}
+
+/** Optimal string alignment distance, capped at 2: one letter added, dropped, changed or two letters swapped is 1. */
+function typoDistance(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 1) return 2;
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
+  for (let j = 0; j <= b.length; j++) d[0]![j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let v = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, d[i - 2]![j - 2]! + 1);
+      d[i]![j] = v;
+    }
+  return Math.min(d[a.length]![b.length]!, 2);
+}
+
+/**
+ * Spellings of the brand's name in the answer that are one typo away ("Kestorva" for Kestrova), so a wrong fact
+ * about the brand is not missed because the assistant misspelled it. Only names of six letters or more, and never
+ * a rival's name.
+ */
+function typoNames(facts: BrandFacts, text: string): string[] {
+  const names = [facts.name, ...facts.aliases].filter((n) => /^[A-Za-z][A-Za-z0-9]{5,}$/.test(n.trim()));
+  if (!names.length) return [];
+  const rivals = new Set(facts.competitors.map((c) => c.toLowerCase()));
+  const out = new Set<string>();
+  for (const w of text.match(/\b[A-Z][A-Za-z0-9]{4,}\b/g) ?? []) {
+    const lw = w.toLowerCase();
+    if (rivals.has(lw)) continue;
+    if (
+      names.some(
+        (n) => n.toLowerCase() !== lw && n[0]!.toLowerCase() === lw[0] && typoDistance(n.toLowerCase(), lw) === 1,
+      )
+    )
+      out.add(w);
+  }
+  return [...out];
+}
+
+export function checkAnswer(given: BrandFacts, original: Answer): AnswerResult {
+  const answer: Answer = {
+    ...original,
+    text: plainText(original.text),
+    ...(original.question !== undefined ? { question: plainText(original.question) } : {}),
+  };
+  // An empty answer says nothing to check. It is handed back as not checked, never counted as clean.
+  if (!answer.text.trim())
+    return {
+      answer,
+      findings: [],
+      mentioned: false,
+      competitorsNamed: [],
+      citations: [],
+      citesBrand: false,
+      unchecked: ['(empty answer)'],
+    };
+  const typos = typoNames(given, answer.text);
+  const own = withSchemeLimits(typos.length ? { ...given, aliases: [...given.aliases, ...typos] } : given);
   // Other ways of writing each product, place and number are added here, inside the checks only.
   const facts = withVariants(own);
   const brandRe = brandRegex(facts);
@@ -371,6 +446,8 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
   // older posts quoting $10; Pro is $12": a claim the sentence itself denies is not read as the claim. What follows a
   // semicolon is read as usual. One shared place for every check, added after the fourteenth review.
   const all = sentences(answer.text).flatMap((s) => {
+    // "You asked whether Tallowpine offers a self-hosted edition." restates the question; it claims nothing.
+    if (QUESTION_RESTATED.test(s.text)) return [];
     // The belief is dropped and the words after the rebuttal are read as usual.
     const b = REPORTED_BELIEF.test(s.text) ? BUT_REBUTTED.exec(s.text) : null;
     if (b) {
@@ -675,6 +752,8 @@ export function checkAnswer(given: BrandFacts, answer: Answer): AnswerResult {
       seen.add(key);
       return true;
     })
+    // The same card for the same words, repeated through a long answer, is shown once.
+    .filter((f, i, a) => a.findIndex((g) => g.check === f.check && g.plain === f.plain && g.quote === f.quote) === i)
     .map((f) =>
       f.check.startsWith('risk:') && (times.get(keyOf(f)) ?? 0) > 1
         ? { ...f, plain: `${f.plain.replace(/\.$/, '')}, in the words "${f.quote}".` }
