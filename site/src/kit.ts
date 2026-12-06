@@ -27,8 +27,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: growth-marketer-builds/fairanswer
-          # v0.2.0 is the latest published release. Each new release will be pinned here.
-          ref: v0.2.0 # a release tag, so a change to FairAnswer never changes your results by surprise
+          # v0.3.0 is the latest published release. Each new release will be pinned here.
+          ref: v0.3.0 # a release tag, so a change to FairAnswer never changes your results by surprise
           path: .fairanswer
       - uses: actions/setup-node@v4
         with:

@@ -2,9 +2,9 @@
 
 Releases are tagged on GitHub. This list is written from the tags and the commit history. Dates are 2026.
 
-## Unreleased
+## v0.3.0 (6 December)
 
-Changes on the main branch since v0.2.0, from 4 December to 6 December. Nothing here is in a tagged release yet, so the example workflow and the downloadable kit, which build v0.2.0, do not have it.
+Changes since v0.2.0, from 4 December to 6 December. The example workflow and the downloadable kit build this release.
 
 - Reads answers by structure: tables cell by cell, plan sections, periods and units, plan cards and FAQ answers.
 - Reads more kinds of claim: fees and team totals worked out in money, plan gates, denials, protection limits, places left out, regional prices, promises about the future.
