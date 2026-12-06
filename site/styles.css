@@ -3366,6 +3366,13 @@ section.step.dropping {
   min-width: 5.75em;
 }
 
+/* With room to spare, a short name such as "Assistant A" stays on one line. */
+@media (min-width: 700px) {
+  .vis-table th[scope='row'] {
+    white-space: nowrap;
+  }
+}
+
 .starter select {
   max-width: 100%;
   min-width: 0;

@@ -94,7 +94,7 @@ On the page these are grouped into five kinds: wrong facts, risky claims, no ris
 figures and your brand left out. Each problem is marked in the answer itself, with a shape as well as
 a colour (Must fix, Should fix, To check), the exact words, your fact beside them, why it matters and what to do.
 
-![Results for an example project management app: 3 problems and 1 thing to check across 3 answers: 2 must fix, 1 should fix and 1 to check. The first answer has a product the brand does not offer, a dated-answer hedge and an old price marked in place, each with the brand's own fact, why it matters and what to do. Beside it, a table of which assistant named the brand and which rivals were named instead](docs/images/results.png)
+![Results for an example project management app: 3 problems and 1 thing to check across 3 answers: 2 must fix, 1 should fix and 1 to check. The first answer has a product the brand does not offer, a dated-answer hedge and an old price marked in place, each with the kind of problem, the brand's own fact and what to do. Beside it, a table of which assistant named the brand and which rivals were named instead](docs/images/results.png)
 
 ## What I decided, and why
 
