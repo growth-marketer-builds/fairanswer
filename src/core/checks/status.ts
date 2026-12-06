@@ -415,8 +415,10 @@ export function checkRegulation(ctx: Ctx, s: Span): void {
       const regd = REGISTERED.exec(c.text);
       const unreg = UNREGULATED.exec(c.text);
       const negAuth = auth ? negatedBefore(c.text, auth.index) : false;
-      // "Isn't on the FCA register at all" carries its own "not".
-      const negReg = regd ? negatedBefore(c.text, regd.index) || /^(?:isn['’]t|aren['’]t)\b/i.test(regd[0]) : false;
+      // "Isn't on the FCA register at all" and "is not on the FCA register" carry their own "not".
+      const negReg = regd
+        ? negatedBefore(c.text, regd.index) || /^(?:isn['’]t|aren['’]t|(?:is|are)\s+(?:not|never)\b)/i.test(regd[0])
+        : false;
       // "Has no FCA registration", "lacks an FCA registration": the noun, denied.
       const noRegistration =
         /\b(?:has\s+no|holds\s+no|without(?:\s+an?|\s+any)?|lacks?\s+(?:an?|any))\s+(?:[\w-]+\s+){0,2}registration\b/i.test(

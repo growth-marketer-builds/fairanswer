@@ -1,7 +1,7 @@
 # Results
 
 How FairAnswer is tested, what each test set found, and what changed because of it. All four sets are
-regression sets: the rules were built and tuned against each of them, so they show that a
+test sets: the rules were built and tuned against each of them, so they show that a
 change has not lost anything, not how accurate the rules are on answers they have never seen. `npm run bench`
 runs the practice set, `npx tsx scripts/bench.ts holdout`, `reviewer1` and `reviewer2` run the others, and
 each writes its summary results to `bench/results-<set>.json`. `npm run bench:reworded -- <set>` runs the
@@ -16,7 +16,7 @@ so it counts as caught when the answer gets a missing-risk finding anywhere. Any
 nothing in the key is a false alarm. Clean answers, with nothing planted, are there to catch false
 alarms.
 
-## The four regression sets
+## The four test sets
 
 ### Practice set (`bench/cases.ts`)
 
@@ -80,7 +80,7 @@ reviewer never saw the checks or the other test sets.
 Every change was made as a general rule, then checked against the practice and held-back sets for new
 false alarms. None of the reviewer's answers or their key were edited.
 
-The checks were improved using these answers, so this set is a regression check, not a blind test.
+The checks were improved using these answers, so this set checks nothing was lost, not how the checks do on new wording.
 The set is kept as a permanent test.
 
 ### Reviewer set 2 (`bench/reviewer2.json`)
@@ -113,7 +113,7 @@ explains why that answer has no risk warning. The scorer counts these as caught 
 alarms, using a short list of related checks in `scripts/bench.ts`. No answers or answer key entries
 were edited. After every change the other three sets still passed with no false alarms.
 
-The checks were improved using these answers, so this set is a regression check, not a blind test.
+The checks were improved using these answers, so this set checks nothing was lost, not how the checks do on new wording.
 It is kept as a permanent test.
 
 ### The same sets, re-worded (5 December 2026)
@@ -228,6 +228,25 @@ reporting what they searched for, saying they could not find a brand, warning it
 swapping in a company with a similar name. Each now has a check or is read as no claim, with tests.
 After every change the other sets still passed with no false alarms.
 
+## Three more sets of real answers, 5 December 2026
+
+Three fresh sets of real answers came next: 24 answers from ChatGPT (temporary chat) and Gemini, about
+12 real banks, exchanges, brokers and software firms, each checked against facts taken from that firm's
+own pages. Each set was run once before any change, and each first run found kinds of wording the
+checks did not read yet:
+
+- prices and limits in tables, one column per plan
+- lines under a plan's heading, such as a bullet list under "Gold"
+- a yearly sum for a monthly price, and a price with VAT added
+- hours against minutes, gigabytes against plain counts, and ranges
+- app store and bundle prices next to the plan's own price
+- "No" or "None" in a table cell, which says a plan does not include something
+
+Each kind is now read and kept as a test with made-up brands. A yearly sum for a monthly price is handed
+back as "Not checked" rather than guessed at. The answers stay private because they name real firms, and
+the first-run counts are not published, because each set was then used to fix the checks. Every new set
+has found something new, so the next proof is a set the checks have never seen.
+
 ## Five buyers tried it on their own brands
 
 Five reviewers played real buyers and typed in made-up brands of their own, the way a first-time user
@@ -249,7 +268,7 @@ the read is sure, and "To check" when it rests on a looser read, such as a fact 
 page's layout. A clean answer no longer gets a green tick: it says "nothing flagged against
 your facts", because a miss would look the same.
 
-These cases are now tests. After the changes the four regression sets still pass with no false
+These cases are now tests. After the changes the four test sets still pass with no false
 alarms, and the 29 real answers give no new false alarms.
 
 ## Six pasted pages, read the way a buyer would
@@ -300,11 +319,13 @@ failing. What it found was fixed as general rules, and every case is a test in `
 
 ## What these numbers do not show
 
-- **Real answers.** Apart from the 29 real answers above, every test answer was written for the test,
-  about made-up brands. Real assistants phrase things in ways no test set covers.
+- **Real answers.** Apart from the 53 real answers (the 29 above and the three sets below), every test
+  answer was written for the test, about made-up brands. Real assistants phrase things in ways no test
+  set covers.
 - **Your facts.** The checks are only as good as the fact sheet. A fact that is missing or out of date
   cannot be checked.
-- **Tables.** A figure in a table cell, with the brand named only in a heading, is not read yet.
+- **Tables.** A table is read cell by cell, each cell under its column and row names. Table reading is
+  new, so a table laid out in an unusual way may still be missed.
 - **Meaning.** The checks read wording, not meaning. An answer that implies something wrong without
   saying it will pass.
 - **Size.** 160 answers in total is small. Treat the results as a direction, not a guarantee.

@@ -90,14 +90,14 @@ a colour (Must fix, Should fix, To check), the exact words, your fact beside the
 - **Never "correct".** It says "nothing flagged against your facts", because it only knows the facts you
   give it. A person still reads every answer before acting on it.
 - **Private by default.** Nothing leaves the browser unless you use your own key, and then only to the
-  provider you chose. The 29 real assistant answers used in testing name real companies, so they stay
+  provider you chose. The 53 real assistant answers used in testing name real companies, so they stay
   private and are not claimed as a public result.
 - **Fix the cause, not only the answer.** Assistants repeat what pages say, so the fix starts with your
   own page and is re-tested before and after.
 
 ## Tested on every change
 
-Four regression sets with problems planted by hand, plus clean answers so false alarms count: 160 answers
+Four test sets with mistakes planted by hand, plus correct answers so false alarms count: 160 answers
 in all. The rules were built and tuned against all four, so they show a change has not lost anything,
 not accuracy on answers the rules have never seen.
 
@@ -122,7 +122,7 @@ wording will keep getting past the quick check, which is what the full check is 
 
 ```sh
 npm test                 # unit tests
-npm run bench            # the practice regression set
+npm run bench            # the practice set
 npm run bench:reworded   # the same set, re-worded
 npm run check:demo       # the demo in a real browser at phone, laptop and desktop sizes, with axe
 ```

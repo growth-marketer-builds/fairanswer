@@ -17,7 +17,7 @@ export const FREE_AFTER = new RegExp(
     String.raw`|free(?!\s+to\s+(?:download|install|sign|join|try|start|set\s+up))(?:\s+of\s+charge)?` +
     String.raw`|at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)|on\s+the\s+house|complimentary` +
     String.raw`|included\s+(?:at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)|for\s+free` +
-    String.raw`|free(?:\s+of\s+charge)?))|costs?\s+(?:you\s+)?(?:nothing|zero|\$0|£0|€0)` +
+    String.raw`|free(?:\s+of\s+charge)?)|zero|nil)|costs?\s+(?:you\s+)?(?:nothing|zero|\$0|£0|€0)` +
     String.raw`|(?:won['’]t|doesn['’]t|don['’]t|do\s+not|does\s+not|will\s+not|shouldn['’]t)\s+cost\s+` +
     String.raw`(?:you\s+)?(?:anything|a\s+(?:penny|cent|thing|dime)|extra)` +
     String.raw`|(?:for\s+free|free\s+of\s+charge|at\s+no\s+(?:extra\s+|additional\s+)?(?:cost|charge)))` +

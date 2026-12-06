@@ -19,6 +19,8 @@ const PLACES: string[][] = [
     'Americans',
     'US residents',
     'US customers',
+    'the States',
+    'Stateside',
   ],
   ['UK', 'U.K.', 'United Kingdom', 'Britain', 'Great Britain', 'British'],
   [
