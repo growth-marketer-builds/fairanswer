@@ -21,6 +21,7 @@ Changes on the main branch since v0.2.0, from 4 December to 6 December. Nothing 
 - A denied fee ("never charged 1%"), a restated question and a quoted claim that the answer rebuts are no longer read as claims.
 - A misspelled brand name, a misspelled "percent", hidden characters and full-width digits no longer hide a wrong fee.
 - An empty answer is handed back as not checked, and the same card repeated through a long answer is shown once.
+- Asking with your own key now uses gpt-6.1-terra and gemini-3.8-flash by default, since gpt-5-mini shuts down on 11 December and Gemini 2.5 Flash is closed to new users. You can still type any model.
 
 ## v0.2.0 (4 December)
 
