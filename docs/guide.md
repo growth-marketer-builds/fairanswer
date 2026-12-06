@@ -13,7 +13,7 @@ planned next.
 - **Customers ask them about money too.** EY found 49% of 18,152 people in 23 countries used AI to
   help with savings and investment decisions in the previous six months.
   ([EY, April 2026](https://www.ey.com/en_gl/newsroom/2026/04/nearly-half-of-global-consumers-now-use-ai-to-guide-savings-and-investment-decisions))
-- **The answers are often wrong.** Which? put 40 consumer questions to six AI tools, which scored
+- **The answers are often wrong.** Which? put the same 40 consumer questions to each of six AI tools, which scored
   between 55% and 71%. When a question gave the wrong ISA allowance, two of them did not correct it.
   ([Which?, November 2025](https://www.which.co.uk/policy-and-insight/article/chatgpt-and-gemini-among-ai-tools-giving-risky-consumer-advice-which-finds-aBnBP0l2CE0T))
 

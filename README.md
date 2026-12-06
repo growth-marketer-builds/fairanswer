@@ -4,6 +4,13 @@
 
 See what AI assistants tell your customers about you, and fix what they get wrong.
 
+| | |
+| --- | --- |
+| **Who it is for** | Marketing, SEO and brand teams who want to know what ChatGPT, Gemini, Claude and Perplexity tell customers about them. |
+| **The job** | Check an assistant's answer against your own facts, flag what is wrong or risky, find the line on your own page that says the same thing, and draft the fix. |
+| **The proof** | 160 test answers with known mistakes run on every change, and 59 real assistant answers about real companies (kept private) were run through it ([how it was tested](docs/results.md)). |
+| **What it does not do** | It cannot change what an assistant says or know why it said it. It shows what to fix on your own pages. A line it has no fact for is handed back as "not checked", never passed as fine. |
+
 **On this page:** [Why it matters](#why-it-matters) · [Try it](#try-it) · [What it checks](#what-it-checks) · [What I decided, and why](#what-i-decided-and-why) · [Tested on every change](#tested-on-every-change) · [Limits](#limits) · [Words used](#words-used) · [More](#more)
 
 **In 30 seconds, with a made-up crypto exchange:**
@@ -30,9 +37,9 @@ Grok · any other assistant.
 
 In a G2 survey of 1,076 B2B software buyers in March 2026, 51% said they start research with an AI
 chatbot more often than with Google ([G2](https://company.g2.com/news/g2-research-the-answer-economy); G2
-runs a review site, so it has an interest). EY found 49% of 18,152 people in 23 countries used AI to help
+runs a review site, so it has an interest). EY found 49% of 18,152 people in 23 countries had used AI in the past six months to help
 with savings and investment decisions ([EY](https://www.ey.com/en_gl/newsroom/2026/04/nearly-half-of-global-consumers-now-use-ai-to-guide-savings-and-investment-decisions)).
-Which? put 40 consumer questions to six AI tools, which scored between 55% and 71%
+Which? put the same 40 consumer questions to each of six AI tools, which scored between 55% and 71%
 ([Which?](https://www.which.co.uk/policy-and-insight/article/chatgpt-and-gemini-among-ai-tools-giving-risky-consumer-advice-which-finds-aBnBP0l2CE0T)).
 Most marketing teams never see these answers.
 
