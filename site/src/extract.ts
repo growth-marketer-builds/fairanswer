@@ -1018,8 +1018,9 @@ export function extractFacts(text: string): Extracted {
       const monthlyAlt =
         !isPct && !billedAlt
           ? new RegExp(
-              String.raw`^[^,;.]{0,60}\(\s*billed\s+(annually` +
-                String.raw`|yearly)\s*\)\s*,?\s*(?:or\s+)?([£$€]\s?\d[\d,]*(?:\.\d+)?)\s+(?:a\s+month\s+` +
+              // Also "$12 per user per month, billed yearly. $15 billed monthly."
+              String.raw`^[^,;.()]{0,60}(?:\(\s*|,\s*)billed\s+(annually` +
+                String.raw`|yearly)\s*\)?\s*[,.]?\s*(?:or\s+)?([£$€]\s?\d[\d,]*(?:\.\d+)?)\s+(?:a\s+month\s+` +
                 String.raw`|per\s+month\s+)?(?:monthly|billed\s+monthly|if\s+(?:paid|billed)\s+monthly` +
                 String.raw`|month[- ]to[- ]month)\b`,
               'i',
