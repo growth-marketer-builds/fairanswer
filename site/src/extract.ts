@@ -5,7 +5,7 @@
 import { RISKY_CATEGORIES, type Category } from '../../src/core/types.js';
 import { PROTECTION_NAMES, regulatorsIn } from '../../src/core/engine.js';
 import { anyWord, wordsToFigures } from '../../src/core/text.js';
-import { placeLabel, placeMentions, placeVariants } from '../../src/core/variants.js';
+import { placeLabel, placeMentions, placesIn, placeVariants } from '../../src/core/variants.js';
 import {
   junkLabel,
   REGULATORS,
@@ -1823,7 +1823,7 @@ export function unusedLines(text: string, x: Extracted, max = 3): string[] {
       .toLowerCase()
       .replace(/[.!?]+$/, '')
       .trim();
-  const notes = new Set(x.products.map((p) => bare(p.note)));
+  const notes = new Set([...x.products, ...x.markets].map((p) => bare(p.note)));
   const names = [
     ...x.products.map((p) => p.name.replace(/\s+integration$/, '')),
     ...x.markets.map((m) => m.name),
@@ -1843,7 +1843,9 @@ export function unusedLines(text: string, x: Extracted, max = 3): string[] {
     const all = nums(s);
     const ns = all.some((n) => !/^(?:19|20)\d\d$/.test(n)) ? all.filter((n) => !/^(?:19|20)\d\d$/.test(n)) : all;
     const usedNum = ns.length > 0 && ns.every((n) => usedNums.has(n));
-    const usedName = names.some((n) => s.toLowerCase().includes(n));
+    // "Not available in the United States" names a place row in other words ("the US"), so the place itself is matched.
+    const rowPlaces = new Set(x.markets.flatMap((m) => placesIn(m.name)));
+    const usedName = names.some((n) => s.toLowerCase().includes(n)) || placesIn(s).some((i) => rowPlaces.has(i));
     if (usedNum || usedName) continue;
     out.push(s);
     if (out.length >= max) break;

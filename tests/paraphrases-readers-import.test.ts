@@ -110,7 +110,7 @@ Ledgerloom is invoicing software for freelancers and small agencies.
 Starter costs $9 a month. Up to 3 users.
 Pro costs $29 a month for up to 10 users.
 Every plan has a 14-day free trial.
-Ledgerloom integrates with Stripe and QuickBooks.
+Ledgerloom integrates with Paylark and Tallybook.
 Ledgerloom is SOC 2 Type II certified. Customer data is hosted in the US.
 Ledgerloom does not offer payroll.`;
   const x = extractFacts(page);
@@ -130,7 +130,7 @@ Ledgerloom does not offer payroll.`;
       ]),
     );
     expect(x.products.filter((p) => p.yes).map((p) => p.name)).toEqual(
-      expect.arrayContaining(['Stripe integration', 'QuickBooks integration', 'SOC 2 Type II']),
+      expect.arrayContaining(['Paylark integration', 'Tallybook integration', 'SOC 2 Type II']),
     );
   });
 

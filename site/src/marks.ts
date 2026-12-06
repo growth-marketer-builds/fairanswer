@@ -53,27 +53,59 @@ export function answerDoc(res: AnswerResult, mk: Marked): HTMLLIElement[] {
     const parts: (string | HTMLElement)[] = [];
     // Markdown stars are dropped from what is shown; the words keep their place.
     const plain = (s: number, e: number) => text.slice(s, e).replace(/\*\*|__/g, '');
-    let pos = start + (lead ? lead[0].length : 0);
-    for (const m of mk.marks.filter((x) => x.s >= start && x.s < end)) {
-      const e = Math.min(m.e, end);
-      parts.push(plain(pos, m.s));
-      const pins = [m.f, ...m.extra].flatMap((g) => [
-        h('span', { class: `pin ${cls(g)}`, 'aria-hidden': 'true' }, String(num(g))),
-        h('span', { class: 'visually-hidden' }, ` (problem ${num(g)}, ${SEV[g.severity].word.toLowerCase()})`),
-      ]);
-      const words = plain(m.s, e);
-      const cut = words.search(/\S+$/);
-      if (cut > 0) parts.push(h('mark', { class: `${cls(m.f)} lead` }, words.slice(0, cut)));
-      parts.push(
+    // The words from s0 to e0, with every mark that starts inside them.
+    const segment = (s0: number, e0: number) => {
+      const out: (string | HTMLElement)[] = [];
+      let pos = s0;
+      for (const m of mk.marks.filter((x) => x.s >= s0 && x.s < e0)) {
+        const e = Math.min(m.e, e0);
+        out.push(plain(pos, m.s));
+        const pins = [m.f, ...m.extra].flatMap((g) => [
+          h('span', { class: `pin ${cls(g)}`, 'aria-hidden': 'true' }, String(num(g))),
+          h('span', { class: 'visually-hidden' }, ` (problem ${num(g)}, ${SEV[g.severity].word.toLowerCase()})`),
+        ]);
+        const words = plain(m.s, e);
+        const cut = words.search(/\S+$/);
+        if (cut > 0) out.push(h('mark', { class: `${cls(m.f)} lead` }, words.slice(0, cut)));
+        out.push(
+          h(
+            'span',
+            { class: 'nw' },
+            h('mark', { class: cut > 0 ? `${cls(m.f)} end` : cls(m.f) }, words.slice(Math.max(cut, 0)), ...pins),
+          ),
+        );
+        pos = e;
+      }
+      out.push(plain(pos, e0));
+      return out;
+    };
+    // "| Plan | Price |": a table row is shown as cells, and the "|---|---|" line under the heading is dropped.
+    if (/^\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(line)) continue;
+    const pipes = [...line.matchAll(/\|/g)].map((x) => start + x.index!);
+    if (pipes.length >= 2 || (pipes.length === 1 && !/^\s*\|/.test(line) && /\S\s*\|\s*\S/.test(line))) {
+      const edges = [start - 1, ...pipes, end];
+      const cells: HTMLElement[] = [];
+      for (let i = 0; i + 1 < edges.length; i++) {
+        const c0 = edges[i]! + 1;
+        const c1 = edges[i + 1]!;
+        if (!text.slice(c0, c1).trim() && (i === 0 || i === edges.length - 2)) continue;
+        cells.push(h('span', { class: 'cell' }, ...segment(c0, c1)));
+      }
+      const first = !rows.length || !rows[rows.length - 1]!.classList.contains('trow') || gap;
+      rows.push(
         h(
-          'span',
-          { class: 'nw' },
-          h('mark', { class: cut > 0 ? `${cls(m.f)} end` : cls(m.f) }, words.slice(Math.max(cut, 0)), ...pins),
+          'li',
+          {
+            class: ['trow', first ? 'thead' : '', gap ? 'gap' : ''].filter(Boolean).join(' '),
+            style: `--cells:${cells.length}`,
+          },
+          ...cells,
         ),
       );
-      pos = e;
+      gap = false;
+      continue;
     }
-    parts.push(plain(pos, end));
+    parts.push(...segment(start + (lead ? lead[0].length : 0), end));
     const li = h(
       'li',
       { class: [item ? 'item' : '', heading ? 'heading' : '', gap ? 'gap' : ''].filter(Boolean).join(' ') },

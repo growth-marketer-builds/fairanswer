@@ -23,7 +23,7 @@ Team
 $18 per user per month, billed annually ($22 billed monthly)
 Up to 50 users
 Unlimited projects
-Slack and Jira integrations
+Chatterly and Ticketwise integrations
 Priority email support
 
 Enterprise
@@ -77,8 +77,8 @@ describe('reading a page of stacked plan cards and an FAQ', () => {
     expect(p).toMatchObject({
       'a self-hosted version': false,
       'a mobile app': true,
-      'Slack integration': true,
-      'Jira integration': true,
+      'Chatterly integration': true,
+      'Ticketwise integration': true,
       SSO: true,
       SCIM: true,
     });
@@ -151,7 +151,7 @@ describe('fee and protection wording', () => {
 
 describe('sites an answer points to', () => {
   it('counts a link or a cited address, never a brand name that ends in .com', () => {
-    expect(urls('Teams like monday.com and Asana are popular.')).toEqual([]);
+    expect(urls('Teams like taskdeck.com and Plannly are popular.')).toEqual([]);
     expect(urls('According to fernwick.com, Team costs $18.')).toEqual(['fernwick.com']);
     expect(urls('See https://www.fernwick.com/pricing for details.')).toEqual(['https://www.fernwick.com/pricing']);
   });

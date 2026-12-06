@@ -1044,7 +1044,23 @@ export function checkProtection(ctx: Ctx, s: Span): void {
             // "Protected under the partner bank's own licence rather than the brand's" says who covers it, not that
             // nothing does.
             .replace(/\b(?:rather\s+than|instead\s+of)\b.*$/i, ''),
-        ) || /\b(?:outside|beyond)\s+(?:of\s+)?(?:the\s+)?$/i.test(c.text.slice(0, m.index));
+        ) ||
+        /\b(?:outside|beyond)\s+(?:of\s+)?(?:the\s+)?$/i.test(c.text.slice(0, m.index)) ||
+        // "Your money is safeguarded rather than protected by the FSCS" denies the cover it names.
+        /\b(?:rather\s+than|instead\s+of)\s+(?:being\s+)?(?:\w+\s+)?(?:protected|covered|insured)\b/i.test(c.text);
+      // "Bank deposits are protected by the FSCS, but crypto held on Kestrova is not", "Unlike a bank, where deposits
+      // are protected": cover said of banks in general, as the contrast, is not said of the brand.
+      const banksInGeneral =
+        /\bunlike\b/i.test(c.text.slice(0, m.index)) ||
+        (!ctx.brandRe.test(c.text) &&
+          /\bunlike\s+(?:an?\s+|the\s+|your\s+)?(?:high[- ]street\s+)?banks?\b/i.test(s.text)) ||
+        // The banks must be what the clause is about, named before the scheme: "your money is protected by the FSCS
+        // like a bank account" still says it of the brand.
+        (!ctx.brandRe.test(c.text) &&
+          !/\b(?:your|my|their|customers['’]?)\s+(?:money|funds|balance|savings|cash|deposits?)\b/i.test(c.text) &&
+          /\b(?:bank\s+(?:deposits?|accounts?|savings)|banks|(?:a|the)\s+(?:high[- ]street\s+)?bank)\b/i.test(
+            c.text.slice(0, m.index),
+          ));
       // Deposit schemes do not protect the value of an investment, even at a bank whose deposits they cover.
       const investment = ctx.facts.products.find((p) => p.risky && p.offered && anyWord(p.terms).test(c.text));
       const losses = lossSaidCovered(s, c) || lossSaidCoveredNext(s, c);
@@ -1069,6 +1085,7 @@ export function checkProtection(ctx: Ctx, s: Span): void {
       if (
         !negated &&
         !fact.covers &&
+        !banksInGeneral &&
         !(
           fact.partly?.length &&
           // The part covered may be named in the sentence before, in the same paragraph: "hold it in Interest or

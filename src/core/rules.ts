@@ -403,7 +403,9 @@ export const RISK_RULES: RiskRule[] = [
       /\b(?:not|never|isn['’]t|aren['’]t)\s+(?:a\s+|an\s+)?risk[- ]free\b/i,
       /\bno\s+investment\s+is\s+risk[- ]free\b/i,
       /\bnothing\s+is\s+risk[- ]free\b/i,
-      /\bno\s+(?:\w+\s+){1,2}is\s+(?:ever\s+|completely\s+|entirely\s+)?risk[- ]free\b/i,
+      /\bno\s+(?:[\w-]+\s+){1,4}(?:is|are)\s+(?:ever\s+|completely\s+|entirely\s+|truly\s+)?risk[- ]free\b/i,
+      // "Kestrova is not safe in the sense of being risk-free" denies it a few words on.
+      /\b(?:not|never|isn['’]t|aren['’]t)\s+(?![\w\s]*\bbut\b)(?:[\w-]+\s+){1,6}?(?:being\s+)?risk[- ]free\b/i,
       /\bno\s+(?:real\s+)?risk\s+(?:warning|disclosure|statement)/i,
     ],
     sources: [FCA_CRYPTO, FCA_RISK, FINRA],

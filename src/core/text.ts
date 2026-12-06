@@ -390,7 +390,8 @@ export function amounts(text: string): Amount[] {
             ? 1e9
             : 1;
     };
-    const num = (s: string) => Number(s.replace(/,/g, ''));
+    // "0,5 %" and "€9,99": a comma before one or two digits is a decimal comma, never a thousands mark.
+    const num = (s: string) => Number(/^\d+,\d{1,2}$/.test(s) ? s.replace(',', '.') : s.replace(/,/g, ''));
     if (m[2]) out.push({ value: num(m[2]) * scale(m[3]), unit: 'money', raw: m[0].trim(), index: m.index });
     else if (m[4]) out.push({ value: num(m[4]), unit: 'percent', raw: m[0].trim(), index: m.index });
     else if (m[6])

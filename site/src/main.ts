@@ -118,7 +118,18 @@ function setupStatic() {
   });
 }
 
+// One click only asks: clearing deletes every saved brand and past check, and cannot be undone.
 $('clear-data').addEventListener('click', () => {
+  $('clear-data').hidden = true;
+  $('clear-confirm').hidden = false;
+  $('clear-no').focus();
+});
+$('clear-no').addEventListener('click', () => {
+  $('clear-confirm').hidden = true;
+  $('clear-data').hidden = false;
+  $('clear-data').focus();
+});
+$('clear-yes').addEventListener('click', () => {
   try {
     clearAllData();
     $('clear-status').textContent = 'Cleared. Starting again.';

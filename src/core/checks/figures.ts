@@ -255,7 +255,15 @@ const STRETCH =
   /\b(?:for|over|across|during)\s+(?:a|an|one|the)\s+(?:full\s+|whole\s+|entire\s+)?(?:year|month|week)\b/gi;
 /** "A year of Pro", "one full month of Plus": a stretch named before the plan, not a billing period. */
 const STRETCH_OF = /\b(?:a|one)\s+(?:full\s+|whole\s+)?(?:year|month|quarter|week)\s+of\b/gi;
-const CURRENCY_NAME: Record<string, string> = { $: 'dollars', '£': 'pounds', '€': 'euros' };
+const CURRENCY_NAME: Record<string, string> = {
+  $: 'dollars',
+  '£': 'pounds',
+  '€': 'euros',
+  '¥': 'yen',
+  '₹': 'rupees',
+  '₩': 'won',
+  CHF: 'Swiss francs',
+};
 /** "About £9.50", "roughly €11": a conversion said as one, not a price. */
 const CONVERTED =
   /\b(?:about|around|roughly|approximately|approx\.?|circa|or|equivalent\s+to|converts?\s+to|in\s+(?:pounds|euros|dollars))\s*$/i;
@@ -421,8 +429,22 @@ function cellNamesOtherKind(ctx: Ctx, fig: Figure, s: Span): boolean {
   });
 }
 
+/** A table row named for the free plan, or for another plan the facts know, while this figure is a paid plan's. */
+function rowNamesOtherPlan(ctx: Ctx, fig: Figure, row: string): boolean {
+  const own = [...(fig.plans ?? []), ...(fig.scope ?? [])];
+  const name = row.replace(/\s*\(.*$/, '').trim();
+  const says = (w: string) => new RegExp(`(?<![A-Za-z0-9])${escapeRe(w)}(?![A-Za-z0-9+])`, 'i').test(name);
+  if (own.some(says) || fig.terms.some((t) => t.length > 3 && says(t))) return false;
+  if (/^(?:the\s+)?free\b/i.test(name)) return !/\bfree\b/i.test(`${fig.label} ${fig.terms.join(' ')}`);
+  if (!own.length) return false;
+  const others = ctx.facts.figures
+    .flatMap((g) => [...(g.plans ?? []), ...(g.scope ?? [])])
+    .filter((w) => !own.includes(w));
+  return others.some(says);
+}
+
 export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
-  // "Lloyds | £36" in a comparison table is another company's figure.
+  // "Fernhollow | £36" in a comparison table is another company's figure.
   if (otherFirmRow(ctx, s.row)) return;
   if (!schemeOnly) checkFreeClaims(ctx, s);
   if (!schemeOnly) checkBrandFree(ctx, s);
@@ -442,6 +464,9 @@ export function checkFigures(ctx: Ctx, s: Span, schemeOnly = false): void {
       if (c === s && !fig.needs?.length) continue;
       // A number for one plan, product or place is read only where the sentence names it.
       if (fig.scope?.length && !scopeRe(fig).test(s.text) && (s.col || !headedBy(ctx, fig, s.start))) continue;
+      // "Free | $0" in a plan table is the free plan's row, and "Team | $20" another plan's: a table row names whose
+      // number it is, so a plan's figure is read only in its own row.
+      if (s.col && s.row && rowNamesOtherPlan(ctx, fig, s.row)) continue;
       // "CFD Trading (Separate Account) | ... a 0.5% FX fee": a row or clause about another kind of account prices
       // that account, not the one the brand's figure is for.
       const kindHere = PRODUCT_KIND.exec(s.col ?? (s.text.includes('|') ? s.text.split('|')[0]! : c.text))?.[0];

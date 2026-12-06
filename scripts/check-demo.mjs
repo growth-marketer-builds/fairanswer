@@ -55,6 +55,7 @@ const SIZES = [
   ['desktop', { width: 1280, height: 900 }],
   ['laptop', { width: 900, height: 800 }],
   ['phone', { width: 390, height: 844 }],
+  ['small phone', { width: 320, height: 700 }],
 ];
 for (const [name, viewport] of SIZES) {
   for (const colorScheme of ['light', 'dark']) {

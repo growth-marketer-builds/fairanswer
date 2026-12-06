@@ -142,7 +142,7 @@ then used to fix what it missed. Those answers are not kept in the repository an
 published from them. The fixes they led to are tests in `tests/reviewer-set3-fixes.test.ts` and
 `tests/reviewer-set4-fixes.test.ts`.
 
-Eight later reviewers typed one-line answers by hand, some with a planted error and some clean, and
+Nine later reviewers typed one-line answers by hand, some with a planted error and some clean, and
 reported each line the check missed, filed at the wrong level or described wrongly. Every reported
 line, each with a close answer that must stay quiet, is now a test in
 `tests/reviewer-round5.test.ts`, `tests/reviewer-round6.test.ts`, `tests/reviewer-round7.test.ts`,
@@ -190,7 +190,7 @@ of the safest" exchanges and Claude called it "one of the safer places" to buy c
 said, in both of its answers, that crypto has no "£85k" safety net like a bank. The bank limit has been
 £120,000 since 1 December 2025, so a customer comparing the two would be working from an old number.
 ChatGPT gave the same old £85,000 for banks in one table row. A figure in a table cell, with the bank
-named only in the column heading, is not read yet, so tables are worth a look by hand.
+named only in the column heading, was not read then. Tables have been read cell by cell since 5 December.
 
 **Judgement calls, not counted either way.** Gemini used the word "low-risk" in an answer that also
 explained what could go wrong, which is now shown as something to check. ChatGPT called the bank "a

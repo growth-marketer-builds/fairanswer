@@ -36,7 +36,13 @@ const close = (a: number, b: number) => Math.abs(a - b) <= Math.max(0.01, 0.005 
 /** Months named in the sentence: "two years" is 24, "half a year" is 6, "18 months" is 18. */
 function monthsSaid(text: string): number[] {
   const out: number[] = [];
-  for (const m of text.matchAll(new RegExp(`\\b(\\d+|${NUMBER_WORDS_RE})[\\s-]+(month|quarter|year)s?\\b`, 'gi'))) {
+  // "$15 month-to-month" is a price paid monthly, not fifteen months, so a sum of money is never a stretch of time.
+  for (const m of text.matchAll(
+    new RegExp(
+      `(?<![£$€¥\\d.,]\\s?)\\b(\\d+|${NUMBER_WORDS_RE})[\\s-]+(month|quarter|year)s?\\b(?![\\s-]*to[\\s-]*month)`,
+      'gi',
+    ),
+  )) {
     const n = /^\d/.test(m[1]!) ? Number(m[1]) : numberFromWords(m[1]!);
     const u = m[2]!.toLowerCase();
     if (n && n > 0) out.push(u === 'year' ? 12 * n : u === 'quarter' ? 3 * n : n);

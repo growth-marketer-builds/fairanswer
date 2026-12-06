@@ -1131,6 +1131,25 @@ section.panel[aria-labelledby='log-h'] {
   line-height: 1.75;
 }
 
+/* A table in an answer: one row per line, cells side by side, the first row as its heading. */
+.preview-doc .trow {
+  display: grid;
+  grid-template-columns: repeat(var(--cells), minmax(0, 1fr));
+  gap: 0 14px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--rule);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.preview-doc .trow + .trow {
+  margin-top: -8px;
+}
+
+.preview-doc .trow.thead {
+  font-weight: 600;
+}
+
 .preview-doc mark {
   color: inherit;
   border-radius: 3px;
@@ -3404,6 +3423,16 @@ section.step.dropping {
   }
   .show-tab {
     font-size: 0.875rem;
+  }
+}
+
+/* On a narrow phone five tabs and the play button cannot share a row, so they sit in two even rows of three and two,
+   rather than leaving the last tab alone on a line. */
+@media (max-width: 420px) {
+  .show-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, max-content);
+    gap: 0 20px;
   }
 }
 

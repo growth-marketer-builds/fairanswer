@@ -38,14 +38,13 @@ Grok · any other assistant.
 
 ## What is different
 
-Most tools that watch what AI assistants say about a brand are paid dashboards behind a login. FairAnswer
-is free, and it goes after the cause:
+FairAnswer is free, and it goes after the cause:
 
 - **It finds the line on your own page.** It reads your own help or pricing page with the same checks it
   uses on the answer, points to the exact sentence that says something different, drafts the line to put
   in its place, and re-tests the page before and after.
 - **It never passes what it cannot check.** A line about you that none of your facts covers is handed back
-  as "not checked", so a clean report means checked, not skipped.
+  as "not checked", so nothing unread is passed as fine.
 - **It reads tables the way assistants write them.** Plan comparisons are read cell by cell, each number
   tied to the plan in its column, so a wrong price in the second column is caught and a rival's row is
   not read as yours.
@@ -163,7 +162,7 @@ npm run check:demo       # the demo in a real browser at phone, laptop and deskt
 
 ## Limits
 
-- It reads English only. Text in another language is not checked.
+- It reads English only. Text in another language is not reliably checked, so read it yourself.
 - A sentence that compares two brands in one sentence, such as "Quillmoor Pro costs $10, while Tallowpine Pro
   costs $12", is listed as not checked. A table row for a rival on its own is read correctly.
 - It reads wording, not meaning. An answer that implies something wrong without saying it will pass.

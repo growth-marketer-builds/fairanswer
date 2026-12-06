@@ -81,6 +81,81 @@ function readJson<T>(path: string): T {
   }
 }
 
+/**
+ * A facts file written by hand may leave out lists and words. Missing lists are empty and missing words come from
+ * the name or label, so a short file still checks; a file with no brand name, or a fact with no label or value,
+ * stops with exit code 2 and says why, rather than a stack trace that a weekly run would read as a finding.
+ */
+function readFacts(path: string): BrandFacts {
+  const raw = readJson<Record<string, unknown>>(path);
+  const bad = (why: string): never => {
+    console.error(`${path} is not a facts file FairAnswer can use: ${why}`);
+    process.exit(2);
+  };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) bad('it should be one JSON object.');
+  if (typeof raw.name !== 'string' || !raw.name.trim()) bad('"name" is missing or empty.');
+  const list = (k: string): Record<string, unknown>[] => {
+    const v = raw[k] ?? [];
+    if (!Array.isArray(v)) bad(`"${k}" should be a list.`);
+    return (v as unknown[]).map((x, i) =>
+      x && typeof x === 'object' && !Array.isArray(x)
+        ? (x as Record<string, unknown>)
+        : bad(`item ${i + 1} of "${k}" should be an object.`),
+    );
+  };
+  const words = (v: unknown, fallback: string): string[] =>
+    Array.isArray(v) ? v.filter((w): w is string => typeof w === 'string' && !!w.trim()) : [fallback];
+  const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+  const figures = list('figures').map((f, i) => {
+    if (!text(f.label).trim() || !text(f.value).trim()) bad(`figure ${i + 1} needs a "label" and a "value".`);
+    const label = text(f.label);
+    return { ...f, label, value: text(f.value), note: text(f.note), terms: words(f.terms, label.toLowerCase()) };
+  });
+  const strings = (k: string): string[] => {
+    const v = raw[k] ?? [];
+    if (!Array.isArray(v)) bad(`"${k}" should be a list.`);
+    return (v as unknown[]).filter((w): w is string => typeof w === 'string');
+  };
+  return {
+    ...(raw as object),
+    name: (raw.name as string).trim(),
+    aliases: strings('aliases'),
+    domain: text(raw.domain),
+    category: (text(raw.category) || 'other') as BrandFacts['category'],
+    risky: raw.risky === true,
+    riskNote: text(raw.riskNote),
+    regulation: list('regulation').map((r) => ({
+      ...r,
+      regulator: text(r.regulator),
+      market: text(r.market),
+      note: text(r.note),
+    })) as BrandFacts['regulation'],
+    protection: list('protection').map((p) => ({
+      ...p,
+      scheme: text(p.scheme),
+      covers: p.covers === true,
+      note: text(p.note),
+    })) as BrandFacts['protection'],
+    products: list('products').map((p) => ({
+      ...p,
+      name: text(p.name),
+      terms: words(p.terms, text(p.name).toLowerCase()),
+      offered: p.offered !== false,
+      note: text(p.note),
+    })) as BrandFacts['products'],
+    markets: list('markets').map((m) => ({
+      ...m,
+      market: text(m.market),
+      terms: words(m.terms, text(m.market)),
+      available: m.available !== false,
+      note: text(m.note),
+    })) as BrandFacts['markets'],
+    figures: figures as BrandFacts['figures'],
+    competitors: strings('competitors'),
+    asOf: text(raw.asOf),
+  } as BrandFacts;
+}
+
 const ENV: Record<string, string> = {
   anthropic: 'ANTHROPIC_API_KEY',
   openai: 'OPENAI_API_KEY',
@@ -88,7 +163,7 @@ const ENV: Record<string, string> = {
 };
 
 async function runAsk(opts: Record<string, string>) {
-  const facts = readJson<BrandFacts>(need(opts, 'facts'));
+  const facts = readFacts(need(opts, 'facts'));
   const questions = readText(need(opts, 'questions'))
     .split(/\r?\n/)
     .map((q) => q.trim())
@@ -116,7 +191,7 @@ async function runAsk(opts: Record<string, string>) {
 }
 
 async function runCheck(opts: Record<string, string>) {
-  const facts = readJson<BrandFacts>(need(opts, 'facts'));
+  const facts = readFacts(need(opts, 'facts'));
   const raw = readJson<Partial<Answer>[]>(need(opts, 'answers'));
   if (!Array.isArray(raw) || raw.length === 0) {
     // Nothing to check must never look like a pass, or a weekly run goes green when asking failed.

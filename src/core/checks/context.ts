@@ -391,7 +391,7 @@ export function otherName(ctx: Ctx, name: string): boolean {
 }
 
 /**
- * A table row named for another company, as in a comparison table: "Lloyds | £36", "Barclays Smart Investor | £0".
+ * A table row named for another company, as in a comparison table: "Fernhollow | £36", "Daleford Smart Invest | £0".
  * The name is in title case, is not the brand, and names nothing the brand's facts know, so the row is that company's.
  */
 export function otherFirmRow(ctx: Ctx, row: string | undefined): boolean {
