@@ -28,7 +28,7 @@ companies and real assistant answers, kept private ([how it was tested](docs/res
 
 **[Try the live demo](https://growth-marketer-builds.github.io/fairanswer/)**. No sign-up, and nothing you type leaves your browser unless you choose to use your own AI key. The Ask in buttons open that assistant's own site with your question in it, so the question goes to that assistant.
 
-![FairAnswer stepping through five example brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts.](docs/images/showcase.gif)
+![The FairAnswer page stepping through five example brands: a software company, a crypto exchange, a bank, a payments app and a wealth manager. Each shows a customer question, an assistant's answer with the wrong facts and risky claims marked and numbered, and what each problem is beside the brand's own facts. Beside it, the list of assistants it reads answers from](docs/images/showcase.gif)
 
 **Paste answers from:** ChatGPT · Claude · Perplexity · Gemini · Copilot · Google AI Overviews · Meta AI ·
 Grok · any other assistant.
